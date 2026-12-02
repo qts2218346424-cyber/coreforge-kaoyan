@@ -15,8 +15,18 @@ import { scanVaultTags, renameTagInContent, removeTagFromContent } from '../tag-
 import { VaultBackup, executeSuggestionsBatch, rollback as rollbackBackup } from '../vault-ops.js'
 import { detectDuplicates, mergeNotes } from '../duplicate-detector.js'
 import { loadScheduleConfig } from '../schedule-store.js'
+import { isEffectiveAdmin } from '../services/user-sandbox.js'
 
 export const workflowRouter = Router()
+
+// 安全门禁：知识库批量治理、图谱重构与定时调度工作流仅限系统管理员操作
+workflowRouter.use((req, res, next) => {
+  if (!isEffectiveAdmin(req)) {
+    res.status(403).json({ error: '权限不足：知识库批量治理与定时任务仅限系统管理员操作' })
+    return
+  }
+  next()
+})
 
 // ===== Vault Lint Fix =====
 
@@ -525,7 +535,7 @@ workflowRouter.post('/vault/rollback', async (req, res) => {
       return
     }
 
-    await rollbackBackup(backupPath)
+    await rollbackBackup(config.vaultPath, backupPath)
     invalidateCache()
     res.json({ ok: true, restored: 1 })
   } catch (err: any) {

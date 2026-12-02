@@ -562,12 +562,12 @@ export async function executeBookScanJob(
     }
 
     // 2. 若文本呈现出鲜明的政治或英语特征（例如用户在默认 math 下直接拖入了肖秀荣或英语真题）
-    const topDomainCandidates: Array<{ domain: ResourceDomain; score: number; subject: string }> = [
+    const topDomainCandidates: Array<{ domain: ResourceDomain; score: number; subject: string }> = ([
       { domain: 'cs_408', score: maxCsScore, subject: csScores[0][0] },
       { domain: 'math', score: maxMathScore, subject: mathScores[0][0] },
       { domain: 'politics', score: maxPoliticsScore, subject: politicsScores[0][0] },
       { domain: 'english', score: maxEnglishScore, subject: englishScores[0][0] },
-    ].sort((a, b) => b.score - a.score)
+    ] as Array<{ domain: ResourceDomain; score: number; subject: string }>).sort((a, b) => b.score - a.score)
 
     if (topDomainCandidates[0].score >= 2 && topDomainCandidates[0].score > topDomainCandidates[1].score) {
       return {

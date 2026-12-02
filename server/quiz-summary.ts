@@ -148,7 +148,7 @@ export function generateQuizSummary(params: QuizSummaryParams): QuizSummaryResul
       md += `**题目**: ${q.question}\n\n`
       md += `- 你的答案: ${item.userAnswer}\n`
       md += `- 正确答案: **${q.answer}**\n`
-      md += `- 难度: ${q.difficulty || '未知'}\n\n`
+      md += `- 难度: ${(q as any).difficulty || '未知'}\n\n`
       md += `**解析**: ${q.explanation}\n\n`
       if (q.tags && q.tags.length > 0) {
         md += `标签: ${q.tags.map(t => `\`${t}\``).join(', ')}\n\n`

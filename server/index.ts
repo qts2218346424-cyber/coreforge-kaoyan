@@ -6,6 +6,7 @@ import {
   config,
   anthropic,
   startWatcher,
+  stopWatcher,
   initScheduler,
   __dirname,
 } from './context.js'
@@ -23,9 +24,16 @@ import { flashcardsRouter } from './routes/flashcards.js'
 import { authRouter } from './routes/auth.js'
 import { authenticate, readOnlyGuard } from './middleware/auth.js'
 import { adaptiveCompression } from './middleware/compression.js'
+import { createMemoryRateLimiter } from './utils/security.js'
 
 const app = express()
 app.disable('x-powered-by')
+app.use((_req, res, next) => {
+  res.setHeader('X-Content-Type-Options', 'nosniff')
+  res.setHeader('X-Frame-Options', 'SAMEORIGIN')
+  res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin')
+  next()
+})
 app.use(adaptiveCompression)
 
 // CORS configuration
@@ -72,12 +80,13 @@ app.use((err: unknown, _req: express.Request, res: express.Response, next: expre
 
 // Static frontend for production (Electron or standalone)
 function getDistPath(): string {
+  const resourcesPath = (process as NodeJS.Process & { resourcesPath?: string }).resourcesPath || ''
   const candidates = [
     path.join(__dirname, '..', 'dist'),
     path.join(__dirname, '..', '..', 'app.asar.unpacked', 'dist'),
     path.join(__dirname, '..', '..', 'app.asar', 'dist'),
-    path.join(process.resourcesPath || '', 'app.asar.unpacked', 'dist'),
-    path.join(process.resourcesPath || '', 'app.asar', 'dist'),
+    path.join(resourcesPath, 'app.asar.unpacked', 'dist'),
+    path.join(resourcesPath, 'app.asar', 'dist'),
     path.join(process.cwd(), 'dist'),
   ]
   for (const candidate of candidates) {
@@ -116,12 +125,25 @@ if (fs.existsSync(distPath)) {
 }
 
 // ===== Mount Modular Routers =====
+const authRateLimiter = createMemoryRateLimiter({
+  windowMs: 15 * 60 * 1000,
+  max: 30,
+  keyPrefix: 'auth',
+  message: '认证操作过于频繁，请 15 分钟后再试',
+})
+app.use('/api/auth/login', authRateLimiter)
+app.use('/api/auth/register', authRateLimiter)
+app.use('/api/auth/reset-password', authRateLimiter)
+app.use('/api/auth/security-question', authRateLimiter)
+
 app.use('/api', authenticate)
 app.use('/api', authRouter)
 
 // 针对学生只读用户，拦截对 Vault 笔记写操作和 Workflow 批量治理
 app.use('/api/vault', readOnlyGuard)
 app.use('/api/workflow', readOnlyGuard)
+app.use('/api/fold', readOnlyGuard)
+app.use('/api/schedule', readOnlyGuard)
 
 app.use('/api', systemRouter)
 app.use('/api', localAgentsRouter)
@@ -178,7 +200,7 @@ export function startServer(port?: number) {
   const p = port || config.port || 3001
   const host = config.host || '0.0.0.0'
   return new Promise<void>((resolve) => {
-    app.listen(p, host, () => {
+    const httpServer = app.listen(p, host, () => {
       console.log(`\n  Knowledge Viz API running on http://${host === '0.0.0.0' ? '127.0.0.1' : host}:${p} (LAN accessible)`)
       console.log(`  Vault path: ${config.vaultPath}`)
 
@@ -186,6 +208,16 @@ export function startServer(port?: number) {
       console.log(`  Status: ${fs.existsSync(config.vaultPath) ? 'Connected' : 'Vault not found'}\n`)
       resolve()
     })
+
+    const gracefulShutdown = () => {
+      stopWatcher()
+      httpServer.close(() => {
+        process.exit(0)
+      })
+      setTimeout(() => process.exit(0), 5000).unref()
+    }
+    process.once('SIGINT', gracefulShutdown)
+    process.once('SIGTERM', gracefulShutdown)
   })
 }
 

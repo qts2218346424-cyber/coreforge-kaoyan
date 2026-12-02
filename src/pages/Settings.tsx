@@ -2,7 +2,7 @@ import { useState, useEffect, useCallback } from 'react'
 import { createPortal } from 'react-dom'
 import { useAuth } from '../contexts/AuthContext'
 import DangoAvatar, { DangoColorPicker } from '../components/DangoAvatar'
-import LuluAvatar, { PET_PERSONA_LIST, useActivePetPersona } from '../components/Pet/LuluAvatar'
+import LuluAvatar, { PET_PERSONA_LIST, useActivePetPersona, usePetEnabled, PetChibiHead } from '../components/Pet/LuluAvatar'
 import SystemDoctorCard from '../components/SystemDoctorCard'
 import AutoDiscoveryCard from '../components/AutoDiscoveryCard'
 import MobileStudyGuideCard from '../components/MobileStudyGuideCard'
@@ -28,6 +28,7 @@ declare global {
 export default function Settings() {
   const { user, logout, isAdmin: authIsAdmin } = useAuth()
   const [activePetPersona, setActivePetPersona] = useActivePetPersona()
+  const [petEnabled, setPetEnabled] = usePetEnabled()
 
   // 判别「开源桌面端/本地单机」与「线上多租户云端站」
   const isElectron = typeof window !== 'undefined' && Boolean((window as any).electronAPI || (window as any).electron)
@@ -976,24 +977,57 @@ export default function Settings() {
 
             {/* 桌面伴学宠物搭档选择：奶龙 🐲 vs 大肥鱼 (DeepSeek) 🐟 */}
             <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200/80 space-y-3">
-              <div className="flex items-center justify-between gap-2">
-                <div>
-                  <div className="text-xs font-bold text-slate-800 flex items-center gap-2">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div className="min-w-0 flex-1">
+                  <div className="text-xs font-bold text-slate-800 flex items-center gap-2 flex-wrap">
                     <span>桌面伴学萌宠搭档</span>
-                    <span className="text-[10px] bg-sky-100 text-blue-700 font-semibold px-1.5 py-0.2 rounded-full">
-                      实时切换陪伴
+                    <span className={`text-[10px] font-semibold px-1.5 py-0.2 rounded-full ${
+                      petEnabled ? 'bg-sky-100 text-blue-700' : 'bg-slate-200 text-slate-600'
+                    }`}>
+                      {petEnabled ? '陪伴中 · 60fps 轻量渲染' : '已关闭 · 零资源占用'}
                     </span>
                   </div>
                   <p className="text-2xs text-slate-500 mt-0.5">
-                    任选你喜欢的备考伙伴常驻屏幕角落陪伴刷题，支持投喂专属美食、番茄钟降噪陪学与情绪树洞答疑：
+                    {petEnabled
+                      ? '任选你喜欢的备考伙伴常驻屏幕角落陪伴刷题，支持投喂专属美食、番茄钟降噪陪学与情绪树洞答疑：'
+                      : '桌面伴学宠物已关闭（不会占用任何页面渲染与动画资源），点击右侧开关即可随时重新唤出：'}
                   </p>
                 </div>
-                <span className="text-2xs font-bold text-slate-600 shrink-0">
-                  当前：{activePetPersona.emoji} {activePetPersona.name}
-                </span>
+                <div className="flex items-center gap-2.5 shrink-0">
+                  <span className="inline-flex items-center gap-1.5 text-2xs font-bold text-slate-600">
+                    <PetChibiHead petId={activePetPersona.id} className="w-4 h-4 shrink-0" decorative />
+                    <span>{petEnabled ? `当前：${activePetPersona.name}` : '已关闭'}</span>
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const next = !petEnabled
+                      setPetEnabled(next)
+                      setMessage({
+                        type: 'success',
+                        text: next ? `已打开桌面伴学宠物「${activePetPersona.name}」！` : '已关闭桌面伴学宠物（可在系统设置随时重新打开）。',
+                      })
+                      setTimeout(() => setMessage(null), 3000)
+                    }}
+                    className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none ${
+                      petEnabled ? 'bg-indigo-600' : 'bg-slate-300'
+                    }`}
+                    role="switch"
+                    aria-checked={petEnabled}
+                    aria-label="开启或关闭桌面伴学宠物"
+                    title={petEnabled ? '点击关闭桌面宠物（零资源占用）' : '点击开启桌面伴学宠物'}
+                  >
+                    <span
+                      aria-hidden="true"
+                      className={`pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow ring-0 transition duration-200 ease-in-out ${
+                        petEnabled ? 'translate-x-5' : 'translate-x-0'
+                      }`}
+                    />
+                  </button>
+                </div>
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3" role="radiogroup" aria-label="选择桌面伴学宠物">
+              <div className={`grid grid-cols-1 sm:grid-cols-2 gap-3 transition-opacity ${petEnabled ? '' : 'opacity-65'}`} role="radiogroup" aria-label="选择桌面伴学宠物">
                 {PET_PERSONA_LIST.map(pet => {
                   const selected = activePetPersona.id === pet.id
                   const isBlue = pet.id === 'feiyu'

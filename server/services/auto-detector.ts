@@ -3,6 +3,7 @@ import path from 'path'
 import os from 'os'
 import { config, loadedConfigPath, saveConfig, reinitAnthropic, invalidateCache, startWatcher, runtimeDataDir } from '../context.js'
 import { detectAllLocalAgents, type LocalAgentStatus } from '../local-agent-bridge.js'
+import { maskSecret } from '../utils/security.js'
 
 export interface DiscoveredVault {
   id: string
@@ -255,7 +256,13 @@ export async function runAutoDiscovery(): Promise<AutoDiscoveryReport> {
     recommendedVault,
     agents,
     recommendedAgent,
-    extractedCredentials,
+    extractedCredentials: extractedCredentials
+      ? {
+          ...extractedCredentials,
+          apiKey: maskSecret(extractedCredentials.apiKey),
+          hasApiKey: true,
+        } as any
+      : undefined,
     currentConfig: {
       vaultPath: config.vaultPath,
       aiModel: config.ai?.model,
@@ -280,24 +287,28 @@ export async function applyAutoDiscoveredConfig(params?: {
     config.vaultPath = targetVault
   }
 
-  // 若用户同意应用探测出的 AI 密钥，且当前未配置有效密钥
+  // 若用户同意应用探测出的 AI 密钥，从本地插件重新提取真实密钥（避免 API 响应返回明文）
   if (params?.applyExtractedAi && report.extractedCredentials) {
-    const cred = report.extractedCredentials
-    config.ai = {
-      ...config.ai,
-      apiKey: cred.apiKey,
-      baseURL: cred.baseURL || 'https://api.openai.com/v1',
-      model: cred.model || 'gpt-4o',
-      provider: (cred.provider as any) || 'openai',
-      apiFormat: 'openai',
+    const rawCred =
+      extractVaultAiCredentials(targetVault) ||
+      report.vaults.map(v => extractVaultAiCredentials(v.path)).find(Boolean)
+    if (rawCred?.apiKey) {
+      config.ai = {
+        ...config.ai,
+        apiKey: rawCred.apiKey,
+        baseURL: rawCred.baseURL || 'https://api.openai.com/v1',
+        model: rawCred.model || 'gpt-4o',
+        provider: (rawCred.provider as any) || 'openai',
+        apiFormat: 'openai',
+      }
+      reinitAnthropic()
     }
-    reinitAnthropic()
   }
 
   // 保存到磁盘
-  saveConfig(config)
+  saveConfig()
   invalidateCache()
-  startWatcher(config.vaultPath)
+  startWatcher()
 
   return {
     ok: true,

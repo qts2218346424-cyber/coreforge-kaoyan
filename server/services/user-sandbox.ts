@@ -3,6 +3,7 @@ import path from 'path'
 import os from 'os'
 import type { Request } from 'express'
 import { config, runtimeDataDir } from '../context.js'
+import { resolvePathInsideRoot } from '../utils/security.js'
 
 /**
  * CoreForge 多租户用户沙箱隔离引擎
@@ -22,6 +23,8 @@ if (!fs.existsSync(USERS_ROOT_DIR)) {
  */
 export function isCloudMultiTenant(): boolean {
   return process.env.COREFORGE_CLOUD_MODE === '1' ||
+    process.env.COREFORGE_DEPLOYMENT_MODE === 'cloud' ||
+    process.env.COREFORGE_AUTH_REQUIRED === 'true' ||
     Boolean(process.platform === 'linux' && fs.existsSync('/opt/coreforge'))
 }
 
@@ -147,7 +150,11 @@ export function getRequestAgentMemoryPath(req: Request): string {
     }
     return memPath
   }
-  return path.join(config.vaultPath, 'agent.md')
+  const guestMemPath = getUserAgentMemoryPath('guest')
+  if (!fs.existsSync(guestMemPath)) {
+    ensureUserSandboxSync('guest', '访客同学')
+  }
+  return guestMemPath
 }
 
 /**
@@ -192,12 +199,12 @@ export function resolveSafeUserVaultPath(
   // 超级管理员操作的是主知识库，普通学生操作的是个人沙箱
   const safeVaultDir = path.resolve(isAdmin ? config.vaultPath : getUserVaultDir(userId))
   
-  // 规范化相对路径
+  // 规范化相对路径并使用统一安全路径守卫（防御 ../、兄弟目录前缀碰撞、软链接逃逸）
   const normalizedRelative = relativePath.replace(/^[/\\]+/, '')
-  const safeFullPath = path.resolve(safeVaultDir, normalizedRelative)
-
-  // 严格安全守卫：完整路径必须以安全目录开头
-  if (!safeFullPath.startsWith(safeVaultDir)) {
+  let safeFullPath: string
+  try {
+    safeFullPath = resolvePathInsideRoot(safeVaultDir, normalizedRelative)
+  } catch {
     throw new Error(`安全违规拦截：检测到非法路径穿越攻击 [${relativePath}]`)
   }
 

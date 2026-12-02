@@ -15,7 +15,8 @@ import {
 } from '../context.js'
 import { getAiProvider, type AiConfig } from '../ai-client.js'
 import { detectAllLocalAgents } from '../local-agent-bridge.js'
-import { isEffectiveAdmin } from '../services/user-sandbox.js'
+import { isCloudMultiTenant, isEffectiveAdmin } from '../services/user-sandbox.js'
+import { assertSafeExternalUrl, maskSecret } from '../utils/security.js'
 import { runAutoDiscovery, applyAutoDiscoveredConfig } from '../services/auto-detector.js'
 
 export const systemRouter = Router()
@@ -32,8 +33,10 @@ systemRouter.get('/health', (_req, res) => {
 })
 
 // 开源通用环境健康体检 (System Doctor)：一键诊断本地 Agent、知识库与云端 API 状态
-systemRouter.get('/system/doctor', async (_req, res) => {
+systemRouter.get('/system/doctor', async (req, res) => {
   try {
+    const isAdmin = isEffectiveAdmin(req)
+    const showPath = !isCloudMultiTenant() || isAdmin
     const nodeVersion = process.version
     const nodeMajor = Number(nodeVersion.replace(/^v/, '').split('.')[0]) || 0
     const vaultExists = Boolean(config.vaultPath && fs.existsSync(config.vaultPath))
@@ -57,7 +60,9 @@ systemRouter.get('/system/doctor', async (_req, res) => {
         key: 'vault',
         title: 'Obsidian 本地知识库',
         status: vaultExists ? 'passed' : 'warning',
-        detail: vaultExists ? `已挂载：${config.vaultPath}` : '尚未绑定有效的本地 Markdown 目录（离线题库与实验室仍可正常使用）',
+        detail: vaultExists
+          ? (showPath ? `已挂载：${config.vaultPath}` : '已挂载：云端托管知识库')
+          : '尚未绑定有效的本地 Markdown 目录（离线题库与实验室仍可正常使用）',
         fixCommand: vaultExists ? undefined : '请在【设置】页选择你的 Obsidian Vault 目录，或在 .env 中设置 COREFORGE_VAULT_PATH',
       },
       {
@@ -108,8 +113,12 @@ systemRouter.get('/system/doctor', async (_req, res) => {
 })
 
 // 全自动智能检测用户电脑（自动寻找 Obsidian 知识库、本地 Agents、AI 密钥插件）
-systemRouter.get('/system/auto-discover', async (_req, res) => {
+systemRouter.get('/system/auto-discover', async (req, res) => {
   try {
+    if (!isEffectiveAdmin(req)) {
+      res.status(403).json({ error: '权限不足：仅管理员可执行本地环境自动探测' })
+      return
+    }
     const report = await runAutoDiscovery()
     res.json(report)
   } catch (err: any) {
@@ -120,6 +129,10 @@ systemRouter.get('/system/auto-discover', async (_req, res) => {
 // 一键自动应用最佳推荐配置并即时热重载
 systemRouter.post('/system/auto-apply', async (req, res) => {
   try {
+    if (!isEffectiveAdmin(req)) {
+      res.status(403).json({ error: '权限不足：仅管理员可应用系统探测配置' })
+      return
+    }
     const result = await applyAutoDiscoveredConfig(req.body)
     res.json(result)
   } catch (err: any) {
@@ -211,24 +224,25 @@ systemRouter.get('/settings', (req, res) => {
     const isAdmin = isEffectiveAdmin(req)
     const masked = JSON.parse(JSON.stringify(config))
 
-    // 安全隔离：非管理员隐藏云服务器物理真实路径、配置文件路径与底层端口
+    // 安全隔离：非管理员隐藏云服务器物理真实路径、配置文件路径、底层端口与本地桥接令牌
     if (!isAdmin) {
       masked.vaultPath = '我的专属研学沙盒'
       delete masked.configPath
       delete masked.proxy
       delete masked.port
+      delete masked.localAgents
+    } else if (masked.localAgents?.antigravityBridgeToken) {
+      masked.localAgents.antigravityBridgeToken = maskSecret(masked.localAgents.antigravityBridgeToken)
     }
 
     if (masked.ai) {
       if (masked.ai.apiKey) {
-        masked.ai.apiKey = masked.ai.apiKey.substring(0, 8) + '...' + masked.ai.apiKey.substring(masked.ai.apiKey.length - 4)
+        masked.ai.apiKey = maskSecret(masked.ai.apiKey)
       }
       if (Array.isArray(masked.ai.endpoints)) {
         masked.ai.endpoints = masked.ai.endpoints.map((ep: any) => ({
           ...ep,
-          apiKey: ep.apiKey
-            ? ep.apiKey.substring(0, Math.min(8, ep.apiKey.length)) + '...' + ep.apiKey.substring(Math.max(0, ep.apiKey.length - 4))
-            : '',
+          apiKey: ep.apiKey ? maskSecret(ep.apiKey) : '',
         }))
       }
     }
@@ -319,14 +333,27 @@ systemRouter.put('/settings', (req, res) => {
 
 // Test Network Proxy
 systemRouter.post('/test-proxy', async (req, res) => {
+  if (!isEffectiveAdmin(req)) {
+    res.status(403).json({ error: '权限不足：仅管理员可测试网络代理' })
+    return
+  }
   const proxyUrl = req.body?.proxy || config.proxy
   if (!proxyUrl) {
     res.status(400).json({ error: '未配置代理地址，请先输入网络代理 URL' })
     return
   }
-  const startTime = Date.now()
   try {
-    const dispatcher = new ProxyAgent(proxyUrl)
+    assertSafeExternalUrl(String(proxyUrl), {
+      allowLocal: true,
+      allowedProtocols: ['http:', 'https:', 'socks:', 'socks5:'],
+    })
+  } catch (urlErr: any) {
+    res.status(400).json({ error: urlErr.message || '无效的代理 URL' })
+    return
+  }
+  const startTime = Date.now()
+  const dispatcher = new ProxyAgent(proxyUrl)
+  try {
     const resp = await undiciFetch('https://www.google.com/generate_204', {
       dispatcher,
       signal: AbortSignal.timeout(5000),
@@ -342,6 +369,8 @@ systemRouter.post('/test-proxy', async (req, res) => {
     res.status(502).json({
       error: `代理连接失败: ${err.message || '网络连接超时'} (已尝试 ${duration}ms)`
     })
+  } finally {
+    await dispatcher.close().catch(() => {})
   }
 })
 
@@ -474,8 +503,12 @@ const KNOWN_AI_PLUGINS: Record<string, {
   },
 }
 
-systemRouter.get('/obsidian/plugins/ai-config', (_req, res) => {
+systemRouter.get('/obsidian/plugins/ai-config', (req, res) => {
   try {
+    if (!isEffectiveAdmin(req)) {
+      res.status(403).json({ error: '权限不足：仅管理员可扫描 Obsidian 插件配置' })
+      return
+    }
     if (!config.vaultPath) {
       res.status(400).json({ error: 'Vault 路径未配置' })
       return
@@ -528,6 +561,10 @@ systemRouter.get('/obsidian/plugins/ai-config', (_req, res) => {
 
 systemRouter.post('/obsidian/plugins/import-ai-config', (req, res) => {
   try {
+    if (!isEffectiveAdmin(req)) {
+      res.status(403).json({ error: '权限不足：仅管理员可导入全局 AI 配置' })
+      return
+    }
     const { pluginId } = req.body as { pluginId: string }
     if (!pluginId) {
       res.status(400).json({ error: '缺少 pluginId 参数' })

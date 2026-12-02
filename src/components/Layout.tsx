@@ -39,6 +39,7 @@ import { useIsMobile } from '../hooks/useIsMobile'
 import { useExamCountdown } from '../utils/examDate'
 import { useVaultEvents } from '../hooks/useVaultEvents'
 import DesktopPet from './Pet/DesktopPet'
+import { usePetEnabled } from './Pet/LuluAvatar'
 import { useAuth } from '../contexts/AuthContext'
 import DangoAvatar, { DangoColorPicker } from './DangoAvatar'
 import { HelpCircle, Compass, KeyRound, History as HistoryIcon } from 'lucide-react'
@@ -110,6 +111,7 @@ function navClass(isActive: boolean) {
 }
 
 export default function Layout({ children }: LayoutProps) {
+  const [petEnabled] = usePetEnabled()
   const {
     themeStyle,
     isVibrant,
@@ -1761,7 +1763,7 @@ export default function Layout({ children }: LayoutProps) {
       )}
 
       {/* Floating Desktop Companion Pet */}
-      {location.pathname !== '/chat' && <DesktopPet />}
+      {location.pathname !== '/chat' && petEnabled && <DesktopPet />}
 
       <Suspense fallback={null}>
         {(searchOpen || activeModals['search']) && <SearchModal isOpen={true} onClose={() => { setSearchOpen(false); closeModal('search') }} />}

@@ -3,7 +3,7 @@ import path from 'path'
 import { fileURLToPath } from 'url'
 import { ProxyAgent, fetch as undiciFetch } from 'undici'
 import multer from 'multer'
-import chokidar from 'chokidar'
+import chokidar, { type FSWatcher } from 'chokidar'
 import type express from 'express'
 import { scanVault, type VaultNote } from './vault-parser.js'
 import { createAiClient, getAiProvider, type AiClient, type AiConfig, type CloudEndpoint } from './ai-client.js'
@@ -11,6 +11,7 @@ import type { LocalAgentConfig } from './local-agent-bridge.js'
 import { VaultScheduler } from './scheduler.js'
 import { loadScheduleConfig } from './schedule-store.js'
 import { database } from './db/database.js'
+import { writeFileAtomic } from './utils/security.js'
 
 
 const __filename = fileURLToPath(import.meta.url)
@@ -92,7 +93,7 @@ if (!config.ai?.apiKey && (process.env.COREFORGE_AI_API_KEY || process.env.AI_AP
     baseURL: process.env.COREFORGE_AI_BASE_URL || process.env.AI_BASE_URL || 'https://api.deepseek.com/v1',
     model: process.env.COREFORGE_AI_MODEL || process.env.AI_MODEL || 'deepseek-chat',
     apiFormat: envFormat,
-    provider: envFormat === 'anthropic' ? 'anthropic' : 'openai',
+    provider: envFormat === 'anthropic' ? 'anthropic' : 'openai-compatible',
   }
 }
 
@@ -173,8 +174,8 @@ export function getAiClientForModel(
 
     // 4. 回退到 activeEndpointId 或第一个有效的 endpoint
     if (!matchedEndpoint) {
-      if (config.ai.activeEndpointId) {
-        matchedEndpoint = endpoints.find(ep => ep.id === config.ai.activeEndpointId)
+      if (config.ai?.activeEndpointId) {
+        matchedEndpoint = endpoints.find(ep => ep.id === config.ai?.activeEndpointId)
       }
       if (!matchedEndpoint) {
         matchedEndpoint = endpoints.find(ep => Boolean(ep.apiKey && ep.baseURL)) || endpoints[0]
@@ -214,14 +215,28 @@ export function summarizeAiError(err: any) {
   return { status, message }
 }
 
-// Proxy-aware fetch helper
+// Proxy-aware fetch helper (按 proxyUrl 缓存复用 ProxyAgent，防止每次请求泄漏连接池)
+const proxyAgentCache = new Map<string, ProxyAgent>()
+
 export function proxyFetch(
   url: string,
   options?: { signal?: AbortSignal; headers?: Record<string, string>; method?: string; body?: any }
 ): Promise<Response> {
   const proxyUrl = config.proxy || process.env.HTTPS_PROXY || process.env.HTTP_PROXY || ''
   if (proxyUrl) {
-    const dispatcher = new ProxyAgent(proxyUrl)
+    let dispatcher = proxyAgentCache.get(proxyUrl)
+    if (!dispatcher) {
+      dispatcher = new ProxyAgent(proxyUrl)
+      if (proxyAgentCache.size >= 8) {
+        const firstKey = proxyAgentCache.keys().next().value
+        if (firstKey) {
+          const old = proxyAgentCache.get(firstKey)
+          proxyAgentCache.delete(firstKey)
+          old?.close().catch(() => {})
+        }
+      }
+      proxyAgentCache.set(proxyUrl, dispatcher)
+    }
     return undiciFetch(url, { ...options, dispatcher } as any) as unknown as Promise<Response>
   }
   return fetch(url, options)
@@ -240,6 +255,7 @@ interface CacheEntry {
 
 const userNotesCache = new Map<string, CacheEntry>()
 const CACHE_TTL = 10_000
+const MAX_NOTES_CACHE_ENTRIES = 64
 
 function normalizeUserCacheKey(userId: string): string {
   return userId.startsWith('usr_') ? userId : `usr_${userId}`
@@ -260,6 +276,10 @@ export function getUserNotes(userId?: string, vaultDir?: string): VaultNote[] {
   }
 
   const notes = scanVault(targetDir)
+  if (userNotesCache.size >= MAX_NOTES_CACHE_ENTRIES) {
+    const oldestKey = userNotesCache.keys().next().value
+    if (oldestKey) userNotesCache.delete(oldestKey)
+  }
   userNotesCache.set(key, { notes, time: now })
   return notes
 }
@@ -268,8 +288,13 @@ export function getNotes(vaultPath?: string): VaultNote[] {
   return getUserNotes(undefined, vaultPath || config.vaultPath)
 }
 
-export function invalidateCache(_key?: string) {
-  // 全量清空内存级笔记缓存，确保新创建的错题、随手记、导入笔记立刻全局可见
+export function invalidateCache(userId?: string) {
+  if (userId) {
+    userNotesCache.delete(normalizeUserCacheKey(userId))
+    userNotesCache.delete(userId)
+    return
+  }
+  // 未指定用户时全量清空内存级笔记缓存
   userNotesCache.clear()
 }
 
@@ -292,18 +317,26 @@ export function broadcastVaultEvent(type: string, filePath: string) {
   const relative = path.relative(config.vaultPath, filePath).replace(/\\/g, '/')
   if (selfWriteTracker.has(relative)) return
   const payload = JSON.stringify({ type, path: relative, timestamp: new Date().toISOString() })
-  for (const client of sseClients) {
-    client.write(`data: ${payload}\n\n`)
+  for (const client of Array.from(sseClients)) {
+    try {
+      if (client.writableEnded || client.destroyed) {
+        sseClients.delete(client)
+        continue
+      }
+      client.write(`data: ${payload}\n\n`)
+    } catch {
+      sseClients.delete(client)
+    }
   }
   invalidateCache()
 }
 
 // Vault watcher
-let watcher: chokidar.FSWatcher | null = null
+let watcher: FSWatcher | null = null
 
 export function startWatcher() {
   if (watcher) {
-    watcher.close()
+    watcher.close().catch(() => {})
     watcher = null
   }
   if (!config.vaultPath || !fs.existsSync(config.vaultPath)) return
@@ -320,16 +353,16 @@ export function startWatcher() {
   })
 
   watcher
-    .on('add', (fp) => broadcastVaultEvent('file-added', fp))
-    .on('change', (fp) => broadcastVaultEvent('file-changed', fp))
-    .on('unlink', (fp) => broadcastVaultEvent('file-deleted', fp))
+    .on('add', (fp: string) => broadcastVaultEvent('file-added', fp))
+    .on('change', (fp: string) => broadcastVaultEvent('file-changed', fp))
+    .on('unlink', (fp: string) => broadcastVaultEvent('file-deleted', fp))
 
   console.log(`Vault watcher started: ${config.vaultPath}`)
 }
 
 export function stopWatcher() {
   if (watcher) {
-    watcher.close()
+    watcher.close().catch(() => {})
     watcher = null
   }
 }
@@ -351,7 +384,7 @@ export function initScheduler() {
 export function saveConfig(): string | null {
   const savePath = loadedConfigPath || configPaths[0]
   if (savePath) {
-    fs.writeFileSync(savePath, JSON.stringify(config, null, 2), 'utf-8')
+    writeFileAtomic(savePath, JSON.stringify(config, null, 2))
     console.log(`Settings saved to: ${savePath}`)
     return savePath
   }

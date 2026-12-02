@@ -122,15 +122,24 @@ export interface ToolResult {
   success: boolean
 }
 
-let cachedNotes: VaultNote[] | null = null
-let cacheTime = 0
+const notesCacheByVault = new Map<string, { notes: VaultNote[]; time: number }>()
+const AGENT_NOTES_CACHE_TTL = 10_000
+const MAX_AGENT_CACHE_BUCKETS = 32
 
 function getNotes(vaultPath: string): VaultNote[] {
+  const key = vaultPath || '__default__'
   const now = Date.now()
-  if (cachedNotes && now - cacheTime < 10000) return cachedNotes
-  cachedNotes = scanVault(vaultPath)
-  cacheTime = now
-  return cachedNotes
+  const hit = notesCacheByVault.get(key)
+  if (hit && now - hit.time < AGENT_NOTES_CACHE_TTL) {
+    return hit.notes
+  }
+  const notes = scanVault(vaultPath)
+  if (notesCacheByVault.size >= MAX_AGENT_CACHE_BUCKETS) {
+    const oldestKey = notesCacheByVault.keys().next().value
+    if (oldestKey) notesCacheByVault.delete(oldestKey)
+  }
+  notesCacheByVault.set(key, { notes, time: now })
+  return notes
 }
 
 export function executeTool(toolName: string, input: Record<string, any>, vaultPath: string): ToolResult {
@@ -243,7 +252,19 @@ ${input.solution}
       }
       case 'organize_vault': {
         const notes = getNotes(vaultPath)
-        const unlinked = notes.filter(n => (n.links?.length || 0) === 0 && (n.backlinks?.length || 0) === 0).map(n => n.title).slice(0, 5)
+        const inboundTargets = new Set<string>()
+        for (const n of notes) {
+          for (const lk of n.links || []) {
+            inboundTargets.add(lk.toLowerCase())
+          }
+        }
+        const unlinked = notes
+          .filter(n => {
+            const base = n.path.split('/').pop()?.replace(/\.md$/i, '').toLowerCase() || ''
+            return (n.links?.length || 0) === 0 && !inboundTargets.has(n.title.toLowerCase()) && !inboundTargets.has(base)
+          })
+          .map(n => n.title)
+          .slice(0, 5)
         const shortNotes = notes.filter(n => n.wordCount < 100).map(n => n.title).slice(0, 5)
         return {
           toolName,
@@ -268,8 +289,9 @@ ${input.solution}
 // ===== Agent Loop =====
 
 export interface AgentEvent {
-  type: 'text' | 'tool_call' | 'tool_result' | 'done' | 'error' | 'usage'
+  type: 'text' | 'thinking' | 'status' | 'tool_call' | 'tool_result' | 'done' | 'error' | 'usage'
   content?: string
+  thinking?: string
   tool?: string
   input?: Record<string, any>
   output?: string
@@ -329,7 +351,7 @@ export async function* runAgentLoop(
 
 你已经收集到足够的知识库信息。现在停止调用工具，直接基于已经返回的工具结果给用户一个完整、简洁、可执行的总结。
 如果信息不完整，请明确说明已经确认的内容和还需要补充的内容。不要再次调用工具。`,
-      messages: conversationMessages as Anthropic.MessageParam[],
+      messages: conversationMessages as any,
     })
     const rawFinal = finalResponse.content
       .filter(block => block.type === 'text')
@@ -356,7 +378,7 @@ export async function* runAgentLoop(
           max_tokens: 8192,
           system: systemPrompt,
           reasoning_effort: options?.reasoningEffort,
-          messages: conversationMessages as Anthropic.MessageParam[],
+          messages: conversationMessages as any,
           tools: tools.length > 0 ? tools : undefined,
         })) {
           if (chunk.type === 'text_delta' && chunk.text) {
@@ -424,7 +446,7 @@ export async function* runAgentLoop(
           max_tokens: 8192,
           system: systemPrompt,
           reasoning_effort: options?.reasoningEffort,
-          messages: conversationMessages as Anthropic.MessageParam[],
+          messages: conversationMessages as any,
           tools: tools.length > 0 ? tools : undefined,
         })
         responseContent = response.content as any[]
@@ -549,7 +571,7 @@ export async function* runAgentLoop(
             model,
             max_tokens: 8192,
             system: systemPrompt + '\n\n注意：工具调用不可用，请直接基于你的知识回答用户的问题。如果用户需要操作文件，请给出具体的操作建议。',
-            messages: messages as Anthropic.MessageParam[],
+            messages: messages as any,
           })
 
           const textPart = fallbackResponse.content

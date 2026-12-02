@@ -17,8 +17,9 @@ import {
   GripVertical,
   RefreshCw,
   Sparkles,
+  Power,
 } from 'lucide-react'
-import LuluAvatar, { useActivePetPersona, PetChibiHead } from './LuluAvatar'
+import LuluAvatar, { useActivePetPersona, PetChibiHead, setSavedPetEnabled } from './LuluAvatar'
 import { useExamCountdown } from '../../utils/examDate'
 import {
   playPetSynthSound,
@@ -289,8 +290,9 @@ export default function DesktopPet({ onOpenQuickPractice }: DesktopPetProps) {
   const walkStopTimerRef = useRef<number | null>(null)
   const moodResetTimerRef = useRef<number | null>(null)
 
-  // 360° 视差目光追踪与闲置打瞌睡
-  const [eyeOffset, setEyeOffset] = useState<{ x: number; y: number }>({ x: 0, y: 0 })
+  // 360° 视差目光追踪（纯 CSS 变量零重渲染）与闲置打瞌睡
+  const petVisualRef = useRef<HTMLDivElement | null>(null)
+  const lastPointerMoveTsRef = useRef<number>(Date.now())
   const idleSleepTimerRef = useRef<number | null>(null)
 
   const [voiceMuted, setVoiceMuted] = useState<boolean>(() => {
@@ -319,34 +321,88 @@ export default function DesktopPet({ onOpenQuickPractice }: DesktopPetProps) {
     setCurrentAudioUrl(null)
   }, [persona.id])
 
-  // 360° 视差目光跟随与自然呼吸/闲置瞌睡
+  // 360° 视差目光跟随（RAF 合批写 CSS 变量，零 React 重渲染）与闲置瞌睡
   useEffect(() => {
-    if (typeof window === 'undefined' || isMobile) return
+    if (typeof window === 'undefined' || isMobile || petHidden) return
 
+    let rafId = 0
     const handlePointerMove = (e: PointerEvent) => {
-      const cx = position.x + petSize / 2
-      const cy = position.y + petSize / 2
-      const dx = e.clientX - cx
-      const dy = e.clientY - cy
-      const maxDist = 260
-      const nx = Math.max(-1, Math.min(1, dx / maxDist))
-      const ny = Math.max(-1, Math.min(1, dy / maxDist))
-      setEyeOffset({ x: Number(nx.toFixed(2)), y: Number(ny.toFixed(2)) })
-
+      if (e.pointerType !== 'mouse') return
+      lastPointerMoveTsRef.current = Date.now()
+      cancelAnimationFrame(rafId)
+      rafId = requestAnimationFrame(() => {
+        const el = petVisualRef.current
+        if (!el) return
+        const cx = position.x + petSize / 2
+        const cy = position.y + petSize / 2
+        const dx = e.clientX - cx
+        const dy = e.clientY - cy
+        const maxDist = 260
+        const nx = Math.max(-1, Math.min(1, dx / maxDist))
+        const ny = Math.max(-1, Math.min(1, dy / maxDist))
+        el.style.setProperty('--pet-look-x', `${(nx * 4).toFixed(2)}px`)
+        el.style.setProperty('--pet-look-y', `${(ny * 2.5).toFixed(2)}px`)
+        el.style.setProperty('--pet-look-rot', `${(nx * 5).toFixed(2)}deg`)
+      })
       setMood(prev => (prev === 'sleepy' ? 'idle' : prev))
-
-      if (idleSleepTimerRef.current) clearTimeout(idleSleepTimerRef.current)
-      idleSleepTimerRef.current = window.setTimeout(() => {
-        setMood(prev => (prev === 'idle' ? 'sleepy' : prev))
-      }, 22000)
     }
+
+    const sleepCheckInterval = window.setInterval(() => {
+      if (document.hidden) return
+      if (Date.now() - lastPointerMoveTsRef.current >= 22000) {
+        setMood(prev => (prev === 'idle' ? 'sleepy' : prev))
+      }
+    }, 3000)
 
     window.addEventListener('pointermove', handlePointerMove, { passive: true })
     return () => {
       window.removeEventListener('pointermove', handlePointerMove)
-      if (idleSleepTimerRef.current) clearTimeout(idleSleepTimerRef.current)
+      cancelAnimationFrame(rafId)
+      window.clearInterval(sleepCheckInterval)
     }
-  }, [position.x, position.y, petSize, isMobile])
+  }, [position.x, position.y, petSize, isMobile, petHidden])
+
+  // 空闲时轻量预加载当前宠物情绪贴图，避免切换姿态时短暂闪烁
+  useEffect(() => {
+    if (typeof window === 'undefined' || petHidden) return
+    const urls =
+      persona.id === 'feiyu'
+        ? [
+            '/pets/feiyu_happy.webp?v=3',
+            '/pets/feiyu_walk.webp?v=3',
+            '/pets/feiyu_sleepy.webp?v=3',
+            '/pets/feiyu_drag.webp?v=3',
+            '/pets/feiyu_derp.webp?v=3',
+            '/pets/feiyu_focus.webp?v=3',
+            '/pets/feiyu_eating.webp?v=3',
+            '/pets/feiyu_dance.webp?v=3',
+          ]
+        : [
+            '/pets/nailong_happy.webp',
+            '/pets/nailong_wave.webp',
+            '/pets/nailong_sleepy.webp',
+            '/pets/nailong_drag.webp',
+            '/pets/nailong_derp.webp',
+            '/pets/nailong_focus.webp',
+          ]
+    const preload = () => {
+      urls.forEach(src => {
+        const img = new Image()
+        img.decoding = 'async'
+        img.src = src
+      })
+    }
+    const win = window as Window & {
+      requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => number
+      cancelIdleCallback?: (id: number) => void
+    }
+    if (win.requestIdleCallback) {
+      const id = win.requestIdleCallback(preload, { timeout: 2500 })
+      return () => win.cancelIdleCallback?.(id)
+    }
+    const timer = window.setTimeout(preload, 800)
+    return () => window.clearTimeout(timer)
+  }, [persona.id, petHidden])
 
   // 按需播放语音引擎（奶龙使用正版原声，大肥鱼使用 Q 弹合成音效避免角色串音）
   const playVoice = useCallback(
@@ -817,7 +873,7 @@ export default function DesktopPet({ onOpenQuickPractice }: DesktopPetProps) {
       return
     }
     const lifeTimer = window.setInterval(() => {
-      if (isDragging) return
+      if (isDragging || document.hidden) return
       setMood(currentMood => {
         if (currentMood !== 'idle' && currentMood !== 'sleepy') return currentMood
         // 70% 概率欢快巡游散步，30% 概率捧着空碗星星眼撒娇讨饭
@@ -1255,7 +1311,7 @@ export default function DesktopPet({ onOpenQuickPractice }: DesktopPetProps) {
           transition: isDragging
             ? 'none'
             : isWalkingMove
-            ? 'transform 2.75s linear'
+            ? 'transform 2.75s cubic-bezier(0.37, 0, 0.63, 1)'
             : 'transform 0.28s cubic-bezier(0.2, 0.8, 0.2, 1)',
           touchAction: 'none',
           userSelect: 'none',
@@ -1377,7 +1433,7 @@ export default function DesktopPet({ onOpenQuickPractice }: DesktopPetProps) {
 
         {/* 宠物主体 */}
         {!minimized ? (
-          <div className="relative group">
+          <div ref={petVisualRef} className="relative group">
             <LuluAvatar
               petId={persona.id}
               mood={mood}
@@ -1388,7 +1444,6 @@ export default function DesktopPet({ onOpenQuickPractice }: DesktopPetProps) {
               dragTilt={dragTilt}
               wearingHeadphones={focusActive}
               holdingDrumstick={holdingFood}
-              eyeOffset={eyeOffset}
               bellyJiggle={bellyJiggle}
               headPatting={headPatting}
               landingBounce={landingBounce}
@@ -1655,11 +1710,28 @@ export default function DesktopPet({ onOpenQuickPractice }: DesktopPetProps) {
                   } catch {}
                   setShowMobileMenu(false)
                 }}
-                className="w-full px-2.5 py-1.5 rounded-xl bg-slate-50 dark:bg-slate-800 text-slate-500 hover:text-rose-500 border border-slate-200 dark:border-slate-700 flex items-center gap-2 active:scale-95 transition-all cursor-pointer select-none text-2xs font-semibold whitespace-nowrap"
-                title="暂时隐藏（可在屏幕右侧边缘随时点开）"
+                className="w-full px-2.5 py-1.5 rounded-xl bg-slate-50 dark:bg-slate-800 text-slate-500 hover:text-amber-600 border border-slate-200 dark:border-slate-700 flex items-center gap-2 active:scale-95 transition-all cursor-pointer select-none text-2xs font-semibold whitespace-nowrap"
+                title="暂时隐藏（可在屏幕边缘随时点开）"
               >
                 <EyeOff className="w-3.5 h-3.5 shrink-0" />
                 <span>暂时隐藏</span>
+              </button>
+
+              {/* 彻底关闭桌面宠物（可在系统设置中重新开启） */}
+              <button
+                type="button"
+                onClick={e => {
+                  e.stopPropagation()
+                  audioRef.current?.pause()
+                  setIsSpeaking(false)
+                  setShowMobileMenu(false)
+                  setSavedPetEnabled(false)
+                }}
+                className="w-full px-2.5 py-1.5 rounded-xl bg-slate-50 dark:bg-slate-800 text-slate-500 hover:text-rose-600 hover:bg-rose-50/80 border border-slate-200 dark:border-slate-700 flex items-center gap-2 active:scale-95 transition-all cursor-pointer select-none text-2xs font-semibold whitespace-nowrap"
+                title="关闭桌面宠物（可在「系统设置 → 备考偏好」中随时重新开启）"
+              >
+                <Power className="w-3.5 h-3.5 shrink-0" />
+                <span>关闭宠物</span>
               </button>
 
               {showMobileMenu && (

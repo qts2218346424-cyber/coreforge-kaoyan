@@ -1,7 +1,12 @@
 import fs from 'fs'
 import path from 'path'
+import { execFile } from 'child_process'
+import { promisify } from 'util'
 import matter from 'gray-matter'
 import { readTextFileAutoEncoding } from './utils/text-encoding.js'
+import { resolvePathInsideRoot } from './utils/security.js'
+
+const execFileAsync = promisify(execFile)
 
 export interface VaultNote {
   path: string
@@ -173,11 +178,12 @@ export function scanVault(vaultPath: string): VaultNote[] {
  * Get a single file's content by relative path.
  */
 export function getFile(vaultPath: string, relativePath: string): VaultNote | null {
-  const fullPath = path.resolve(vaultPath, relativePath)
-  if (!fullPath.startsWith(path.resolve(vaultPath))) {
+  try {
+    const fullPath = resolvePathInsideRoot(vaultPath, relativePath)
+    return parseFile(fullPath, vaultPath)
+  } catch {
     return null // Prevent path traversal
   }
-  return parseFile(fullPath, vaultPath)
 }
 
 /**
@@ -245,11 +251,7 @@ export function getTree(vaultPath: string): TreeNode[] {
 // ===== Write Operations =====
 
 function ensureInsideVault(vaultPath: string, relativePath: string): string {
-  const fullPath = path.resolve(vaultPath, relativePath)
-  if (!fullPath.startsWith(path.resolve(vaultPath))) {
-    throw new Error('Path traversal detected: file must be inside vault')
-  }
-  return fullPath
+  return resolvePathInsideRoot(vaultPath, relativePath)
 }
 
 function buildFileContent(content: string, frontmatter?: Record<string, any>): string {
@@ -364,10 +366,18 @@ export async function deleteFile(
   // Try Windows recycle bin
   if (process.platform === 'win32') {
     try {
-      const { execSync } = await import('child_process')
-      execSync(
-        `powershell.exe -Command "Add-Type -AssemblyName Microsoft.VisualBasic; [Microsoft.VisualBasic.FileIO.FileSystem]::DeleteFile('${absPath}', 'OnlyErrorDialogs', 'SendToRecycleBin')"`,
-        { timeout: 10000 },
+      await execFileAsync(
+        'powershell.exe',
+        [
+          '-NoProfile',
+          '-NonInteractive',
+          '-Command',
+          "Add-Type -AssemblyName Microsoft.VisualBasic; [Microsoft.VisualBasic.FileIO.FileSystem]::DeleteFile($env:COREFORGE_DELETE_TARGET, 'OnlyErrorDialogs', 'SendToRecycleBin')",
+        ],
+        {
+          env: { ...process.env, COREFORGE_DELETE_TARGET: absPath },
+          timeout: 10000,
+        },
       )
       // Verify deletion
       if (!fs.existsSync(fullPath)) {
@@ -430,10 +440,18 @@ export async function deleteFolder(
   // 1. Windows 下优先尝试移入系统回收站 (与 deleteFile 保持一致)
   if (process.platform === 'win32') {
     try {
-      const { execSync } = await import('child_process')
-      execSync(
-        `powershell.exe -Command "Add-Type -AssemblyName Microsoft.VisualBasic; [Microsoft.VisualBasic.FileIO.FileSystem]::DeleteDirectory('${absPath}', 'OnlyErrorDialogs', 'SendToRecycleBin')"`,
-        { timeout: 10000 },
+      await execFileAsync(
+        'powershell.exe',
+        [
+          '-NoProfile',
+          '-NonInteractive',
+          '-Command',
+          "Add-Type -AssemblyName Microsoft.VisualBasic; [Microsoft.VisualBasic.FileIO.FileSystem]::DeleteDirectory($env:COREFORGE_DELETE_TARGET, 'OnlyErrorDialogs', 'SendToRecycleBin')",
+        ],
+        {
+          env: { ...process.env, COREFORGE_DELETE_TARGET: absPath },
+          timeout: 10000,
+        },
       )
       if (!fs.existsSync(fullPath)) {
         return { ok: true, deletedPath: cleaned }

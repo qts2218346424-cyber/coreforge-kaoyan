@@ -2,7 +2,9 @@ import { Router } from 'express'
 import fs from 'fs'
 import path from 'path'
 import multer from 'multer'
-import { config, loadedConfigPath, runtimeDataDir } from '../context.js'
+import { config, runtimeDataDir, saveConfig } from '../context.js'
+import { isCloudMultiTenant, isEffectiveAdmin } from '../services/user-sandbox.js'
+import { resolvePathInsideRoot } from '../utils/security.js'
 
 export const mediaRouter = Router()
 
@@ -115,10 +117,16 @@ const musicUpload = multer({
 
 // 1. 扫描音乐接口：如果不传 path，自动使用并扫描云端生效音乐目录
 mediaRouter.get('/music/scan', (req, res) => {
+  const effectiveDir = getEffectiveMusicDir()
   const reqPath = (req.query.path as string) || ''
-  const folderPath = reqPath.trim() ? reqPath.trim() : getEffectiveMusicDir()
+  // 云端多租户或非管理员一律锁定在受控音乐目录，禁止任意目录探测与创建
+  const canCustomScan = !isCloudMultiTenant() && isEffectiveAdmin(req)
+  const folderPath = (canCustomScan && reqPath.trim()) ? path.resolve(reqPath.trim()) : effectiveDir
 
   if (!fs.existsSync(folderPath)) {
+    if (folderPath !== effectiveDir) {
+      return res.status(404).json({ error: '指定音乐目录不存在' })
+    }
     try {
       fs.mkdirSync(folderPath, { recursive: true })
     } catch {
@@ -129,9 +137,9 @@ mediaRouter.get('/music/scan', (req, res) => {
   try {
     const files = scanAudioDir(folderPath)
     res.json({
-      path: folderPath,
-      effectivePath: getEffectiveMusicDir(),
-      isDefault: folderPath === getEffectiveMusicDir(),
+      path: isEffectiveAdmin(req) ? folderPath : '云端公共曲库',
+      effectivePath: isEffectiveAdmin(req) ? effectiveDir : '云端公共曲库',
+      isDefault: folderPath === effectiveDir,
       files,
     })
   } catch (err: any) {
@@ -141,6 +149,9 @@ mediaRouter.get('/music/scan', (req, res) => {
 
 // 2. 上传音乐接口：支持单文件或多文件上传
 mediaRouter.post('/music/upload', (req, res) => {
+  if (isCloudMultiTenant() && !isEffectiveAdmin(req)) {
+    return res.status(403).json({ error: '权限不足：云端环境仅管理员可上传公共曲库音频' })
+  }
   musicUpload.array('files', 50)(req, res, (err: any) => {
     if (err) {
       console.error('[Music Upload Error]:', err)
@@ -168,22 +179,23 @@ mediaRouter.post('/music/upload', (req, res) => {
 
 // 3. 删除音乐文件接口
 mediaRouter.post('/music/delete', (req, res) => {
+  if (!isEffectiveAdmin(req)) {
+    return res.status(403).json({ error: '权限不足：仅管理员可删除曲库音频文件' })
+  }
   const filePath = req.body?.path as string
   if (!filePath) {
     return res.status(400).json({ error: '缺少文件路径' })
   }
 
   const effectiveDir = getEffectiveMusicDir()
-  const resolved = path.resolve(filePath)
-
-  // 安全检查：防止跨目录任意删除，只允许删除生效音乐目录或配置音乐目录中的音频文件
-  const isInsideEffective = resolved.startsWith(effectiveDir)
-  const isAudio = AUDIO_EXTS.has(path.extname(resolved).toLowerCase())
-
-  if (!isInsideEffective && !(config as any).musicPath) {
+  let resolved: string
+  try {
+    resolved = resolvePathInsideRoot(effectiveDir, path.isAbsolute(filePath) ? path.relative(effectiveDir, filePath) : filePath)
+  } catch {
     return res.status(403).json({ error: '无权删除该路径文件' })
   }
 
+  const isAudio = AUDIO_EXTS.has(path.extname(resolved).toLowerCase())
   if (!isAudio) {
     return res.status(400).json({ error: '目标不是有效的音频文件' })
   }
@@ -203,13 +215,30 @@ mediaRouter.post('/music/delete', (req, res) => {
 
 // 4. 音频流媒体播放接口（支持 Range 断点续传和精确拖动进度条）
 mediaRouter.get('/music/stream', (req, res) => {
-  const filePath = req.query.path as string
-  if (!filePath || !fs.existsSync(filePath)) {
+  const rawPath = String(req.query.path || '').trim()
+  if (!rawPath) {
+    return res.status(400).json({ error: 'Missing path parameter' })
+  }
+
+  const effectiveDir = getEffectiveMusicDir()
+  let safeFilePath: string
+  try {
+    const rel = path.isAbsolute(rawPath) ? path.relative(effectiveDir, rawPath) : rawPath
+    safeFilePath = resolvePathInsideRoot(effectiveDir, rel)
+  } catch {
+    return res.status(403).json({ error: 'Forbidden: path outside music directory' })
+  }
+
+  const ext = path.extname(safeFilePath).toLowerCase()
+  if (!AUDIO_EXTS.has(ext)) {
+    return res.status(400).json({ error: 'Unsupported audio file type' })
+  }
+
+  if (!fs.existsSync(safeFilePath) || !fs.statSync(safeFilePath).isFile()) {
     return res.status(404).json({ error: 'File not found' })
   }
 
-  const stat = fs.statSync(filePath)
-  const ext = path.extname(filePath).toLowerCase()
+  const stat = fs.statSync(safeFilePath)
   const mimeTypes: Record<string, string> = {
     '.mp3': 'audio/mpeg',
     '.wav': 'audio/wav',
@@ -225,51 +254,60 @@ mediaRouter.get('/music/stream', (req, res) => {
   const range = req.headers.range
   if (range) {
     const parts = range.replace(/bytes=/, '').split('-')
-    const start = parseInt(parts[0], 10)
+    const start = parts[0] ? parseInt(parts[0], 10) : 0
     const end = parts[1] ? parseInt(parts[1], 10) : fileSize - 1
-    const chunkSize = end - start + 1
+
+    if (
+      !Number.isFinite(start) ||
+      !Number.isFinite(end) ||
+      start < 0 ||
+      end < start ||
+      start >= fileSize
+    ) {
+      res.setHeader('Content-Range', `bytes */${fileSize}`)
+      return res.status(416).end()
+    }
+    const clampedEnd = Math.min(end, fileSize - 1)
+    const chunkSize = clampedEnd - start + 1
 
     res.writeHead(206, {
-      'Content-Range': `bytes ${start}-${end}/${fileSize}`,
+      'Content-Range': `bytes ${start}-${clampedEnd}/${fileSize}`,
       'Accept-Ranges': 'bytes',
       'Content-Length': chunkSize,
       'Content-Type': contentType,
     })
-    fs.createReadStream(filePath, { start, end }).pipe(res)
+    fs.createReadStream(safeFilePath, { start, end: clampedEnd }).pipe(res)
   } else {
     res.writeHead(200, {
       'Content-Length': fileSize,
       'Content-Type': contentType,
       'Accept-Ranges': 'bytes',
     })
-    fs.createReadStream(filePath).pipe(res)
+    fs.createReadStream(safeFilePath).pipe(res)
   }
 })
 
 // 5. 获取音乐库路径接口
-mediaRouter.get('/music/path', (_req, res) => {
+mediaRouter.get('/music/path', (req, res) => {
   const custom = (config as any).musicPath || ''
   const effective = getEffectiveMusicDir()
+  const showRealPath = !isCloudMultiTenant() || isEffectiveAdmin(req)
   res.json({
-    musicPath: custom,
-    effectivePath: effective,
+    musicPath: showRealPath ? custom : '',
+    effectivePath: showRealPath ? effective : '云端公共曲库',
     isDefault: !custom || custom === effective,
   })
 })
 
 // 6. 设置音乐库路径接口
 mediaRouter.put('/music/path', (req, res) => {
+  if (!isEffectiveAdmin(req)) {
+    return res.status(403).json({ error: '权限不足：仅管理员可修改音乐库目录' })
+  }
   const { musicPath } = req.body
   if (musicPath !== undefined) {
     ;(config as any).musicPath = musicPath
-    if (loadedConfigPath) {
-      try {
-        const raw = fs.readFileSync(loadedConfigPath, 'utf-8')
-        const cfg = JSON.parse(raw)
-        cfg.musicPath = musicPath
-        fs.writeFileSync(loadedConfigPath, JSON.stringify(cfg, null, 2))
-      } catch { /* ignore */ }
-    }
+    saveConfig()
   }
   res.json({ ok: true, musicPath, effectivePath: getEffectiveMusicDir() })
 })

@@ -1,10 +1,11 @@
-import React, { useId } from 'react'
+import React, { useId, memo } from 'react'
 import type { PetMood, HitZone, DialogueLine } from './NailongRigAvatar'
 
 /**
  * Q 版大肥鱼（DeepSeek 二次元鲸鱼娘）精致矢量小头像组件
- * 还原核心特征：弯弯蓝色呆毛 + 白色蕾丝女仆发箍 + 深蓝渐变齐刘海与长发 +
- * 两侧系浅蓝蝴蝶结的鲸鱼鳍小耳朵 + 渐变海蓝二次元萌眼 + 软萌包子脸与嘴角米粒
+ * 严格还原原画核心特征：弯弯海蓝呆毛 + 白色波浪荷叶蕾丝女仆发箍 +
+ * 海蓝→浅水蓝渐变齐刘海与蓬松长发 + 两侧系浅蓝蝴蝶结的鲸鱼胸鳍小耳朵 +
+ * 水润星光海蓝二次元大眼 + 软萌圆润包子脸与精致小微笑嘴
  */
 export function FeiyuChibiHead({
   className = 'w-5 h-5',
@@ -19,6 +20,7 @@ export function FeiyuChibiHead({
 }) {
   const uid = useId().replace(/:/g, '')
   const hairGradId = `fy-hair-${uid}`
+  const frontHairGradId = `fy-fhair-${uid}`
   const eyeGradId = `fy-eye-${uid}`
 
   return (
@@ -32,122 +34,145 @@ export function FeiyuChibiHead({
       aria-hidden={decorative ? 'true' : undefined}
     >
       <defs>
-        <linearGradient id={hairGradId} x1="32" y1="10" x2="32" y2="58" gradientUnits="userSpaceOnUse">
-          <stop offset="0%" stopColor="#3B66A8" />
-          <stop offset="55%" stopColor="#26477D" />
-          <stop offset="100%" stopColor="#569CE8" />
+        <linearGradient id={hairGradId} x1="32" y1="12" x2="32" y2="59" gradientUnits="userSpaceOnUse">
+          <stop offset="0%" stopColor="#3D70B8" />
+          <stop offset="55%" stopColor="#2A4F8D" />
+          <stop offset="100%" stopColor="#6BB8F2" />
         </linearGradient>
-        <linearGradient id={eyeGradId} x1="0" y1="28" x2="0" y2="42" gradientUnits="userSpaceOnUse">
-          <stop offset="0%" stopColor="#1E3A8A" />
-          <stop offset="55%" stopColor="#2563EB" />
+        <linearGradient id={frontHairGradId} x1="32" y1="15" x2="32" y2="39" gradientUnits="userSpaceOnUse">
+          <stop offset="0%" stopColor="#467CC7" />
+          <stop offset="70%" stopColor="#3565AD" />
+          <stop offset="100%" stopColor="#5AA1E3" />
+        </linearGradient>
+        <linearGradient id={eyeGradId} x1="0" y1="30" x2="0" y2="44" gradientUnits="userSpaceOnUse">
+          <stop offset="0%" stopColor="#162F6A" />
+          <stop offset="50%" stopColor="#2563EB" />
           <stop offset="100%" stopColor="#7DD3FC" />
         </linearGradient>
       </defs>
 
       {/* 贴纸感纯白外描边，防止在深蓝胶囊底色中边缘融合 */}
       {withWhiteRim && (
-        <circle cx="32" cy="34" r="27" fill="#FFFFFF" />
+        <circle cx="32" cy="35" r="27" fill="#FFFFFF" />
       )}
 
-      {/* 后层蓬松渐变蓝长卷发 */}
+      {/* 后层蓬松海蓝→水蓝渐变波浪长发 */}
       <path
-        d="M 12 28 C 8 38, 9 52, 16 57 C 21 55, 23 51, 23 47 L 41 47 C 41 51, 43 55, 48 57 C 55 52, 56 38, 52 28 Z"
+        d="M 11 27 C 7 38, 8 53, 14.5 58 C 19 56, 22 52, 23 48 L 41 48 C 42 52, 45 56, 49.5 58 C 56 53, 57 38, 53 27 Z"
         fill={`url(#${hairGradId})`}
-        stroke="#172554"
-        strokeWidth="2"
+        stroke="#1E3A5F"
+        strokeWidth="1.7"
         strokeLinejoin="round"
       />
 
-      {/* 顶部白色荷叶蕾丝女仆发箍 */}
+      {/* 头顶白色荷叶波浪蕾丝女仆发箍 */}
       <path
-        d="M 13 27 C 14 14, 23 10, 32 10 C 41 10, 50 14, 51 27 C 46 21, 39 18, 32 18 C 25 18, 18 21, 13 27 Z"
-        fill="#FFFDF9"
-        stroke="#334155"
-        strokeWidth="2"
-        strokeLinejoin="round"
-      />
-
-      {/* 头顶标志性弯弯翘起蓝色呆毛 */}
-      <path
-        d="M 31 11 C 28 3.5, 22 4.5, 21 9.5 C 24 7.5, 28 8, 30 12"
-        stroke="#2B528C"
-        strokeWidth="2.6"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-        fill="none"
-      />
-
-      {/* 左右两侧鲸鱼胸鳍小耳朵 + 白色波浪下边 */}
-      <path
-        d="M 12 29 C 5 31, 3 36, 7 38.5 C 10 39, 13 37, 15 34 Z"
-        fill="#2B528C"
-        stroke="#172554"
-        strokeWidth="1.9"
-        strokeLinejoin="round"
-      />
-      <path
-        d="M 52 29 C 59 31, 61 36, 57 38.5 C 54 39, 51 37, 49 34 Z"
-        fill="#2B528C"
-        stroke="#172554"
-        strokeWidth="1.9"
-        strokeLinejoin="round"
-      />
-      {/* 鳍耳根部浅蓝蝴蝶结 */}
-      <circle cx="13.5" cy="29.5" r="2.3" fill="#60A5FA" stroke="#1E3A8A" strokeWidth="1.2" />
-      <circle cx="50.5" cy="29.5" r="2.3" fill="#60A5FA" stroke="#1E3A8A" strokeWidth="1.2" />
-
-      {/* 二次元圆嘟嘟肉乎乎小脸蛋 */}
-      <path
-        d="M 15.5 29 C 15.5 21, 48.5 21, 48.5 29 C 49.5 42, 43.5 50.5, 32 50.5 C 20.5 50.5, 14.5 42, 15.5 29 Z"
-        fill="#FFF1EB"
-        stroke="#475569"
-        strokeWidth="1.9"
-      />
-
-      {/* 前额蓬松深蓝齐刘海与侧发绺 */}
-      <path
-        d="M 14 31 C 14 19, 22 15.5, 32 15.5 C 42 15.5, 50 19, 50 31 C 47 26, 44 24, 41 29 C 38 23, 35 23, 32 30 C 29 23, 26 23, 23 29 C 20 24, 17 26, 14 31 Z"
-        fill={`url(#${hairGradId})`}
-        stroke="#172554"
-        strokeWidth="2"
-        strokeLinejoin="round"
-      />
-
-      {/* 星空渐变海蓝二次元萌眼（左） */}
-      <ellipse cx="23.5" cy="36.5" rx="4.4" ry="5.1" fill={`url(#${eyeGradId})`} />
-      <path d="M 18.8 33.2 Q 23.5 30.8 28.2 33.4" stroke="#0F172A" strokeWidth="2.2" strokeLinecap="round" />
-      <circle cx="25" cy="34.5" r="1.6" fill="#FFFFFF" />
-      <ellipse cx="23.2" cy="39.2" rx="2" ry="1.1" fill="#BAE6FD" fillOpacity="0.85" />
-
-      {/* 星空渐变海蓝二次元萌眼（右） */}
-      <ellipse cx="40.5" cy="36.5" rx="4.4" ry="5.1" fill={`url(#${eyeGradId})`} />
-      <path d="M 35.8 33.4 Q 40.5 30.8 45.2 33.2" stroke="#0F172A" strokeWidth="2.2" strokeLinecap="round" />
-      <circle cx="42" cy="34.5" r="1.6" fill="#FFFFFF" />
-      <ellipse cx="40.2" cy="39.2" rx="2" ry="1.1" fill="#BAE6FD" fillOpacity="0.85" />
-
-      {/* 脸颊粉扑扑腮红 */}
-      <ellipse cx="18.2" cy="42.2" rx="3.2" ry="1.7" fill="#FB7185" fillOpacity="0.45" />
-      <ellipse cx="45.8" cy="42.2" rx="3.2" ry="1.7" fill="#FB7185" fillOpacity="0.45" />
-
-      {/* 软萌傲娇小嘴 */}
-      <path
-        d="M 29.8 44.2 Q 32 45.8 34.2 44.2"
-        stroke="#9F1239"
-        strokeWidth="1.8"
-        strokeLinecap="round"
-        fill="none"
-      />
-
-      {/* 嘴角偷吃留下的大白米粒（灵魂吃货标志） */}
-      <ellipse
-        cx="37.2"
-        cy="45"
-        rx="2"
-        ry="1.2"
-        transform="rotate(25 37.2 45)"
+        d="M 12 27 C 11 22, 13.5 18, 17.5 16.5 C 19.5 12.5, 24.5 10.5, 28 11.8 C 30.5 9.8, 33.5 9.8, 36 11.8 C 39.5 10.5, 44.5 12.5, 46.5 16.5 C 50.5 18, 53 22, 52 27 C 46 21, 39 18, 32 18 C 25 18, 18 21, 12 27 Z"
         fill="#FFFFFF"
+        stroke="#475569"
+        strokeWidth="1.6"
+        strokeLinejoin="round"
+      />
+      {/* 发箍内侧细深蓝蕾丝边 */}
+      <path
+        d="M 15 26 C 19 19, 25 16, 32 16 C 39 16, 45 19, 49 26"
+        stroke="#1E3A5F"
+        strokeWidth="2"
+        strokeLinecap="round"
+        fill="none"
+      />
+
+      {/* 头顶标志性弯弯翘起海蓝呆毛 */}
+      <path
+        d="M 32.5 11.5 C 30.5 4, 22.5 4.2, 21.5 9.2 C 25 6.8, 29.5 7.8, 31.2 12"
+        stroke="#2F5D9E"
+        strokeWidth="2.4"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        fill="none"
+      />
+
+      {/* 左右鲸鱼胸鳍小耳朵（深海蓝鳍面 + 白色波浪下缘） */}
+      <path
+        d="M 12 28.5 C 5.5 30.5, 3 35.5, 7 38 C 10 38.5, 13 36.5, 15 33.5 Z"
+        fill="#2B528C"
+        stroke="#1E3A5F"
+        strokeWidth="1.6"
+        strokeLinejoin="round"
+      />
+      <path
+        d="M 7.2 37 C 9.5 37.5, 12 36, 14 34"
+        stroke="#F8FAFC"
+        strokeWidth="1.6"
+        strokeLinecap="round"
+      />
+      <path
+        d="M 52 28.5 C 58.5 30.5, 61 35.5, 57 38 C 54 38.5, 51 36.5, 49 33.5 Z"
+        fill="#2B528C"
+        stroke="#1E3A5F"
+        strokeWidth="1.6"
+        strokeLinejoin="round"
+      />
+      <path
+        d="M 56.8 37 C 54.5 37.5, 52 36, 50 34"
+        stroke="#F8FAFC"
+        strokeWidth="1.6"
+        strokeLinecap="round"
+      />
+
+      {/* 鳍耳根部精致浅蓝双瓣蝴蝶结 + 金色圆扣 */}
+      <path d="M 10.5 27.2 L 13.5 29.2 L 10.5 31.2 Z M 16.5 27.2 L 13.5 29.2 L 16.5 31.2 Z" fill="#7DD3FC" stroke="#1E3A8A" strokeWidth="1" strokeLinejoin="round" />
+      <circle cx="13.5" cy="29.2" r="1.2" fill="#FDE047" />
+      <path d="M 47.5 27.2 L 50.5 29.2 L 47.5 31.2 Z M 53.5 27.2 L 50.5 29.2 L 53.5 31.2 Z" fill="#7DD3FC" stroke="#1E3A8A" strokeWidth="1" strokeLinejoin="round" />
+      <circle cx="50.5" cy="29.2" r="1.2" fill="#FDE047" />
+
+      {/* 二次元圆嘟嘟软萌嫩白包子脸 */}
+      <path
+        d="M 15.5 30 C 15.5 21, 48.5 21, 48.5 30 C 49.5 43, 43.5 51.5, 32 51.5 C 20.5 51.5, 14.5 43, 15.5 30 Z"
+        fill="#FFF3EC"
         stroke="#64748B"
-        strokeWidth="0.8"
+        strokeWidth="1.6"
+      />
+
+      {/* 前额蓬松海蓝齐刘海与微中分碎发绺 */}
+      <path
+        d="M 13.5 32.5 C 13.5 19.5, 22 15.5, 32 15.5 C 42 15.5, 50.5 19.5, 50.5 32.5 C 47.5 27.5, 45 25, 42 30.5 C 39 24.5, 35.5 24, 32 31 C 28.5 24, 25 24.5, 22 30.5 C 19 25, 16.5 27.5, 13.5 32.5 Z"
+        fill={`url(#${frontHairGradId})`}
+        stroke="#1E3A5F"
+        strokeWidth="1.6"
+        strokeLinejoin="round"
+      />
+      {/* 刘海弧形高光 */}
+      <path d="M 22 21.5 Q 25 20 27.5 21.5" stroke="#BAE6FD" strokeOpacity="0.65" strokeWidth="1.6" strokeLinecap="round" />
+      <path d="M 36.5 21.5 Q 39 20 42 21.5" stroke="#BAE6FD" strokeOpacity="0.65" strokeWidth="1.6" strokeLinecap="round" />
+
+      {/* 左眼：水润星光海蓝二次元大眼 + 浓密上睫毛 */}
+      <ellipse cx="23.5" cy="37.2" rx="4.6" ry="5.4" fill={`url(#${eyeGradId})`} />
+      <ellipse cx="23.5" cy="36.2" rx="2.3" ry="2.6" fill="#0F172A" fillOpacity="0.65" />
+      <path d="M 18.2 33.8 Q 23.5 30.8 28.5 33.8" stroke="#0F172A" strokeWidth="2.4" strokeLinecap="round" />
+      <circle cx="25.2" cy="34.6" r="1.7" fill="#FFFFFF" />
+      <circle cx="21.8" cy="39.2" r="0.8" fill="#FFFFFF" fillOpacity="0.85" />
+      <ellipse cx="23.5" cy="40.3" rx="2.3" ry="1.1" fill="#BAE6FD" fillOpacity="0.85" />
+
+      {/* 右眼：水润星光海蓝二次元大眼 + 浓密上睫毛 */}
+      <ellipse cx="40.5" cy="37.2" rx="4.6" ry="5.4" fill={`url(#${eyeGradId})`} />
+      <ellipse cx="40.5" cy="36.2" rx="2.3" ry="2.6" fill="#0F172A" fillOpacity="0.65" />
+      <path d="M 35.5 33.8 Q 40.5 30.8 45.8 33.8" stroke="#0F172A" strokeWidth="2.4" strokeLinecap="round" />
+      <circle cx="42.2" cy="34.6" r="1.7" fill="#FFFFFF" />
+      <circle cx="38.8" cy="39.2" r="0.8" fill="#FFFFFF" fillOpacity="0.85" />
+      <ellipse cx="40.5" cy="40.3" rx="2.3" ry="1.1" fill="#BAE6FD" fillOpacity="0.85" />
+
+      {/* 脸颊淡淡软萌粉腮红 */}
+      <ellipse cx="18.2" cy="43" rx="3.2" ry="1.6" fill="#FB7185" fillOpacity="0.42" />
+      <ellipse cx="45.8" cy="43" rx="3.2" ry="1.6" fill="#FB7185" fillOpacity="0.42" />
+
+      {/* 软萌微笑小嘴 */}
+      <path
+        d="M 29.8 44.8 Q 32 46.5 34.2 44.8"
+        stroke="#9F1239"
+        strokeWidth="1.7"
+        strokeLinecap="round"
+        fill="none"
       />
     </svg>
   )
@@ -406,13 +431,13 @@ export interface FeiyuRigProps {
   onZoneTrigger?: (zone: HitZone, e: React.MouseEvent) => void
 }
 
-export function FeiyuRigAvatar({
+export const FeiyuRigAvatar = memo(function FeiyuRigAvatar({
   mood,
   isSpeaking = false,
   isDragging = false,
   dragTilt = 0,
   holdingRiceBowl = false,
-  eyeOffset = { x: 0, y: 0 },
+  eyeOffset,
   bellyJiggle = false,
   headPatting = false,
   landingBounce = false,
@@ -446,9 +471,9 @@ export function FeiyuRigAvatar({
     ? '/pets/feiyu_sleepy.webp?v=3'
     : '/pets/feiyu_idle.webp?v=3'
 
-  const headShiftX = (eyeOffset?.x ?? 0) * 4
-  const headShiftY = (eyeOffset?.y ?? 0) * 2.5
-  const headRotate = headPatting ? -4.5 : (eyeOffset?.x ?? 0) * 5
+  const lookTransform = eyeOffset
+    ? `translate3d(${eyeOffset.x * 4}px, ${eyeOffset.y * 2.5}px, 0) rotate(${headPatting ? -4.5 : eyeOffset.x * 5}deg)`
+    : `translate3d(var(--pet-look-x, 0px), var(--pet-look-y, 0px), 0) rotate(${headPatting ? '-4.5deg' : 'var(--pet-look-rot, 0deg)'})`
   // feiyu_walk 原画默认朝右迈步，向左走时自动水平翻转
   const flipX = mood === 'walking' && walkDirection === 'left' ? -1 : 1
 
@@ -490,107 +515,22 @@ export function FeiyuRigAvatar({
       style={containerStyle}
       className={`relative flex items-center justify-center select-none ${className}`}
     >
-      <style>{`
-        @keyframes fy-breathe {
-          0%, 100% { transform: translateY(0px) scale(1, 1); }
-          50% { transform: translateY(-3.5px) scale(1.02, 0.985); }
-        }
-        @keyframes fy-sleep {
-          0%, 100% { transform: translateY(2px) scale(1.02, 0.98); }
-          50% { transform: translateY(-1px) scale(0.98, 1.02); }
-        }
-        @keyframes fy-happy {
-          0%, 100% { transform: translateY(0px) rotate(-2deg) scale(1.03, 0.97); }
-          25% { transform: translateY(-7px) rotate(0deg) scale(0.97, 1.04); }
-          50% { transform: translateY(0px) rotate(2deg) scale(1.03, 0.97); }
-          75% { transform: translateY(-7px) rotate(0deg) scale(0.97, 1.04); }
-        }
-        @keyframes fy-speak {
-          0%, 100% { transform: translateY(0px) scale(1, 1); }
-          50% { transform: translateY(-5px) scale(1.035, 0.965) rotate(-2deg); }
-        }
-        @keyframes fy-belly-jelly {
-          0% { transform: scale(1, 1); }
-          18% { transform: scale(1.2, 0.82) translateY(6px); }
-          38% { transform: scale(0.88, 1.13) translateY(-8px); }
-          58% { transform: scale(1.1, 0.92) translateY(3px); }
-          78% { transform: scale(0.97, 1.03) translateY(-2px); }
-          100% { transform: scale(1, 1) translateY(0); }
-        }
-        @keyframes fy-head-cozy {
-          0%, 100% { transform: translateY(0) rotate(0deg) scale(1); }
-          30% { transform: translateY(4px) rotate(-5deg) scale(1.04, 0.96); }
-          65% { transform: translateY(2px) rotate(4deg) scale(1.02, 0.98); }
-        }
-        @keyframes fy-drag-kick {
-          0%, 100% { transform: translateY(-5px) rotate(-3.5deg); }
-          50% { transform: translateY(-9px) rotate(3.5deg); }
-        }
-        @keyframes fy-land-squish {
-          0% { transform: translateY(-14px) scale(0.92, 1.1); }
-          35% { transform: translateY(7px) scale(1.2, 0.8); }
-          68% { transform: translateY(-4px) scale(0.96, 1.04); }
-          100% { transform: translateY(0) scale(1, 1); }
-        }
-        @keyframes fy-water-bubble {
-          0%, 100% { transform: scale(0.55) translateY(0px); opacity: 0.75; }
-          50% { transform: scale(1.2) translateY(-4px); opacity: 0.95; }
-        }
-        @keyframes fy-walk-step {
-          0%, 100% { transform: translateY(0px) rotate(-2.5deg); }
-          50% { transform: translateY(-6.5px) rotate(2.5deg); }
-        }
-        @keyframes fy-dance-groove {
-          0%, 100% { transform: translateY(0px) rotate(-6deg) scale(1.03, 0.97); }
-          25% { transform: translateY(-9px) rotate(0deg) scale(0.97, 1.04); }
-          50% { transform: translateY(0px) rotate(6deg) scale(1.03, 0.97); }
-          75% { transform: translateY(-9px) rotate(0deg) scale(0.97, 1.04); }
-        }
-        @keyframes fy-dizzy-wobble {
-          0%, 100% { transform: translateX(-5px) rotate(-8deg); }
-          50% { transform: translateX(5px) rotate(8deg); }
-        }
-        @keyframes fy-beg-sway {
-          0%, 100% { transform: translateY(0px) rotate(-3deg) scale(1, 1); }
-          50% { transform: translateY(-2px) rotate(3deg) scale(1.02, 0.98); }
-        }
-        @keyframes fy-busy-peek {
-          0%, 100% { transform: translateY(0px) rotate(-2deg); }
-          50% { transform: translateY(-4px) rotate(3deg); }
-        }
-
-        .fy-anim-idle-breathe { animation: fy-breathe 2.6s ease-in-out infinite; transform-origin: 50% 90%; }
-        .fy-anim-sleep-breathe { animation: fy-sleep 3.2s ease-in-out infinite; transform-origin: 50% 90%; }
-        .fy-anim-happy-bounce { animation: fy-happy 0.78s ease-in-out infinite; transform-origin: 50% 90%; }
-        .fy-anim-speaking-bop { animation: fy-speak 0.4s ease-in-out infinite; transform-origin: 50% 90%; }
-        .fy-anim-belly-boing { animation: fy-belly-jelly 0.65s cubic-bezier(0.34, 1.56, 0.64, 1); transform-origin: 50% 88%; }
-        .fy-anim-head-pat { animation: fy-head-cozy 0.6s ease-in-out; transform-origin: 50% 88%; }
-        .fy-anim-dragging { animation: fy-drag-kick 0.32s ease-in-out infinite; transform-origin: 50% 30%; }
-        .fy-anim-land { animation: fy-land-squish 0.52s cubic-bezier(0.22, 1, 0.36, 1); transform-origin: 50% 92%; }
-        .fy-anim-walk { animation: fy-walk-step 0.4s ease-in-out infinite; transform-origin: 50% 90%; }
-        .fy-anim-dance { animation: fy-dance-groove 0.68s ease-in-out infinite; transform-origin: 50% 90%; }
-        .fy-anim-dizzy { animation: fy-dizzy-wobble 0.56s ease-in-out infinite; transform-origin: 50% 88%; }
-        .fy-anim-beg-sway { animation: fy-beg-sway 1.2s ease-in-out infinite; transform-origin: 50% 90%; }
-        .fy-anim-busy-peek { animation: fy-busy-peek 0.9s ease-in-out infinite; transform-origin: 50% 90%; }
-      `}</style>
-
-      {/* 1. 深海靛蓝柔和投影 */}
+      {/* 1. 深海靛蓝柔和投影（纯 GPU 缩放，无布局重排） */}
       <div
-        className="absolute bottom-1 left-1/2 -translate-x-1/2 rounded-full bg-indigo-950/25 blur-[3px] pointer-events-none transition-all duration-300"
+        className="absolute bottom-1 left-1/2 w-[58%] h-[8px] rounded-full bg-indigo-950/25 blur-[3px] pointer-events-none transition-transform duration-300 will-change-transform"
         style={{
-          width: isDragging ? '42%' : bellyJiggle ? '72%' : '58%',
-          height: isDragging ? '6px' : '8px',
+          transform: `translate3d(-50%, 0, 0) scale(${isDragging ? 0.72 : bellyJiggle ? 1.24 : 1}, ${isDragging ? 0.75 : 1})`,
         }}
       />
 
       {/* 2. 大肥鱼（Q 版鲸鱼娘）免抠立绘容器 */}
       <div
         style={{
-          transform: `translate(${headShiftX}px, ${headShiftY}px) rotate(${headRotate}deg)`,
+          transform: lookTransform,
           transformOrigin: '50% 88%',
-          transition: isDragging ? 'none' : 'transform 0.15s ease-out',
+          transition: isDragging ? 'none' : 'transform 0.16s ease-out',
         }}
-        className={`relative w-full h-full flex items-center justify-center ${bodyAnimClass}`}
+        className={`relative w-full h-full flex items-center justify-center will-change-transform ${bodyAnimClass}`}
       >
         <img
           src={imageSrc}
@@ -598,7 +538,7 @@ export function FeiyuRigAvatar({
           draggable={false}
           decoding="async"
           style={{ transform: flipX === -1 ? 'scaleX(-1)' : undefined }}
-          className="w-full h-full object-contain pointer-events-none select-none drop-shadow-[0_8px_16px_rgba(37,99,235,0.26)]"
+          className="w-full h-full object-contain pointer-events-none select-none will-change-transform drop-shadow-[0_8px_16px_rgba(37,99,235,0.26)]"
         />
 
         {/* 3. 摸鱼打瞌睡深海水泡图层 */}
@@ -640,6 +580,6 @@ export function FeiyuRigAvatar({
       </div>
     </div>
   )
-}
+})
 
 export default FeiyuRigAvatar

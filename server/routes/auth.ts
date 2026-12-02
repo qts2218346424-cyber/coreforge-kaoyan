@@ -350,7 +350,7 @@ authRouter.post('/auth/reset-password', async (req, res) => {
   }
 
   // 严格沙箱隔离：演示/访客账号一律禁止在线重置密码
-  if (user.username.toLowerCase() === 'demo' || user.role === 'guest' || user.username.toLowerCase() === 'test') {
+  if (user.username.toLowerCase() === 'demo' || (user.role as string) === 'guest' || user.username.toLowerCase() === 'test') {
     res.status(403).json({ error: '公共演示与访客体验账号处于系统沙箱保护中，禁止重置密码。如需使用请注册属于您的独立考生账号！' })
     return
   }
@@ -420,7 +420,7 @@ authRouter.post('/auth/reset-password', async (req, res) => {
  */
 authRouter.get('/auth/security-settings', requireAuth, (req, res) => {
   const user = req.user!
-  const isDemo = user.username.toLowerCase() === 'demo' || user.role === 'guest' || user.username.toLowerCase() === 'test'
+  const isDemo = user.username.toLowerCase() === 'demo' || (user.role as string) === 'guest' || user.username.toLowerCase() === 'test'
 
   // 演示账号启用安全沙箱，绝对不返回明文恢复码
   if (isDemo) {
@@ -456,7 +456,7 @@ authRouter.get('/auth/security-settings', requireAuth, (req, res) => {
 authRouter.post('/auth/security-settings', requireAuth, async (req, res) => {
   const { question, answer, refreshRecoveryCode } = req.body || {}
   const user = req.user!
-  const isDemo = user.username.toLowerCase() === 'demo' || user.role === 'guest' || user.username.toLowerCase() === 'test'
+  const isDemo = user.username.toLowerCase() === 'demo' || (user.role as string) === 'guest' || user.username.toLowerCase() === 'test'
 
   if (isDemo) {
     res.status(403).json({ error: '演示/访客体验账号处于沙箱模式，禁止在线修改安全凭据。' })
@@ -537,6 +537,7 @@ authRouter.post('/auth/users', requireAuth, requireRole('admin'), async (req, re
     passwordHash: hash,
     salt,
     role: assignedRole,
+    points: 5.0,
     createdAt: now,
     updatedAt: now,
   }
@@ -560,7 +561,7 @@ authRouter.post('/auth/users', requireAuth, requireRole('admin'), async (req, re
  * 管理员修改指定用户（修改角色、昵称或重置密码）
  */
 authRouter.patch('/auth/users/:id', requireAuth, requireRole('admin'), async (req, res) => {
-  const { id } = req.params
+  const id = String(req.params.id || '')
   const targetUser = database.findUserById(id)
   if (!targetUser) {
     res.status(404).json({ error: '目标用户不存在' })
@@ -623,7 +624,7 @@ authRouter.patch('/auth/users/:id', requireAuth, requireRole('admin'), async (re
  * 管理员删除指定用户
  */
 authRouter.delete('/auth/users/:id', requireAuth, requireRole('admin'), (req, res) => {
-  const { id } = req.params
+  const id = String(req.params.id || '')
   if (req.user?.id === id) {
     res.status(400).json({ error: '无法删除当前正在登录的自身账户' })
     return

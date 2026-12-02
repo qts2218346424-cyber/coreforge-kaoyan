@@ -1,5 +1,6 @@
 import path from 'path'
 import fs from 'fs'
+import crypto from 'crypto'
 import { DatabaseSync } from 'node:sqlite'
 
 /**
@@ -188,6 +189,24 @@ class CoreForgeDatabase {
   private db: DatabaseSync | null = null
   private dbPath: string = ''
   private isInitialized = false
+  private sessionCleanupTimer: NodeJS.Timeout | null = null
+
+  private runInTransaction<T>(fn: () => T): T {
+    if (!this.db) {
+      throw new Error('Database not initialized')
+    }
+    this.db.exec('BEGIN IMMEDIATE')
+    try {
+      const result = fn()
+      this.db.exec('COMMIT')
+      return result
+    } catch (err) {
+      try {
+        this.db.exec('ROLLBACK')
+      } catch {}
+      throw err
+    }
+  }
 
   init(dataDir: string) {
     if (this.isInitialized) return
@@ -207,6 +226,15 @@ class CoreForgeDatabase {
         PRAGMA cache_size = -16000;
       `)
       this.migrate()
+      this.cleanExpiredSessions()
+      if (!this.sessionCleanupTimer) {
+        this.sessionCleanupTimer = setInterval(() => {
+          try {
+            this.cleanExpiredSessions()
+          } catch {}
+        }, 60 * 60 * 1000)
+        this.sessionCleanupTimer.unref?.()
+      }
       this.isInitialized = true
       console.log(`[Database] SQLite 数据库已成功挂载 (WAL 模式): ${this.dbPath}`)
     } catch (err: any) {
@@ -432,8 +460,8 @@ class CoreForgeDatabase {
         this.db.exec(`ALTER TABLE ${tableName} ADD COLUMN ${columnName} ${columnDef}`)
         console.log(`[Database Migration] 为表 ${tableName} 成功补齐租户字段: ${columnName}`)
       }
-    } catch (err) {
-      console.warn(`[Database Migration] 检查列 ${tableName}.${columnName} 异常:`, err.message)
+    } catch (err: any) {
+      console.warn(`[Database Migration] 检查列 ${tableName}.${columnName} 异常:`, err?.message || String(err))
     }
   }
 
@@ -769,13 +797,39 @@ class CoreForgeDatabase {
   }
 
   // ===== SM-2 Flashcards Operations =====
-  getSM2Flashcard(cardId: string): DbSM2Flashcard | null {
+  private resolveScopedSm2CardId(cardId: string, userId?: string): string {
+    const uid = (userId || 'default').trim() || 'default'
+    if (uid === 'default' || cardId.startsWith(`${uid}::`)) return cardId
+    return `${uid}::${cardId}`
+  }
+
+  private stripScopedSm2CardId(storedCardId: string, userId?: string): string {
+    if (userId && userId !== 'default' && storedCardId.startsWith(`${userId}::`)) {
+      return storedCardId.slice(userId.length + 2)
+    }
+    const idx = storedCardId.indexOf('::')
+    if (idx > 0 && storedCardId.startsWith('usr_')) {
+      return storedCardId.slice(idx + 2)
+    }
+    return storedCardId
+  }
+
+  getSM2Flashcard(cardId: string, userId?: string): DbSM2Flashcard | null {
     if (!this.db) return null
-    const stmt = this.db.prepare('SELECT * FROM sm2_flashcards WHERE card_id = ?')
-    const row = stmt.get(cardId) as any
+    const uid = (userId || 'default').trim() || 'default'
+    const scopedId = this.resolveScopedSm2CardId(cardId, uid)
+    let row = this.db
+      .prepare('SELECT * FROM sm2_flashcards WHERE card_id = ?')
+      .get(scopedId) as any
+    if (!row && scopedId !== cardId) {
+      row = this.db
+        .prepare("SELECT * FROM sm2_flashcards WHERE card_id = ? AND (user_id = ? OR user_id IS NULL OR user_id = 'default')")
+        .get(cardId, uid) as any
+    }
     if (!row) return null
     return {
-      cardId: row.card_id,
+      cardId: this.stripScopedSm2CardId(row.card_id, uid),
+      userId: row.user_id || uid,
       title: row.title,
       subject: row.subject,
       syllabusId: row.syllabus_id,
@@ -792,13 +846,19 @@ class CoreForgeDatabase {
 
   upsertSM2Flashcard(card: DbSM2Flashcard): void {
     if (!this.db) return
+    const uid = (card.userId || 'default').trim() || 'default'
+    const scopedCardId = this.resolveScopedSm2CardId(card.cardId, uid)
     const stmt = this.db.prepare(`
       INSERT INTO sm2_flashcards (
-        card_id, title, subject, syllabus_id, repetition, interval_days,
+        card_id, user_id, title, subject, syllabus_id, repetition, interval_days,
         easiness_factor, review_count, last_review_at, next_review_at,
         last_grade, history_json
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
       ON CONFLICT(card_id) DO UPDATE SET
+        user_id = excluded.user_id,
+        title = excluded.title,
+        subject = excluded.subject,
+        syllabus_id = excluded.syllabus_id,
         repetition = excluded.repetition,
         interval_days = excluded.interval_days,
         easiness_factor = excluded.easiness_factor,
@@ -809,7 +869,8 @@ class CoreForgeDatabase {
         history_json = excluded.history_json
     `)
     stmt.run(
-      card.cardId,
+      scopedCardId,
+      uid,
       card.title,
       card.subject,
       card.syllabusId,
@@ -824,10 +885,14 @@ class CoreForgeDatabase {
     )
   }
 
-  getDueFlashcards(targetDateIso: string, subject?: string): DbSM2Flashcard[] {
+  getDueFlashcards(targetDateIso: string, subject?: string, userId?: string): DbSM2Flashcard[] {
     if (!this.db) return []
     let query = 'SELECT * FROM sm2_flashcards WHERE (next_review_at <= ? OR next_review_at IS NULL)'
     const params: any[] = [targetDateIso]
+    if (userId) {
+      query += ' AND user_id = ?'
+      params.push(userId)
+    }
     if (subject) {
       query += ' AND subject = ?'
       params.push(subject)
@@ -837,7 +902,8 @@ class CoreForgeDatabase {
     const stmt = this.db.prepare(query)
     const rows = stmt.all(...params)
     return rows.map((r: any) => ({
-      cardId: r.card_id,
+      cardId: this.stripScopedSm2CardId(r.card_id, userId),
+      userId: r.user_id || 'default',
       title: r.title,
       subject: r.subject,
       syllabusId: r.syllabus_id,
@@ -923,8 +989,8 @@ class CoreForgeDatabase {
   findUserByUsername(username: string): DbUser | null {
     if (!this.db) return null
     const row = this.db
-      .prepare('SELECT * FROM users WHERE username = ? COLLATE NOCASE OR display_name = ? COLLATE NOCASE')
-      .get(username, username) as any
+      .prepare('SELECT * FROM users WHERE username = ? COLLATE NOCASE')
+      .get(username) as any
     if (!row) return null
     return {
       id: row.id,
@@ -1077,8 +1143,10 @@ class CoreForgeDatabase {
 
   deleteUser(id: string): void {
     if (!this.db) return
-    this.db.prepare('DELETE FROM sessions WHERE user_id = ?').run(id)
-    this.db.prepare('DELETE FROM users WHERE id = ?').run(id)
+    this.runInTransaction(() => {
+      this.db!.prepare('DELETE FROM sessions WHERE user_id = ?').run(id)
+      this.db!.prepare('DELETE FROM users WHERE id = ?').run(id)
+    })
   }
 
   insertSession(session: DbSession): void {
@@ -1332,58 +1400,58 @@ class CoreForgeDatabase {
       return { success: false, points: 0, earned: 0, message: '请输入有效的兑换码' }
     }
 
-    const user = this.findUserById(userId)
-    if (!user) {
-      return { success: false, points: 0, earned: 0, message: '用户不存在' }
-    }
+    return this.runInTransaction(() => {
+      const user = this.findUserById(userId)
+      if (!user) {
+        return { success: false, points: 0, earned: 0, message: '用户不存在' }
+      }
 
-    const coupon = this.db.prepare('SELECT * FROM coupon_codes WHERE code = ?').get(code) as any
-    if (!coupon) {
-      return { success: false, points: user.points, earned: 0, message: '兑换码不存在或输入有误，请核对后重试' }
-    }
+      const coupon = this.db!.prepare('SELECT * FROM coupon_codes WHERE code = ?').get(code) as any
+      if (!coupon) {
+        return { success: false, points: user.points, earned: 0, message: '兑换码不存在或输入有误，请核对后重试' }
+      }
 
-    // 检查是否过期
-    if (coupon.expires_at && new Date(coupon.expires_at).getTime() < Date.now()) {
-      return { success: false, points: user.points, earned: 0, message: '该优惠码已过期失效' }
-    }
+      if (coupon.expires_at && new Date(coupon.expires_at).getTime() < Date.now()) {
+        return { success: false, points: user.points, earned: 0, message: '该优惠码已过期失效' }
+      }
 
-    // 检查使用次数
-    if (coupon.used_count >= coupon.max_uses) {
-      return { success: false, points: user.points, earned: 0, message: '该优惠码已达到最大兑换次数上限' }
-    }
+      const existing = this.db!.prepare('SELECT id FROM coupon_redemptions WHERE code = ? AND user_id = ?').get(code, userId)
+      if (existing) {
+        return { success: false, points: user.points, earned: 0, message: '您已经使用过该优惠码，不可重复兑换' }
+      }
 
-    // 检查当前用户是否已兑换过该优惠码
-    const existing = this.db.prepare('SELECT id FROM coupon_redemptions WHERE code = ? AND user_id = ?').get(code, userId)
-    if (existing) {
-      return { success: false, points: user.points, earned: 0, message: '您已经使用过该优惠码，不可重复兑换' }
-    }
+      const updateCouponRes = this.db!
+        .prepare('UPDATE coupon_codes SET used_count = used_count + 1 WHERE code = ? AND used_count < max_uses')
+        .run(code)
+      if (Number(updateCouponRes?.changes || 0) === 0) {
+        return { success: false, points: user.points, earned: 0, message: '该优惠码已达到最大兑换次数上限' }
+      }
 
-    const earned = Number(coupon.points)
-    const newPoints = Math.round((user.points + earned) * 100) / 100
-    const now = new Date().toISOString()
-    const redemptionId = `red_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`
-    const logId = `pl_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`
+      const earned = Number(coupon.points)
+      const newPoints = Math.round((user.points + earned) * 100) / 100
+      const now = new Date().toISOString()
+      const redemptionId = `red_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`
+      const logId = `pl_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`
 
-    // 原子更新优惠码使用计数与用户积分
-    this.db.prepare('UPDATE coupon_codes SET used_count = used_count + 1 WHERE code = ?').run(code)
-    this.db.prepare('UPDATE users SET points = ?, updated_at = ? WHERE id = ?').run(newPoints, now, userId)
-    this.db.prepare(`
-      INSERT INTO coupon_redemptions (id, code, user_id, points, redeemed_at)
-      VALUES (?, ?, ?, ?, ?)
-    `).run(redemptionId, code, userId, earned, now)
+      this.db!.prepare('UPDATE users SET points = ?, updated_at = ? WHERE id = ?').run(newPoints, now, userId)
+      this.db!.prepare(`
+        INSERT INTO coupon_redemptions (id, code, user_id, points, redeemed_at)
+        VALUES (?, ?, ?, ?, ?)
+      `).run(redemptionId, code, userId, earned, now)
 
-    const remark = coupon.description ? `优惠码兑换[${code}]: ${coupon.description}` : `优惠码兑换[${code}]`
-    this.db.prepare(`
-      INSERT INTO point_logs (id, user_id, type, amount, balance_after, remark, operator_id, created_at)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?)
-    `).run(logId, userId, 'coupon_redeem', earned, newPoints, remark, null, now)
+      const remark = coupon.description ? `优惠码兑换[${code}]: ${coupon.description}` : `优惠码兑换[${code}]`
+      this.db!.prepare(`
+        INSERT INTO point_logs (id, user_id, type, amount, balance_after, remark, operator_id, created_at)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+      `).run(logId, userId, 'coupon_redeem', earned, newPoints, remark, null, now)
 
-    return {
-      success: true,
-      points: newPoints,
-      earned,
-      message: `🎉 成功兑换 ${earned} 伴学积分！当前可用余额: ${newPoints} 积分`,
-    }
+      return {
+        success: true,
+        points: newPoints,
+        earned,
+        message: `🎉 成功兑换 ${earned} 伴学积分！当前可用余额: ${newPoints} 积分`,
+      }
+    })
   }
 
   createCoupons(
@@ -1586,6 +1654,7 @@ class CoreForgeDatabase {
         agent_id = excluded.agent_id,
         messages_json = excluded.messages_json,
         updated_at = excluded.updated_at
+      WHERE chat_conversations.user_id = excluded.user_id
     `)
 
     for (const c of conversations) {

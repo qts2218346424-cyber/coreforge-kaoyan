@@ -154,10 +154,11 @@ studyRouter.get('/study/review-due', (_req, res) => {
         categoryNotes[category] = { due: [], total: 0, totalWords: 0, lastModified: '' }
       }
 
+      const modIso = note.modified instanceof Date ? note.modified.toISOString() : String(note.modified || '')
       categoryNotes[category].total++
       categoryNotes[category].totalWords += note.wordCount
-      if (!categoryNotes[category].lastModified || note.modified > categoryNotes[category].lastModified) {
-        categoryNotes[category].lastModified = note.modified
+      if (!categoryNotes[category].lastModified || modIso > categoryNotes[category].lastModified) {
+        categoryNotes[category].lastModified = modIso
       }
 
       for (const interval of intervals) {
@@ -272,9 +273,9 @@ studyRouter.get('/study/sm2/due', (req, res) => {
   try {
     const today = new Date().toISOString().split('T')[0]
     const subject = req.query.subject ? String(req.query.subject) : undefined
-    const dueCards = database.getDueSM2Flashcards(today, subject, req.user?.id)
+    const dueCards = database.getDueFlashcards(today, subject, req.user?.id)
 
-    const mapped = dueCards.map(c => {
+    const mapped = dueCards.map((c) => {
       const retention = estimateRetentionRate(c.lastReviewAt, c.intervalDays)
       return {
         ...c,
@@ -601,18 +602,22 @@ studyRouter.get('/study/daily-review', (req, res) => {
         const dedupeKey = (errItem.question || '').slice(0, 40)
         if (dedupeKey && !seenQuestionKeys.has(dedupeKey)) {
           seenQuestionKeys.add(dedupeKey)
+          let parsedOptions: any = []
+          try {
+            if (errItem.optionsJson) parsedOptions = JSON.parse(errItem.optionsJson)
+          } catch {}
           allQuestions.push({
             source: errItem.sourceNote || errItem.subject,
             subject: errItem.subject,
             question: errItem.question,
-            options: errItem.options,
+            options: parsedOptions,
             userAnswer: errItem.userAnswer || '',
             correctAnswer: errItem.correctAnswer,
             explanation: errItem.explanation || '详尽分步解析已同步至错题本',
             errorType: errItem.errorType,
             notes: errItem.notes,
-            reviewCount: String(errItem.reviewCount || 0),
-            nextReview: errItem.nextReviewAt || todayStr,
+            reviewCount: String(errItem.sm2?.reviewCount || 0),
+            nextReview: errItem.sm2?.nextReviewAt || todayStr,
             _sourceFile: errItem.sourceNote || '数据库错题库',
             _id: errItem.id,
           })

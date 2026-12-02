@@ -4,7 +4,8 @@ import path from 'path'
 import multer from 'multer'
 import { config, anthropic, markSelfWrite, invalidateCache } from '../context.js'
 import { createFile } from '../vault-parser.js'
-import { getRequestVaultPath, getUserVaultDir, ensureUserSandboxSync } from '../services/user-sandbox.js'
+import { getRequestVaultPath, getUserVaultDir, ensureUserSandboxSync, isCloudMultiTenant } from '../services/user-sandbox.js'
+import { resolvePathInsideRoot, sanitizeFilename } from '../utils/security.js'
 import { database, type DbUser } from '../db/database.js'
 import {
   inspectPdfFile,
@@ -914,6 +915,13 @@ booksRouter.get('/books/raw', (req, res) => {
 
     res.setHeader('Accept-Ranges', 'bytes')
     res.setHeader('Content-Type', contentType)
+    res.setHeader('X-Content-Type-Options', 'nosniff')
+    if (ext === '.html' || ext === '.htm' || ext === '.svg') {
+      res.setHeader(
+        'Content-Security-Policy',
+        "default-src 'none'; img-src 'self' data: blob:; style-src 'unsafe-inline'; sandbox"
+      )
+    }
     res.setHeader('Cache-Control', 'private, max-age=3600')
     res.setHeader('X-Accel-Buffering', 'no')
     res.setHeader(
@@ -1900,6 +1908,10 @@ booksRouter.post('/books/outline', async (req, res) => {
  */
 booksRouter.post('/books/deep-extract', async (req, res) => {
   try {
+    if (isCloudMultiTenant() && !req.user?.id) {
+      res.status(401).json({ error: '请先登录账号后再执行深度拆解入库' })
+      return
+    }
     const {
       relativePath,
       scope,
@@ -1925,10 +1937,11 @@ booksRouter.post('/books/deep-extract', async (req, res) => {
     const userVault = getRequestVaultPath(req)
 
     const bookName = path.basename(fullPath)
-    const bookNameClean = bookName.replace(/\.[^.]+$/, '')
+    const bookNameClean = sanitizeFilename(bookName.replace(/\.[^.]+$/, ''), 'book')
     const extracted = await extractContentFromMaterial(fullPath)
     const domain: ResourceDomain = clientDomain || extracted.domain || inferDomainFromPathOrName(fullPath)
-    const subject = clientSubject || extracted.subject || getDefaultSubjectForDomain(domain)
+    const rawSubject = clientSubject || extracted.subject || getDefaultSubjectForDomain(domain)
+    const subject = sanitizeFilename(rawSubject, getDefaultSubjectForDomain(domain))
 
     const isPdf = fullPath.toLowerCase().endsWith('.pdf')
 
@@ -2057,7 +2070,7 @@ ${chapter.rawContent}
 `
 
       // 安全写入或覆盖笔记文件（写入当前用户专属空间或管理员主库）
-      const fullNoteDest = path.resolve(userVault, destPath)
+      const fullNoteDest = resolvePathInsideRoot(userVault, destPath)
       fs.mkdirSync(path.dirname(fullNoteDest), { recursive: true })
       fs.writeFileSync(fullNoteDest, chapterNoteContent, 'utf-8')
       markSelfWrite(destPath)
@@ -2121,7 +2134,7 @@ ${chapterLinksText}
 - 前往 **做题中心**，可按【${subject}】学科与各章节标签进行专项针对性突破训练！
 `
 
-    const fullIndexDest = path.resolve(userVault, indexNotePath)
+    const fullIndexDest = resolvePathInsideRoot(userVault, indexNotePath)
     fs.mkdirSync(path.dirname(fullIndexDest), { recursive: true })
     fs.writeFileSync(fullIndexDest, indexContent, 'utf-8')
     markSelfWrite(indexNotePath)

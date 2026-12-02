@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef, useCallback } from 'react'
+import { useState, useEffect, useRef, useCallback, memo } from 'react'
 import type { PetMood, HitZone } from './NailongRigAvatar'
 import NailongRigAvatar, { NailongChibiHead } from './NailongRigAvatar'
 import FeiyuRigAvatar, { FeiyuChibiHead } from './FeiyuRigAvatar'
@@ -65,6 +65,63 @@ export const PET_PERSONA_LIST: PetPersonaMeta[] = [NAILONG_PERSONA, FEIYU_PERSON
 
 const PET_STORAGE_KEY = 'coreforge_pet_persona'
 const PET_CHANGE_EVENT = 'coreforge-pet-change'
+const PET_ENABLED_STORAGE_KEY = 'coreforge_pet_enabled'
+const PET_ENABLED_CHANGE_EVENT = 'coreforge-pet-enabled-change'
+
+export function getSavedPetEnabled(): boolean {
+  if (typeof window === 'undefined') return true
+  try {
+    return localStorage.getItem(PET_ENABLED_STORAGE_KEY) !== '0'
+  } catch {
+    return true
+  }
+}
+
+export function setSavedPetEnabled(enabled: boolean): void {
+  if (typeof window === 'undefined') return
+  try {
+    localStorage.setItem(PET_ENABLED_STORAGE_KEY, enabled ? '1' : '0')
+    if (enabled) {
+      localStorage.removeItem('coreforge_pet_hidden')
+    }
+  } catch {
+    // 忽略存储写入受限
+  }
+  window.dispatchEvent(new CustomEvent<boolean>(PET_ENABLED_CHANGE_EVENT, { detail: enabled }))
+}
+
+export function usePetEnabled(): [boolean, (enabled: boolean) => void] {
+  const [enabled, setEnabled] = useState<boolean>(() => getSavedPetEnabled())
+
+  useEffect(() => {
+    const handleEnabledChange = (e: Event) => {
+      const detail = (e as CustomEvent<boolean>).detail
+      if (typeof detail === 'boolean') {
+        setEnabled(detail)
+      } else {
+        setEnabled(getSavedPetEnabled())
+      }
+    }
+    const handleStorage = (e: StorageEvent) => {
+      if (e.key === PET_ENABLED_STORAGE_KEY) {
+        setEnabled(getSavedPetEnabled())
+      }
+    }
+    window.addEventListener(PET_ENABLED_CHANGE_EVENT, handleEnabledChange)
+    window.addEventListener('storage', handleStorage)
+    return () => {
+      window.removeEventListener(PET_ENABLED_CHANGE_EVENT, handleEnabledChange)
+      window.removeEventListener('storage', handleStorage)
+    }
+  }, [])
+
+  const updateEnabled = useCallback((nextEnabled: boolean) => {
+    setEnabled(nextEnabled)
+    setSavedPetEnabled(nextEnabled)
+  }, [])
+
+  return [enabled, updateEnabled]
+}
 
 export function getSavedPetId(): PetId {
   if (typeof window === 'undefined') return 'nailong'
@@ -187,7 +244,7 @@ interface Particle {
 const NAILONG_SPARKLES = ['🍗', '💖', '✨', '⭐', '🍖', '🎵', '💫', '🫧']
 const FEIYU_SPARKLES = ['🍚', '🐳', '🫧', '✨', '🥢', '💧', '💙', '⭐']
 
-export default function LuluAvatar({
+const LuluAvatar = memo(function LuluAvatar({
   petId,
   mood = 'idle',
   size = 'md',
@@ -216,7 +273,6 @@ export default function LuluAvatar({
   const isFeiyu = resolvedPersona.id === 'feiyu'
 
   const [particles, setParticles] = useState<Particle[]>([])
-  const [internalEyeOffset, setInternalEyeOffset] = useState<{ x: number; y: number }>({ x: 0, y: 0 })
   const petRef = useRef<HTMLDivElement>(null)
 
   const isMini = size === 'xs'
@@ -228,8 +284,9 @@ export default function LuluAvatar({
       if (e.pointerType !== 'mouse') return
       cancelAnimationFrame(rafId)
       rafId = requestAnimationFrame(() => {
-        if (!petRef.current) return
-        const rect = petRef.current.getBoundingClientRect()
+        const el = petRef.current
+        if (!el) return
+        const rect = el.getBoundingClientRect()
         const cx = rect.left + rect.width / 2
         const cy = rect.top + rect.height / 2
         const dx = e.clientX - cx
@@ -237,7 +294,9 @@ export default function LuluAvatar({
         const maxDist = 240
         const nx = Math.max(-1, Math.min(1, dx / maxDist))
         const ny = Math.max(-1, Math.min(1, dy / maxDist))
-        setInternalEyeOffset({ x: Number(nx.toFixed(2)), y: Number(ny.toFixed(2)) })
+        el.style.setProperty('--pet-look-x', `${(nx * 4).toFixed(2)}px`)
+        el.style.setProperty('--pet-look-y', `${(ny * 2.5).toFixed(2)}px`)
+        el.style.setProperty('--pet-look-rot', `${(nx * 5).toFixed(2)}deg`)
       })
     }
     window.addEventListener('pointermove', handlePointerMove, { passive: true })
@@ -246,8 +305,6 @@ export default function LuluAvatar({
       cancelAnimationFrame(rafId)
     }
   }, [eyeOffset, isMini])
-
-  const effectiveEyeOffset = eyeOffset ?? internalEyeOffset
 
   const sizePixelMap = {
     xs: 28,
@@ -329,13 +386,6 @@ export default function LuluAvatar({
         onClick ? 'cursor-pointer' : ''
       }`}
     >
-      <style>{`
-        @keyframes pet-particle-rise {
-          0% { transform: translate(0, 0) scale(0.5); opacity: 1; }
-          100% { transform: translate(var(--tx), -46px) scale(1.25); opacity: 0; }
-        }
-      `}</style>
-
       {/* 底部柔和角色专属光环 */}
       {!isMini && (isSpeaking || mood === 'focus' || mood === 'happy' || mood === 'eating' || mood === 'dancing') && (
         <div
@@ -359,7 +409,7 @@ export default function LuluAvatar({
             dragTilt={dragTilt}
             wearingHeadphones={wearingHeadphones || mood === 'focus'}
             holdingRiceBowl={holdingDrumstick || mood === 'eating'}
-            eyeOffset={effectiveEyeOffset}
+            eyeOffset={eyeOffset}
             bellyJiggle={bellyJiggle || isSquishing}
             headPatting={headPatting}
             landingBounce={landingBounce}
@@ -375,7 +425,7 @@ export default function LuluAvatar({
             dragTilt={dragTilt}
             wearingHeadphones={wearingHeadphones || mood === 'focus'}
             holdingDrumstick={holdingDrumstick || mood === 'eating'}
-            eyeOffset={effectiveEyeOffset}
+            eyeOffset={eyeOffset}
             bellyJiggle={bellyJiggle || isSquishing}
             headPatting={headPatting}
             landingBounce={landingBounce}
@@ -415,6 +465,7 @@ export default function LuluAvatar({
       ))}
     </div>
   )
-}
+})
 
+export default LuluAvatar
 export { LuluAvatar as NailongAvatar }

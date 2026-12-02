@@ -173,7 +173,7 @@ function readVersion(command: string) {
 export function detectLocalAgents(config?: LocalAgentConfig): LocalAgentStatus[] {
   let scannedModels: Record<string, string[]> = {}
   try {
-    scannedModels = scanHostLocalModels()
+    scannedModels = scanHostLocalModels() as unknown as Record<string, string[]>
   } catch {
     // ignore
   }

@@ -99,18 +99,26 @@ export function requireRole(...allowedRoles: UserRole[]) {
  * 2. 当学生账号尝试写入/删除官方公共知识库 (scope=public/shared/global) 或未登录时，予以安全拦截 (403)。
  */
 export function readOnlyGuard(req: Request, res: Response, next: NextFunction) {
-  if (req.user?.role === 'student') {
-    const method = req.method.toUpperCase()
-    if (['POST', 'PUT', 'PATCH', 'DELETE'].includes(method)) {
-      const scope = (req.query?.scope as string) || (req.headers?.['x-vault-scope'] as string)
-      // 若当前请求作用域为公共知识库，或缺失专属沙箱身份，则严密拦截
-      if (!req.user.id || scope === 'public' || scope === 'shared' || scope === 'global') {
-        res.status(403).json({
-          error: '操作受限：当前为学生只读账号，无权直接修改官方公共考研知识库。请在您的“个人独享研学空间”中自由记录与归纳。',
-          code: 'PUBLIC_VAULT_READ_ONLY',
-        })
-        return
-      }
+  const method = req.method.toUpperCase()
+  const isWriteMethod = ['POST', 'PUT', 'PATCH', 'DELETE'].includes(method)
+
+  if (isWriteMethod && !req.user) {
+    res.status(401).json({
+      error: '请先登录账号后再执行写入或修改操作',
+      code: 'UNAUTHORIZED',
+    })
+    return
+  }
+
+  if (req.user?.role === 'student' && isWriteMethod) {
+    const scope = (req.query?.scope as string) || (req.headers?.['x-vault-scope'] as string)
+    // 若当前请求作用域为公共知识库，或缺失专属沙箱身份，则严密拦截
+    if (!req.user.id || scope === 'public' || scope === 'shared' || scope === 'global') {
+      res.status(403).json({
+        error: '操作受限：当前为学生只读账号，无权直接修改官方公共考研知识库。请在您的“个人独享研学空间”中自由记录与归纳。',
+        code: 'PUBLIC_VAULT_READ_ONLY',
+      })
+      return
     }
   }
   next()

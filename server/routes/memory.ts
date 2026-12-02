@@ -20,18 +20,31 @@ import {
   type AgentDirective,
 } from '../memory-store.js'
 import { createFile } from '../vault-parser.js'
-import { getRequestVaultPath, getUserAgentMemoryPath } from '../services/user-sandbox.js'
+import { getRequestVaultPath, getUserAgentMemoryPath, isEffectiveAdmin } from '../services/user-sandbox.js'
+import { requireAuth } from '../middleware/auth.js'
 
 const VIRTUAL_MEMORY_LABEL = '云端专属记忆空间'
 
 function getRequestMemoryPath(req: any): string {
+  if (isEffectiveAdmin(req)) {
+    return config.vaultPath
+  }
   if (req.user?.id) {
     return getUserAgentMemoryPath(req.user.id)
   }
-  return config.vaultPath
+  return getUserAgentMemoryPath('guest')
 }
 
 export const memoryRouter = Router()
+
+memoryRouter.use((req, res, next) => {
+  const method = req.method.toUpperCase()
+  if (['POST', 'PUT', 'PATCH', 'DELETE'].includes(method)) {
+    requireAuth(req, res, next)
+    return
+  }
+  next()
+})
 
 /**
  * 获取三层认知记忆架构状态 (Global, Project, Session)
@@ -178,7 +191,7 @@ memoryRouter.post('/memory/directive', (req, res) => {
  */
 memoryRouter.put('/memory/directive/:id', (req, res) => {
   try {
-    const { id } = req.params
+    const id = String(req.params.id || '')
     const patch = req.body as Partial<AgentDirective>
     const result = updateAgentDirective(id, patch, getRequestMemoryPath(req))
     if (!result.success || !result.directive) {
@@ -197,7 +210,7 @@ memoryRouter.put('/memory/directive/:id', (req, res) => {
  */
 memoryRouter.delete('/memory/directive/:id', (req, res) => {
   try {
-    const { id } = req.params
+    const id = String(req.params.id || '')
     const ok = deleteAgentDirective(id, getRequestMemoryPath(req))
     if (!ok) {
       res.status(404).json({ error: '未找到该记忆条目' })
@@ -266,7 +279,7 @@ memoryRouter.post('/memory/item', (req, res) => {
 
 memoryRouter.put('/memory/item/:id', (req, res) => {
   try {
-    const { id } = req.params
+    const id = String(req.params.id || '')
     const patch = req.body
     const updated = updateMemory(id, patch, getRequestMemoryPath(req))
     if (!updated) {
@@ -281,7 +294,7 @@ memoryRouter.put('/memory/item/:id', (req, res) => {
 
 memoryRouter.delete('/memory/item/:id', (req, res) => {
   try {
-    const { id } = req.params
+    const id = String(req.params.id || '')
     const ok = deleteMemory(id, getRequestMemoryPath(req))
     if (!ok) {
       res.status(404).json({ error: 'Memory item not found' })

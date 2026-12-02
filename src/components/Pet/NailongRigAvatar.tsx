@@ -1,7 +1,7 @@
-import React, { useId } from 'react'
+import React, { useId, memo } from 'react'
 
 /**
- * Q 版奶龙小头像 SVG 组件（圆润明黄麻薯头 + 招牌抹茶绿大眼眶 + 呆萌憨笑）
+ * Q 版奶龙小头像 SVG 组件（严格贴合 3D 原画：圆润蛋形明黄头部 + 宽眼距抹茶绿眼眶 + 憨萌微笑 + 微露奶油肚皮）
  * 适用于边缘隐藏胶囊、气泡标题、AI 对话头像等小尺寸精致展示场景
  */
 export function NailongChibiHead({
@@ -18,8 +18,9 @@ export function NailongChibiHead({
   const uid = useId().replace(/:/g, '')
   const bodyGradId = `nl-head-body-${uid}`
   const eyeGradId = `nl-head-eye-${uid}`
+  const bellyGradId = `nl-head-belly-${uid}`
   const headPath =
-    'M 32 8.5 C 44.5 8.5, 51.5 17.5, 54 28.5 C 56.8 40.5, 52.5 53.5, 32 54.5 C 11.5 53.5, 7.2 40.5, 10 28.5 C 12.5 17.5, 19.5 8.5, 32 8.5 Z'
+    'M 32 7.5 C 43 7.5, 50 15.5, 53.5 28 C 57.2 41, 52.5 54.5, 32 55.5 C 11.5 54.5, 6.8 41, 10.5 28 C 14 15.5, 21 7.5, 32 7.5 Z'
 
   return (
     <svg
@@ -32,16 +33,20 @@ export function NailongChibiHead({
       aria-hidden={decorative ? 'true' : undefined}
     >
       <defs>
-        <radialGradient id={bodyGradId} cx="42%" cy="32%" r="68%">
-          <stop offset="0%" stopColor="#FFF176" />
-          <stop offset="52%" stopColor="#FFD82B" />
-          <stop offset="100%" stopColor="#F5AF00" />
+        <radialGradient id={bodyGradId} cx="42%" cy="28%" r="72%">
+          <stop offset="0%" stopColor="#FFF694" />
+          <stop offset="48%" stopColor="#FFE033" />
+          <stop offset="100%" stopColor="#F2AD00" />
         </radialGradient>
-        <radialGradient id={eyeGradId} cx="40%" cy="35%" r="65%">
-          <stop offset="0%" stopColor="#B8F095" />
-          <stop offset="65%" stopColor="#8AD66A" />
-          <stop offset="100%" stopColor="#65B849" />
+        <radialGradient id={eyeGradId} cx="42%" cy="34%" r="65%">
+          <stop offset="0%" stopColor="#C8F5A0" />
+          <stop offset="60%" stopColor="#8FD468" />
+          <stop offset="100%" stopColor="#5FA840" />
         </radialGradient>
+        <linearGradient id={bellyGradId} x1="32" y1="44" x2="32" y2="55" gradientUnits="userSpaceOnUse">
+          <stop offset="0%" stopColor="#FFF7D6" />
+          <stop offset="100%" stopColor="#FCE9B3" />
+        </linearGradient>
       </defs>
 
       {/* 贴纸感奶油白外圈描边，防止在黄色按钮底色中边缘融合 */}
@@ -49,75 +54,84 @@ export function NailongChibiHead({
         <path
           d={headPath}
           stroke="#FFFDF7"
-          strokeWidth="7.5"
+          strokeWidth="7"
           strokeLinejoin="round"
           strokeLinecap="round"
         />
       )}
 
-      {/* 奶龙圆润亮黄色 Q 版头部轮廓 */}
+      {/* 奶龙圆润亮黄色蛋形头部轮廓 */}
       <path
         d={headPath}
         fill={`url(#${bodyGradId})`}
-        stroke="#854D0E"
-        strokeWidth="2.5"
+        stroke="#9A5B13"
+        strokeWidth="1.8"
         strokeLinejoin="round"
+      />
+
+      {/* 下部微露招牌浅奶油色圆肚皮弧影 */}
+      <path
+        d="M 18 49.5 C 22 44.8, 42 44.8, 46 49.5 C 42 53.5, 37.5 54.6, 32 54.6 C 26.5 54.6, 22 53.5, 18 49.5 Z"
+        fill={`url(#${bellyGradId})`}
+        fillOpacity="0.9"
       />
 
       {/* 头顶 Q 弹柔和反光 */}
       <ellipse
-        cx="25"
-        cy="16.5"
+        cx="27"
+        cy="13.5"
         rx="7.5"
-        ry="3"
-        transform="rotate(-18 25 16.5)"
+        ry="2.6"
+        transform="rotate(-10 27 13.5)"
         fill="#FFFDE7"
-        fillOpacity="0.65"
+        fillOpacity="0.7"
       />
 
-      {/* 左眼：奶龙标志性抹茶绿眼眶 + 乌黑圆瞳 + 双高光 */}
-      <circle
-        cx="21.5"
-        cy="28"
-        r="7"
+      {/* 左眼：宽眼距、柔和鹅蛋圆抹茶绿眼眶 + 乌黑圆瞳 + 双高光 */}
+      <ellipse
+        cx="20.8"
+        cy="23.5"
+        rx="6.1"
+        ry="6.5"
         fill={`url(#${eyeGradId})`}
-        stroke="#4D8F36"
-        strokeWidth="1.1"
+        stroke="#4D8A34"
+        strokeWidth="0.9"
       />
-      <circle cx="21.8" cy="28.2" r="4.3" fill="#18181B" />
-      <circle cx="23.4" cy="26.3" r="1.7" fill="#FFFFFF" />
-      <circle cx="20.2" cy="29.9" r="0.8" fill="#FFFFFF" fillOpacity="0.75" />
+      <circle cx="21" cy="23.8" r="3.9" fill="#141416" />
+      <circle cx="22.4" cy="22.1" r="1.45" fill="#FFFFFF" />
+      <circle cx="19.6" cy="25.2" r="0.65" fill="#FFFFFF" fillOpacity="0.7" />
 
-      {/* 右眼：奶龙标志性抹茶绿眼眶 + 乌黑圆瞳 + 双高光 */}
-      <circle
-        cx="42.5"
-        cy="28"
-        r="7"
+      {/* 右眼：宽眼距、柔和鹅蛋圆抹茶绿眼眶 + 乌黑圆瞳 + 双高光 */}
+      <ellipse
+        cx="43.2"
+        cy="23.5"
+        rx="6.1"
+        ry="6.5"
         fill={`url(#${eyeGradId})`}
-        stroke="#4D8F36"
-        strokeWidth="1.1"
+        stroke="#4D8A34"
+        strokeWidth="0.9"
       />
-      <circle cx="42.2" cy="28.2" r="4.3" fill="#18181B" />
-      <circle cx="43.8" cy="26.3" r="1.7" fill="#FFFFFF" />
-      <circle cx="40.6" cy="29.9" r="0.8" fill="#FFFFFF" fillOpacity="0.75" />
+      <circle cx="43" cy="23.8" r="3.9" fill="#141416" />
+      <circle cx="44.4" cy="22.1" r="1.45" fill="#FFFFFF" />
+      <circle cx="41.6" cy="25.2" r="0.65" fill="#FFFFFF" fillOpacity="0.7" />
 
-      {/* 脸颊软萌粉橘腮红 */}
-      <ellipse cx="14.8" cy="38.5" rx="4.2" ry="2.4" fill="#FB7185" fillOpacity="0.42" />
-      <ellipse cx="49.2" cy="38.5" rx="4.2" ry="2.4" fill="#FB7185" fillOpacity="0.42" />
+      {/* 两颊淡淡软萌腮红 */}
+      <ellipse cx="14.5" cy="33.5" rx="3.8" ry="2.1" fill="#FB7185" fillOpacity="0.32" />
+      <ellipse cx="49.5" cy="33.5" rx="3.8" ry="2.1" fill="#FB7185" fillOpacity="0.32" />
 
-      {/* 憨萌微微弧形微笑小嘴 */}
+      {/* 原画同款极简憨萌微弧小嘴 + 柔和下唇影 */}
       <path
-        d="M 26 35.8 Q 32 39.2 38 35.8"
-        stroke="#78350F"
-        strokeWidth="2.3"
+        d="M 25.5 33.2 Q 32 36.2 38.5 33.2"
+        stroke="#7C4A12"
+        strokeWidth="2.1"
         strokeLinecap="round"
         fill="none"
       />
       <path
-        d="M 29.5 39.8 Q 32 41.2 34.5 39.8"
-        stroke="#B45309"
-        strokeOpacity="0.45"
-        strokeWidth="1.4"
+        d="M 29.5 36.6 Q 32 37.8 34.5 36.6"
+        stroke="#B46914"
+        strokeOpacity="0.38"
+        strokeWidth="1.2"
         strokeLinecap="round"
         fill="none"
       />
@@ -385,14 +399,14 @@ export interface NailongRigProps {
   onZoneTrigger?: (zone: HitZone, e: React.MouseEvent) => void
 }
 
-export function NailongRigAvatar({
+export const NailongRigAvatar = memo(function NailongRigAvatar({
   mood,
   isSpeaking = false,
   isDragging = false,
   dragTilt = 0,
   wearingHeadphones = false,
   holdingDrumstick = false,
-  eyeOffset = { x: 0, y: 0 },
+  eyeOffset,
   bellyJiggle = false,
   headPatting = false,
   landingBounce = false,
@@ -418,10 +432,10 @@ export function NailongRigAvatar({
     ? '/pets/nailong_happy.webp'
     : '/pets/nailong.webp'
 
-  // 视差微倾斜与旋转
-  const headShiftX = (eyeOffset?.x ?? 0) * 4
-  const headShiftY = (eyeOffset?.y ?? 0) * 2.5
-  const headRotate = headPatting ? -4 : (eyeOffset?.x ?? 0) * 5
+  // 视差微倾斜与旋转（优先使用外部传入，未传则直接读取宿主注入的 CSS 变量，实现零重渲染跟随）
+  const lookTransform = eyeOffset
+    ? `translate3d(${eyeOffset.x * 4}px, ${eyeOffset.y * 2.5}px, 0) rotate(${headPatting ? -4 : eyeOffset.x * 5}deg)`
+    : `translate3d(var(--pet-look-x, 0px), var(--pet-look-y, 0px), 0) rotate(${headPatting ? '-4deg' : 'var(--pet-look-rot, 0deg)'})`
   // nailong_wave.webp 原画默认朝左迈步，向右走时水平镜像翻转
   const flipX = mood === 'walking' && walkDirection === 'right' ? -1 : 1
 
@@ -460,97 +474,22 @@ export function NailongRigAvatar({
       style={containerStyle}
       className={`relative flex items-center justify-center select-none ${className}`}
     >
-      <style>{`
-        @keyframes nl-breathe {
-          0%, 100% { transform: translateY(0px) scale(1, 1); }
-          50% { transform: translateY(-3.5px) scale(1.02, 0.98); }
-        }
-        @keyframes nl-sleep {
-          0%, 100% { transform: translateY(2px) scale(1.02, 0.98); }
-          50% { transform: translateY(-1px) scale(0.98, 1.02); }
-        }
-        @keyframes nl-happy {
-          0%, 100% { transform: translateY(0px) rotate(-2deg) scale(1.03, 0.97); }
-          25% { transform: translateY(-7px) rotate(0deg) scale(0.97, 1.04); }
-          50% { transform: translateY(0px) rotate(2deg) scale(1.03, 0.97); }
-          75% { transform: translateY(-7px) rotate(0deg) scale(0.97, 1.04); }
-        }
-        @keyframes nl-speak {
-          0%, 100% { transform: translateY(0px) scale(1, 1); }
-          50% { transform: translateY(-5px) scale(1.04, 0.96) rotate(-2deg); }
-        }
-        @keyframes nl-belly-jelly {
-          0% { transform: scale(1, 1); }
-          18% { transform: scale(1.24, 0.78) translateY(8px); }
-          38% { transform: scale(0.86, 1.16) translateY(-9px); }
-          58% { transform: scale(1.12, 0.90) translateY(4px); }
-          78% { transform: scale(0.96, 1.04) translateY(-2px); }
-          100% { transform: scale(1, 1) translateY(0); }
-        }
-        @keyframes nl-head-cozy {
-          0%, 100% { transform: translateY(0) rotate(0deg) scale(1); }
-          30% { transform: translateY(5px) rotate(-5deg) scale(1.04, 0.96); }
-          65% { transform: translateY(2px) rotate(4deg) scale(1.02, 0.98); }
-        }
-        @keyframes nl-drag-kick {
-          0%, 100% { transform: translateY(-5px) rotate(-3deg); }
-          50% { transform: translateY(-9px) rotate(3deg); }
-        }
-        @keyframes nl-land-squish {
-          0% { transform: translateY(-14px) scale(0.92, 1.1); }
-          35% { transform: translateY(7px) scale(1.22, 0.78); }
-          68% { transform: translateY(-4px) scale(0.96, 1.04); }
-          100% { transform: translateY(0) scale(1, 1); }
-        }
-        @keyframes nl-snot-bubble {
-          0%, 100% { transform: scale(0.55); opacity: 0.75; }
-          50% { transform: scale(1.25); opacity: 0.95; }
-        }
-        @keyframes nl-walk-step {
-          0%, 100% { transform: translateY(0px) rotate(-3deg); }
-          50% { transform: translateY(-6px) rotate(3deg); }
-        }
-        @keyframes nl-dance-wiggle {
-          0%, 100% { transform: translateY(0px) rotate(-8deg) scale(1.04, 0.96); }
-          25% { transform: translateY(-9px) rotate(0deg) scale(0.96, 1.05); }
-          50% { transform: translateY(0px) rotate(8deg) scale(1.04, 0.96); }
-          75% { transform: translateY(-9px) rotate(0deg) scale(0.96, 1.05); }
-        }
-        @keyframes nl-dizzy-sway {
-          0%, 100% { transform: translateX(-5px) rotate(-9deg); }
-          50% { transform: translateX(5px) rotate(9deg); }
-        }
-
-        .nl-anim-idle-breathe { animation: nl-breathe 2.5s ease-in-out infinite; transform-origin: 50% 90%; }
-        .nl-anim-sleep-breathe { animation: nl-sleep 3.2s ease-in-out infinite; transform-origin: 50% 90%; }
-        .nl-anim-happy-bounce { animation: nl-happy 0.76s ease-in-out infinite; transform-origin: 50% 90%; }
-        .nl-anim-speaking-bop { animation: nl-speak 0.38s ease-in-out infinite; transform-origin: 50% 90%; }
-        .nl-anim-belly-boing { animation: nl-belly-jelly 0.65s cubic-bezier(0.34, 1.56, 0.64, 1); transform-origin: 50% 88%; }
-        .nl-anim-head-pat { animation: nl-head-cozy 0.6s ease-in-out; transform-origin: 50% 88%; }
-        .nl-anim-dragging { animation: nl-drag-kick 0.32s ease-in-out infinite; transform-origin: 50% 30%; }
-        .nl-anim-land { animation: nl-land-squish 0.52s cubic-bezier(0.22, 1, 0.36, 1); transform-origin: 50% 92%; }
-        .nl-anim-walk { animation: nl-walk-step 0.42s ease-in-out infinite; transform-origin: 50% 90%; }
-        .nl-anim-dance { animation: nl-dance-wiggle 0.64s ease-in-out infinite; transform-origin: 50% 88%; }
-        .nl-anim-dizzy { animation: nl-dizzy-sway 0.55s ease-in-out infinite; transform-origin: 50% 88%; }
-      `}</style>
-
-      {/* 1. 底部柔和立体呼吸投影 */}
+      {/* 1. 底部柔和立体呼吸投影（纯 GPU 缩放，无布局重排） */}
       <div
-        className="absolute bottom-1 left-1/2 -translate-x-1/2 rounded-full bg-amber-950/25 blur-[3px] pointer-events-none transition-all duration-300"
+        className="absolute bottom-1 left-1/2 w-[65%] h-[9px] rounded-full bg-amber-950/25 blur-[3px] pointer-events-none transition-transform duration-300 will-change-transform"
         style={{
-          width: isDragging ? '45%' : bellyJiggle ? '75%' : '65%',
-          height: isDragging ? '6px' : '9px',
+          transform: `translate3d(-50%, 0, 0) scale(${isDragging ? 0.7 : bellyJiggle ? 1.15 : 1}, ${isDragging ? 0.68 : 1})`,
         }}
       />
 
       {/* 2. 奶龙正版 3D 免抠主体容器 (结合视差微摆与物理动画) */}
       <div
         style={{
-          transform: `translate(${headShiftX}px, ${headShiftY}px) rotate(${headRotate}deg)`,
+          transform: lookTransform,
           transformOrigin: '50% 85%',
-          transition: isDragging ? 'none' : 'transform 0.15s ease-out',
+          transition: isDragging ? 'none' : 'transform 0.16s ease-out',
         }}
-        className={`relative w-full h-full flex items-center justify-center ${bodyAnimClass}`}
+        className={`relative w-full h-full flex items-center justify-center will-change-transform ${bodyAnimClass}`}
       >
         <img
           src={imageSrc}
@@ -558,7 +497,7 @@ export function NailongRigAvatar({
           draggable={false}
           decoding="async"
           style={{ transform: flipX === -1 ? 'scaleX(-1)' : undefined }}
-          className="w-full h-full object-contain pointer-events-none select-none drop-shadow-[0_8px_16px_rgba(245,158,11,0.28)]"
+          className="w-full h-full object-contain pointer-events-none select-none will-change-transform drop-shadow-[0_8px_16px_rgba(245,158,11,0.28)]"
         />
 
         {/* 3. 伴学专注耳机图层 */}
@@ -638,6 +577,6 @@ export function NailongRigAvatar({
       </div>
     </div>
   )
-}
+})
 
 export default NailongRigAvatar

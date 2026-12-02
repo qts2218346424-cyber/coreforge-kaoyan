@@ -18,7 +18,16 @@ import {
   getRequestChatConversationsPath,
   getRequestVaultPath,
   resolveSafeUserVaultPath,
+  isCloudMultiTenant,
+  isEffectiveAdmin,
 } from '../services/user-sandbox.js'
+import { requireAuth } from '../middleware/auth.js'
+import {
+  assertSafeExternalUrlWithDns,
+  maskSecret,
+  resolvePathInsideRoot,
+  writeFileAtomic,
+} from '../utils/security.js'
 import { getUserNotes } from '../context.js'
 import { createFile, type VaultNote } from '../vault-parser.js'
 import { checkHealth } from '../health-checker.js'
@@ -86,6 +95,10 @@ async function fetchRemoteModels(baseURL: string, apiKey: string) {
 // ===== AI Test =====
 
 aiRouter.post('/ai/test', async (req, res) => {
+  if (!isEffectiveAdmin(req)) {
+    res.status(403).json({ ok: false, error: '权限不足：仅管理员可执行模型连通性测试' })
+    return
+  }
   const reqApiKey = req.body?.apiKey
   const reqBaseURL = req.body?.baseURL
   const reqApiFormat = req.body?.apiFormat
@@ -98,13 +111,36 @@ aiRouter.post('/ai/test', async (req, res) => {
 
   // 1. 如果请求体自带了特定的 apiKey 和 baseURL（例如正在设置页编辑某个独立接口时即时测试）
   if (reqApiKey && reqBaseURL) {
+    let parsedReqUrl: URL
+    try {
+      parsedReqUrl = await assertSafeExternalUrlWithDns(String(reqBaseURL), { allowLocal: !isCloudMultiTenant() })
+    } catch (urlErr: any) {
+      res.status(400).json({ ok: false, error: urlErr.message || '非法的 Base URL' })
+      return
+    }
+
     let resolvedKey = reqApiKey
-    if (resolvedKey.includes('...')) {
+    if (String(resolvedKey).includes('...')) {
+      // 仅当目标 Base URL 与服务端已存端点的 Base URL 同源时才允许还原真实密钥，防止 SSRF 窃取凭证
       if (reqEndpointId && config.ai?.endpoints) {
         const ep = config.ai.endpoints.find(e => e.id === reqEndpointId)
-        if (ep?.apiKey) resolvedKey = ep.apiKey
-      } else if (config.ai?.apiKey) {
-        resolvedKey = config.ai.apiKey
+        if (ep?.apiKey && ep.baseURL) {
+          try {
+            if (new URL(ep.baseURL).origin === parsedReqUrl.origin) {
+              resolvedKey = ep.apiKey
+            }
+          } catch {}
+        }
+      } else if (config.ai?.apiKey && config.ai?.baseURL) {
+        try {
+          if (new URL(config.ai.baseURL).origin === parsedReqUrl.origin) {
+            resolvedKey = config.ai.apiKey
+          }
+        } catch {}
+      }
+      if (String(resolvedKey).includes('...')) {
+        res.status(400).json({ ok: false, error: '更改 Base URL 后请重新填写完整的 API Key' })
+        return
       }
     }
     const tempConfig: AiConfig = {
@@ -168,6 +204,10 @@ aiRouter.get('/ai/models', async (req, res) => {
 
   // 1. 如果指定了特定接口参数（从设置页单独拉取某个接口的模型）
   if (queryBaseURL || queryEndpointId) {
+    if (!isEffectiveAdmin(req)) {
+      res.status(403).json({ error: '权限不足：仅管理员可探测自定义模型端点' })
+      return
+    }
     let targetBaseURL = queryBaseURL || ''
     let targetApiKey = queryApiKey || ''
 
@@ -175,16 +215,33 @@ aiRouter.get('/ai/models', async (req, res) => {
       const ep = config.ai.endpoints.find(e => e.id === queryEndpointId)
       if (ep) {
         if (!targetBaseURL) targetBaseURL = ep.baseURL
-        if (!targetApiKey || targetApiKey.includes('...')) targetApiKey = ep.apiKey
+        if (!targetApiKey || targetApiKey.includes('...')) {
+          try {
+            if (!targetBaseURL || new URL(targetBaseURL).origin === new URL(ep.baseURL).origin) {
+              targetApiKey = ep.apiKey
+            }
+          } catch {}
+        }
       }
     }
 
-    if (targetApiKey && targetApiKey.includes('...') && config.ai?.apiKey) {
-      targetApiKey = config.ai.apiKey
+    if (targetApiKey && targetApiKey.includes('...') && config.ai?.apiKey && config.ai?.baseURL) {
+      try {
+        if (!targetBaseURL || new URL(targetBaseURL).origin === new URL(config.ai.baseURL).origin) {
+          targetApiKey = config.ai.apiKey
+        }
+      } catch {}
     }
 
-    if (!targetBaseURL || !targetApiKey) {
-      res.status(400).json({ error: '请先填写该接口的 Base URL 与 API Key' })
+    if (!targetBaseURL || !targetApiKey || targetApiKey.includes('...')) {
+      res.status(400).json({ error: '请先填写完整的 Base URL 与 API Key' })
+      return
+    }
+
+    try {
+      await assertSafeExternalUrlWithDns(targetBaseURL, { allowLocal: !isCloudMultiTenant() })
+    } catch (urlErr: any) {
+      res.status(400).json({ error: urlErr.message || '非法的 Base URL' })
       return
     }
 
@@ -203,9 +260,14 @@ aiRouter.get('/ai/models', async (req, res) => {
     return
   }
 
-  // 2. 如果存在多接口配置，聚合返回所有接口的模型信息
+  // 2. 如果存在多接口配置，聚合返回所有接口的模型信息（严格脱敏 apiKey，绝不下发明文密钥）
   if (config.ai?.endpoints && config.ai.endpoints.length > 0) {
     const aggregatedModels: { id: string; name: string; model: string; endpointId: string; endpointName: string }[] = []
+    const safeEndpoints = config.ai.endpoints.map(ep => ({
+      ...ep,
+      apiKey: maskSecret(ep.apiKey),
+      hasApiKey: Boolean(ep.apiKey),
+    }))
     for (const ep of config.ai.endpoints) {
       const epModels = ep.models || (ep.defaultModel ? [ep.defaultModel] : [])
       for (const m of epModels) {
@@ -220,7 +282,7 @@ aiRouter.get('/ai/models', async (req, res) => {
     }
 
     res.json({
-      endpoints: config.ai.endpoints,
+      endpoints: safeEndpoints,
       models: aggregatedModels,
       current: config.ai.model || '',
       source: 'endpoints',
@@ -398,7 +460,7 @@ aiRouter.post('/chat', async (req, res) => {
 
 // ===== Agent Chat (SSE Streaming) =====
 
-aiRouter.post('/agent/chat', async (req, res) => {
+aiRouter.post('/agent/chat', requireAuth, async (req, res) => {
   const { message, history, model: reqModel, mode, agentPrompt, agentName } = req.body as {
     message: string
     history?: { role: 'user' | 'assistant'; content: string }[]
@@ -458,11 +520,12 @@ aiRouter.post('/agent/chat', async (req, res) => {
       agentMemoryPrompt += '\n\n【当前处于：🎯 靶向追问模式】\n你必须直接针对用户的具体疑问与卡壳细节进行精准靶向解答与逻辑剖析，深入指出认知偏差，严禁给出泛泛而谈、笼统空洞的课本概念复述与宏观套话！'
     }
 
+    const userVaultPath = getRequestVaultPath(req)
     for await (const event of runAgentLoop(
       aiTarget.client,
       aiTarget.model,
       messages,
-      config.vaultPath,
+      userVaultPath,
       agentMemoryPrompt,
     )) {
       sendEvent(event)
@@ -604,7 +667,7 @@ async function fetchYouTubeInfo(url: string): Promise<{ title: string; descripti
   return null
 }
 
-aiRouter.post('/defuddle', async (req, res) => {
+aiRouter.post('/defuddle', requireAuth, async (req, res) => {
   try {
     if (!anthropic) {
       res.status(503).json({ error: 'AI 服务未配置，请先在设置中配置 API Key' })
@@ -615,6 +678,9 @@ aiRouter.post('/defuddle', async (req, res) => {
       res.status(400).json({ error: '缺少 url 参数' })
       return
     }
+
+    // SSRF 安全校验：仅允许公网 HTTP/HTTPS 目标
+    await assertSafeExternalUrlWithDns(url, { allowLocal: false })
 
     const controller = new AbortController()
     const timeout = setTimeout(() => controller.abort(), 20000)
@@ -703,21 +769,21 @@ aiRouter.post('/defuddle', async (req, res) => {
       .replace(/-+/g, '-')
       .replace(/^-|-$/g, '')
       .slice(0, 60)
-    const fileName = `${slug}.md`
+    const fileName = `${slug || 'web-clipping'}.md`
     const folder = targetFolder || 'Web-Clippings'
     const filePath = path.join(folder, fileName)
     const vaultPath = getRequestVaultPath(req)
     if (req.user?.id) {
       resolveSafeUserVaultPath(req.user, filePath)
     }
-    const fullPath = path.join(vaultPath, filePath)
+    const fullPath = resolvePathInsideRoot(vaultPath, filePath)
 
     const dir = path.dirname(fullPath)
     if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true })
 
     const finalContent = markdown + `\n\n---\n> 来源: [${ogTitle || urlObj.hostname}](${url})\n> 抓取时间: ${new Date().toISOString().split('T')[0]}\n`
-    fs.writeFileSync(fullPath, finalContent, 'utf-8')
-    invalidateCache()
+    writeFileAtomic(fullPath, finalContent)
+    invalidateCache(req.user?.id)
 
     let tags: string[] = []
     try {
@@ -1027,7 +1093,7 @@ aiRouter.get('/ai/conversations', (req, res) => {
   }
 })
 
-aiRouter.post('/ai/conversations', (req, res) => {
+aiRouter.post('/ai/conversations', requireAuth, (req, res) => {
   try {
     const { conversations } = req.body as { conversations: any[] }
     if (!Array.isArray(conversations)) {
@@ -1056,9 +1122,9 @@ aiRouter.post('/ai/conversations', (req, res) => {
   }
 })
 
-aiRouter.delete('/ai/conversations/:id', (req, res) => {
+aiRouter.delete('/ai/conversations/:id', requireAuth, (req, res) => {
   try {
-    const { id } = req.params
+    const id = String(req.params.id || '')
     const userId = req.user?.id || 'default'
     database.deleteChatConversation(userId, id)
 
@@ -1251,8 +1317,8 @@ ${rawText}
         const content = aiRes.content
         let text = ''
         if (Array.isArray(content)) {
-          const tb = content.find((b: any) => b.type === 'text')
-          text = tb ? tb.text : (content[0]?.text || '')
+          const tb = content.find((b: any) => b.type === 'text') as any
+          text = tb ? (tb.text || '') : ((content[0] as any)?.text || '')
         } else if (typeof content === 'string') {
           text = content
         }

@@ -7,7 +7,7 @@ import { OpenAICompatibleClient } from '../ai-client.js'
 import { runAgentLoop } from '../agent.js'
 import { scanLocalSkills } from '../local-skill-scanner.js'
 import { loadAgentMemoryConfig } from '../memory-store.js'
-import { getRequestVaultPath } from '../services/user-sandbox.js'
+import { getRequestVaultPath, isEffectiveAdmin, isCloudMultiTenant } from '../services/user-sandbox.js'
 import {
   addDeletedModel,
   removeDeletedModel,
@@ -258,6 +258,10 @@ localAgentsRouter.post('/local-agents/sync-models', async (req, res) => {
 
 localAgentsRouter.post('/local-agents/delete-model', async (req, res) => {
   try {
+    if (!isEffectiveAdmin(req)) {
+      res.status(403).json({ error: '权限不足：仅系统管理员可管理模型列表' })
+      return
+    }
     const { model } = req.body || {}
     if (!model || typeof model !== 'string') {
       res.status(400).json({ error: 'Missing model name' })
@@ -276,8 +280,12 @@ localAgentsRouter.post('/local-agents/delete-model', async (req, res) => {
   }
 })
 
-localAgentsRouter.post('/local-agents/restore-models', async (_req, res) => {
+localAgentsRouter.post('/local-agents/restore-models', async (req, res) => {
   try {
+    if (!isEffectiveAdmin(req)) {
+      res.status(403).json({ error: '权限不足：仅系统管理员可恢复模型列表' })
+      return
+    }
     clearDeletedModels()
     const agents = await detectAllLocalAgents(config.localAgents)
     res.json({
@@ -293,6 +301,10 @@ localAgentsRouter.post('/local-agents/restore-models', async (_req, res) => {
 
 localAgentsRouter.post('/local-agents/undelete-model', async (req, res) => {
   try {
+    if (!isEffectiveAdmin(req)) {
+      res.status(403).json({ error: '权限不足：仅系统管理员可恢复模型' })
+      return
+    }
     const { model } = req.body || {}
     if (!model || typeof model !== 'string') {
       res.status(400).json({ error: 'Missing model name' })
@@ -368,6 +380,10 @@ localAgentsRouter.post('/local-agents/chat', async (req, res) => {
   let deductInfo: { deducted: number } | null = null
   let hasProducedContent = false
   try {
+    if (isCloudMultiTenant() && !req.user?.id) {
+      res.status(401).json({ error: '请先登录账号后再使用 AI 伴学对话' })
+      return
+    }
     const body = req.body as {
       provider?: LocalAgentProvider
       prompt?: string
@@ -399,7 +415,8 @@ localAgentsRouter.post('/local-agents/chat', async (req, res) => {
     }
 
     const userVaultPath = getRequestVaultPath(req)
-    const requestedCwd = body.cwd || config.localAgents?.defaultCwd || userVaultPath
+    const isAdmin = isEffectiveAdmin(req)
+    const requestedCwd = isAdmin ? (body.cwd || config.localAgents?.defaultCwd || userVaultPath) : userVaultPath
     const cwd = fs.existsSync(requestedCwd) && fs.statSync(requestedCwd).isDirectory()
       ? path.resolve(requestedCwd)
       : path.resolve(userVaultPath)

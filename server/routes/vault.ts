@@ -1,7 +1,8 @@
 import { Router } from 'express'
 import fs from 'fs'
 import path from 'path'
-import { exec } from 'child_process'
+import { execFile } from 'child_process'
+import { promisify } from 'util'
 import {
   config,
   anthropic,
@@ -27,8 +28,18 @@ import {
 import { buildGraph } from '../graph-builder.js'
 import { checkHealth } from '../health-checker.js'
 import { organizeDocumentIntoWiki } from '../services/wiki-organizer.js'
-import { getRequestVaultPath, resolveSafeUserVaultPath, virtualizeVaultPath, createSandboxExportZip } from '../services/user-sandbox.js'
+import {
+  getRequestVaultPath,
+  resolveSafeUserVaultPath,
+  virtualizeVaultPath,
+  createSandboxExportZip,
+  isCloudMultiTenant,
+  isEffectiveAdmin,
+} from '../services/user-sandbox.js'
 import { getUserNotes } from '../context.js'
+import { resolvePathInsideRoot, sanitizeFilename } from '../utils/security.js'
+
+const execFileAsync = promisify(execFile)
 
 export const vaultRouter = Router()
 
@@ -323,25 +334,51 @@ const MIME_TYPES: Record<string, string> = {
 
 vaultRouter.get('/vault/attachment', (req, res) => {
   try {
-    const rawPath = String(req.query.path || req.query.name || '')
+    const rawPath = String(req.query.path || req.query.name || '').trim()
     if (!rawPath) {
       res.status(400).json({ error: 'Missing path or name' })
       return
     }
 
-    const basePath = config.vaultPath && fs.existsSync(config.vaultPath)
-      ? config.vaultPath
+    const userVault = getRequestVaultPath(req)
+    const primaryBase = userVault && fs.existsSync(userVault)
+      ? userVault
       : path.join(runtimeDataDir, 'attachments')
 
-    let fullPath = path.resolve(basePath, rawPath)
-    if (!fs.existsSync(fullPath)) {
-      const altPath = path.resolve(basePath, 'attachments', rawPath)
-      if (fs.existsSync(altPath)) {
-        fullPath = altPath
+    const tryResolveAttachment = (rootDir: string, rel: string): string | null => {
+      try {
+        const direct = resolvePathInsideRoot(rootDir, rel)
+        if (fs.existsSync(direct) && fs.statSync(direct).isFile()) return direct
+      } catch {
+        // 越界路径直接忽略
+      }
+      try {
+        const attachDir = path.join(rootDir, 'attachments')
+        if (fs.existsSync(attachDir)) {
+          const underAttach = resolvePathInsideRoot(attachDir, rel)
+          if (fs.existsSync(underAttach) && fs.statSync(underAttach).isFile()) return underAttach
+        }
+      } catch {
+        // 越界路径直接忽略
+      }
+      return null
+    }
+
+    let fullPath = tryResolveAttachment(primaryBase, rawPath)
+    if (!fullPath && config.vaultPath && fs.existsSync(config.vaultPath)) {
+      const mainAttachDir = path.join(config.vaultPath, 'attachments')
+      if (fs.existsSync(mainAttachDir)) {
+        const relWithoutPrefix = rawPath.replace(/^attachments[/\\]+/i, '')
+        try {
+          const candidate = resolvePathInsideRoot(mainAttachDir, relWithoutPrefix)
+          if (fs.existsSync(candidate) && fs.statSync(candidate).isFile()) {
+            fullPath = candidate
+          }
+        } catch {}
       }
     }
 
-    if (!fs.existsSync(fullPath) || !fs.statSync(fullPath).isFile()) {
+    if (!fullPath) {
       res.status(404).json({ error: 'Attachment not found' })
       return
     }
@@ -349,6 +386,10 @@ vaultRouter.get('/vault/attachment', (req, res) => {
     const ext = path.extname(fullPath).toLowerCase()
     const contentType = MIME_TYPES[ext] || 'application/octet-stream'
     res.setHeader('Content-Type', contentType)
+    res.setHeader('X-Content-Type-Options', 'nosniff')
+    if (ext === '.svg') {
+      res.setHeader('Content-Security-Policy', "default-src 'none'; style-src 'unsafe-inline'; sandbox")
+    }
     res.setHeader('Cache-Control', 'public, max-age=86400')
     const stream = fs.createReadStream(fullPath)
     stream.pipe(res)
@@ -359,8 +400,17 @@ vaultRouter.get('/vault/attachment', (req, res) => {
 
 vaultRouter.post('/vault/attachment', upload.single('file'), (req, res) => {
   try {
-    const vaultDir = config.vaultPath && fs.existsSync(config.vaultPath)
-      ? config.vaultPath
+    if (isCloudMultiTenant() && !req.user?.id) {
+      if (req.file?.path) {
+        try { fs.unlinkSync(req.file.path) } catch {}
+      }
+      res.status(401).json({ error: '请先登录账号后再上传附件' })
+      return
+    }
+
+    const requestVault = getRequestVaultPath(req)
+    const vaultDir = requestVault && fs.existsSync(requestVault)
+      ? requestVault
       : path.join(runtimeDataDir)
     const attachmentsDir = path.join(vaultDir, 'attachments')
     if (!fs.existsSync(attachmentsDir)) {
@@ -374,6 +424,7 @@ vaultRouter.post('/vault/attachment', upload.single('file'), (req, res) => {
     // A: JSON base64
     if (req.body && req.body.base64) {
       const { base64, prefix = 'drawing', filename: customName } = req.body
+      const safePrefix = sanitizeFilename(String(prefix), 'drawing').replace(/\.+/g, '_')
       const matches = base64.match(/^data:([A-Za-z-+\/]+);base64,(.+)$/)
       let ext = '.png'
       let buffer: Buffer
@@ -388,8 +439,9 @@ vaultRouter.post('/vault/attachment', upload.single('file'), (req, res) => {
         buffer = Buffer.from(base64, 'base64')
       }
 
-      const filename = customName || `${prefix}-${timestamp}-${randomSuffix}${ext}`
-      const targetPath = path.join(attachmentsDir, filename)
+      const rawFilename = customName ? String(customName) : `${safePrefix}-${timestamp}-${randomSuffix}${ext}`
+      const filename = sanitizeFilename(rawFilename, `${safePrefix}-${timestamp}-${randomSuffix}${ext}`)
+      const targetPath = resolvePathInsideRoot(attachmentsDir, filename)
       fs.writeFileSync(targetPath, buffer)
 
       const relativePath = `attachments/${filename}`
@@ -400,7 +452,7 @@ vaultRouter.post('/vault/attachment', upload.single('file'), (req, res) => {
         relativePath,
         url,
         markdown: `![[${filename}]]`,
-        standardMarkdown: `![${prefix}](/api/vault/attachment?path=${encodeURIComponent(relativePath)})`,
+        standardMarkdown: `![${safePrefix}](/api/vault/attachment?path=${encodeURIComponent(relativePath)})`,
       })
       return
     }
@@ -408,10 +460,11 @@ vaultRouter.post('/vault/attachment', upload.single('file'), (req, res) => {
     // B: File upload
     if (req.file) {
       const originalExt = path.extname(req.file.originalname).toLowerCase() || '.png'
-      const prefix = req.body?.prefix || 'paste'
+      const safePrefix = sanitizeFilename(String(req.body?.prefix || 'paste'), 'paste').replace(/\.+/g, '_')
       const customName = req.body?.filename
-      const filename = customName || `${prefix}-${timestamp}-${randomSuffix}${originalExt}`
-      const targetPath = path.join(attachmentsDir, filename)
+      const rawFilename = customName ? String(customName) : `${safePrefix}-${timestamp}-${randomSuffix}${originalExt}`
+      const filename = sanitizeFilename(rawFilename, `${safePrefix}-${timestamp}-${randomSuffix}${originalExt}`)
+      const targetPath = resolvePathInsideRoot(attachmentsDir, filename)
 
       fs.copyFileSync(req.file.path, targetPath)
       try { fs.unlinkSync(req.file.path) } catch { /* ignore */ }
@@ -424,7 +477,7 @@ vaultRouter.post('/vault/attachment', upload.single('file'), (req, res) => {
         relativePath,
         url,
         markdown: `![[${filename}]]`,
-        standardMarkdown: `![${prefix}](/api/vault/attachment?path=${encodeURIComponent(relativePath)})`,
+        standardMarkdown: `![${safePrefix}](/api/vault/attachment?path=${encodeURIComponent(relativePath)})`,
       })
       return
     }
@@ -494,9 +547,8 @@ vaultRouter.post('/vault/refresh', (_req, res) => {
 
 vaultRouter.post('/vault/open-folder', (req, res) => {
   try {
-    const isAdmin = req.user?.role === 'admin'
-    if (!isAdmin) {
-      res.status(403).json({ error: '权限不足：仅管理员可在本地主机打开文件夹' })
+    if (isCloudMultiTenant() || !isEffectiveAdmin(req)) {
+      res.status(403).json({ error: '权限不足：仅本地管理员可在宿主机打开文件夹' })
       return
     }
 
@@ -506,11 +558,11 @@ vaultRouter.post('/vault/open-folder', (req, res) => {
     }
     const target = config.vaultPath.replace(/\//g, '\\')
     if (process.platform === 'win32') {
-      exec(`explorer.exe "${target}"`)
+      execFile('explorer.exe', [target], () => {})
     } else if (process.platform === 'darwin') {
-      exec(`open "${config.vaultPath}"`)
+      execFile('open', [config.vaultPath], () => {})
     } else {
-      exec(`xdg-open "${config.vaultPath}"`)
+      execFile('xdg-open', [config.vaultPath], () => {})
     }
     res.json({ ok: true, vaultPath: config.vaultPath })
   } catch (err: any) {
@@ -603,8 +655,7 @@ vaultRouter.post('/ingest/upload', upload.single('file'), async (req, res) => {
       return
     }
 
-    // 1. 调用基于 Microsoft MarkItDown 的多格式转换引擎（包含多级 OCR / 办公文档保底）
-    const { execSync } = await import('child_process')
+    // 1. 调用基于 Microsoft MarkItDown 的多格式转换引擎（使用参数数组异步执行，杜绝 shell 注入与阻塞）
     const possibleScriptPaths = [
       path.resolve(__dirname, 'scripts', 'convert_markitdown.py'),
       path.resolve(__dirname, '..', 'server', 'scripts', 'convert_markitdown.py'),
@@ -614,11 +665,15 @@ vaultRouter.post('/ingest/upload', upload.single('file'), async (req, res) => {
 
     let markdown = ''
     let conversionMethod = 'microsoft_markitdown'
+    const safeOriginalName = sanitizeFilename(originalName, `upload${ext}`)
 
     try {
       const pythonCmd = process.platform === 'win32' ? 'python' : 'python3'
-      const cmd = `"${pythonCmd}" "${scriptPath}" --file "${req.file.path}" --original-name "${originalName.replace(/"/g, '\\"')}" --json`
-      const stdout = execSync(cmd, { encoding: 'utf-8', timeout: 120000, maxBuffer: 50 * 1024 * 1024 })
+      const { stdout } = await execFileAsync(
+        pythonCmd,
+        [scriptPath, '--file', req.file.path, '--original-name', safeOriginalName, '--json'],
+        { encoding: 'utf-8', timeout: 120000, maxBuffer: 50 * 1024 * 1024 }
+      )
       const parsed = JSON.parse(stdout.trim())
       if (parsed.success && parsed.markdown) {
         markdown = parsed.markdown
