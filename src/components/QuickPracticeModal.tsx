@@ -1,5 +1,5 @@
 import { createPortal } from 'react-dom'
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useRef, useMemo } from 'react'
 import {
   X,
   Sparkles,
@@ -14,9 +14,13 @@ import {
   Award,
   ChevronRight,
   ArrowLeft,
-  Check,
+  Send,
+  MessageCircleQuestion,
+  ShieldCheck,
+  Trash2,
 } from 'lucide-react'
 import MarkdownRenderer from './MarkdownRenderer'
+import { api, type ExamScopeId, type QuizFollowUpMessage } from '../services/api'
 
 interface QuickPracticeModalProps {
   isOpen: boolean
@@ -24,13 +28,18 @@ interface QuickPracticeModalProps {
   noteTitle: string
   noteContent: string
   notePath?: string
+  defaultDomain?: string
+  defaultExamScope?: ExamScopeId
+  selectedModel?: string
 }
 
 export interface PracticeQuestion {
   id: string
-  domain: 'cs_408' | 'math'
+  domain: 'cs_408' | 'math' | 'politics' | 'english' | 'general'
   subject: string
   chapter?: string
+  examScope?: string
+  syllabusPoint?: string
   type: 'choice'
   difficulty: '简单' | '中等' | '困难'
   question: string
@@ -41,12 +50,50 @@ export interface PracticeQuestion {
   tags: string[]
 }
 
+const MATH_SCOPE_STORAGE_KEY = 'coreforge_preferred_math_scope'
+
+const EXAM_SCOPE_OPTIONS: Array<{ value: ExamScopeId; label: string }> = [
+  { value: 'auto', label: '智能匹配考纲' },
+  { value: 'cs_408', label: '408 计算机统考' },
+  { value: 'math_1', label: '考研数学一' },
+  { value: 'math_2', label: '考研数学二' },
+  { value: 'math_3', label: '考研数学三' },
+  { value: 'politics', label: '考研政治' },
+  { value: 'english_1', label: '考研英语一' },
+  { value: 'english_2', label: '考研英语二' },
+]
+
+function getStoredPreferredMathScope(): 'math_1' | 'math_2' | 'math_3' {
+  try {
+    const val = localStorage.getItem(MATH_SCOPE_STORAGE_KEY)
+    if (val === 'math_1' || val === 'math_2' || val === 'math_3') {
+      return val
+    }
+  } catch {
+    // ignore
+  }
+  return 'math_1'
+}
+
+function savePreferredMathScope(scope: ExamScopeId) {
+  if (scope === 'math_1' || scope === 'math_2' || scope === 'math_3') {
+    try {
+      localStorage.setItem(MATH_SCOPE_STORAGE_KEY, scope)
+    } catch {
+      // ignore
+    }
+  }
+}
+
 export default function QuickPracticeModal({
   isOpen,
   onClose,
   noteTitle,
   noteContent,
   notePath,
+  defaultDomain,
+  defaultExamScope = 'auto',
+  selectedModel,
 }: QuickPracticeModalProps) {
   const [loading, setLoading] = useState(false)
   const [elapsedSec, setElapsedSec] = useState(0)
@@ -60,8 +107,40 @@ export default function QuickPracticeModal({
   const [generatingVariant, setGeneratingVariant] = useState(false)
   const [showSummary, setShowSummary] = useState(false)
 
-  const generateQuestions = async () => {
+  // 考纲范围与单题换题状态
+  const [examScope, setExamScope] = useState<ExamScopeId>(defaultExamScope)
+  const [resolvedExamScopeLabel, setResolvedExamScopeLabel] = useState<string>('')
+  const [replacingIndex, setReplacingIndex] = useState<number | null>(null)
+  const [inlineNotice, setInlineNotice] = useState<{
+    type: 'info' | 'success' | 'error'
+    text: string
+  } | null>(null)
+
+  // 解析 AI 多轮追问状态（按题号隔离）
+  const [followupsByIndex, setFollowupsByIndex] = useState<Record<number, QuizFollowUpMessage[]>>({})
+  const [followupInputByIndex, setFollowupInputByIndex] = useState<Record<number, string>>({})
+  const [followupLoadingIndex, setFollowupLoadingIndex] = useState<number | null>(null)
+
+  const lastLoadedSourceRef = useRef<string>('')
+  const followupEndRef = useRef<HTMLDivElement | null>(null)
+  const noticeTimerRef = useRef<number | null>(null)
+
+  const sourceKey = useMemo(
+    () => `${notePath || ''}|${noteTitle}|${(noteContent || '').slice(0, 120)}|${defaultDomain || ''}`,
+    [notePath, noteTitle, noteContent, defaultDomain]
+  )
+
+  const showNotice = (type: 'info' | 'success' | 'error', text: string) => {
+    setInlineNotice({ type, text })
+    if (noticeTimerRef.current) window.clearTimeout(noticeTimerRef.current)
+    noticeTimerRef.current = window.setTimeout(() => {
+      setInlineNotice(null)
+    }, 4500)
+  }
+
+  const generateQuestions = async (overrideScope?: ExamScopeId) => {
     if (!noteTitle && !noteContent) return
+    const targetScope = overrideScope ?? examScope
     setLoading(true)
     setElapsedSec(0)
     setQuestions([])
@@ -70,36 +149,47 @@ export default function QuickPracticeModal({
     setSubmitted({})
     setSelectedErrorReason({})
     setSavedError({})
+    setFollowupsByIndex({})
+    setFollowupInputByIndex({})
+    setFollowupLoadingIndex(null)
+    setReplacingIndex(null)
     setShowSummary(false)
+    setInlineNotice(null)
 
     try {
-      const res = await fetch('/api/quiz/generate-from-note', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          title: noteTitle,
-          content: noteContent,
-          path: notePath,
-        }),
+      const data = await api.generateQuizFromNote({
+        title: noteTitle,
+        content: noteContent,
+        path: notePath,
+        domain: defaultDomain,
+        examScope: targetScope,
+        preferredMathScope: getStoredPreferredMathScope(),
+        model: selectedModel,
       })
-      const data = await res.json()
       if (data.questions && Array.isArray(data.questions) && data.questions.length > 0) {
         setQuestions(data.questions)
+        if (data.examScopeLabel) {
+          setResolvedExamScopeLabel(data.examScopeLabel)
+        }
+        lastLoadedSourceRef.current = sourceKey
       } else {
-        alert(data.error ? `题目生成失败: ${data.error}` : 'AI 未能生成题目，请确认网络与 API 配置后重试')
+        showNotice('error', 'AI 未能生成有效题目，请确认网络与模型配置后重试')
       }
     } catch (err: any) {
-      alert(`请求失败: ${err.message}`)
+      showNotice('error', `题目生成失败：${err.message || '请稍后重试'}`)
     } finally {
       setLoading(false)
     }
   }
 
   useEffect(() => {
-    if (isOpen && questions.length === 0 && !loading) {
-      generateQuestions()
+    if (!isOpen) return
+    if (lastLoadedSourceRef.current !== sourceKey || (questions.length === 0 && !loading)) {
+      const initialScope = defaultExamScope || 'auto'
+      setExamScope(initialScope)
+      generateQuestions(initialScope)
     }
-  }, [isOpen])
+  }, [isOpen, sourceKey])
 
   // 生成等待计时器与阶段推进指示
   useEffect(() => {
@@ -116,21 +206,169 @@ export default function QuickPracticeModal({
     }
   }, [loading])
 
+  useEffect(() => {
+    return () => {
+      if (noticeTimerRef.current) window.clearTimeout(noticeTimerRef.current)
+    }
+  }, [])
+
+  // 当新增追问消息时平滑滚动到底部
+  const currentFollowups = followupsByIndex[currentIndex] || []
+  useEffect(() => {
+    if (currentFollowups.length > 0) {
+      followupEndRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' })
+    }
+  }, [currentFollowups.length, followupLoadingIndex])
+
   if (!isOpen) return null
 
   const currentQ = questions[currentIndex]
   const isAnswered = submitted[currentIndex]
   const userAns = userAnswers[currentIndex]
   const isCorrect = userAns === currentQ?.answer
+  const isReplacingCurrent = replacingIndex === currentIndex
+  const isFollowupLoading = followupLoadingIndex === currentIndex
+  const currentFollowupInput = followupInputByIndex[currentIndex] || ''
+
+  const handleExamScopeChange = (nextScope: ExamScopeId) => {
+    setExamScope(nextScope)
+    savePreferredMathScope(nextScope)
+    generateQuestions(nextScope)
+  }
 
   const handleSelectOption = (opt: string) => {
-    if (isAnswered) return
+    if (isAnswered || isReplacingCurrent) return
     setUserAnswers(prev => ({ ...prev, [currentIndex]: opt }))
   }
 
   const handleSubmitAnswer = () => {
-    if (!userAns) return
+    if (!userAns || isReplacingCurrent) return
     setSubmitted(prev => ({ ...prev, [currentIndex]: true }))
+  }
+
+  const handleReplaceSingleQuestion = async (
+    reason: 'out_of_scope' | 'too_hard' | 'different_angle' = 'out_of_scope'
+  ) => {
+    if (!currentQ || replacingIndex !== null || loading) return
+    const targetIdx = currentIndex
+    setReplacingIndex(targetIdx)
+    setInlineNotice(null)
+
+    try {
+      const existingQuestions = questions
+        .filter((_, idx) => idx !== targetIdx)
+        .map(q => q.question)
+
+      const data = await api.replaceQuizQuestion({
+        title: noteTitle,
+        content: noteContent,
+        path: notePath,
+        domain: defaultDomain || currentQ.domain,
+        examScope,
+        subject: currentQ.subject,
+        preferredMathScope: getStoredPreferredMathScope(),
+        rejectedQuestion: currentQ,
+        reason,
+        existingQuestions,
+        model: selectedModel,
+      })
+
+      if (data.question) {
+        setQuestions(prev => prev.map((q, idx) => (idx === targetIdx ? data.question : q)))
+        if (data.examScopeLabel) {
+          setResolvedExamScopeLabel(data.examScopeLabel)
+        }
+        // 精准清理被替换题目的本地作答、错题和追问记录，保留其余题状态
+        setUserAnswers(prev => {
+          const next = { ...prev }
+          delete next[targetIdx]
+          return next
+        })
+        setSubmitted(prev => {
+          const next = { ...prev }
+          delete next[targetIdx]
+          return next
+        })
+        setSelectedErrorReason(prev => {
+          const next = { ...prev }
+          delete next[targetIdx]
+          return next
+        })
+        setSavedError(prev => {
+          const next = { ...prev }
+          delete next[targetIdx]
+          return next
+        })
+        setFollowupsByIndex(prev => {
+          const next = { ...prev }
+          delete next[targetIdx]
+          return next
+        })
+        setFollowupInputByIndex(prev => {
+          const next = { ...prev }
+          delete next[targetIdx]
+          return next
+        })
+        showNotice('success', `已按「${data.examScopeLabel || resolvedExamScopeLabel || '当前考纲'}」为您更换第 ${targetIdx + 1} 题`)
+      } else {
+        showNotice('error', '换题未返回有效题目，请重试')
+      }
+    } catch (err: any) {
+      showNotice('error', `换题失败：${err.message || '请稍后重试'}`)
+    } finally {
+      setReplacingIndex(null)
+    }
+  }
+
+  const handleAskFollowUp = async (customText?: string) => {
+    if (!currentQ || isFollowupLoading) return
+    const targetIdx = currentIndex
+    const questionText = (customText ?? currentFollowupInput).trim()
+    if (!questionText) return
+
+    const prevHistory = followupsByIndex[targetIdx] || []
+    const userMsg: QuizFollowUpMessage = { role: 'user', content: questionText }
+
+    setFollowupsByIndex(prev => ({
+      ...prev,
+      [targetIdx]: [...(prev[targetIdx] || []), userMsg],
+    }))
+    if (!customText) {
+      setFollowupInputByIndex(prev => ({ ...prev, [targetIdx]: '' }))
+    }
+    setFollowupLoadingIndex(targetIdx)
+
+    try {
+      const data = await api.askQuizFollowUp({
+        question: currentQ,
+        userAnswer: userAnswers[targetIdx],
+        examScope,
+        noteTitle,
+        followUpQuestion: questionText,
+        history: prevHistory,
+        model: selectedModel,
+      })
+
+      const assistantMsg: QuizFollowUpMessage = {
+        role: 'assistant',
+        content: data.answer || '暂未获取到解答，请重试。',
+      }
+      setFollowupsByIndex(prev => ({
+        ...prev,
+        [targetIdx]: [...(prev[targetIdx] || []), assistantMsg],
+      }))
+    } catch (err: any) {
+      const errMsg: QuizFollowUpMessage = {
+        role: 'assistant',
+        content: `⚠️ 追问解答失败：${err.message || '网络或模型请求异常，请重试'}`,
+      }
+      setFollowupsByIndex(prev => ({
+        ...prev,
+        [targetIdx]: [...(prev[targetIdx] || []), errMsg],
+      }))
+    } finally {
+      setFollowupLoadingIndex(null)
+    }
   }
 
   const handleSaveToErrorNotes = async () => {
@@ -138,22 +376,17 @@ export default function QuickPracticeModal({
     setSavingError(prev => ({ ...prev, [currentIndex]: true }))
     try {
       const errorType = selectedErrorReason[currentIndex] || '概念不清'
-      const res = await fetch('/api/quiz/save-error', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          question: currentQ,
-          userAnswer: userAns || '未作答',
-          errorType,
-          notes: `在复习笔记《${noteTitle}》时即学即练触发该错题。诊断为：${errorType}。`,
-        }),
+      const data = await api.saveErrorQuestion({
+        question: currentQ,
+        userAnswer: userAns || '未作答',
+        errorType,
+        notes: `在复习笔记《${noteTitle}》时即学即练触发该错题。诊断为：${errorType}。`,
       })
-      const data = await res.json()
       if (data.success) {
         setSavedError(prev => ({ ...prev, [currentIndex]: true }))
       }
     } catch (err: any) {
-      alert(`保存失败: ${err.message}`)
+      showNotice('error', `错题保存失败：${err.message}`)
     } finally {
       setSavingError(prev => ({ ...prev, [currentIndex]: false }))
     }
@@ -163,18 +396,13 @@ export default function QuickPracticeModal({
     if (!currentQ || generatingVariant) return
     setGeneratingVariant(true)
     try {
-      const res = await fetch('/api/quiz/variant', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ question: currentQ }),
-      })
-      const data = await res.json()
+      const data = await api.generateQuizVariants(currentQ)
       if (data.variants && data.variants.length > 0) {
         setQuestions(prev => [...prev, ...data.variants])
-        alert(`🎉 成功生成 ${data.variants.length} 道针对该考点的变式题，已追加至随堂测验！`)
+        showNotice('success', `成功生成 ${data.variants.length} 道同考纲变式题，已追加至测验末尾！`)
       }
     } catch (err: any) {
-      alert(`变式题生成失败: ${err.message}`)
+      showNotice('error', `变式题生成失败：${err.message}`)
     } finally {
       setGeneratingVariant(false)
     }
@@ -184,6 +412,11 @@ export default function QuickPracticeModal({
     ([idx, isSub]) => isSub && userAnswers[Number(idx)] === questions[Number(idx)]?.answer
   ).length
 
+  const quickFollowupChips = [
+    !isCorrect && userAns ? `为什么不能选 ${userAns}？` : '其他干扰项分别错在哪里？',
+    '把关键推导步骤再拆细一点',
+    '本题对应的考纲定理和适用前提是什么？',
+  ]
 
   const modalContent = (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 md:p-4 backdrop-blur-xs animate-in fade-in duration-200">
@@ -205,7 +438,7 @@ export default function QuickPracticeModal({
                     考点随堂真题测验
                   </h3>
                   <span className="text-2xs px-2 py-0.5 rounded-full bg-orange-100 dark:bg-orange-950/60 text-orange-700 dark:text-orange-300 font-semibold shrink-0">
-                    AI 命制
+                    考纲护栏
                   </span>
                 </div>
                 <p className="text-2xs text-slate-500 dark:text-slate-400 truncate max-w-[200px] sm:max-w-xs">
@@ -229,6 +462,40 @@ export default function QuickPracticeModal({
             </div>
           </div>
 
+          {/* 考纲范围显式锚定与切换条 */}
+          <div className="px-3 md:px-5 pb-2.5 flex flex-wrap items-center justify-between gap-2 text-2xs">
+            <div className="flex items-center gap-1.5 text-slate-600 dark:text-slate-300">
+              <ShieldCheck className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 shrink-0" />
+              <span className="font-medium">考纲范围：</span>
+              <select
+                value={examScope}
+                disabled={loading || replacingIndex !== null}
+                onChange={e => handleExamScopeChange(e.target.value as ExamScopeId)}
+                className="bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg px-2 py-1 text-2xs font-semibold text-slate-800 dark:text-slate-100 focus:outline-hidden focus:border-orange-400 cursor-pointer disabled:opacity-50"
+              >
+                {EXAM_SCOPE_OPTIONS.map(opt => (
+                  <option key={opt.value} value={opt.value}>
+                    {opt.value === 'auto' && resolvedExamScopeLabel
+                      ? `智能识别 (${resolvedExamScopeLabel})`
+                      : opt.label}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            {!loading && questions.length > 0 && !showSummary && (
+              <button
+                type="button"
+                onClick={() => generateQuestions()}
+                disabled={replacingIndex !== null}
+                className="inline-flex items-center gap-1 text-2xs text-slate-500 hover:text-orange-600 dark:text-slate-400 dark:hover:text-orange-400 transition-colors cursor-pointer disabled:opacity-40"
+              >
+                <RefreshCw className="w-3 h-3" />
+                <span>重出整组3题</span>
+              </button>
+            )}
+          </div>
+
           {/* Android M3 线性进度条 */}
           {questions.length > 0 && !showSummary && (
             <div className="w-full bg-slate-100 dark:bg-slate-800 h-1 overflow-hidden">
@@ -242,6 +509,27 @@ export default function QuickPracticeModal({
 
         {/* Content Area */}
         <div className="flex-1 overflow-y-auto px-4 py-4 md:p-6 overscroll-contain">
+          {inlineNotice && (
+            <div
+              className={`mb-4 px-3.5 py-2.5 rounded-xl border text-xs flex items-center justify-between gap-2 animate-in fade-in ${
+                inlineNotice.type === 'success'
+                  ? 'bg-emerald-50 border-emerald-200 text-emerald-800 dark:bg-emerald-950/40 dark:border-emerald-800 dark:text-emerald-200'
+                  : inlineNotice.type === 'error'
+                  ? 'bg-rose-50 border-rose-200 text-rose-800 dark:bg-rose-950/40 dark:border-rose-800 dark:text-rose-200'
+                  : 'bg-amber-50 border-amber-200 text-amber-800 dark:bg-amber-950/40 dark:border-amber-800 dark:text-amber-200'
+              }`}
+            >
+              <span>{inlineNotice.text}</span>
+              <button
+                type="button"
+                onClick={() => setInlineNotice(null)}
+                className="opacity-60 hover:opacity-100 cursor-pointer shrink-0"
+              >
+                <X className="w-3.5 h-3.5" />
+              </button>
+            </div>
+          )}
+
           {loading ? (
             <div className="py-16 px-4 flex flex-col items-center justify-center text-center space-y-5 animate-in fade-in">
               <div className="relative">
@@ -258,14 +546,14 @@ export default function QuickPracticeModal({
 
                 <h4 className="text-sm font-bold text-slate-900 dark:text-slate-100">
                   {elapsedSec < 5
-                    ? '🔍 步骤 1/3：正在研析本篇笔记考点与定理依据...'
+                    ? '🔍 步骤 1/3：正在对齐考试大纲与过滤超纲内容...'
                     : elapsedSec < 11
-                    ? '🧠 步骤 2/3：结合 408 / 考研数学命题模型构思题目与干扰项...'
-                    : '📐 步骤 3/3：正在格式化公式与名师分步推导解析...'}
+                    ? '🧠 步骤 2/3：结合统考真题模型构思题干与干扰项...'
+                    : '📐 步骤 3/3：正在执行考纲自检与分步推导定稿...'}
                 </h4>
 
                 <p className="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
-                  大模型正在为您量身命制 3 道高质量真题并注入标准推导，通常耗时约 8~15 秒，请稍候。
+                  大模型正在为您严格按考纲命制 3 道高质量随堂题，若发现潜在超纲点将自动拦截重写，通常耗时约 8~15 秒。
                 </p>
               </div>
 
@@ -316,14 +604,14 @@ export default function QuickPracticeModal({
 
               <div className="flex items-center justify-center gap-3 pt-4">
                 <button
-                  onClick={generateQuestions}
-                  className="px-4 py-2 rounded-xl text-xs font-medium border border-cream-300 dark:border-slate-700 hover:bg-cream-100 dark:hover:bg-slate-800 text-warm-700 dark:text-slate-200 transition-colors flex items-center gap-2"
+                  onClick={() => generateQuestions()}
+                  className="px-4 py-2 rounded-xl text-xs font-medium border border-cream-300 dark:border-slate-700 hover:bg-cream-100 dark:hover:bg-slate-800 text-warm-700 dark:text-slate-200 transition-colors flex items-center gap-2 cursor-pointer"
                 >
                   <RefreshCw className="w-3.5 h-3.5" /> 换一批新题
                 </button>
                 <button
                   onClick={onClose}
-                  className="px-6 py-2 rounded-xl text-xs font-semibold bg-orange-500 hover:bg-orange-600 text-white shadow-sm shadow-orange-500/20 transition-colors"
+                  className="px-6 py-2 rounded-xl text-xs font-semibold bg-orange-500 hover:bg-orange-600 text-white shadow-sm shadow-orange-500/20 transition-colors cursor-pointer"
                 >
                   完成复盘
                 </button>
@@ -332,8 +620,8 @@ export default function QuickPracticeModal({
           ) : currentQ ? (
             /* Active Question Card */
             <div className="space-y-4 md:space-y-5 pb-6">
-              {/* Question Header Tags */}
-              <div className="flex items-center justify-between gap-2">
+              {/* Question Header Tags & Single Question Replace */}
+              <div className="flex items-start justify-between gap-2 flex-wrap">
                 <div className="flex items-center gap-1.5 flex-wrap">
                   <span className="text-xs font-bold text-orange-600 dark:text-orange-400">
                     考点单选题
@@ -344,78 +632,117 @@ export default function QuickPracticeModal({
                   <span className="text-2xs px-2 py-0.5 rounded-full bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-300 font-medium border border-amber-200/60 dark:border-amber-900/40">
                     难度：{currentQ.difficulty}
                   </span>
+                  {currentQ.syllabusPoint && (
+                    <span className="text-2xs px-2 py-0.5 rounded-full bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 font-medium border border-emerald-200/60 dark:border-emerald-900/40">
+                      📌 考纲：{currentQ.syllabusPoint}
+                    </span>
+                  )}
                 </div>
 
-                {/* 题号快速切换指示胶囊 */}
-                <div className="flex items-center gap-1 bg-slate-100 dark:bg-slate-800/80 px-2 py-1 rounded-full">
-                  {questions.map((_, idx) => (
-                    <button
-                      key={idx}
-                      onClick={() => setCurrentIndex(idx)}
-                      className={`h-2 rounded-full transition-all cursor-pointer ${
-                        idx === currentIndex
-                          ? 'w-5 bg-orange-500'
-                          : submitted[idx]
-                          ? userAnswers[idx] === questions[idx].answer
-                            ? 'w-2 bg-emerald-500'
-                            : 'w-2 bg-rose-500'
-                          : 'w-2 bg-slate-300 dark:bg-slate-600'
-                      }`}
-                      aria-label={`跳转至第 ${idx + 1} 题`}
-                    />
-                  ))}
-                </div>
-              </div>
+                {/* 右侧操作：换一道题 + 题号快速切换指示胶囊 */}
+                <div className="flex items-center gap-2 ml-auto">
+                  <button
+                    type="button"
+                    disabled={replacingIndex !== null || loading}
+                    onClick={() => handleReplaceSingleQuestion('out_of_scope')}
+                    title="觉得本题超纲或偏离考纲？点击保留其余题目，仅重出当前这一道题"
+                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-2xs font-semibold bg-amber-50 dark:bg-amber-950/50 text-amber-700 dark:text-amber-300 border border-amber-200 dark:border-amber-800/70 hover:bg-amber-100 dark:hover:bg-amber-900/50 active:scale-95 transition-all cursor-pointer disabled:opacity-50"
+                  >
+                    {isReplacingCurrent ? (
+                      <Loader2 className="w-3 h-3 animate-spin" />
+                    ) : (
+                      <RefreshCw className="w-3 h-3" />
+                    )}
+                    <span>{isReplacingCurrent ? '换题中...' : '超纲？换一题'}</span>
+                  </button>
 
-              {/* Question Stem - Android M3 Card */}
-              <div className="p-4 md:p-5 rounded-2xl bg-slate-50 dark:bg-slate-800/50 border border-slate-200/80 dark:border-slate-700/80 text-sm md:text-base leading-relaxed text-slate-900 dark:text-slate-100 shadow-xs">
-                <div className="font-semibold mb-1 text-slate-400 dark:text-slate-500 text-2xs uppercase tracking-wider">
-                  题目背景与条件：
-                </div>
-                <MarkdownRenderer content={currentQ.question} />
-              </div>
-
-              {/* Options - Material 3 Large Touch Cards */}
-              <div className="space-y-2.5">
-                {currentQ.options &&
-                  Object.entries(currentQ.options).map(([key, val]) => {
-                    let optStyle = 'border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 hover:border-orange-300 hover:bg-orange-50/20 active:scale-[0.99]'
-                    let badgeStyle = 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border-slate-300 dark:border-slate-700'
-
-                    if (userAns === key) {
-                      optStyle = 'border-orange-500 bg-orange-50/80 dark:bg-orange-950/40 ring-2 ring-orange-500/20 text-orange-950 dark:text-orange-200'
-                      badgeStyle = 'bg-orange-500 text-white border-orange-500 shadow-xs'
-                    }
-                    if (isAnswered) {
-                      if (key === currentQ.answer) {
-                        optStyle = 'border-emerald-500 bg-emerald-50/80 dark:bg-emerald-950/40 ring-2 ring-emerald-500/20 text-emerald-950 dark:text-emerald-200'
-                        badgeStyle = 'bg-emerald-500 text-white border-emerald-500 shadow-xs'
-                      } else if (userAns === key && key !== currentQ.answer) {
-                        optStyle = 'border-rose-500 bg-rose-50/80 dark:bg-rose-950/40 ring-2 ring-rose-500/20 text-rose-950 dark:text-rose-200'
-                        badgeStyle = 'bg-rose-500 text-white border-rose-500 shadow-xs'
-                      }
-                    }
-
-                    return (
+                  <div className="flex items-center gap-1 bg-slate-100 dark:bg-slate-800/80 px-2 py-1 rounded-full">
+                    {questions.map((_, idx) => (
                       <button
-                        key={key}
-                        disabled={isAnswered}
-                        onClick={() => handleSelectOption(key)}
-                        className={`w-full flex items-center gap-3.5 p-3.5 md:p-4 rounded-2xl border text-left text-xs md:text-sm transition-all shadow-xs select-none cursor-pointer ${optStyle}`}
-                      >
-                        <span className={`w-7 h-7 rounded-xl flex items-center justify-center font-bold text-xs shrink-0 border transition-all ${badgeStyle}`}>
-                          {key}
-                        </span>
-                        <div className="flex-1 min-w-0 font-medium leading-relaxed">
-                          <MarkdownRenderer content={val} />
-                        </div>
-                      </button>
-                    )
-                  })}
+                        key={idx}
+                        onClick={() => setCurrentIndex(idx)}
+                        className={`h-2 rounded-full transition-all cursor-pointer ${
+                          idx === currentIndex
+                            ? 'w-5 bg-orange-500'
+                            : submitted[idx]
+                            ? userAnswers[idx] === questions[idx].answer
+                              ? 'w-2 bg-emerald-500'
+                              : 'w-2 bg-rose-500'
+                            : 'w-2 bg-slate-300 dark:bg-slate-600'
+                        }`}
+                        aria-label={`跳转至第 ${idx + 1} 题`}
+                      />
+                    ))}
+                  </div>
+                </div>
               </div>
+
+              {/* 单题替换加载提示 */}
+              {isReplacingCurrent ? (
+                <div className="py-12 px-4 rounded-2xl bg-amber-50/60 dark:bg-slate-800/60 border border-amber-200/80 dark:border-slate-700 flex flex-col items-center justify-center text-center gap-3 animate-in fade-in">
+                  <Loader2 className="w-7 h-7 text-amber-600 dark:text-amber-400 animate-spin" />
+                  <div className="space-y-1">
+                    <div className="text-xs font-bold text-slate-800 dark:text-slate-100">
+                      正在避开超纲考点，按「{resolvedExamScopeLabel || '当前考纲'}」重新命制第 {currentIndex + 1} 题...
+                    </div>
+                    <div className="text-2xs text-slate-500 dark:text-slate-400">
+                      其余题目的进度与作答记录将完整保留
+                    </div>
+                  </div>
+                </div>
+              ) : (
+                <>
+                  {/* Question Stem - Android M3 Card */}
+                  <div className="p-4 md:p-5 rounded-2xl bg-slate-50 dark:bg-slate-800/50 border border-slate-200/80 dark:border-slate-700/80 text-sm md:text-base leading-relaxed text-slate-900 dark:text-slate-100 shadow-xs">
+                    <div className="font-semibold mb-1 text-slate-400 dark:text-slate-500 text-2xs uppercase tracking-wider">
+                      题目背景与条件：
+                    </div>
+                    <MarkdownRenderer content={currentQ.question} />
+                  </div>
+
+                  {/* Options - Material 3 Large Touch Cards */}
+                  <div className="space-y-2.5">
+                    {currentQ.options &&
+                      Object.entries(currentQ.options).map(([key, val]) => {
+                        let optStyle = 'border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 hover:border-orange-300 hover:bg-orange-50/20 active:scale-[0.99]'
+                        let badgeStyle = 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border-slate-300 dark:border-slate-700'
+
+                        if (userAns === key) {
+                          optStyle = 'border-orange-500 bg-orange-50/80 dark:bg-orange-950/40 ring-2 ring-orange-500/20 text-orange-950 dark:text-orange-200'
+                          badgeStyle = 'bg-orange-500 text-white border-orange-500 shadow-xs'
+                        }
+                        if (isAnswered) {
+                          if (key === currentQ.answer) {
+                            optStyle = 'border-emerald-500 bg-emerald-50/80 dark:bg-emerald-950/40 ring-2 ring-emerald-500/20 text-emerald-950 dark:text-emerald-200'
+                            badgeStyle = 'bg-emerald-500 text-white border-emerald-500 shadow-xs'
+                          } else if (userAns === key && key !== currentQ.answer) {
+                            optStyle = 'border-rose-500 bg-rose-50/80 dark:bg-rose-950/40 ring-2 ring-rose-500/20 text-rose-950 dark:text-rose-200'
+                            badgeStyle = 'bg-rose-500 text-white border-rose-500 shadow-xs'
+                          }
+                        }
+
+                        return (
+                          <button
+                            key={key}
+                            disabled={isAnswered}
+                            onClick={() => handleSelectOption(key)}
+                            className={`w-full flex items-center gap-3.5 p-3.5 md:p-4 rounded-2xl border text-left text-xs md:text-sm transition-all shadow-xs select-none cursor-pointer ${optStyle}`}
+                          >
+                            <span className={`w-7 h-7 rounded-xl flex items-center justify-center font-bold text-xs shrink-0 border transition-all ${badgeStyle}`}>
+                              {key}
+                            </span>
+                            <div className="flex-1 min-w-0 font-medium leading-relaxed">
+                              <MarkdownRenderer content={val} />
+                            </div>
+                          </button>
+                        )
+                      })}
+                  </div>
+                </>
+              )}
 
               {/* Action Buttons - 手机端宽幅大按钮 */}
-              {!isAnswered ? (
+              {!isReplacingCurrent && (!isAnswered ? (
                 <div className="pt-2">
                   <button
                     onClick={handleSubmitAnswer}
@@ -458,6 +785,124 @@ export default function QuickPracticeModal({
                     </div>
                     <div className="text-slate-700 dark:text-slate-300 leading-relaxed">
                       <MarkdownRenderer content={currentQ.explanation} />
+                    </div>
+                  </div>
+
+                  {/* AI 解析追问面板（无论答对或答错均可针对解析继续追问） */}
+                  <div className="p-3.5 md:p-4 rounded-2xl bg-white dark:bg-slate-900/80 border border-amber-200/80 dark:border-slate-700 shadow-xs space-y-3">
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="flex items-center gap-1.5">
+                        <MessageCircleQuestion className="w-4 h-4 text-amber-600 dark:text-amber-400" />
+                        <span className="text-xs font-bold text-slate-800 dark:text-slate-100">
+                          AI 解析追问
+                        </span>
+                        <span className="text-2xs px-2 py-0.5 rounded-full bg-amber-50 dark:bg-amber-950/50 text-amber-700 dark:text-amber-300 border border-amber-200/60 dark:border-amber-800/50">
+                          紧扣本题与考纲答疑
+                        </span>
+                      </div>
+
+                      {currentFollowups.length > 0 && (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setFollowupsByIndex(prev => {
+                              const next = { ...prev }
+                              delete next[currentIndex]
+                              return next
+                            })
+                          }
+                          className="inline-flex items-center gap-1 text-2xs text-slate-400 hover:text-rose-500 transition-colors cursor-pointer"
+                        >
+                          <Trash2 className="w-3 h-3" />
+                          <span>清空记录</span>
+                        </button>
+                      )}
+                    </div>
+
+                    {/* 快捷追问胶囊 */}
+                    <div className="flex flex-wrap gap-1.5">
+                      {quickFollowupChips.map(chip => (
+                        <button
+                          key={chip}
+                          type="button"
+                          disabled={isFollowupLoading}
+                          onClick={() => handleAskFollowUp(chip)}
+                          className="px-2.5 py-1 rounded-full text-2xs font-medium bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-amber-50 hover:text-amber-800 dark:hover:bg-amber-950/50 dark:hover:text-amber-200 border border-slate-200/70 dark:border-slate-700 transition-colors cursor-pointer disabled:opacity-50"
+                        >
+                          {chip}
+                        </button>
+                      ))}
+                    </div>
+
+                    {/* 多轮追问对话区 */}
+                    {(currentFollowups.length > 0 || isFollowupLoading) && (
+                      <div className="space-y-2.5 max-h-64 overflow-y-auto pr-1 pt-1">
+                        {currentFollowups.map((msg, mIdx) => (
+                          <div
+                            key={mIdx}
+                            className={`flex ${msg.role === 'user' ? 'justify-end' : 'justify-start'}`}
+                          >
+                            <div
+                              className={`max-w-[92%] rounded-2xl px-3.5 py-2.5 text-xs leading-relaxed ${
+                                msg.role === 'user'
+                                  ? 'bg-orange-500 text-white rounded-br-sm shadow-xs'
+                                  : 'bg-slate-50 dark:bg-slate-800/80 text-slate-800 dark:text-slate-200 border border-slate-200/80 dark:border-slate-700 rounded-bl-sm'
+                              }`}
+                            >
+                              {msg.role === 'user' ? (
+                                <span>{msg.content}</span>
+                              ) : (
+                                <MarkdownRenderer content={msg.content} />
+                              )}
+                            </div>
+                          </div>
+                        ))}
+                        {isFollowupLoading && (
+                          <div className="flex justify-start">
+                            <div className="inline-flex items-center gap-2 px-3.5 py-2.5 rounded-2xl rounded-bl-sm bg-slate-50 dark:bg-slate-800/80 border border-slate-200/80 dark:border-slate-700 text-xs text-slate-500 dark:text-slate-400">
+                              <Loader2 className="w-3.5 h-3.5 animate-spin text-amber-500" />
+                              <span>导师正在针对解析卡点为您拆解...</span>
+                            </div>
+                          </div>
+                        )}
+                        <div ref={followupEndRef} />
+                      </div>
+                    )}
+
+                    {/* 自由追问输入框 */}
+                    <div className="flex items-center gap-2 pt-0.5">
+                      <input
+                        type="text"
+                        value={currentFollowupInput}
+                        disabled={isFollowupLoading}
+                        onChange={e =>
+                          setFollowupInputByIndex(prev => ({
+                            ...prev,
+                            [currentIndex]: e.target.value,
+                          }))
+                        }
+                        onKeyDown={e => {
+                          if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
+                            e.preventDefault()
+                            handleAskFollowUp()
+                          }
+                        }}
+                        placeholder="对解析还有疑问？直接追问某一步推导或某个选项..."
+                        className="flex-1 min-w-0 px-3 py-2 rounded-xl text-xs bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-100 placeholder:text-slate-400 focus:outline-hidden focus:border-amber-400"
+                      />
+                      <button
+                        type="button"
+                        disabled={isFollowupLoading || !currentFollowupInput.trim()}
+                        onClick={() => handleAskFollowUp()}
+                        className="px-3.5 py-2 rounded-xl text-xs font-semibold bg-amber-500 hover:bg-amber-600 text-white disabled:opacity-40 disabled:cursor-not-allowed transition-colors flex items-center gap-1 shrink-0 cursor-pointer"
+                      >
+                        {isFollowupLoading ? (
+                          <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                        ) : (
+                          <Send className="w-3.5 h-3.5" />
+                        )}
+                        <span>追问</span>
+                      </button>
                     </div>
                   </div>
 
@@ -551,15 +996,15 @@ export default function QuickPracticeModal({
                     )}
                   </div>
                 </div>
-              )}
+              ))}
             </div>
           ) : (
             <div className="text-center py-12 text-warm-400">
               <HelpCircle className="w-8 h-8 mx-auto mb-2 opacity-40" />
               <p className="text-xs">未获取到题目</p>
               <button
-                onClick={generateQuestions}
-                className="mt-3 px-3 py-1 text-xs rounded-lg bg-orange-50 text-orange-600 hover:bg-orange-100"
+                onClick={() => generateQuestions()}
+                className="mt-3 px-3 py-1 text-xs rounded-lg bg-orange-50 text-orange-600 hover:bg-orange-100 cursor-pointer"
               >
                 重新生成
               </button>

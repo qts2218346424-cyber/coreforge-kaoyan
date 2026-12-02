@@ -452,6 +452,16 @@ export default function Chat() {
   })
   const [agents, setAgents] = useState<LocalAgentStatus[]>([])
   const [selectedModel, setSelectedModel] = useState<string>('')
+  const [deepThink, setDeepThink] = useState<boolean>(() => {
+    return localStorage.getItem('coreforge_deep_think') === 'true'
+  })
+  const handleToggleDeepThink = useCallback(() => {
+    setDeepThink(prev => {
+      const next = !prev
+      localStorage.setItem('coreforge_deep_think', String(next))
+      return next
+    })
+  }, [])
   const [customModelInput, setCustomModelInput] = useState('')
   const [isCustomModel, setIsCustomModel] = useState(false)
 
@@ -502,7 +512,12 @@ export default function Chat() {
 
   // Quick Practice & Step Tutor Modal state
   const [practiceModalOpen, setPracticeModalOpen] = useState(false)
-  const [practiceData, setPracticeData] = useState<{ title: string; content: string }>({
+  const [practiceData, setPracticeData] = useState<{
+    title: string
+    content: string
+    path?: string
+    domain?: string
+  }>({
     title: '',
     content: '',
   })
@@ -937,7 +952,7 @@ export default function Chat() {
 
         const fallback =
           available[0] ||
-          'gemini-3.8-flash'
+          'gemini-4-hydrogen'
         if (fallback) {
           localStorage.setItem(`coreforge_model_${curProv}`, fallback)
         }
@@ -1512,6 +1527,8 @@ export default function Chat() {
             history,
             mode: studyTone,
             isFollowUp: studyTone === 'followup',
+            deepThink,
+            thinkingEffort: deepThink ? 'high' : 'medium',
             skillPrompt,
             agentPrompt: `${tgtAgent.systemPrompt}\n${toneInstruction}`,
             projectName: activeProject?.name || '考研 408 & 数学研学工作台',
@@ -2529,13 +2546,18 @@ export default function Chat() {
 
   const handleTriggerPracticeFromChat = useCallback(
     (msg: AgentMessage) => {
+      const subjectDomain = ['cs_408', 'math', 'politics', 'english'].includes(activeAgent.domain)
+        ? activeAgent.domain
+        : undefined
       setPracticeData({
-        title: `${activeAgent.name} · 考点随堂测验`,
-        content: msg.content.slice(0, 3000),
+        title: selectedNote?.title || `${activeAgent.name} · 考点随堂测验`,
+        content: msg.content.slice(0, 3500),
+        path: selectedNote?.path,
+        domain: subjectDomain,
       })
       setPracticeModalOpen(true)
     },
-    [activeAgent.name]
+    [activeAgent.name, activeAgent.domain, selectedNote?.title, selectedNote?.path]
   )
 
   const handleCopy = useCallback((id: string, text: string) => {
@@ -2946,6 +2968,8 @@ export default function Chat() {
             activeAgent={activeAgent}
             studyTone={studyTone}
             onStudyToneChange={handleStudyToneChange}
+            deepThink={deepThink}
+            onToggleDeepThink={handleToggleDeepThink}
             quotedSelection={quotedSelection}
             onClearQuotedSelection={() => setQuotedSelection(null)}
             promptsList={promptsList}
@@ -3109,6 +3133,9 @@ export default function Chat() {
             onClose={() => setPracticeModalOpen(false)}
             noteTitle={practiceData.title}
             noteContent={practiceData.content}
+            notePath={practiceData.path}
+            defaultDomain={practiceData.domain}
+            selectedModel={provider === 'web' ? selectedModel : undefined}
           />
         )}
 

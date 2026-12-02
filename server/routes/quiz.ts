@@ -2,12 +2,19 @@ import { Router } from 'express'
 import fs from 'fs'
 import path from 'path'
 import matter from 'gray-matter'
-import { config, anthropic, markSelfWrite, invalidateCache } from '../context.js'
+import { config, anthropic, getAiClientForModel, markSelfWrite, invalidateCache } from '../context.js'
 import { getRequestVaultPath } from '../services/user-sandbox.js'
 import { createFile, updateFile } from '../vault-parser.js'
 import { generateQuizSummary } from '../quiz-summary.js'
 import { database } from '../db/database.js'
 import { matchSyllabusNode } from '../data/syllabus.js'
+import {
+  resolveExamProfile,
+  buildSyllabusGuardPrompt,
+  detectOutOfScopeQuestion,
+  type ExamScopeId,
+  type ResolvedExamProfile,
+} from '../data/exam-syllabus-guard.js'
 import { MasteryEngine } from '../algorithms/mastery.js'
 import { calculateSM2 } from '../algorithms/sm2.js'
 import { normalizeQuestionMathFields } from '../utils/math-normalize.js'
@@ -80,20 +87,41 @@ function safeParseJsonArray(raw: string): any[] {
   return []
 }
 
+function resolveQuizAiTarget(preferredModel?: string): { client: NonNullable<typeof anthropic>; model: string } | null {
+  const byModel = preferredModel ? getAiClientForModel(preferredModel) : null
+  if (byModel) return byModel
+  const defaultTarget = getAiClientForModel(config.ai?.model)
+  if (defaultTarget) return defaultTarget
+  if (anthropic) {
+    return {
+      client: anthropic,
+      model: preferredModel || config.ai?.model || 'deepseek-v4-pro',
+    }
+  }
+  return null
+}
+
 async function createAiQuizCompletion(params: {
-  model: string
+  model?: string
   max_tokens: number
   system: string
   messages: Array<{ role: 'user' | 'assistant'; content: any }>
 }): Promise<any> {
-  if (!anthropic) throw new Error('AI 服务未初始化')
+  const target = resolveQuizAiTarget(params.model)
+  if (!target) throw new Error('AI 服务未初始化')
+  const payload = {
+    model: target.model,
+    max_tokens: params.max_tokens,
+    system: params.system,
+    messages: params.messages,
+  }
   try {
-    return await anthropic.messages.create({
-      ...params,
-      thinking: { type: 'disabled' } as any,
-    })
+    return await target.client.messages.create({
+      ...payload,
+      thinking: { type: 'disabled' },
+    } as any)
   } catch {
-    return await anthropic.messages.create(params)
+    return await target.client.messages.create(payload)
   }
 }
 
@@ -730,7 +758,8 @@ ${question.steps ? `### 详细步骤：\n${question.steps.join('\n\n')}` : ''}
 
 quizRouter.post('/quiz/variant', async (req, res) => {
   try {
-    if (!anthropic) {
+    const aiTarget = resolveQuizAiTarget()
+    if (!aiTarget) {
       res.status(503).json({ error: 'AI 服务未配置' })
       return
     }
@@ -741,7 +770,15 @@ quizRouter.post('/quiz/variant', async (req, res) => {
       return
     }
 
-    const prompt = `你是一个深谙全国硕士研究生考试（408计算机综合与考研数学）的命题专家。
+    const profile = resolveExamProfile({
+      title: question.chapter || question.subject,
+      content: `${question.question || ''} ${question.explanation || ''}`,
+      explicitDomain: question.domain,
+      explicitSubject: question.subject,
+    })
+    const syllabusGuard = buildSyllabusGuardPrompt(profile)
+
+    const prompt = `你是一个深谙全国硕士研究生考试（408计算机综合与考研数学/政治/英语）的命题专家。
 学生在做以下题目时出现了错误或需要巩固。请针对该题目考察的核心概念与定理，命制 3 道考察相同核心考点、但改变题设参数、条件或考查角度的“举一反三变式训练题”。
 
 【原题信息】：
@@ -750,25 +787,29 @@ quizRouter.post('/quiz/variant', async (req, res) => {
 原题干：${question.question}
 原答案与解析：${question.explanation}
 
+${syllabusGuard}
+
 【变式题要求】：
-1. 必须严格生成 3 道相互独立的变式题（数组长度必须为 3），考察相同的定理或算法底层逻辑，变换参数、反向考查或增加一个易错干扰项。
+1. 必须严格生成 3 道相互独立的变式题（数组长度必须为 3），考察相同的定理或算法底层逻辑，变换参数、反向考查或增加一个易错干扰项，且绝对不可超出【${profile.examScopeLabel}】考纲范围。
 2. 【数学与逻辑严密性强制自检】：在生成每道题前，必须在内部完整验算所有假设与数字。涉及独立同分布、条件概率、不等式或计算机协议/调度参数时，必须保证题干前提充分且相互自洽（例如：独立同分布不能强行凑出互斥或总概率超过 1 的矛盾结论），严禁出现解析推翻题干或“题设条件有误”的自相矛盾情况！
 3. 公式必须规范使用 KaTeX LaTeX 语法（$...$ 或 $$...$$）。
-4. 每题必须包含：question, options (A, B, C, D), answer (仅填单个字母 A/B/C/D 且必须与解析最终结论完全一致), explanation (详尽分步推导)。
+4. 每题必须包含：question, options (A, B, C, D), answer (仅填单个字母 A/B/C/D 且必须与解析最终结论完全一致), explanation (详尽分步推导), examScope, syllabusPoint。
 5. 严格只输出纯 JSON 数组：
 [
   {
     "id": "var-${Date.now()}-1",
-    "domain": "${question.domain}",
-    "subject": "${question.subject}",
+    "domain": "${profile.domain}",
+    "subject": "${question.subject || profile.subject}",
     "chapter": "${question.chapter || ''}",
+    "examScope": "${profile.examScopeLabel}",
+    "syllabusPoint": "对应具体考纲考点",
     "type": "choice",
     "difficulty": "中等",
     "question": "变式题干（含LaTeX）",
     "options": { "A": "...", "B": "...", "C": "...", "D": "..." },
     "answer": "B",
     "explanation": "分步解析与破题切入点",
-    "tags": ["变式强化", "${question.subject}"]
+    "tags": ["变式强化", "${question.subject || profile.subject}"]
   }
 ]`
 
@@ -1529,17 +1570,119 @@ function validateAndNormalizeGeneratedQuestions(questions: any[]): any[] {
   })
 }
 
+function enrichQuestionWithProfile(q: any, profile: ResolvedExamProfile, fallbackChapter?: string) {
+  if (!q || typeof q !== 'object') return q
+  return {
+    ...q,
+    domain: q.domain || profile.domain,
+    subject: q.subject || profile.subject,
+    chapter: q.chapter || fallbackChapter || profile.subject,
+    examScope: q.examScope || profile.examScopeLabel,
+    syllabusPoint: q.syllabusPoint || (profile.matchedNodes[0]
+      ? `${profile.matchedNodes[0].subject} · ${profile.matchedNodes[0].level1} · ${profile.matchedNodes[0].level2}`
+      : `${profile.subject} · 统考核心考点`),
+  }
+}
+
+async function generateSingleReplacementQuestion(params: {
+  profile: ResolvedExamProfile
+  title?: string
+  content?: string
+  rejectedQuestion?: any
+  reasonText: string
+  existingQuestions?: string[]
+  model?: string
+}): Promise<any | null> {
+  const { profile, title = '', content = '', rejectedQuestion, reasonText, existingQuestions = [], model } = params
+  const syllabusGuard = buildSyllabusGuardPrompt(profile)
+  const avoidList = [
+    rejectedQuestion?.question ? String(rejectedQuestion.question).slice(0, 140) : '',
+    ...existingQuestions.slice(0, 8).map(q => String(q).slice(0, 140)),
+  ].filter(Boolean)
+
+  const avoidBlock = avoidList.length > 0
+    ? `\n【严禁重复的已有/被淘汰题干】：\n${avoidList.map((item, i) => `${i + 1}. ${item}`).join('\n')}`
+    : ''
+
+  const prompt = `你是一名精通全国硕士研究生统一招生考试（408计算机统考、考研数学一/二/三、考研政治、考研英语）的高校命题组资深专家。
+请根据以下学习内容，严格在考纲范围内重新命制 **1 道** 全新的高质量随堂单项选择题。
+
+【换题原因与指令】：${reasonText}
+【学习主题】：${title || profile.subject}
+【参考材料片段】：
+${(content || '').slice(0, 3000)}
+${avoidBlock}
+
+${syllabusGuard}
+
+【出题要求】：
+1. 必须严格只生成 1 道全新的单项选择题（A/B/C/D 四个选项），难度适中（贴合真题中等难度），不得与上述被淘汰或已有题目重复。
+2. 所有数学与计算机表达式必须严格使用 KaTeX 规范的 LaTeX 语法，用 $...$ 或 $$...$$ 包裹。
+3. 【数值计算与选项一致性绝对铁律】：计算结果必须唯一且严谨，答案键 answer 必须与解析最终结论 100% 一致，严禁出现“需核对”、“存疑”等字样。
+4. 严格只输出纯 JSON 数组（长度为 1），严禁任何额外文本或 Markdown 代码块包裹：
+[
+  {
+    "id": "drill-rep-${Date.now()}",
+    "domain": "${profile.domain}",
+    "subject": "${profile.subject}",
+    "chapter": "${title || profile.subject}",
+    "examScope": "${profile.examScopeLabel}",
+    "syllabusPoint": "具体考纲章节/考点名称",
+    "type": "choice",
+    "difficulty": "中等",
+    "question": "题干内容（含LaTeX）",
+    "options": {
+      "A": "选项A内容",
+      "B": "选项B内容",
+      "C": "选项C内容",
+      "D": "选项D内容"
+    },
+    "answer": "A",
+    "explanation": "详尽分步解析与考纲定理依据",
+    "steps": ["破题切入点", "定理应用推导"],
+    "tags": ["即学即练", "${profile.examScopeLabel}"]
+  }
+]`
+
+  const aiRes = await createAiQuizCompletion({
+    model,
+    max_tokens: 2048,
+    system: '严格只输出纯 JSON 数组（仅包含1道题），严禁任何额外解释。',
+    messages: [{ role: 'user', content: prompt }],
+  })
+
+  const raw = extractTextFromAiContent(aiRes.content)
+  const parsed = safeParseJsonArray(raw)
+  if (!parsed || parsed.length === 0) return null
+  const normalized = validateAndNormalizeGeneratedQuestions([parsed[0]])
+  return normalized[0] ? enrichQuestionWithProfile(normalized[0], profile, title) : null
+}
+
 quizRouter.post('/quiz/generate-from-note', async (req, res) => {
   try {
-    if (!anthropic) {
+    if (!resolveQuizAiTarget(req.body?.model)) {
       res.status(503).json({ error: 'AI 服务未配置' })
       return
     }
 
-    const { title, content, path: filePath } = req.body as {
+    const {
+      title,
+      content,
+      path: filePath,
+      domain: explicitDomain,
+      examScope: explicitExamScope,
+      subject: explicitSubject,
+      preferredMathScope,
+      model,
+    } = req.body as {
       title: string
       content: string
       path?: string
+      domain?: string
+      examScope?: ExamScopeId
+      subject?: string
+      preferredMathScope?: 'math_1' | 'math_2' | 'math_3'
+      model?: string
     }
 
     if (!title && !content) {
@@ -1547,43 +1690,32 @@ quizRouter.post('/quiz/generate-from-note', async (req, res) => {
       return
     }
 
-    let domain: 'cs_408' | 'math' = 'cs_408'
-    let subject = '数据结构'
-    const lower = (title + ' ' + (filePath || '')).toLowerCase()
-    if (lower.includes('数学') || lower.includes('高数') || lower.includes('线代') || lower.includes('微积分') || lower.includes('概率') || lower.includes('极限') || lower.includes('导数') || lower.includes('矩阵') || lower.includes('行列式')) {
-      domain = 'math'
-      if (lower.includes('线代') || lower.includes('矩阵') || lower.includes('行列式') || lower.includes('特征值')) {
-        subject = '线性代数'
-      } else if (lower.includes('概率') || lower.includes('分布') || lower.includes('期望') || lower.includes('方差')) {
-        subject = '概率论与数理统计'
-      } else {
-        subject = '高等数学'
-      }
-    } else {
-      if (lower.includes('网络') || lower.includes('tcp') || lower.includes('ip') || lower.includes('http')) {
-        subject = '计算机网络'
-      } else if (lower.includes('组成') || lower.includes('cpu') || lower.includes('指令') || lower.includes('存储') || lower.includes('cache')) {
-        subject = '计算机组成原理'
-      } else if (lower.includes('系统') || lower.includes('进程') || lower.includes('内存') || lower.includes('调度') || lower.includes('死锁')) {
-        subject = '操作系统'
-      } else {
-        subject = '数据结构'
-      }
-    }
+    const profile = resolveExamProfile({
+      title,
+      content,
+      path: filePath,
+      explicitDomain,
+      explicitExamScope,
+      explicitSubject,
+      preferredMathScope,
+    })
+    const syllabusGuard = buildSyllabusGuardPrompt(profile)
 
-    const prompt = `你是一名精通全国硕士研究生统一招生考试（408计算机统考与考研数学高数/线代/概率）的高校命题组资深专家。
-学生正在阅读这篇知识库笔记《${title}》，请根据笔记的核心内容与关键定理，命制 3 道针对性的随堂单选测试题（涵盖基础概念判定、计算推导或经典易错题）。
+    const prompt = `你是一名精通全国硕士研究生统一招生考试（408计算机统考、考研数学一/二/三、考研政治、考研英语）的高校命题组资深专家。
+学生正在学习以下笔记或伴学讲解内容《${title || profile.subject}》，请严格依据对应考试的最新统考考纲，命制 3 道紧扣核心考点的随堂单选测试题（涵盖基础概念判定、经典结论辨析或典型计算推导）。
 
-【笔记标题】：${title}
-【笔记内容片段】：
+【学习主题】：${title || profile.subject}
+【内容片段】：
 ${(content || '').slice(0, 3500)}
 
+${syllabusGuard}
+
 【出题要求】：
-1. 命制 3 道单项选择题（A/B/C/D 四个选项），题干考查核心关键结论、易错陷阱与计算或分析能力。
-2. 难度梯度合理（简单、中等、中等/困难）。
+1. 命制 3 道单项选择题（A/B/C/D 四个选项），题干考查统考高频核心结论、易错陷阱与基础推导能力，坚决杜绝偏题、怪题、超纲题。
+2. 难度梯度合理（基础/简单、中等、中等偏上），紧贴真题风格。
 3. 所有数学与计算机表达式必须严格使用 KaTeX 规范的 LaTeX 语法，用 $...$ 或 $$...$$ 包裹。
 4. 【数值计算与选项一致性绝对铁律】：
-   - 凡涉及计算题（如哈夫曼树的带权路径长度 WPL、二叉树度数/深度推导、线性探测散列查找次数、Cache 命中率/平均访问时间、流水线加速比、矩阵特征值与行列式等），必须在思维中严格演算并得出唯一确切数值！
+   - 凡涉及计算题（如哈夫曼树的带权路径长度 WPL、二叉树度数/深度推导、线性探测散列查找次数、Cache 命中率/平均访问时间、流水线加速比、极限/积分/矩阵特征值与行列式等），必须在思维中严格演算并得出唯一确切数值！
    - 正确计算结果必须且只能作为选项之一（A/B/C/D 中有且仅有一个匹配该数值）！
    - 答案键 answer 必须与包含该正确数值的选项严格一致！严禁答案键与解析结论自相矛盾！
    - 严禁在解析或选项中输出“需核对”、“需核实”、“存疑”、“待确认”等推卸责任的语句，必须给出 100% 确信的权威定稿！
@@ -1592,9 +1724,11 @@ ${(content || '').slice(0, 3500)}
 [
   {
     "id": "drill-${Date.now()}-1",
-    "domain": "${domain}",
-    "subject": "${subject}",
-    "chapter": "${title}",
+    "domain": "${profile.domain}",
+    "subject": "${profile.subject}",
+    "chapter": "${title || profile.subject}",
+    "examScope": "${profile.examScopeLabel}",
+    "syllabusPoint": "具体考纲章节/考点名称",
     "type": "choice",
     "difficulty": "简单",
     "question": "题干内容（含LaTeX）",
@@ -1607,12 +1741,12 @@ ${(content || '').slice(0, 3500)}
     "answer": "A",
     "explanation": "详尽分步解析与原理",
     "steps": ["破题切入点", "定理应用推导"],
-    "tags": ["即学即练", "${title}"]
+    "tags": ["即学即练", "${profile.examScopeLabel}"]
   }
 ]`
 
     const aiRes = await createAiQuizCompletion({
-      model: config.ai?.model || 'deepseek-v4-pro',
+      model,
       max_tokens: 4096,
       system: '严格只输出纯 JSON 数组，严禁任何额外解释。',
       messages: [{ role: 'user', content: prompt }]
@@ -1631,15 +1765,269 @@ ${(content || '').slice(0, 3500)}
     }
 
     const validatedQuestions = validateAndNormalizeGeneratedQuestions(rawQuestions)
+      .map(q => enrichQuestionWithProfile(q, profile, title))
+
+    // 静默超纲自检：命中明确的超纲正则红线时自动单题重出 1 次
+    const finalQuestions: any[] = []
+    for (const q of validatedQuestions) {
+      const check = detectOutOfScopeQuestion(q, profile)
+      if (!check.isOutOfScope) {
+        finalQuestions.push(q)
+        continue
+      }
+      console.warn(`[SyllabusGuard] 检测到潜在超纲题 (${profile.examScope}): ${check.reason}，正在静默重出...`)
+      try {
+        const replaced = await generateSingleReplacementQuestion({
+          profile,
+          title,
+          content,
+          rejectedQuestion: q,
+          reasonText: `系统考纲质检拦截了上一题（原因：${check.reason}）。请严格避开该超纲点，回归【${profile.examScopeLabel}】基础与高频考纲重新命制 1 道题。`,
+          existingQuestions: [
+            ...finalQuestions.map(item => item.question),
+            ...validatedQuestions.map(item => item.question),
+          ],
+          model,
+        })
+        if (replaced && !detectOutOfScopeQuestion(replaced, profile).isOutOfScope) {
+          finalQuestions.push(replaced)
+        } else {
+          finalQuestions.push(replaced || q)
+        }
+      } catch {
+        finalQuestions.push(q)
+      }
+    }
 
     res.json({
       success: true,
-      subject,
-      domain,
-      questions: validatedQuestions
+      subject: profile.subject,
+      domain: profile.domain,
+      examScope: profile.examScope,
+      examScopeLabel: profile.examScopeLabel,
+      questions: finalQuestions
     })
   } catch (err: any) {
     console.error('Generate questions from note failed:', err.message)
+    res.status(500).json({ error: err.message })
+  }
+})
+
+// ===== 7.1 Replace a single out-of-scope or unwanted practice question (单题换一道) =====
+
+quizRouter.post('/quiz/replace-question', async (req, res) => {
+  try {
+    const {
+      title,
+      content,
+      path: filePath,
+      domain: explicitDomain,
+      examScope: explicitExamScope,
+      subject: explicitSubject,
+      preferredMathScope,
+      rejectedQuestion,
+      reason = 'out_of_scope',
+      existingQuestions = [],
+      model,
+    } = req.body as {
+      title?: string
+      content?: string
+      path?: string
+      domain?: string
+      examScope?: ExamScopeId
+      subject?: string
+      preferredMathScope?: 'math_1' | 'math_2' | 'math_3'
+      rejectedQuestion?: any
+      reason?: 'out_of_scope' | 'too_hard' | 'too_easy' | 'different_angle'
+      existingQuestions?: string[]
+      model?: string
+    }
+
+    if (!resolveQuizAiTarget(model)) {
+      res.status(503).json({ error: 'AI 服务未配置' })
+      return
+    }
+
+    if (!title && !content && !rejectedQuestion?.question) {
+      res.status(400).json({ error: '缺少题目上下文，无法换题' })
+      return
+    }
+
+    const profile = resolveExamProfile({
+      title: title || rejectedQuestion?.chapter || rejectedQuestion?.subject,
+      content: content || rejectedQuestion?.question || '',
+      path: filePath,
+      explicitDomain: explicitDomain || rejectedQuestion?.domain,
+      explicitExamScope,
+      explicitSubject: explicitSubject || rejectedQuestion?.subject,
+      preferredMathScope,
+    })
+
+    const reasonTextMap: Record<string, string> = {
+      out_of_scope: `学生反馈上一道题超出【${profile.examScopeLabel}】考试大纲或偏离考纲范围，请务必剔除偏难怪及超纲内容，严格回归考纲基础与高频真题考点重出。`,
+      too_hard: `学生反馈上一道题难度过高/计算量过大，请命制一道更贴近【${profile.examScopeLabel}】中等基础真题难度的题目。`,
+      too_easy: `学生希望提升一点区分度，请命制一道贴近【${profile.examScopeLabel}】中等偏上真题风格的题目。`,
+      different_angle: `学生希望换一个考查角度，请围绕同一学习主题的另一核心考纲知识点命制新题。`,
+    }
+    const reasonText = reasonTextMap[reason] || reasonTextMap.out_of_scope
+
+    let replacement = await generateSingleReplacementQuestion({
+      profile,
+      title,
+      content,
+      rejectedQuestion,
+      reasonText,
+      existingQuestions,
+      model,
+    })
+
+    if (replacement) {
+      const check = detectOutOfScopeQuestion(replacement, profile)
+      if (check.isOutOfScope) {
+        const retry = await generateSingleReplacementQuestion({
+          profile,
+          title,
+          content,
+          rejectedQuestion: replacement,
+          reasonText: `再次纠偏：上一题仍命中超纲红线（${check.reason}），本次必须绝对避开并选择【${profile.examScopeLabel}】最稳妥的核心基础考点！`,
+          existingQuestions: [...existingQuestions, rejectedQuestion?.question, replacement.question].filter(Boolean),
+          model,
+        })
+        if (retry) replacement = retry
+      }
+    }
+
+    if (!replacement) {
+      res.status(500).json({ error: '换题失败，AI 未返回有效题目，请重试' })
+      return
+    }
+
+    res.json({
+      success: true,
+      question: replacement,
+      domain: profile.domain,
+      subject: profile.subject,
+      examScope: profile.examScope,
+      examScopeLabel: profile.examScopeLabel,
+    })
+  } catch (err: any) {
+    console.error('Replace single quiz question failed:', err.message)
+    res.status(500).json({ error: err.message })
+  }
+})
+
+// ===== 7.2 AI Follow-up on Question Explanation (解析部分 AI 追问) =====
+
+quizRouter.post('/quiz/followup', async (req, res) => {
+  try {
+    const {
+      question,
+      userAnswer,
+      examScope,
+      noteTitle,
+      followUpQuestion,
+      history = [],
+      model,
+    } = req.body as {
+      question: {
+        question: string
+        options?: Record<string, string>
+        answer: string
+        explanation: string
+        subject?: string
+        chapter?: string
+        syllabusPoint?: string
+        examScope?: string
+      }
+      userAnswer?: string
+      examScope?: ExamScopeId
+      noteTitle?: string
+      followUpQuestion: string
+      history?: Array<{ role: 'user' | 'assistant'; content: string }>
+      model?: string
+    }
+
+    if (!resolveQuizAiTarget(model)) {
+      res.status(503).json({ error: 'AI 服务未配置' })
+      return
+    }
+
+    if (!question?.question || !followUpQuestion?.trim()) {
+      res.status(400).json({ error: '缺少题目内容或追问问题' })
+      return
+    }
+
+    const scopeLabel = question.examScope || (examScope && examScope !== 'auto' ? examScope : '对应考研统考大纲')
+    const optionsLines = question.options && typeof question.options === 'object'
+      ? Object.entries(question.options).map(([k, v]) => `${k}. ${v}`).join('\n')
+      : ''
+
+    const systemPrompt = `你是一名精通全国硕士研究生统一招生考试（408计算机统考与考研数学/政治/英语）的金牌伴学导师。
+当前处于随堂练习题的【解析 AI 追问】环节。学生刚刚做完一道题并查看了原解析，现在针对解析中的某一处卡点向你追问。
+
+【回答准则】：
+1. 全程使用纯正、简练、易懂的简体中文作答；数学公式与表达式严格使用 KaTeX LaTeX 语法（行内 $...$，独立公式 $$...$$）。
+2. **靶向解答，禁止机械复读**：直接聚焦学生追问的具体疑问（如某个选项为何错、某步推导怎么来的、公式前提条件等），不要把原解析从头到尾再抄一遍。
+3. **严守考纲边界**：解答过程中紧扣当前考纲范围（${scopeLabel}），不引入不必要的超纲概念；如果学生的追问本身涉及超纲延伸，请先简明一句话释疑，再明确提醒“该拓展内容超出当前考纲要求，考场只需掌握……即可”。
+4. **结构清晰**：建议采用「直接结论」→「关键推导/排错原因」→「一句避坑提醒」的紧凑结构。`
+
+    const contextHeader = `【题目背景】
+- 所属范围：${scopeLabel}${question.subject ? ` · ${question.subject}` : ''}${question.syllabusPoint ? ` · 考点：${question.syllabusPoint}` : ''}${noteTitle ? `\n- 来源笔记：${noteTitle}` : ''}
+- 题干：${question.question}
+${optionsLines ? `- 选项：\n${optionsLines}` : ''}
+- 标准答案：${question.answer}${userAnswer ? `（学生选择：${userAnswer}）` : ''}
+- 原解析：${question.explanation}`
+
+    const sanitizedHistory = (Array.isArray(history) ? history : [])
+      .filter(m => m && (m.role === 'user' || m.role === 'assistant') && typeof m.content === 'string' && m.content.trim())
+      .slice(-6)
+
+    const messages: Array<{ role: 'user' | 'assistant'; content: string }> = []
+    if (sanitizedHistory.length === 0) {
+      messages.push({
+        role: 'user',
+        content: `${contextHeader}\n\n【学生追问】：${followUpQuestion.trim()}`,
+      })
+    } else {
+      messages.push({
+        role: 'user',
+        content: `${contextHeader}\n\n【历史追问 1】：${sanitizedHistory[0].content}`,
+      })
+      for (let i = 1; i < sanitizedHistory.length; i++) {
+        const msg = sanitizedHistory[i]
+        const prevRole = messages[messages.length - 1].role
+        if (msg.role === prevRole) {
+          messages[messages.length - 1].content += `\n\n${msg.content}`
+        } else {
+          messages.push({ role: msg.role, content: msg.content })
+        }
+      }
+      if (messages[messages.length - 1].role === 'user') {
+        messages[messages.length - 1].content += `\n\n【最新追问】：${followUpQuestion.trim()}`
+      } else {
+        messages.push({ role: 'user', content: followUpQuestion.trim() })
+      }
+    }
+
+    const aiRes = await createAiQuizCompletion({
+      model,
+      max_tokens: 1800,
+      system: systemPrompt,
+      messages,
+    })
+
+    const answerText = extractTextFromAiContent(aiRes.content).trim()
+    if (!answerText) {
+      res.status(500).json({ error: 'AI 未返回有效解答，请重试' })
+      return
+    }
+
+    res.json({
+      success: true,
+      answer: answerText,
+    })
+  } catch (err: any) {
+    console.error('Quiz followup failed:', err.message)
     res.status(500).json({ error: err.message })
   }
 })

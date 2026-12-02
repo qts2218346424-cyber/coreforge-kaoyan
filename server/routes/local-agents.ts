@@ -383,6 +383,8 @@ localAgentsRouter.post('/local-agents/chat', async (req, res) => {
       images?: string[]
       mode?: string
       isFollowUp?: boolean
+      deepThink?: boolean
+      thinkingEffort?: 'low' | 'medium' | 'high'
     }
     const hasText = Boolean(body.prompt?.trim())
     const hasImages = Boolean(Array.isArray(body.images) && body.images.length > 0)
@@ -489,10 +491,17 @@ localAgentsRouter.post('/local-agents/chat', async (req, res) => {
     const cleanProv = (prov || '').trim()
     if (
       cleanProv === 'antigravity' ||
+      cleanModel === 'gemini-4-hydrogen' ||
+      cleanModel.startsWith('gemini-4-hydrogen-') ||
       cleanModel === 'gemini-3.8-flash' ||
       cleanModel === 'gemini-3.8-pro'
     ) {
-      const mLabel = cleanModel === 'gemini-3.8-pro' ? 'Gemini 3.8 Pro' : 'Gemini 3.8 Flash'
+      const mLabel =
+        cleanModel === 'gemini-4-hydrogen' || cleanModel.startsWith('gemini-4-hydrogen-')
+          ? 'Gemini 4 Hydrogen'
+          : cleanModel === 'gemini-3.8-pro'
+            ? 'Gemini 3.8 Pro'
+            : 'Gemini 3.8 Flash'
       return `Antigravity · ${mLabel}`
     }
     const provMap: Record<string, string> = {
@@ -674,30 +683,70 @@ localAgentsRouter.post('/local-agents/chat', async (req, res) => {
   }
 
   if (body.provider === 'antigravity') {
-    // 优先寻找 Gemini 或 Google 端点，若无则使用当前默认激活端点
-    const endpoints = config.ai?.endpoints || []
-    const geminiEp = endpoints.find(e => e.id?.toLowerCase().includes('gemini') || e.baseURL?.toLowerCase().includes('google') || e.baseURL?.toLowerCase().includes('gemini'))
-    let aiTarget = geminiEp ? getAiClientForModel(body.model, geminiEp.id) : getAiClientForModel(body.model)
+    const resolvedEffort: 'medium' | 'high' =
+      body.deepThink === true || body.thinkingEffort === 'high' ? 'high' : 'medium'
+    const requestedModel = (body.model || '').trim()
+    const wantsHydrogenBridge =
+      !requestedModel ||
+      requestedModel === 'gemini-4-hydrogen' ||
+      requestedModel.startsWith('gemini-4-hydrogen-')
 
-    if (!aiTarget) {
-      aiTarget = getAiClientForModel() // 尝试使用默认端点
+    let bridgeToken =
+      config.localAgents?.antigravityBridgeToken ||
+      process.env.ANTIGRAVITY_BRIDGE_TOKEN ||
+      ''
+    if (!bridgeToken && process.platform === 'win32') {
+      try {
+        const localSecretPath = path.join('e:\\人设扮演网页游戏\\data\\bridge_tunnel.secret.json')
+        if (fs.existsSync(localSecretPath)) {
+          const parsed = JSON.parse(fs.readFileSync(localSecretPath, 'utf8').replace(/^\uFEFF/, ''))
+          if (typeof parsed?.token === 'string') bridgeToken = parsed.token
+        }
+      } catch {}
     }
+    const bridgeURL =
+      config.localAgents?.antigravityBridgeURL ||
+      process.env.ANTIGRAVITY_BRIDGE_URL ||
+      'http://127.0.0.1:18765'
 
-    if (!aiTarget) {
+    let client: any
+    let model: string
+    let usingBridge = false
+
+    if (wantsHydrogenBridge && bridgeToken) {
+      usingBridge = true
+      model = resolvedEffort === 'high' ? 'gemini-4-hydrogen-high' : 'gemini-4-hydrogen-medium'
+      client = new OpenAICompatibleClient(bridgeToken, bridgeURL)
       sendEvent({
-        type: 'text',
-        content: `✨ **Antigravity 2.0 智能体就绪**\n\n已检测到本机安装了 Google Antigravity 2.0，但当前知识库系统尚未检测到可用的 API 密钥配置。\n\n请在软件右上角 **「管理模型」** 或 **「系统设置」** 中配置您的模型 API Key（支持 Google Gemini 或 OpenAI-compatible 端点），即可直接在此窗口体验 Antigravity 智能体与知识库双向联动！`,
+        type: 'status',
+        content: `Antigravity · Gemini 4 Hydrogen 正在推演（思考强度：${resolvedEffort === 'high' ? '高 · 深度思考' : '中 · 默认'}）…`,
       })
-      sendEvent({ type: 'done' })
-      res.end()
-      return
-    }
+    } else {
+      // 优先寻找 Gemini 或 Google 端点，若无则使用当前默认激活端点
+      const endpoints = config.ai?.endpoints || []
+      const geminiEp = endpoints.find(e => e.id?.toLowerCase().includes('gemini') || e.baseURL?.toLowerCase().includes('google') || e.baseURL?.toLowerCase().includes('gemini'))
+      let aiTarget = geminiEp ? getAiClientForModel(body.model, geminiEp.id) : getAiClientForModel(body.model)
 
-    // 针对 Antigravity 注入专属研学双核与知识库全权智能体人设
-    let { client, model } = aiTarget
-    // 如果当前端点明确配置了可用模型列表且不包含前端传入的虚拟模型别名，自动映射为端点默认模型
-    if (aiTarget.endpoint && Array.isArray(aiTarget.endpoint.models) && aiTarget.endpoint.models.length > 0 && !aiTarget.endpoint.models.includes(model)) {
-      model = aiTarget.endpoint.defaultModel || aiTarget.endpoint.models[0] || model
+      if (!aiTarget) {
+        aiTarget = getAiClientForModel() // 尝试使用默认端点
+      }
+
+      if (!aiTarget) {
+        sendEvent({
+          type: 'text',
+          content: `✨ **Antigravity 2.0 智能体就绪**\n\n已检测到本机安装了 Google Antigravity 2.0，但当前知识库系统尚未检测到可用的 API 密钥配置。\n\n请在软件右上角 **「管理模型」** 或 **「系统设置」** 中配置您的模型 API Key（支持 Google Gemini 或 OpenAI-compatible 端点），即可直接在此窗口体验 Antigravity 智能体与知识库双向联动！`,
+        })
+        sendEvent({ type: 'done' })
+        res.end()
+        return
+      }
+
+      client = aiTarget.client
+      model = aiTarget.model
+      // 如果当前端点明确配置了可用模型列表且不包含前端传入的虚拟模型别名，自动映射为端点默认模型
+      if (aiTarget.endpoint && Array.isArray(aiTarget.endpoint.models) && aiTarget.endpoint.models.length > 0 && !aiTarget.endpoint.models.includes(model)) {
+        model = aiTarget.endpoint.defaultModel || aiTarget.endpoint.models[0] || model
+      }
     }
 
     const antigravityPrompt = [
@@ -716,7 +765,8 @@ localAgentsRouter.post('/local-agents/chat', async (req, res) => {
         model,
         conversationMessages,
         userVaultPath,
-        antigravityPrompt
+        antigravityPrompt,
+        usingBridge ? { reasoningEffort: resolvedEffort } : undefined
       )) {
         if (event.type === 'error') {
           loopErrMsg = event.content || '主通道响应异常'

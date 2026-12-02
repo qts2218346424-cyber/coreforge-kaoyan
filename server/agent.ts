@@ -305,6 +305,7 @@ export async function* runAgentLoop(
   messages: { role: 'user' | 'assistant'; content: any }[],
   vaultPath: string,
   customSystemPrompt?: string,
+  options?: { reasoningEffort?: 'low' | 'medium' | 'high' | 'xhigh' | 'none' },
 ): AsyncGenerator<AgentEvent> {
   const systemPrompt = customSystemPrompt || getEffectiveSystemPrompt(vaultPath)
 
@@ -354,6 +355,7 @@ export async function* runAgentLoop(
           model,
           max_tokens: 8192,
           system: systemPrompt,
+          reasoning_effort: options?.reasoningEffort,
           messages: conversationMessages as Anthropic.MessageParam[],
           tools: tools.length > 0 ? tools : undefined,
         })) {
@@ -421,6 +423,7 @@ export async function* runAgentLoop(
           model,
           max_tokens: 8192,
           system: systemPrompt,
+          reasoning_effort: options?.reasoningEffort,
           messages: conversationMessages as Anthropic.MessageParam[],
           tools: tools.length > 0 ? tools : undefined,
         })

@@ -10,6 +10,8 @@ export type LocalAgentProvider = 'antigravity' | 'claude-code' | 'codex' | 'olla
 
 export interface LocalAgentConfig {
   antigravityCommand?: string
+  antigravityBridgeURL?: string
+  antigravityBridgeToken?: string
   claudeCommand?: string
   codexCommand?: string
   defaultCwd?: string
@@ -187,7 +189,7 @@ export function detectLocalAgents(config?: LocalAgentConfig): LocalAgentStatus[]
       const isAvailable = true
 
       const deletedSet = new Set(getDeletedModels().map(m => m.trim().toLowerCase()))
-      const baseModels = ['gemini-3.8-flash']
+      const baseModels = ['gemini-4-hydrogen', 'gemini-3.8-flash']
       const models = baseModels.filter(
         m => !deletedSet.has(m.toLowerCase()) && !DEPRECATED_OR_UNAVAILABLE_MODELS.has(m.toLowerCase())
       )

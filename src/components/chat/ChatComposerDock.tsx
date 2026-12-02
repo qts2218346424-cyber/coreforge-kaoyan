@@ -15,6 +15,7 @@ import {
   Maximize2,
   Minimize2,
   Quote,
+  Brain,
 } from 'lucide-react'
 import type { StudyAgent } from '../../data/studyAgents'
 import type { StudySkill } from '../../data/studySkills'
@@ -31,6 +32,8 @@ interface ChatComposerDockProps {
   activeAgent: StudyAgent
   studyTone: StudyTone
   onStudyToneChange: (tone: StudyTone) => void
+  deepThink?: boolean
+  onToggleDeepThink?: () => void
   quotedSelection?: string | null
   onClearQuotedSelection?: () => void
   promptsList: string[]
@@ -76,6 +79,8 @@ export const ChatComposerDock = memo(function ChatComposerDock({
   activeAgent,
   studyTone,
   onStudyToneChange,
+  deepThink = false,
+  onToggleDeepThink,
   quotedSelection,
   onClearQuotedSelection,
   promptsList,
@@ -526,6 +531,30 @@ export const ChatComposerDock = memo(function ChatComposerDock({
                 <Sparkles className="w-3 h-3 sm:w-3.5 sm:h-3.5 text-indigo-500" />
                 <span className="hidden sm:inline">分步辅导</span>
               </button>
+
+              {onToggleDeepThink && (
+                <button
+                  type="button"
+                  onClick={onToggleDeepThink}
+                  className={`inline-flex items-center gap-0.5 sm:gap-1 px-1.5 sm:px-2.5 py-0.5 sm:py-1.5 rounded-md sm:rounded-xl text-2xs sm:text-xs font-medium transition-all cursor-pointer shrink-0 ${
+                    deepThink
+                      ? 'bg-indigo-600 text-white shadow-xs font-semibold'
+                      : 'text-slate-600 hover:text-indigo-700 hover:bg-indigo-50/70'
+                  }`}
+                  title={
+                    deepThink
+                      ? '已开启深度思考（模型思考强度：高）'
+                      : '当前思考强度：中（默认）；点击开启高强度深度思考'
+                  }
+                >
+                  <Brain
+                    className={`w-3 h-3 sm:w-3.5 sm:h-3.5 ${
+                      deepThink ? 'text-white' : 'text-slate-500'
+                    }`}
+                  />
+                  <span>{deepThink ? '深度思考·高' : '深度思考'}</span>
+                </button>
+              )}
 
               <span className="hidden lg:inline-block w-px h-3.5 bg-slate-200 mx-1" />
 

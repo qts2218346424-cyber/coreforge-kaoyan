@@ -190,7 +190,11 @@ export const NoteCompanionPanel = memo(function NoteCompanionPanel({
 
           <button
             type="button"
-            onClick={() => onQuickActionWithNote('请结合此笔记的参数与考点，生成 3 道经典真题测验我：')}
+            onClick={() =>
+              onQuickActionWithNote(
+                '请严格限定在对应考试最新统考考纲范围内，结合此笔记的参数与核心考点生成 3 道经典真题测验我（严禁出现超纲、竞赛或非本卷种知识点，每道题开头请注明对应考纲考点）：'
+              )
+            }
             className="w-full mt-2 py-2 rounded-lg bg-slate-900 hover:bg-black text-white text-xs font-medium shadow-xs transition-all flex items-center justify-center gap-1.5 cursor-pointer"
           >
             <Sparkles className="w-3.5 h-3.5" />
@@ -257,7 +261,7 @@ export const NoteCompanionPanel = memo(function NoteCompanionPanel({
                     type="button"
                     onClick={() =>
                       onQuickActionWithNote(
-                        `请依据当前挂载的知识库笔记《${selectedNote.title || selectedNote.path}》，现场命制 3 道考研真题难度的随堂测试题（附详细解析）。`
+                        `请依据当前挂载的知识库笔记《${selectedNote.title || selectedNote.path}》，严格限定在对应考试最新统考考纲范围内现场命制 3 道考研真题难度的随堂测试题（严禁出现超纲或竞赛偏题，每道题开头注明对应考纲考点，并附详细解析）。`
                       )
                     }
                     className="flex flex-col items-center justify-center gap-0.5 py-1.5 px-1 rounded-lg bg-slate-100 hover:bg-slate-200/80 border border-slate-200 text-slate-800 text-2xs font-medium transition-all active:scale-95 cursor-pointer shadow-xs"

@@ -34,7 +34,7 @@ export type ChatWidthMode = 'normal' | 'wide' | 'full'
 export type ChatFontSize = 'sm' | 'base' | 'lg'
 
 export const PROVIDER_PRESET_MODELS: Record<ProviderType, string[]> = {
-  antigravity: ['gemini-3.8-flash'],
+  antigravity: ['gemini-4-hydrogen', 'gemini-3.8-flash'],
   codex: ['gpt-6-luna', 'gpt-5.6-luna', 'gpt-5.6-terra', 'gpt-5.6-sol', 'gpt-5.5', 'o3-mini'],
   'claude-code': ['deepseek-flash', 'deepseek-reasoner', 'claude-3-7-sonnet', 'claude-3-5-sonnet'],
   web: ['deepseek-flash', 'deepseek-reasoner', 'deepseek-chat'],
@@ -45,8 +45,8 @@ const PROVIDER_META: Record<
   { short: string; label: string; badgeBg: string }
 > = {
   antigravity: {
-    short: '✨ Antigravity · Gemini 3.8 Flash',
-    label: '✨ Antigravity (Gemini 3.8 Flash)',
+    short: '✨ Antigravity · Gemini 4 Hydrogen',
+    label: '✨ Antigravity (Gemini 4 Hydrogen)',
     badgeBg: 'text-slate-900 bg-slate-100 border-slate-200',
   },
   codex: {

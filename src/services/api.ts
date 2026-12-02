@@ -84,6 +84,21 @@ async function patchJSON<T>(url: string, body: unknown): Promise<T> {
 
 // ===== Types =====
 
+export type ExamScopeId =
+  | 'auto'
+  | 'cs_408'
+  | 'math_1'
+  | 'math_2'
+  | 'math_3'
+  | 'politics'
+  | 'english_1'
+  | 'english_2'
+
+export interface QuizFollowUpMessage {
+  role: 'user' | 'assistant'
+  content: string
+}
+
 export interface GraphNode {
   id: string
   label: string
@@ -1160,6 +1175,61 @@ export const api = {
   deleteCustomQuestion: (id: string) => deleteJSON<{ success: boolean; remaining: number }>(`/quiz/custom/${id}`),
 
   generateQuizVariants: (question: any) => postJSON<{ variants: any[] }>('/quiz/variant', { question }),
+
+  generateQuizFromNote: (params: {
+    title: string
+    content: string
+    path?: string
+    domain?: string
+    examScope?: ExamScopeId
+    subject?: string
+    preferredMathScope?: 'math_1' | 'math_2' | 'math_3'
+    model?: string
+  }) =>
+    postJSON<{
+      success: boolean
+      subject: string
+      domain: string
+      examScope: ExamScopeId
+      examScopeLabel: string
+      questions: any[]
+    }>('/quiz/generate-from-note', params),
+
+  replaceQuizQuestion: (params: {
+    title?: string
+    content?: string
+    path?: string
+    domain?: string
+    examScope?: ExamScopeId
+    subject?: string
+    preferredMathScope?: 'math_1' | 'math_2' | 'math_3'
+    rejectedQuestion: any
+    reason?: 'out_of_scope' | 'too_hard' | 'too_easy' | 'different_angle'
+    existingQuestions?: string[]
+    model?: string
+  }) =>
+    postJSON<{
+      success: boolean
+      question: any
+      domain: string
+      subject: string
+      examScope: ExamScopeId
+      examScopeLabel: string
+    }>('/quiz/replace-question', params),
+
+  askQuizFollowUp: (params: {
+    question: any
+    userAnswer?: string
+    examScope?: ExamScopeId
+    noteTitle?: string
+    followUpQuestion: string
+    history?: QuizFollowUpMessage[]
+    model?: string
+  }) =>
+    postJSON<{
+      success: boolean
+      answer: string
+    }>('/quiz/followup', params),
 
   // Daily Error Log
   addErrorLog: (data: { notePath?: string; question: string; userAnswer?: string; correctAnswer: string; explanation?: string }) =>

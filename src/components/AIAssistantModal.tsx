@@ -20,6 +20,7 @@ import {
   X,
   AlertTriangle,
   Zap,
+  Brain,
 } from 'lucide-react'
 import MarkdownRenderer from './MarkdownRenderer'
 import ToolCallCard from './ToolCallCard'
@@ -115,6 +116,9 @@ export default function AIAssistantModal({ isOpen, onClose, pagePath, initialCon
   const [pendingContext, setPendingContext] = useState<string | null>(initialContextPrompt || null)
   const [isFollowUpMode, setIsFollowUpMode] = useState<boolean>(Boolean(initialContextPrompt))
   const [isSocraticMode, setIsSocraticMode] = useState<boolean>(false)
+  const [deepThink, setDeepThink] = useState<boolean>(() => {
+    return localStorage.getItem('coreforge_deep_think') === 'true'
+  })
 
   const getDefaultAgentByPath = (path?: string) => {
     if (path?.includes('/politics')) return 'agent-politics'
@@ -396,7 +400,7 @@ export default function AIAssistantModal({ isOpen, onClose, pagePath, initialCon
     const effectiveModel =
       activeSession.model ||
       (activeProvider === 'antigravity'
-        ? 'gemini-3.8-flash'
+        ? 'gemini-4-hydrogen'
         : activeProvider === 'codex'
           ? 'gpt-5.6-luna'
           : activeProvider === 'claude-code'
@@ -481,6 +485,8 @@ export default function AIAssistantModal({ isOpen, onClose, pagePath, initialCon
                   prompt: text,
                   mode: modeValue,
                   isFollowUp: isFollowUpMode,
+                  deepThink,
+                  thinkingEffort: deepThink ? 'high' : 'medium',
                   cwd: activeProject.cwd,
                   sessionId: activeSession.agentSessionId || undefined,
                   model: effectiveModel || undefined,
@@ -900,6 +906,29 @@ export default function AIAssistantModal({ isOpen, onClose, pagePath, initialCon
                     title="开启后，导师先给破题第 1 步跳板并提问引导您主动推演，防止直接看答案假性看懂"
                   >
                     <span>{isSocraticMode ? '🧭 启发导学中' : '🧭 启发导学'}</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setDeepThink(prev => {
+                        const next = !prev
+                        localStorage.setItem('coreforge_deep_think', String(next))
+                        return next
+                      })
+                    }}
+                    className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
+                      deepThink
+                        ? 'bg-indigo-600 text-white shadow-2xs'
+                        : 'bg-slate-100 text-slate-600 hover:text-slate-900 hover:bg-slate-200'
+                    }`}
+                    title={
+                      deepThink
+                        ? '已开启深度思考（模型思考强度：高）'
+                        : '当前思考强度：中（默认）；点击开启高强度深度思考'
+                    }
+                  >
+                    <Brain className="h-3.5 w-3.5" />
+                    <span>{deepThink ? '深度思考·高' : '深度思考'}</span>
                   </button>
                 </div>
 

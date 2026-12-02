@@ -24,10 +24,17 @@ export function formatUnifiedModelName(provider?: UnifiedProvider, model?: strin
 
   if (
     cleanProvider === 'antigravity' ||
+    cleanModel === 'gemini-4-hydrogen' ||
+    cleanModel.startsWith('gemini-4-hydrogen-') ||
     cleanModel === 'gemini-3.8-flash' ||
     cleanModel === 'gemini-3.8-pro'
   ) {
-    const modelLabel = cleanModel === 'gemini-3.8-pro' ? 'Gemini 3.8 Pro' : 'Gemini 3.8 Flash'
+    const modelLabel =
+      cleanModel === 'gemini-4-hydrogen' || cleanModel.startsWith('gemini-4-hydrogen-')
+        ? 'Gemini 4 Hydrogen'
+        : cleanModel === 'gemini-3.8-pro'
+          ? 'Gemini 3.8 Pro'
+          : 'Gemini 3.8 Flash'
     return `Antigravity · ${modelLabel}`
   }
 

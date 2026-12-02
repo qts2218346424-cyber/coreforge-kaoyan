@@ -41,6 +41,7 @@ export interface AiMessageCreateParams {
   model: string
   max_tokens: number
   system?: string
+  reasoning_effort?: 'low' | 'medium' | 'high' | 'xhigh' | 'none'
   messages: Array<{ role: 'user' | 'assistant'; content: any }>
   tools?: Array<{
     name: string
@@ -56,7 +57,7 @@ export interface AiUsage {
 }
 
 export interface AiStreamChunk {
-  type: 'text_delta' | 'final'
+  type: 'text_delta' | 'thinking_delta' | 'final'
   text?: string
   content?: AiContentBlock[]
   usage?: AiUsage
@@ -200,6 +201,9 @@ export class OpenAICompatibleClient implements AiClient {
         messages,
         max_tokens: params.max_tokens,
       }
+      if (params.reasoning_effort) {
+        body.reasoning_effort = params.reasoning_effort
+      }
 
       if (params.tools?.length) {
         body.tools = params.tools.map(tool => ({
@@ -328,6 +332,9 @@ ${textParts}` : '[已上传考研真题/手写笔记图片附件]',
         max_tokens: params.max_tokens,
         stream: true,
       }
+      if (params.reasoning_effort) {
+        body.reasoning_effort = params.reasoning_effort
+      }
       if (params.tools?.length) {
         body.tools = params.tools.map(tool => ({
           type: 'function',
@@ -416,6 +423,9 @@ ${textParts}` : '[已上传考研真题/手写笔记图片附件]',
             }
             const delta = parsed?.choices?.[0]?.delta
             if (!delta) continue
+            if (typeof delta.reasoning_content === 'string' && delta.reasoning_content.length > 0) {
+              yield { type: 'thinking_delta', text: delta.reasoning_content }
+            }
             if (typeof delta.content === 'string' && delta.content.length > 0) {
               fullText += delta.content
               yield { type: 'text_delta', text: delta.content }
