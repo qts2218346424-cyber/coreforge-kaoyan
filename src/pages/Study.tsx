@@ -1134,7 +1134,7 @@ export default function Study() {
 
           {tab === 'graph' && (
 
-            <div className="flex-1 w-full bg-white rounded-2xl border border-slate-200/90 overflow-hidden shadow-xs relative min-h-[680px] h-[calc(100vh-240px)] flex flex-col animate-fade-in">
+            <div className="flex-1 w-full bg-white rounded-2xl border border-slate-200/90 overflow-hidden shadow-xs relative min-h-[620px] h-[calc(100dvh-168px)] flex flex-col animate-fade-in">
 
               <div className="px-4 py-2 bg-slate-50/90 border-b border-slate-200/80 flex items-center justify-between text-xs text-slate-600 shrink-0">
 
@@ -1184,11 +1184,12 @@ export default function Study() {
 
               </div>
 
-              <div className="flex-1 relative w-full h-full overflow-hidden">
+              <div className="flex-1 min-h-0 flex flex-col relative w-full overflow-hidden p-2 sm:p-3">
 
                 <ChunkErrorBoundary title="知识图谱加载失败" className="h-full w-full">
                   <Suspense fallback={<SuspenseTimeoutFallback label="正在装载考研知识双链拓扑..." className="h-full" />}>
                     <KnowledgeGraph
+                      embedded
                       externalSubjectFilter={subjectFilter}
                       externalSearchQuery={searchQuery}
                       onClearExternalFilters={() => {

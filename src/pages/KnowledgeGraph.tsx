@@ -117,12 +117,14 @@ export interface KnowledgeGraphProps {
   externalSubjectFilter?: string
   externalSearchQuery?: string
   onClearExternalFilters?: () => void
+  embedded?: boolean
 }
 
 export default function KnowledgeGraph({
   externalSubjectFilter,
   externalSearchQuery,
   onClearExternalFilters,
+  embedded = false,
 }: KnowledgeGraphProps = {}) {
   const svgRef = useRef<SVGSVGElement>(null)
   const containerRef = useRef<HTMLDivElement>(null)
@@ -323,14 +325,25 @@ export default function KnowledgeGraph({
     return { criticalCount, moderateCount, masteredCount, unpracticedCount, total: subjectScopedNodes.length }
   }, [subjectScopedNodes])
 
-  // Resize observer
+  // Resize observer (挂载时立即同步首帧真实宽高，避免滞留在默认 900x600)
   useEffect(() => {
     const el = containerRef.current
     if (!el) return
+    const syncSize = () => {
+      const rect = el.getBoundingClientRect()
+      const w = Math.floor(rect.width)
+      const h = Math.floor(rect.height)
+      if (w > 0 && h > 0) {
+        setDimensions(prev => (prev.width === w && prev.height === h ? prev : { width: w, height: h }))
+      }
+    }
+    syncSize()
     const ro = new ResizeObserver(([entry]) => {
       const { width, height } = entry.contentRect
-      if (width > 0 && height > 0) {
-        setDimensions({ width: Math.floor(width), height: Math.floor(height) })
+      const w = Math.floor(width)
+      const h = Math.floor(height)
+      if (w > 0 && h > 0) {
+        setDimensions(prev => (prev.width === w && prev.height === h ? prev : { width: w, height: h }))
       }
     })
     ro.observe(el)
@@ -719,7 +732,7 @@ export default function KnowledgeGraph({
       node.attr('transform', (d: SimNode) => `translate(${d.x ?? 0},${d.y ?? 0})`)
     })
 
-    // True Fit View: calculates bounding box (full or filtered subset) and smooth-centers graph in canvas
+    // True Fit View: calculates bounding box (including label halos) and centers graph within control-safe viewport
     const fitView = (animate = true, targetIds?: Set<string>) => {
       if (!svgRef.current || nodes.length === 0) return
       const targetNodes = targetIds && targetIds.size > 0
@@ -727,14 +740,17 @@ export default function KnowledgeGraph({
         : nodes
       if (targetNodes.length === 0) return
 
-      const { width: curW, height: curH } = dimensionsRef.current
+      const curW = containerRef.current?.clientWidth || dimensionsRef.current.width
+      const curH = containerRef.current?.clientHeight || dimensionsRef.current.height
+      if (curW <= 0 || curH <= 0) return
+
       let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity
       for (const d of targetNodes) {
         if (d.x == null || d.y == null || !isFinite(d.x) || !isFinite(d.y)) continue
-        if (d.x - d.r < minX) minX = d.x - d.r
-        if (d.x + d.r > maxX) maxX = d.x + d.r
-        if (d.y - d.r < minY) minY = d.y - d.r
-        if (d.y + d.r > maxY) maxY = d.y + d.r
+        if (d.x - d.r - 36 < minX) minX = d.x - d.r - 36
+        if (d.x + d.r + 36 > maxX) maxX = d.x + d.r + 36
+        if (d.y - d.r - 14 < minY) minY = d.y - d.r - 14
+        if (d.y + d.r + 24 > maxY) maxY = d.y + d.r + 24
       }
       if (!isFinite(minX) || !isFinite(maxX)) return
 
@@ -743,14 +759,18 @@ export default function KnowledgeGraph({
       const midX = (minX + maxX) / 2
       const midY = (minY + maxY) / 2
 
-      const pad = 64
-      const availW = Math.max(120, curW - pad * 2)
-      const availH = Math.max(120, curH - pad * 2)
+      // 非对称安全边距：避让顶部搜索与匹配徽章、底部悬浮图例栏、左侧纵向工具条
+      const padTop = 52
+      const padBottom = 64
+      const padLeft = 60
+      const padRight = 32
+      const availW = Math.max(120, curW - padLeft - padRight)
+      const availH = Math.max(120, curH - padTop - padBottom)
 
       const maxScale = targetIds && targetIds.size > 0 ? 1.45 : 1.25
       const scale = Math.max(0.15, Math.min(maxScale, Math.min(availW / graphWidth, availH / graphHeight)))
-      const tx = curW / 2 - scale * midX
-      const ty = curH / 2 - scale * midY
+      const tx = padLeft + availW / 2 - scale * midX
+      const ty = padTop + availH / 2 - scale * midY
 
       const t = d3.zoomIdentity.translate(tx, ty).scale(scale)
       currentTransformRef.current = t
@@ -776,13 +796,20 @@ export default function KnowledgeGraph({
       .attr('x2', (d: any) => d.target.x)
       .attr('y2', (d: any) => d.target.y)
     node.attr('transform', (d: SimNode) => `translate(${d.x ?? 0},${d.y ?? 0})`)
-    fitView(false, hasFilterRef.current && activeNodeIdsRef.current.size > 0 ? activeNodeIdsRef.current : undefined)
+    const initialTargetIds = hasFilterRef.current && activeNodeIdsRef.current.size > 0
+      ? activeNodeIdsRef.current
+      : undefined
+    fitView(false, initialTargetIds)
+    const rafId = window.requestAnimationFrame(() => {
+      fitView(false, initialTargetIds)
+    })
     updateLabels()
 
     // 能量清零保持页面初开稳固，保留 simulation 实例以便 d3.drag 的 alphaTarget(0.35).restart() 实时牵引
     simulation.alpha(0)
 
     return () => {
+      window.cancelAnimationFrame(rafId)
       simulation.stop()
       simulationRef.current = null
       zoomRef.current = null
@@ -948,7 +975,7 @@ export default function KnowledgeGraph({
   }
 
   return (
-    <div className="flex h-full min-h-0 flex-col gap-0 md:gap-3">
+    <div className="flex h-full min-h-0 flex-col gap-0 md:gap-2">
       {/* 📱 移动端极简状态条 */}
       <div className="flex md:hidden items-center justify-between px-3 py-2 bg-white border-b border-slate-200/80 text-xs shrink-0">
         <div className="flex items-center gap-1.5 font-medium text-slate-600">
@@ -992,7 +1019,7 @@ export default function KnowledgeGraph({
       </div>
 
       {/* 🖥️ 桌面端顶部双轨胶囊与视图模式切换器 */}
-      <div className="hidden md:flex items-center justify-between gap-3 pt-1">
+      <div className="hidden md:flex items-center justify-between gap-3 pt-0 shrink-0">
         <div className="flex items-center gap-2">
           {/* 模式切换双联胶囊 */}
           <div className="flex items-center p-1 bg-white border border-slate-200/80 rounded-full shadow-xs">
@@ -1048,10 +1075,10 @@ export default function KnowledgeGraph({
       </div>
 
       {/* 🖥️ 桌面端 Header */}
-      <div className="hidden md:flex flex-col justify-between gap-3 shrink-0 lg:flex-row lg:items-center bg-white rounded-2xl border border-black/[0.08] p-4 sm:p-5 shadow-xs">
-        <div>
+      <div className="hidden md:flex flex-col justify-between gap-2.5 shrink-0 lg:flex-row lg:items-center bg-white rounded-2xl border border-black/[0.08] px-3.5 py-2.5 shadow-xs">
+        <div className="min-w-0 flex-1">
           <div className="flex items-center gap-2">
-            <h1 className="text-xl font-bold tracking-tight text-slate-900 flex items-center gap-2">
+            <h1 className="text-base lg:text-lg font-bold tracking-tight text-slate-900 flex items-center gap-2 shrink-0">
               {viewMode === 'mastery' ? (
                 <>
                   <span className="text-rose-500">🔥</span>
@@ -1062,21 +1089,30 @@ export default function KnowledgeGraph({
               )}
             </h1>
             {viewMode === 'mastery' ? (
-              <span className="rounded-full bg-rose-100 border border-rose-200 px-2.5 py-0.5 text-2xs font-bold text-rose-800 flex items-center gap-1">
+              <span className="rounded-full bg-rose-100 border border-rose-200 px-2 py-0.5 text-2xs font-bold text-rose-800 flex items-center gap-1 shrink-0">
                 <span className="w-1.5 h-1.5 rounded-full bg-rose-600 animate-pulse" />
                 提分急救导航模式已激活
               </span>
             ) : isRealData && (
-              <span className="rounded-full bg-slate-100 border border-slate-200 px-2 py-0.5 text-2xs font-mono font-medium text-slate-700">实时网络</span>
+              <span className="rounded-full bg-slate-100 border border-slate-200 px-2 py-0.5 text-2xs font-mono font-medium text-slate-700 shrink-0">实时网络</span>
             )}
           </div>
-          <p className="mt-0.5 text-xs text-slate-500">
-            {viewMode === 'mastery'
-              ? '实时映射做题中心作答战况：绿色稳固攻克(>80%)、黄色中度掌握(50%~80%)、红色高危薄弱(<50%呼吸闪烁)。点击薄弱考点直通常规仿真课件与真题急救。'
-              : '从笔记双向链接构建拓扑知识网络。支持平移缩放、智能标签分级、单击跳至编辑、双击检查器透视。'}
-          </p>
+          {!embedded && (
+            <p
+              className="mt-0.5 text-xs text-slate-500 truncate"
+              title={
+                viewMode === 'mastery'
+                  ? '实时映射做题中心作答战况：绿色稳固攻克(>80%)、黄色中度掌握(50%~80%)、红色高危薄弱(<50%呼吸闪烁)。点击薄弱考点直通常规仿真课件与真题急救。'
+                  : '从笔记双向链接构建拓扑知识网络。支持平移缩放、智能标签分级、单击跳至编辑、双击检查器透视。'
+              }
+            >
+              {viewMode === 'mastery'
+                ? '实时映射做题中心作答战况：绿色稳固攻克(>80%)、黄色中度掌握(50%~80%)、红色高危薄弱(<50%呼吸闪烁)。点击薄弱考点直通常规仿真课件与真题急救。'
+                : '从笔记双向链接构建拓扑知识网络。支持平移缩放、智能标签分级、单击跳至编辑、双击检查器透视。'}
+            </p>
+          )}
         </div>
-        <div className="flex flex-wrap gap-2">
+        <div className="flex flex-wrap gap-1.5 shrink-0">
           <button
             onClick={resetView}
             className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-xs font-medium cursor-pointer shadow-xs transition-colors"
@@ -1172,7 +1208,7 @@ export default function KnowledgeGraph({
           )}
 
           {viewMode === 'mastery' && (
-            <div className="flex flex-wrap items-center justify-between gap-2 px-3.5 py-2 rounded-xl bg-gradient-to-r from-rose-50/90 via-amber-50/80 to-emerald-50/80 border border-rose-200/90 text-xs mb-2">
+            <div className="flex flex-wrap items-center justify-between gap-2 px-3 py-1.5 rounded-xl bg-gradient-to-r from-rose-50/90 via-amber-50/80 to-emerald-50/80 border border-rose-200/90 text-xs mb-1.5 shrink-0">
               <div className="flex items-center gap-2 text-slate-800">
                 <span className="font-extrabold text-rose-900 flex items-center gap-1.5">
                   <span className="w-2 h-2 rounded-full bg-rose-600 animate-pulse" />
@@ -1202,7 +1238,7 @@ export default function KnowledgeGraph({
           )}
 
           {isUsingCuratedSyllabus && viewMode === 'topology' && (
-            <div className="flex flex-wrap items-center justify-between gap-2 px-3.5 py-2 rounded-xl bg-gradient-to-r from-indigo-50/90 to-amber-50/80 border border-indigo-200/90 text-xs mb-2">
+            <div className="flex flex-wrap items-center justify-between gap-2 px-3 py-1.5 rounded-xl bg-gradient-to-r from-indigo-50/90 to-amber-50/80 border border-indigo-200/90 text-xs mb-1.5 shrink-0">
               <div className="flex items-center gap-2 text-slate-800">
                 <span className="font-extrabold text-indigo-900 flex items-center gap-1.5">
                   <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
@@ -1232,7 +1268,7 @@ export default function KnowledgeGraph({
 
           <div
             ref={containerRef}
-            className="relative flex-1 min-h-[420px] md:min-h-[500px] overflow-hidden sm:rounded-xl sm:border sm:border-slate-200/80 bg-slate-50/50 shadow-xs select-none"
+            className="relative flex-1 min-h-[280px] md:min-h-0 overflow-hidden sm:rounded-xl sm:border sm:border-slate-200/80 bg-slate-50/50 shadow-xs select-none"
           >
             <svg ref={svgRef} width={dimensions.width} height={dimensions.height} className="block h-full w-full touch-none select-none" style={{ touchAction: 'none' }} />
 
@@ -1729,10 +1765,10 @@ function GraphMetric({
       role={onClick ? 'button' : undefined}
       tabIndex={onClick ? 0 : undefined}
       onKeyDown={onClick ? (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onClick() } } : undefined}
-      className={`rounded-2xl border p-3.5 sm:p-4 shadow-xs ${ringCls} ${interactiveCls}`}
+      className={`rounded-xl border px-3 py-2 shadow-xs flex items-center justify-between gap-2 ${ringCls} ${interactiveCls}`}
     >
-      <div className="text-2xs font-medium text-slate-500">{label}</div>
-      <div className={`mt-1 font-mono text-xl sm:text-2xl font-bold tracking-tight ${color}`}>
+      <div className="text-2xs font-medium text-slate-600 truncate" title={label}>{label}</div>
+      <div className={`font-mono text-lg sm:text-xl font-bold tracking-tight shrink-0 ${color}`}>
         {value}
         {suffix && <span className="text-xs font-normal text-slate-400">{suffix}</span>}
       </div>
