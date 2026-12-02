@@ -42,6 +42,8 @@ export interface AiMessageCreateParams {
   max_tokens: number
   system?: string
   reasoning_effort?: 'low' | 'medium' | 'high' | 'xhigh' | 'none'
+  signal?: AbortSignal
+  timeoutMs?: number
   messages: Array<{ role: 'user' | 'assistant'; content: any }>
   tools?: Array<{
     name: string
@@ -92,6 +94,45 @@ function normalizeOpenAIContent(content: unknown): string {
       .join('')
   }
   return ''
+}
+
+function composeFetchSignal(
+  externalSignal?: AbortSignal,
+  timeoutMs?: number
+): { signal: AbortSignal; cleanup: () => void } {
+  const controller = new AbortController()
+  let timer: ReturnType<typeof setTimeout> | null = null
+
+  const onExternalAbort = () => {
+    controller.abort(externalSignal?.reason ?? new DOMException('Aborted', 'AbortError'))
+  }
+
+  if (externalSignal) {
+    if (externalSignal.aborted) {
+      onExternalAbort()
+    } else {
+      externalSignal.addEventListener('abort', onExternalAbort, { once: true })
+    }
+  }
+
+  if (timeoutMs && timeoutMs > 0 && !controller.signal.aborted) {
+    timer = setTimeout(() => {
+      controller.abort(new Error('AI 请求超时'))
+    }, timeoutMs)
+  }
+
+  return {
+    signal: controller.signal,
+    cleanup: () => {
+      if (timer) {
+        clearTimeout(timer)
+        timer = null
+      }
+      if (externalSignal) {
+        externalSignal.removeEventListener('abort', onExternalAbort)
+      }
+    },
+  }
 }
 
 function normalizeToolResultContent(content: unknown): string {
@@ -217,55 +258,65 @@ export class OpenAICompatibleClient implements AiClient {
         body.tool_choice = 'auto'
       }
 
-      let response = await fetch(resolveOpenAIChatURL(this.baseURL), {
-        method: 'POST',
-        headers: {
-          Authorization: `Bearer ${this.apiKey}`,
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify(body),
-      })
-
-      let raw = await response.text()
+      const composed = composeFetchSignal(params.signal, params.timeoutMs ?? 120_000)
+      let response: Response
+      let raw = ''
       let data: any = {}
-      try { data = raw ? JSON.parse(raw) : {} } catch { /* keep raw error */ }
 
-      // 智能多模态视觉容错降级：若底层模型不支持 image_url 导致 400，自动剥离图片转换为纯文本优雅重试
-      const hasImageParts = messages.some(m => Array.isArray(m.content) && (m.content as any[]).some(p => p.type === 'image_url'))
-      if (!response.ok && hasImageParts) {
-        const errMsg = String(data?.error?.message || raw || '').toLowerCase()
-        if (response.status === 400 || errMsg.includes('image') || errMsg.includes('multimodal') || errMsg.includes('vision') || errMsg.includes('unsupported')) {
-          console.warn('[OpenAICompatibleClient] Model does not support image_url, falling back to text-only mode...')
-          const sanitizedMessages = messages.map(m => {
-            if (!Array.isArray(m.content)) return m
-            const textParts = (m.content as any[])
-              .filter(p => p.type === 'text')
-              .map(p => p.text || '')
-              .join(' ')
-            return {
-              ...m,
-              content: textParts ? `[已上传题目图片附件]
+      try {
+        response = await fetch(resolveOpenAIChatURL(this.baseURL), {
+          method: 'POST',
+          headers: {
+            Authorization: `Bearer ${this.apiKey}`,
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify(body),
+          signal: composed.signal,
+        })
+
+        raw = await response.text()
+        try { data = raw ? JSON.parse(raw) : {} } catch { /* keep raw error */ }
+
+        // 智能多模态视觉容错降级：若底层模型不支持 image_url 导致 400，自动剥离图片转换为纯文本优雅重试
+        const hasImageParts = messages.some(m => Array.isArray(m.content) && (m.content as any[]).some(p => p.type === 'image_url'))
+        if (!response.ok && hasImageParts) {
+          const errMsg = String(data?.error?.message || raw || '').toLowerCase()
+          if (response.status === 400 || errMsg.includes('image') || errMsg.includes('multimodal') || errMsg.includes('vision') || errMsg.includes('unsupported')) {
+            console.warn('[OpenAICompatibleClient] Model does not support image_url, falling back to text-only mode...')
+            const sanitizedMessages = messages.map(m => {
+              if (!Array.isArray(m.content)) return m
+              const textParts = (m.content as any[])
+                .filter(p => p.type === 'text')
+                .map(p => p.text || '')
+                .join(' ')
+              return {
+                ...m,
+                content: textParts ? `[已上传题目图片附件]
 ${textParts}` : '[已上传考研真题/手写笔记图片附件]',
+              }
+            })
+
+            const fallbackBody = {
+              ...body,
+              messages: sanitizedMessages,
             }
-          })
 
-          const fallbackBody = {
-            ...body,
-            messages: sanitizedMessages,
+            response = await fetch(resolveOpenAIChatURL(this.baseURL), {
+              method: 'POST',
+              headers: {
+                Authorization: `Bearer ${this.apiKey}`,
+                'Content-Type': 'application/json',
+              },
+              body: JSON.stringify(fallbackBody),
+              signal: composed.signal,
+            })
+
+            raw = await response.text()
+            try { data = raw ? JSON.parse(raw) : {} } catch { /* keep raw error */ }
           }
-
-          response = await fetch(resolveOpenAIChatURL(this.baseURL), {
-            method: 'POST',
-            headers: {
-              Authorization: `Bearer ${this.apiKey}`,
-              'Content-Type': 'application/json',
-            },
-            body: JSON.stringify(fallbackBody),
-          })
-
-          raw = await response.text()
-          try { data = raw ? JSON.parse(raw) : {} } catch { /* keep raw error */ }
         }
+      } finally {
+        composed.cleanup()
       }
 
       if (!response.ok) {
@@ -347,117 +398,128 @@ ${textParts}` : '[已上传考研真题/手写笔记图片附件]',
         body.tool_choice = 'auto'
       }
 
-      const response = await fetch(resolveOpenAIChatURL(this.baseURL), {
-        method: 'POST',
-        headers: {
-          Authorization: `Bearer ${this.apiKey}`,
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify(body),
-      })
+      const composed = composeFetchSignal(params.signal, params.timeoutMs ?? 180_000)
+      let reader: ReadableStreamDefaultReader<Uint8Array> | null = null
+      try {
+        const response = await fetch(resolveOpenAIChatURL(this.baseURL), {
+          method: 'POST',
+          headers: {
+            Authorization: `Bearer ${this.apiKey}`,
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify(body),
+          signal: composed.signal,
+        })
 
-      if (!response.ok || !response.body) {
-        const raw = await response.text().catch(() => '')
-        let data: any = {}
-        try { data = raw ? JSON.parse(raw) : {} } catch {}
-        const message = data?.error?.message || raw || `HTTP ${response.status}`
-        const error = new Error(message) as Error & { status?: number }
-        error.status = response.status
-        throw error
-      }
-
-      const contentType = response.headers.get('content-type') || ''
-      if (!contentType.includes('event-stream')) {
-        const data: any = await response.json()
-        const choice = data?.choices?.[0]?.message
-        const content: AiContentBlock[] = []
-        const text = normalizeOpenAIContent(choice?.content)
-        if (text) {
-          yield { type: 'text_delta', text }
-          content.push({ type: 'text', text })
+        if (!response.ok || !response.body) {
+          const raw = await response.text().catch(() => '')
+          let data: any = {}
+          try { data = raw ? JSON.parse(raw) : {} } catch {}
+          const message = data?.error?.message || raw || `HTTP ${response.status}`
+          const error = new Error(message) as Error & { status?: number }
+          error.status = response.status
+          throw error
         }
-        for (const toolCall of choice?.tool_calls || []) {
+
+        const contentType = response.headers.get('content-type') || ''
+        if (!contentType.includes('event-stream')) {
+          const data: any = await response.json()
+          const choice = data?.choices?.[0]?.message
+          const content: AiContentBlock[] = []
+          const text = normalizeOpenAIContent(choice?.content)
+          if (text) {
+            yield { type: 'text_delta', text }
+            content.push({ type: 'text', text })
+          }
+          for (const toolCall of choice?.tool_calls || []) {
+            let input: Record<string, unknown> = {}
+            try { input = JSON.parse(toolCall.function?.arguments || '{}') } catch {}
+            content.push({
+              type: 'tool_use',
+              id: toolCall.id || `call_${Date.now()}`,
+              name: toolCall.function?.name || '',
+              input,
+            })
+          }
+          yield { type: 'final', content }
+          return
+        }
+
+        reader = response.body.getReader()
+        const decoder = new TextDecoder()
+        let buffer = ''
+        let fullText = ''
+        const toolCallsAccum = new Map<number, { id: string; name: string; args: string }>()
+        let usage: AiUsage | undefined
+
+        while (true) {
+          if (composed.signal.aborted) break
+          const { done, value } = await reader.read()
+          if (done) break
+          buffer += decoder.decode(value, { stream: true })
+          const lines = buffer.split('\n')
+          buffer = lines.pop() || ''
+
+          for (const rawLine of lines) {
+            const line = rawLine.trim()
+            if (!line.startsWith('data:')) continue
+            const payload = line.slice(5).trim()
+            if (!payload || payload === '[DONE]') continue
+            try {
+              const parsed = JSON.parse(payload)
+              if (parsed?.usage) {
+                usage = {
+                  prompt_tokens: Number(parsed.usage.prompt_tokens || 0),
+                  completion_tokens: Number(parsed.usage.completion_tokens || 0),
+                  total_tokens: Number(
+                    parsed.usage.total_tokens ||
+                      (Number(parsed.usage.prompt_tokens || 0) + Number(parsed.usage.completion_tokens || 0))
+                  ),
+                }
+              }
+              const delta = parsed?.choices?.[0]?.delta
+              if (!delta) continue
+              if (typeof delta.reasoning_content === 'string' && delta.reasoning_content.length > 0) {
+                yield { type: 'thinking_delta', text: delta.reasoning_content }
+              }
+              if (typeof delta.content === 'string' && delta.content.length > 0) {
+                fullText += delta.content
+                yield { type: 'text_delta', text: delta.content }
+              }
+              if (Array.isArray(delta.tool_calls)) {
+                for (const tc of delta.tool_calls) {
+                  const idx = typeof tc.index === 'number' ? tc.index : 0
+                  const cur = toolCallsAccum.get(idx) || { id: '', name: '', args: '' }
+                  if (tc.id) cur.id = tc.id
+                  if (tc.function?.name) cur.name += tc.function.name
+                  if (tc.function?.arguments) cur.args += tc.function.arguments
+                  toolCallsAccum.set(idx, cur)
+                }
+              }
+            } catch {}
+          }
+        }
+
+        const finalBlocks: AiContentBlock[] = []
+        if (fullText) finalBlocks.push({ type: 'text', text: fullText })
+        for (const [, tc] of toolCallsAccum) {
+          if (!tc.name) continue
           let input: Record<string, unknown> = {}
-          try { input = JSON.parse(toolCall.function?.arguments || '{}') } catch {}
-          content.push({
+          try { input = JSON.parse(tc.args || '{}') } catch {}
+          finalBlocks.push({
             type: 'tool_use',
-            id: toolCall.id || `call_${Date.now()}`,
-            name: toolCall.function?.name || '',
+            id: tc.id || `call_${Date.now()}`,
+            name: tc.name,
             input,
           })
         }
-        yield { type: 'final', content }
-        return
-      }
-
-      const reader = response.body.getReader()
-      const decoder = new TextDecoder()
-      let buffer = ''
-      let fullText = ''
-      const toolCallsAccum = new Map<number, { id: string; name: string; args: string }>()
-      let usage: AiUsage | undefined
-
-      while (true) {
-        const { done, value } = await reader.read()
-        if (done) break
-        buffer += decoder.decode(value, { stream: true })
-        const lines = buffer.split('\n')
-        buffer = lines.pop() || ''
-
-        for (const rawLine of lines) {
-          const line = rawLine.trim()
-          if (!line.startsWith('data:')) continue
-          const payload = line.slice(5).trim()
-          if (!payload || payload === '[DONE]') continue
-          try {
-            const parsed = JSON.parse(payload)
-            if (parsed?.usage) {
-              usage = {
-                prompt_tokens: Number(parsed.usage.prompt_tokens || 0),
-                completion_tokens: Number(parsed.usage.completion_tokens || 0),
-                total_tokens: Number(
-                  parsed.usage.total_tokens ||
-                    (Number(parsed.usage.prompt_tokens || 0) + Number(parsed.usage.completion_tokens || 0))
-                ),
-              }
-            }
-            const delta = parsed?.choices?.[0]?.delta
-            if (!delta) continue
-            if (typeof delta.reasoning_content === 'string' && delta.reasoning_content.length > 0) {
-              yield { type: 'thinking_delta', text: delta.reasoning_content }
-            }
-            if (typeof delta.content === 'string' && delta.content.length > 0) {
-              fullText += delta.content
-              yield { type: 'text_delta', text: delta.content }
-            }
-            if (Array.isArray(delta.tool_calls)) {
-              for (const tc of delta.tool_calls) {
-                const idx = typeof tc.index === 'number' ? tc.index : 0
-                const cur = toolCallsAccum.get(idx) || { id: '', name: '', args: '' }
-                if (tc.id) cur.id = tc.id
-                if (tc.function?.name) cur.name += tc.function.name
-                if (tc.function?.arguments) cur.args += tc.function.arguments
-                toolCallsAccum.set(idx, cur)
-              }
-            }
-          } catch {}
+        yield { type: 'final', content: finalBlocks, usage }
+      } finally {
+        if (reader) {
+          await reader.cancel().catch(() => {})
         }
+        composed.cleanup()
       }
-
-      const finalBlocks: AiContentBlock[] = []
-      if (fullText) finalBlocks.push({ type: 'text', text: fullText })
-      for (const [, tc] of toolCallsAccum) {
-        if (!tc.name) continue
-        let input: Record<string, unknown> = {}
-        try { input = JSON.parse(tc.args || '{}') } catch {}
-        finalBlocks.push({
-          type: 'tool_use',
-          id: tc.id || `call_${Date.now()}`,
-          name: tc.name,
-          input,
-        })
-      }
-      yield { type: 'final', content: finalBlocks, usage }
   }
 
   constructor(
@@ -504,45 +566,58 @@ export function createAiClient(config: AiConfig): AiClient {
   return {
     messages: {
       async create(params: AiMessageCreateParams) {
-        const res = await rawClient.messages.create(params as any)
-        const normalizedContent = normalizeAnthropicResponseContent((res as any).content || [])
-        const u = (res as any).usage
-        const usage: AiUsage | undefined = u
-          ? {
-              prompt_tokens: Number(u.input_tokens || u.prompt_tokens || 0),
-              completion_tokens: Number(u.output_tokens || u.completion_tokens || 0),
-              total_tokens: Number(
-                u.total_tokens || (Number(u.input_tokens || 0) + Number(u.output_tokens || 0))
-              ),
-            }
-          : undefined
-        return { content: normalizedContent, usage }
+        const { signal, timeoutMs, ...sdkParams } = params
+        const composed = composeFetchSignal(signal, timeoutMs ?? 120_000)
+        try {
+          const res = await rawClient.messages.create(sdkParams as any, { signal: composed.signal })
+          const normalizedContent = normalizeAnthropicResponseContent((res as any).content || [])
+          const u = (res as any).usage
+          const usage: AiUsage | undefined = u
+            ? {
+                prompt_tokens: Number(u.input_tokens || u.prompt_tokens || 0),
+                completion_tokens: Number(u.output_tokens || u.completion_tokens || 0),
+                total_tokens: Number(
+                  u.total_tokens || (Number(u.input_tokens || 0) + Number(u.output_tokens || 0))
+                ),
+              }
+            : undefined
+          return { content: normalizedContent, usage }
+        } finally {
+          composed.cleanup()
+        }
       },
       async *createStream(params: AiMessageCreateParams): AsyncGenerator<AiStreamChunk> {
-        const stream = rawClient.messages.stream(params as any)
-        for await (const event of stream as any) {
-          if (
-            event?.type === 'content_block_delta' &&
-            event?.delta?.type === 'text_delta' &&
-            typeof event.delta.text === 'string' &&
-            event.delta.text.length > 0
-          ) {
-            yield { type: 'text_delta', text: event.delta.text }
-          }
-        }
-        const finalMsg: any = await stream.finalMessage()
-        const normalizedContent = normalizeAnthropicResponseContent(finalMsg?.content || [])
-        const u = finalMsg?.usage
-        const usage: AiUsage | undefined = u
-          ? {
-              prompt_tokens: Number(u.input_tokens || u.prompt_tokens || 0),
-              completion_tokens: Number(u.output_tokens || u.completion_tokens || 0),
-              total_tokens: Number(
-                u.total_tokens || (Number(u.input_tokens || 0) + Number(u.output_tokens || 0))
-              ),
+        const { signal, timeoutMs, ...sdkParams } = params
+        const composed = composeFetchSignal(signal, timeoutMs ?? 180_000)
+        try {
+          const stream = rawClient.messages.stream(sdkParams as any, { signal: composed.signal })
+          for await (const event of stream as any) {
+            if (composed.signal.aborted) break
+            if (
+              event?.type === 'content_block_delta' &&
+              event?.delta?.type === 'text_delta' &&
+              typeof event.delta.text === 'string' &&
+              event.delta.text.length > 0
+            ) {
+              yield { type: 'text_delta', text: event.delta.text }
             }
-          : undefined
-        yield { type: 'final', content: normalizedContent, usage }
+          }
+          const finalMsg: any = await stream.finalMessage()
+          const normalizedContent = normalizeAnthropicResponseContent(finalMsg?.content || [])
+          const u = finalMsg?.usage
+          const usage: AiUsage | undefined = u
+            ? {
+                prompt_tokens: Number(u.input_tokens || u.prompt_tokens || 0),
+                completion_tokens: Number(u.output_tokens || u.completion_tokens || 0),
+                total_tokens: Number(
+                  u.total_tokens || (Number(u.input_tokens || 0) + Number(u.output_tokens || 0))
+                ),
+              }
+            : undefined
+          yield { type: 'final', content: normalizedContent, usage }
+        } finally {
+          composed.cleanup()
+        }
       },
     },
   }

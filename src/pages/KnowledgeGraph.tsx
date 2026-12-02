@@ -7,12 +7,20 @@ import { api, type FileDetail } from '../services/api'
 import {
   RefreshCw, Loader2, Search, X, FileText, Maximize2, RotateCcw,
   ZoomIn, ZoomOut, Eye, Flame, Play, ShieldAlert, Sparkles, CheckCircle2, Activity,
-  HelpCircle, BookOpen, Compass, ExternalLink, ArrowRight, Lightbulb, Network
+  HelpCircle, BookOpen, Compass, ExternalLink, ArrowRight, Lightbulb, Network,
+  Crosshair, ChevronRight, Layers
 } from 'lucide-react'
 import CoursewareViewerModal from '../components/CoursewareViewerModal'
 import MasteryRescueModal from '../components/MasteryRescueModal'
 import { INTERACTIVE_COURSEWARES, type InteractiveCoursewareItem } from '../data/interactiveCourseware'
-import { getNodeMastery, type MasteryPoint } from '../data/masteryData'
+import {
+  filterCoursewaresBySubject,
+  getCoursewareShortTitle,
+  getNodeMastery,
+  getStoredMasteryStats,
+  type MasteryPoint
+} from '../data/masteryData'
+import { useThemeStyle } from '../hooks/useThemeStyle'
 
 const allGroupColors: Record<string, string> = {
   ...groupColors,
@@ -138,6 +146,10 @@ export default function KnowledgeGraph({
   const navigateRef = useRef(navigate)
   navigateRef.current = navigate
 
+  const { isDark } = useThemeStyle()
+  const isDarkRef = useRef(isDark)
+  isDarkRef.current = isDark
+
   const [hoveredNode, setHoveredNode] = useState<SimNode | null>(null)
   const [selectedGroups, setSelectedGroups] = useState<Set<string>>(new Set())
   const [internalSubjectFilter, setInternalSubjectFilter] = useState<string>('all')
@@ -178,9 +190,13 @@ export default function KnowledgeGraph({
   const [activeMasteryPoint, setActiveMasteryPoint] = useState<MasteryPoint | null>(null)
   const [isRescueModalOpen, setIsRescueModalOpen] = useState(false)
 
-  // 🔬 仿真课件查看器弹窗状态
+  // 🔬 仿真课件查看器弹窗 & 全学科课件快速选择器状态
   const [activeCourseware, setActiveCourseware] = useState<InteractiveCoursewareItem | null>(null)
   const [isCoursewareOpen, setIsCoursewareOpen] = useState(false)
+  const [isCoursewarePickerOpen, setIsCoursewarePickerOpen] = useState(false)
+  const [pickerDomain, setPickerDomain] = useState<'all' | 'cs_408' | 'math' | 'politics'>('all')
+  const [pickerSearch, setPickerSearch] = useState('')
+  const [rescueIndex, setRescueIndex] = useState(0)
 
   // 📖 色谱图与知识图谱专用使用说明弹窗状态
   const [showGuideModal, setShowGuideModal] = useState(false)
@@ -273,7 +289,7 @@ export default function KnowledgeGraph({
       subjectScopedNodes
         .filter(n => {
           if (hasMasteryFilter) {
-            const mp = getNodeMastery(n.id, n.label)
+            const mp = getNodeMastery(n.id, n.label, n.group, n.tags)
             if (mp.totalAttempts === 0) return false
             if (masteryFilter === 'critical' && mp.rate >= 50) return false
             if (masteryFilter === 'moderate' && (mp.rate < 50 || mp.rate >= 80)) return false
@@ -316,7 +332,7 @@ export default function KnowledgeGraph({
     let masteredCount = 0
     let unpracticedCount = 0
     subjectScopedNodes.forEach(node => {
-      const mp = getNodeMastery(node.id, node.label)
+      const mp = getNodeMastery(node.id, node.label, node.group, node.tags)
       if (mp.totalAttempts === 0) unpracticedCount++
       else if (mp.rate < 50) criticalCount++
       else if (mp.rate < 80) moderateCount++
@@ -324,6 +340,68 @@ export default function KnowledgeGraph({
     })
     return { criticalCount, moderateCount, masteredCount, unpracticedCount, total: subjectScopedNodes.length }
   }, [subjectScopedNodes])
+
+  // 当前学科/分组作用域匹配的仿真课件列表
+  const scopedCoursewares = useMemo(() => {
+    if (effectiveSubjectFilter !== 'all') {
+      return filterCoursewaresBySubject(effectiveSubjectFilter)
+    }
+    if (selectedGroups.size === 1) {
+      const [onlyGroup] = Array.from(selectedGroups)
+      return filterCoursewaresBySubject(onlyGroup)
+    }
+    if (selectedGroups.size > 1) {
+      const merged = new Map<string, InteractiveCoursewareItem>()
+      selectedGroups.forEach(g => {
+        filterCoursewaresBySubject(g).forEach(cw => merged.set(cw.id, cw))
+      })
+      if (merged.size > 0) return Array.from(merged.values())
+    }
+    return INTERACTIVE_COURSEWARES
+  }, [effectiveSubjectFilter, selectedGroups])
+
+  // 动态提分急救队列：按高危优先 -> 真实错题优先 -> 有专属仿真课件优先 -> 掌握率低优先 -> 拓扑度高优先
+  const rescueQueue = useMemo(() => {
+    const storedStats = getStoredMasteryStats()
+    const pool = activeNodeIds.size > 0
+      ? subjectScopedNodes.filter(n => activeNodeIds.has(n.id))
+      : subjectScopedNodes
+
+    return pool
+      .map(node => {
+        const mastery = getNodeMastery(node.id, node.label, node.group, node.tags)
+        const hasRealStats = Boolean(storedStats[node.id] || storedStats[node.label])
+        const hasDirectCw = mastery.coursewareMatchType === 'exact' || mastery.coursewareMatchType === 'keyword'
+        const tierScore = mastery.rate < 50 ? 0 : mastery.rate < 80 ? 1 : 2
+        return { node, mastery, hasRealStats, hasDirectCw, tierScore }
+      })
+      .sort((a, b) => {
+        if (a.tierScore !== b.tierScore) return a.tierScore - b.tierScore
+        if (a.hasRealStats !== b.hasRealStats) return a.hasRealStats ? -1 : 1
+        if (a.hasDirectCw !== b.hasDirectCw) return a.hasDirectCw ? -1 : 1
+        if (a.mastery.rate !== b.mastery.rate) return a.mastery.rate - b.mastery.rate
+        return (b.node.linkCount || 0) - (a.node.linkCount || 0)
+      })
+  }, [subjectScopedNodes, activeNodeIds])
+
+  useEffect(() => {
+    setRescueIndex(0)
+  }, [effectiveSubjectFilter, selectedGroups, searchQuery, masteryFilter])
+
+  const currentRescueItem = rescueQueue.length > 0
+    ? rescueQueue[rescueIndex % rescueQueue.length]
+    : null
+
+  const currentRescueCourseware = useMemo(() => {
+    if (currentRescueItem?.mastery.coursewareId) {
+      const found = INTERACTIVE_COURSEWARES.find(c => c.id === currentRescueItem.mastery.coursewareId)
+      if (found) return found
+    }
+    if (scopedCoursewares.length > 0) {
+      return scopedCoursewares[rescueIndex % scopedCoursewares.length]
+    }
+    return null
+  }, [currentRescueItem, scopedCoursewares, rescueIndex])
 
   // Resize observer (挂载时立即同步首帧真实宽高，避免滞留在默认 900x600)
   useEffect(() => {
@@ -354,7 +432,7 @@ export default function KnowledgeGraph({
   const getNodeVisualStyle = (d: SimNode, currentViewMode: 'topology' | 'mastery') => {
     const groupColor = allGroupColors[d.group] || '#6366f1'
     if (currentViewMode === 'mastery') {
-      const mp = getNodeMastery(d.id, d.label)
+      const mp = getNodeMastery(d.id, d.label, d.group, d.tags)
       if (mp.totalAttempts === 0) {
         return {
           color: groupColor,
@@ -453,7 +531,7 @@ export default function KnowledgeGraph({
 
     simulationRef.current = simulation
 
-    // 精致浅点阵画布底纹
+    // 精致点阵画布底纹（随主题自适应明暗对比）
     const defs = svg.append('defs')
     const dotPattern = defs.append('pattern')
       .attr('id', 'graph-dot-grid')
@@ -461,11 +539,12 @@ export default function KnowledgeGraph({
       .attr('height', 24)
       .attr('patternUnits', 'userSpaceOnUse')
     dotPattern.append('circle')
+      .attr('class', 'graph-dot-circle')
       .attr('cx', 12)
       .attr('cy', 12)
       .attr('r', 1)
-      .attr('fill', '#cbd5e1')
-      .attr('opacity', 0.45)
+      .attr('fill', isDarkRef.current ? '#334155' : '#cbd5e1')
+      .attr('opacity', isDarkRef.current ? 0.55 : 0.45)
 
     svg.append('rect')
       .attr('width', '100%')
@@ -487,14 +566,16 @@ export default function KnowledgeGraph({
     svg.call(zoom)
     zoomRef.current = zoom
 
+    const defaultLinkStroke = isDarkRef.current ? '#475569' : '#CBD5E1'
+
     const link = g.append('g')
       .attr('class', 'links')
       .selectAll('line')
       .data(links)
       .enter().append('line')
-      .attr('stroke', '#CBD5E1')
+      .attr('stroke', defaultLinkStroke)
       .attr('stroke-width', 1.5)
-      .attr('stroke-opacity', 0.45)
+      .attr('stroke-opacity', isDarkRef.current ? 0.55 : 0.45)
       .attr('stroke-linecap', 'round')
 
     const node = g.append('g')
@@ -504,6 +585,7 @@ export default function KnowledgeGraph({
       .enter().append('g')
       .attr('class', 'node')
       .style('cursor', 'grab')
+      .style('transition', 'opacity 120ms ease')
       .call(
         (() => {
           let isDraggingSim = false
@@ -540,7 +622,7 @@ export default function KnowledgeGraph({
     node.on('click', (event, d) => {
       event.stopPropagation()
       if (viewModeRef.current === 'mastery') {
-        const mp = getNodeMastery(d.id, d.label)
+        const mp = getNodeMastery(d.id, d.label, d.group, d.tags)
         setActiveMasteryPoint(mp)
         setIsRescueModalOpen(true)
         return
@@ -567,7 +649,7 @@ export default function KnowledgeGraph({
     // 🔥 高危薄弱考点原位闪红光提示（固定位置不飘动，仅在掌握度热力图模式展示）
     node.each(function (d: SimNode) {
       const el = d3.select(this)
-      const mp = getNodeMastery(d.id, d.label)
+      const mp = getNodeMastery(d.id, d.label, d.group, d.tags)
       const isCritical = mp.totalAttempts > 0 && mp.rate < 50
 
       if (isCritical) {
@@ -599,14 +681,14 @@ export default function KnowledgeGraph({
       .attr('opacity', (d: SimNode) => getNodeVisualStyle(d, viewModeRef.current).coreOpacity)
       .attr('class', 'node-circle')
 
-    // Node label with crisp halo (考研学科高清晰度文字，强化白底描边与层次)
+    // Node label with crisp halo (随明暗主题自适应高对比度描边)
     node.append('text')
       .attr('class', 'node-label select-none')
       .text((d: SimNode) => formatLabel(d.label))
       .attr('dy', (d: SimNode) => d.r + 14)
       .attr('text-anchor', 'middle')
-      .attr('fill', '#0f172a')
-      .attr('stroke', '#ffffff')
+      .attr('fill', isDarkRef.current ? '#f1f5f9' : '#0f172a')
+      .attr('stroke', isDarkRef.current ? '#07080a' : '#ffffff')
       .attr('stroke-width', 4)
       .attr('stroke-linejoin', 'round')
       .attr('paint-order', 'stroke fill')
@@ -639,28 +721,30 @@ export default function KnowledgeGraph({
     }
     updateLabelsRef.current = updateLabels
 
-    // Hover interactions: 1-hop neighbor highlighting & label activation
+    // Hover interactions: 1-hop neighbor highlighting & label activation (去除全图 D3 transition，保证高频滑过零掉帧)
     node.on('mouseenter', function (_event, d) {
       setHoveredNode(d)
       hoveredNodeRef.current = d
       const neighbors = neighborMap.get(d.id) || new Set<string>()
       const style = getNodeVisualStyle(d, viewModeRef.current)
+      const baseStroke = isDarkRef.current ? '#475569' : '#CBD5E1'
 
       d3.select(this).select('.node-circle')
-        .transition().duration(140)
+        .interrupt()
+        .transition().duration(110)
         .attr('r', d.r + 3.5)
         .attr('opacity', 1)
       d3.select(this).select('.node-glow')
-        .transition().duration(140)
+        .interrupt()
+        .transition().duration(110)
         .attr('r', d.r + 7.5)
         .attr('opacity', 0.36)
 
-      // Highlight active node & neighbors, dim non-neighbors
-      node.transition().duration(140)
-        .style('opacity', n => (n.id === d.id || neighbors.has(n.id) ? 1 : 0.16))
+      // Highlight active node & neighbors, dim non-neighbors (依靠 CSS opacity transition 合成层平滑过渡)
+      node.style('opacity', n => (n.id === d.id || neighbors.has(n.id) ? 1 : 0.16))
 
-      // Highlight connected links
-      link.transition().duration(140)
+      // Highlight connected links directly
+      link
         .attr('stroke-opacity', (l: any) => {
           const sId = l.source.id || l.source
           const tId = l.target.id || l.target
@@ -674,7 +758,7 @@ export default function KnowledgeGraph({
         .attr('stroke', (l: any) => {
           const sId = l.source.id || l.source
           const tId = l.target.id || l.target
-          return sId === d.id || tId === d.id ? style.color : '#CBD5E1'
+          return sId === d.id || tId === d.id ? style.color : baseStroke
         })
 
       updateLabels()
@@ -682,18 +766,22 @@ export default function KnowledgeGraph({
       setHoveredNode(null)
       hoveredNodeRef.current = null
       const style = getNodeVisualStyle(d, viewModeRef.current)
+      const baseStroke = isDarkRef.current ? '#475569' : '#CBD5E1'
+      const baseLinkOpacity = isDarkRef.current ? 0.55 : 0.45
 
       d3.select(this).select('.node-circle')
-        .transition().duration(140)
+        .interrupt()
+        .transition().duration(110)
         .attr('r', d.r)
         .attr('opacity', style.coreOpacity)
       d3.select(this).select('.node-glow')
-        .transition().duration(140)
+        .interrupt()
+        .transition().duration(110)
         .attr('r', d.r + 3.5)
         .attr('opacity', style.glowOpacity)
 
       // Restore opacity based on search/group/mastery filter
-      node.transition().duration(140)
+      node
         .style('opacity', n => {
           if (!hasFilterRef.current) return 1
           return activeNodeIdsRef.current.has(n.id) ? 1 : 0.05
@@ -703,9 +791,9 @@ export default function KnowledgeGraph({
           return activeNodeIdsRef.current.has(n.id) ? 'auto' : 'none'
         })
 
-      link.transition().duration(140)
+      link
         .attr('stroke-opacity', (l: any) => {
-          if (!hasFilterRef.current) return 0.45
+          if (!hasFilterRef.current) return baseLinkOpacity
           const sActive = activeNodeIdsRef.current.has(l.source.id || l.source)
           const tActive = activeNodeIdsRef.current.has(l.target.id || l.target)
           return (sActive && tActive) ? 0.78 : 0.025
@@ -716,7 +804,7 @@ export default function KnowledgeGraph({
           const tActive = activeNodeIdsRef.current.has(l.target.id || l.target)
           return (sActive && tActive) ? 2 : 1
         })
-        .attr('stroke', '#CBD5E1')
+        .attr('stroke', baseStroke)
 
       updateLabels()
     })
@@ -855,6 +943,20 @@ export default function KnowledgeGraph({
       })
   }, [viewMode])
 
+  // 主题切换时原地更新画布点阵、连线与标签描边，不重建 D3 力模拟
+  useEffect(() => {
+    if (!svgRef.current) return
+    const svg = d3.select(svgRef.current)
+    svg.selectAll('.graph-dot-circle')
+      .attr('fill', isDark ? '#334155' : '#cbd5e1')
+      .attr('opacity', isDark ? 0.55 : 0.45)
+    svg.selectAll('g.links line')
+      .attr('stroke', isDark ? '#475569' : '#CBD5E1')
+    svg.selectAll('text.node-label')
+      .attr('fill', isDark ? '#f1f5f9' : '#0f172a')
+      .attr('stroke', isDark ? '#07080a' : '#ffffff')
+  }, [isDark])
+
   const hadFilterRef = useRef(false)
 
   // Update node/link opacity, pointer-events, pulses and camera focus when search/group/mastery filter changes
@@ -957,14 +1059,43 @@ export default function KnowledgeGraph({
     simulationRef.current?.alpha(0.65).restart()
   }
 
-  // 启动仿真课件处理函数
-  const handleOpenCourseware = (coursewareId: string) => {
-    const item = INTERACTIVE_COURSEWARES.find(cw => cw.id === coursewareId) ||
-                 INTERACTIVE_COURSEWARES.find(cw => cw.id === 'cw-avl-tree') ||
-                 INTERACTIVE_COURSEWARES[0]
+  // 在画布上定位并高亮聚焦指定考点节点
+  const focusNodeOnGraph = (nodeId: string) => {
+    fitViewRef.current?.(true, new Set([nodeId]))
+    if (!svgRef.current) return
+    const svg = d3.select(svgRef.current)
+    svg.selectAll('.focus-ping-ring').remove()
+    const targetGroup = svg.selectAll<SVGGElement, SimNode>('.node').filter(d => d.id === nodeId)
+    if (!targetGroup.empty()) {
+      const targetDatum = targetGroup.datum()
+      const baseR = targetDatum?.r || 10
+      targetGroup.select('text.node-label').style('display', 'inline')
+      targetGroup
+        .append('circle')
+        .attr('class', 'focus-ping-ring')
+        .attr('r', baseR + 4)
+        .attr('fill', 'none')
+        .attr('stroke', '#6366f1')
+        .attr('stroke-width', 3)
+        .attr('opacity', 0.95)
+        .style('pointer-events', 'none')
+        .transition()
+        .duration(1500)
+        .ease(d3.easeCubicOut)
+        .attr('r', baseR + 26)
+        .attr('opacity', 0)
+        .remove()
+    }
+  }
+
+  // 启动仿真课件处理函数（精确匹配，不再硬编码回退至 AVL 树）
+  const handleOpenCourseware = (coursewareId?: string) => {
+    const item = coursewareId ? INTERACTIVE_COURSEWARES.find(cw => cw.id === coursewareId) : undefined
     if (item) {
       setActiveCourseware(item)
       setIsCoursewareOpen(true)
+    } else {
+      setIsCoursewarePickerOpen(true)
     }
   }
 
@@ -1208,31 +1339,141 @@ export default function KnowledgeGraph({
           )}
 
           {viewMode === 'mastery' && (
-            <div className="flex flex-wrap items-center justify-between gap-2 px-3 py-1.5 rounded-xl bg-gradient-to-r from-rose-50/90 via-amber-50/80 to-emerald-50/80 border border-rose-200/90 text-xs mb-1.5 shrink-0">
-              <div className="flex items-center gap-2 text-slate-800">
-                <span className="font-extrabold text-rose-900 flex items-center gap-1.5">
-                  <span className="w-2 h-2 rounded-full bg-rose-600 animate-pulse" />
-                  提分急救舱就绪
-                </span>
-                <span className="text-slate-300 hidden sm:inline">|</span>
-                <span className="text-slate-600 hidden sm:inline">
-                  红点呼吸闪烁代表做题失分率高（近 3 次做错 2 次以上）。点击红色节点直接唤起：<strong>[看仿真课件]</strong> 与 <strong>[刷 3 道同类题]</strong>！
-                </span>
+            <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 px-3 py-2 rounded-xl bg-gradient-to-r from-rose-50/95 via-amber-50/85 to-indigo-50/80 dark:from-rose-950/60 dark:via-slate-900/95 dark:to-indigo-950/50 border border-rose-200/90 dark:border-rose-500/30 text-xs mb-1.5 shrink-0 shadow-2xs">
+              {/* 左侧：动态薄弱考点雷达 + 定位 + 轮换 */}
+              <div className="flex items-center gap-1.5 min-w-0 flex-1">
+                {currentRescueItem ? (
+                  <>
+                    <span
+                      className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-2xs font-extrabold shrink-0 ${
+                        currentRescueItem.mastery.rate < 50
+                          ? 'bg-rose-100 text-rose-800 border border-rose-200 dark:bg-rose-500/20 dark:text-rose-300 dark:border-rose-500/30'
+                          : currentRescueItem.mastery.rate < 80
+                          ? 'bg-amber-100 text-amber-800 border border-amber-200 dark:bg-amber-500/20 dark:text-amber-300 dark:border-amber-500/30'
+                          : 'bg-emerald-100 text-emerald-800 border border-emerald-200 dark:bg-emerald-500/20 dark:text-emerald-300 dark:border-emerald-500/30'
+                      }`}
+                    >
+                      <span
+                        className={`w-1.5 h-1.5 rounded-full ${
+                          currentRescueItem.mastery.rate < 50
+                            ? 'bg-rose-600 animate-pulse'
+                            : currentRescueItem.mastery.rate < 80
+                            ? 'bg-amber-500'
+                            : 'bg-emerald-500'
+                        }`}
+                      />
+                      <span>
+                        {currentRescueItem.mastery.rate < 50
+                          ? '高危急救'
+                          : currentRescueItem.mastery.rate < 80
+                          ? '巩固突破'
+                          : '精选精练'}
+                      </span>
+                      <span className="font-mono opacity-80">
+                        {(rescueIndex % rescueQueue.length) + 1}/{rescueQueue.length}
+                      </span>
+                    </span>
+
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setActiveMasteryPoint(currentRescueItem.mastery)
+                        setIsRescueModalOpen(true)
+                      }}
+                      title={`点击打开【${currentRescueItem.node.label}】提分急救诊断舱`}
+                      className="min-w-0 flex items-center gap-1.5 px-2 py-0.5 rounded-lg bg-white/85 dark:bg-slate-800/90 hover:bg-white dark:hover:bg-slate-800 border border-slate-200/80 dark:border-slate-700 text-slate-900 dark:text-slate-100 font-bold transition-colors cursor-pointer truncate"
+                    >
+                      <span className="truncate">{currentRescueItem.node.label}</span>
+                      <span
+                        className={`font-mono text-2xs shrink-0 ${
+                          currentRescueItem.mastery.rate < 50
+                            ? 'text-rose-600 dark:text-rose-400'
+                            : currentRescueItem.mastery.rate < 80
+                            ? 'text-amber-600 dark:text-amber-400'
+                            : 'text-emerald-600 dark:text-emerald-400'
+                        }`}
+                      >
+                        {currentRescueItem.mastery.rate}%
+                      </span>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => focusNodeOnGraph(currentRescueItem.node.id)}
+                      title="在图谱中定位并高亮该考点"
+                      className="p-1.5 rounded-lg bg-white/85 dark:bg-slate-800/90 hover:bg-indigo-50 dark:hover:bg-indigo-950/60 border border-slate-200/80 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:text-indigo-600 dark:hover:text-indigo-400 transition-colors shrink-0 cursor-pointer"
+                    >
+                      <Crosshair className="w-3.5 h-3.5" />
+                    </button>
+
+                    {rescueQueue.length > 1 && (
+                      <button
+                        type="button"
+                        onClick={() => setRescueIndex(prev => (prev + 1) % rescueQueue.length)}
+                        title="切换下一个薄弱考点"
+                        className="inline-flex items-center gap-0.5 px-2 py-1 rounded-lg bg-white/85 dark:bg-slate-800/90 hover:bg-slate-100 dark:hover:bg-slate-800 border border-slate-200/80 dark:border-slate-700 text-slate-600 dark:text-slate-300 text-2xs font-semibold transition-colors shrink-0 cursor-pointer"
+                      >
+                        <span className="hidden md:inline">换一个</span>
+                        <ChevronRight className="w-3.5 h-3.5" />
+                      </button>
+                    )}
+                  </>
+                ) : (
+                  <span className="font-bold text-slate-700 dark:text-slate-200 flex items-center gap-1.5">
+                    <span className="w-2 h-2 rounded-full bg-rose-500 animate-pulse" />
+                    提分急救舱就绪 · 点击任意节点开始诊断
+                  </span>
+                )}
               </div>
-              <div className="flex items-center gap-2 shrink-0">
+
+              {/* 右侧：动态匹配的仿真课件 + 全学科课件库 + 靶向急救刷题 */}
+              <div className="flex items-center gap-1.5 shrink-0 flex-wrap">
+                {currentRescueCourseware && (
+                  <button
+                    type="button"
+                    onClick={() => handleOpenCourseware(currentRescueCourseware.id)}
+                    title={currentRescueCourseware.title}
+                    className={`text-2xs font-bold px-2.5 py-1 rounded-lg border shadow-xs transition-colors flex items-center gap-1 cursor-pointer ${
+                      currentRescueItem?.hasDirectCw
+                        ? 'text-indigo-700 dark:text-indigo-300 bg-indigo-50 dark:bg-indigo-950/70 hover:bg-indigo-100 dark:hover:bg-indigo-900/70 border-indigo-300 dark:border-indigo-500/40'
+                        : 'text-indigo-700 dark:text-indigo-300 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 border-indigo-200 dark:border-slate-700'
+                    }`}
+                  >
+                    <Play className="w-3 h-3 fill-current shrink-0" />
+                    <span className="truncate max-w-[130px] sm:max-w-none">
+                      {getCoursewareShortTitle(currentRescueCourseware)}
+                    </span>
+                  </button>
+                )}
+
                 <button
-                  onClick={() => handleOpenCourseware('cw-avl-tree')}
-                  className="text-2xs font-bold text-indigo-700 hover:text-indigo-900 bg-white px-2.5 py-1 rounded-lg border border-indigo-200 shadow-xs transition-colors flex items-center gap-1"
+                  type="button"
+                  onClick={() => setIsCoursewarePickerOpen(true)}
+                  title={`浏览全部 ${INTERACTIVE_COURSEWARES.length} 套 408 / 数学 / 政治交互仿真课件`}
+                  className="text-2xs font-bold text-slate-700 dark:text-slate-200 hover:text-indigo-700 dark:hover:text-indigo-300 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 px-2 py-1 rounded-lg border border-slate-200 dark:border-slate-700 shadow-xs transition-colors flex items-center gap-1 cursor-pointer"
                 >
-                  <Play className="w-3 h-3 fill-current" />
-                  <span>AVL树仿真课件</span>
+                  <Layers className="w-3 h-3 shrink-0" />
+                  <span>课件库 ({scopedCoursewares.length})</span>
                 </button>
-                <Link
-                  to="/quiz"
-                  className="text-2xs font-bold text-white bg-gradient-to-r from-rose-600 to-amber-600 hover:from-rose-500 hover:to-amber-500 px-2.5 py-1 rounded-lg shadow-xs transition-colors"
-                >
-                  前往做题中心 →
-                </Link>
+
+                {currentRescueItem ? (
+                  <button
+                    type="button"
+                    onClick={() => handlePracticePoint(currentRescueItem.mastery)}
+                    title={`针对【${currentRescueItem.node.label}】靶向刷 3 道题`}
+                    className="text-2xs font-bold text-white bg-gradient-to-r from-rose-600 to-amber-600 hover:from-rose-500 hover:to-amber-500 px-2.5 py-1 rounded-lg shadow-xs transition-colors flex items-center gap-1 cursor-pointer"
+                  >
+                    <Flame className="w-3 h-3 shrink-0" />
+                    <span>靶向刷题 →</span>
+                  </button>
+                ) : (
+                  <Link
+                    to="/quiz"
+                    className="text-2xs font-bold text-white bg-gradient-to-r from-rose-600 to-amber-600 hover:from-rose-500 hover:to-amber-500 px-2.5 py-1 rounded-lg shadow-xs transition-colors"
+                  >
+                    前往做题中心 →
+                  </Link>
+                )}
               </div>
             </div>
           )}
@@ -1374,7 +1615,7 @@ export default function KnowledgeGraph({
                 <div className="text-sm font-bold text-slate-900 mb-1">{hoveredNode.label}</div>
                 {viewMode === 'mastery' ? (
                   (() => {
-                    const mp = getNodeMastery(hoveredNode.id, hoveredNode.label)
+                    const mp = getNodeMastery(hoveredNode.id, hoveredNode.label, hoveredNode.group, hoveredNode.tags)
                     const isUnpracticed = mp.totalAttempts === 0
                     const isCritical = !isUnpracticed && mp.rate < 50
                     return (
@@ -1583,6 +1824,10 @@ export default function KnowledgeGraph({
         onClose={() => setIsRescueModalOpen(false)}
         point={activeMasteryPoint}
         onOpenCourseware={handleOpenCourseware}
+        onOpenCoursewareLibrary={() => {
+          setIsRescueModalOpen(false)
+          setIsCoursewarePickerOpen(true)
+        }}
         onPractice={handlePracticePoint}
       />
 
@@ -1591,7 +1836,126 @@ export default function KnowledgeGraph({
         isOpen={isCoursewareOpen}
         onClose={() => setIsCoursewareOpen(false)}
         item={activeCourseware}
+        onPractice={(cw) => {
+          setIsCoursewareOpen(false)
+          navigate(`/quiz?subject=${encodeURIComponent(cw.subject)}&keyword=${encodeURIComponent(cw.tags.find(t => !['408', '考研数学', '考研政治'].includes(t)) || cw.subject)}&quick3=true`)
+        }}
       />
+
+      {/* 📚 全学科交互仿真课件快速选择器 Modal */}
+      {isCoursewarePickerOpen && (
+        <div
+          className="fixed inset-0 z-[70] flex items-center justify-center p-3 sm:p-5 bg-black/50 backdrop-blur-sm animate-fade-in font-sans"
+          onClick={() => setIsCoursewarePickerOpen(false)}
+          role="dialog"
+          aria-modal="true"
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="relative w-full max-w-3xl rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 shadow-2xl overflow-hidden flex flex-col max-h-[86vh] text-slate-900 dark:text-slate-100"
+          >
+            <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 px-5 py-3.5 bg-slate-50/90 dark:bg-slate-800/70 shrink-0">
+              <div className="flex items-center gap-2.5">
+                <div className="p-2 rounded-xl bg-indigo-600 text-white shadow-2xs">
+                  <Layers className="w-4 h-4" />
+                </div>
+                <div>
+                  <h3 className="text-sm font-bold">全学科交互仿真课件实验室 ({INTERACTIVE_COURSEWARES.length} 套)</h3>
+                  <p className="text-2xs text-slate-500 dark:text-slate-400">
+                    覆盖 408 数据结构/计组/操作系统/计网、考研数学、考研政治高频核心考点
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setIsCoursewarePickerOpen(false)}
+                className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 hover:bg-slate-200/60 dark:hover:bg-slate-700/60 transition-colors cursor-pointer"
+                aria-label="关闭仿真课件选择器"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="px-5 py-3 border-b border-slate-100 dark:border-slate-800 flex flex-col sm:flex-row sm:items-center gap-2.5 shrink-0">
+              <div className="flex items-center gap-1.5 flex-wrap">
+                {([
+                  { key: 'all', label: `全部 (${INTERACTIVE_COURSEWARES.length})` },
+                  { key: 'cs_408', label: '408 计算机' },
+                  { key: 'math', label: '考研数学' },
+                  { key: 'politics', label: '考研政治' },
+                ] as const).map(tabItem => (
+                  <button
+                    key={tabItem.key}
+                    type="button"
+                    onClick={() => setPickerDomain(tabItem.key)}
+                    className={`px-2.5 py-1 rounded-lg text-xs font-bold transition-colors cursor-pointer ${
+                      pickerDomain === tabItem.key
+                        ? 'bg-indigo-600 text-white shadow-2xs'
+                        : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700'
+                    }`}
+                  >
+                    {tabItem.label}
+                  </button>
+                ))}
+              </div>
+              <div className="relative flex-1 min-w-0">
+                <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                <input
+                  type="text"
+                  value={pickerSearch}
+                  onChange={e => setPickerSearch(e.target.value)}
+                  placeholder="搜索课件名称、算法或考点标签..."
+                  className="w-full pl-8 pr-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs outline-none focus:border-indigo-500"
+                />
+              </div>
+            </div>
+
+            <div className="p-4 sm:p-5 overflow-y-auto grid grid-cols-1 sm:grid-cols-2 gap-3">
+              {INTERACTIVE_COURSEWARES.filter(cw => {
+                if (pickerDomain !== 'all' && cw.domain !== pickerDomain) return false
+                const q = pickerSearch.trim().toLowerCase()
+                if (!q) return true
+                return (
+                  cw.title.toLowerCase().includes(q) ||
+                  cw.subject.toLowerCase().includes(q) ||
+                  cw.summary.toLowerCase().includes(q) ||
+                  cw.tags.some(t => t.toLowerCase().includes(q))
+                )
+              }).map(cw => (
+                <button
+                  key={cw.id}
+                  type="button"
+                  onClick={() => {
+                    setIsCoursewarePickerOpen(false)
+                    setActiveCourseware(cw)
+                    setIsCoursewareOpen(true)
+                  }}
+                  className="text-left p-3.5 rounded-xl border border-slate-200 dark:border-slate-700/80 bg-slate-50/60 dark:bg-slate-800/50 hover:bg-indigo-50/70 dark:hover:bg-indigo-950/40 hover:border-indigo-300 dark:hover:border-indigo-500/50 transition-all flex flex-col justify-between gap-2 cursor-pointer group"
+                >
+                  <div>
+                    <div className="flex items-center justify-between gap-2 mb-1">
+                      <span className="text-2xs font-bold px-2 py-0.5 rounded-md bg-indigo-100 dark:bg-indigo-500/20 text-indigo-700 dark:text-indigo-300">
+                        {cw.subject}
+                      </span>
+                      <span className="text-2xs text-slate-400 font-medium">{cw.difficulty}</span>
+                    </div>
+                    <div className="text-xs font-bold text-slate-900 dark:text-slate-100 group-hover:text-indigo-700 dark:group-hover:text-indigo-300 line-clamp-2">
+                      {cw.title}
+                    </div>
+                    <p className="text-2xs text-slate-500 dark:text-slate-400 mt-1 line-clamp-2">
+                      {cw.summary}
+                    </p>
+                  </div>
+                  <div className="flex items-center justify-between pt-2 border-t border-slate-200/70 dark:border-slate-700/60 text-2xs font-bold text-indigo-600 dark:text-indigo-400">
+                    <span>点击启动单步仿真</span>
+                    <Play className="w-3 h-3 fill-current" />
+                  </div>
+                </button>
+              ))}
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* 📖 色谱图与知识图谱专项使用说明 Modal */}
       {showGuideModal && (

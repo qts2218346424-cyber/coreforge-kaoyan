@@ -53,7 +53,10 @@ function preparePackagedRuntime() {
 
 function getDiagnosticPageHtml(errorMessage) {
   const logDir = app.getPath('userData')
-  const cleanError = (errorMessage || '本地研学服务端未能在预期时间内就绪。').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+  const escapeHtml = (str) => String(str || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')
+  const cleanError = escapeHtml(errorMessage || '本地研学服务端未能在预期时间内就绪。')
+  const cleanLogDir = escapeHtml(logDir.replace(/\\/g, '/'))
+  const appVersion = escapeHtml(app.getVersion ? app.getVersion() : '1.5.2')
 
   return `<!DOCTYPE html>
 <html lang="zh-CN">
@@ -188,8 +191,8 @@ function getDiagnosticPageHtml(errorMessage) {
       <button class="btn btn-secondary" onclick="openOnline()">🌐 切换至在线云端版</button>
     </div>
     <div class="footer-note">
-      <span>日志路径: ${logDir.replace(/\\/g, '/')}</span>
-      <span>v1.5.0</span>
+      <span>日志路径: ${cleanLogDir}</span>
+      <span>v${appVersion}</span>
     </div>
   </div>
   <script>
@@ -237,7 +240,6 @@ function createWindow(loadError = null) {
       preload: path.join(__dirname, 'preload.cjs'),
       contextIsolation: true,
       nodeIntegration: false,
-      plugins: true,
     },
     backgroundColor: '#0a0a0f',
     show: false,
@@ -250,7 +252,9 @@ function createWindow(loadError = null) {
   })
 
   mainWindow.webContents.setWindowOpenHandler(({ url }) => {
-    shell.openExternal(url)
+    if (typeof url === 'string' && (url.startsWith('https://') || url.startsWith('http://'))) {
+      shell.openExternal(url)
+    }
     return { action: 'deny' }
   })
 
@@ -308,24 +312,31 @@ function waitForServer(maxRetries = 40) {
         return
       }
 
+      let settled = false
+      const retry = () => {
+        if (settled) return
+        settled = true
+        retries++
+        if (retries >= maxRetries) {
+          resolve(false)
+        } else {
+          setTimeout(check, 500)
+        }
+      }
+
       const req = http.get('http://127.0.0.1:3001/api/health', (res) => {
+        res.resume() // 始终消费响应体释放 socket
         if (res.statusCode === 200) {
-          res.resume() // consume response
-          resolve(true)
+          if (!settled) {
+            settled = true
+            resolve(true)
+          }
         } else {
           retry()
         }
       })
       req.on('error', retry)
       req.setTimeout(2000, () => { req.destroy(); retry() })
-    }
-    const retry = () => {
-      retries++
-      if (retries >= maxRetries) {
-        resolve(false)
-      } else {
-        setTimeout(check, 500)
-      }
     }
     // 初始延迟给服务端足够的初始化时间
     setTimeout(check, 1000)
@@ -343,6 +354,18 @@ async function startEmbeddedServer() {
   const serverURL = pathToFileURL(serverPath).href
   const { startServer } = await import(serverURL)
   await startServer(3001)
+}
+
+const gotSingleInstanceLock = app.requestSingleInstanceLock()
+if (!gotSingleInstanceLock) {
+  app.quit()
+} else {
+  app.on('second-instance', () => {
+    if (mainWindow) {
+      if (mainWindow.isMinimized()) mainWindow.restore()
+      mainWindow.focus()
+    }
+  })
 }
 
 app.whenReady().then(async () => {
@@ -376,6 +399,15 @@ app.whenReady().then(async () => {
   app.on('activate', () => {
     if (BrowserWindow.getAllWindows().length === 0) createWindow()
   })
+})
+
+app.on('will-quit', () => {
+  try {
+    if (powerSaveBlockerId !== null && powerSaveBlocker.isStarted(powerSaveBlockerId)) {
+      powerSaveBlocker.stop(powerSaveBlockerId)
+      powerSaveBlockerId = null
+    }
+  } catch {}
 })
 
 app.on('window-all-closed', () => {

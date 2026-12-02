@@ -153,11 +153,23 @@ function commandArgs(command: string, args: string[]) {
   return { executable: command, args }
 }
 
+const versionCache = new Map<string, { value: { resolvedPath?: string; version?: string; detail?: string }; expiresAt: number }>()
+const VERSION_CACHE_OK_TTL_MS = 60_000
+const VERSION_CACHE_FAIL_TTL_MS = 15_000
+
 function readVersion(command: string) {
+  const now = Date.now()
+  const cached = versionCache.get(command)
+  if (cached && cached.expiresAt > now) {
+    return cached.value
+  }
+
+  let value: { resolvedPath?: string; version?: string; detail?: string }
+  let ttl = VERSION_CACHE_OK_TTL_MS
   try {
     const resolved = resolveCommand(command)
     const { executable, args } = commandArgs(resolved, ['--version'])
-    return {
+    value = {
       resolvedPath: resolved,
       version: execFileSync(executable, args, {
         encoding: 'utf8',
@@ -166,8 +178,12 @@ function readVersion(command: string) {
       }).trim().split(/\r?\n/)[0],
     }
   } catch (error: any) {
-    return { detail: error?.message || '命令不可执行' }
+    value = { detail: error?.message || '命令不可执行' }
+    ttl = VERSION_CACHE_FAIL_TTL_MS
   }
+
+  versionCache.set(command, { value, expiresAt: now + ttl })
+  return value
 }
 
 export function detectLocalAgents(config?: LocalAgentConfig): LocalAgentStatus[] {
@@ -393,7 +409,7 @@ function buildAntigravityArgs(options: LocalAgentRunOptions, sessionId: string) 
 }
 
 function terminateProcess(child: ChildProcessWithoutNullStreams) {
-  if (child.killed) return
+  if (child.killed || child.exitCode !== null || child.signalCode !== null) return
   if (process.platform === 'win32') {
     try {
       execFileSync('taskkill.exe', ['/pid', String(child.pid), '/t', '/f'], {
@@ -404,7 +420,13 @@ function terminateProcess(child: ChildProcessWithoutNullStreams) {
       try { child.kill() } catch { /* already exited */ }
     }
   } else {
-    child.kill('SIGTERM')
+    try { child.kill('SIGTERM') } catch { /* already exited */ }
+    const killTimer = setTimeout(() => {
+      if (child.exitCode === null && child.signalCode === null) {
+        try { child.kill('SIGKILL') } catch { /* already exited */ }
+      }
+    }, 2000)
+    killTimer.unref?.()
   }
 }
 
@@ -494,6 +516,15 @@ export async function* runLocalAgent(options: LocalAgentRunOptions): AsyncGenera
       }
     }
 
+    const STDERR_MAX_CHARS = 64 * 1024
+    const stderrPromise = (async () => {
+      for await (const line of readline.createInterface({ input: child.stderr })) {
+        if (stderr.length < STDERR_MAX_CHARS) {
+          stderr += `${line}\n`
+        }
+      }
+    })()
+
     const stdoutLines = readline.createInterface({ input: child.stdout })
     for await (const line of stdoutLines) {
       const trimmed = line.trim()
@@ -503,19 +534,13 @@ export async function* runLocalAgent(options: LocalAgentRunOptions): AsyncGenera
       } catch {
         // 过滤 CLI 底层由于未登录或无会话等产生的裸错误文本，杜绝误作为正常回答呈现
         if (/no conversation found with session id/i.test(line) || /not logged in/i.test(line) || /\[claude-code:/i.test(line)) {
-          stderr += `${line}\n`
+          if (stderr.length < STDERR_MAX_CHARS) stderr += `${line}\n`
           continue
         }
         emittedText += `${line}\n`
         yield { type: 'text', provider: options.provider, content: `${line}\n` }
       }
     }
-
-    const stderrPromise = (async () => {
-      for await (const line of readline.createInterface({ input: child.stderr })) {
-        stderr += `${line}\n`
-      }
-    })()
 
     await stderrPromise
 

@@ -32,6 +32,9 @@ import {
   Leaf,
   Cpu,
   Calculator,
+  WifiOff,
+  RefreshCw,
+  CheckCircle2,
 } from 'lucide-react'
 import { useVaultStats, useApiHealth } from '../hooks/useVaultData'
 import { useThemeStyle } from '../hooks/useThemeStyle'
@@ -216,10 +219,74 @@ export default function Layout({ children }: LayoutProps) {
       ['/dashboard', '/editor', '/graph', '/study', '/workflow'].includes(location.pathname)
   )
 
+  const syncNoticeTimerRef = useRef<number | null>(null)
+  const networkBannerTimerRef = useRef<number | null>(null)
+  const [networkBanner, setNetworkBanner] = useState<{
+    kind: 'offline' | 'reconnecting' | 'restored'
+    message: string
+  } | null>(() =>
+    typeof navigator !== 'undefined' && navigator.onLine === false
+      ? { kind: 'offline', message: '当前网络已断开，恢复联网后将自动同步' }
+      : null
+  )
+
+  useEffect(() => {
+    const clearBannerTimer = () => {
+      if (networkBannerTimerRef.current) {
+        window.clearTimeout(networkBannerTimerRef.current)
+        networkBannerTimerRef.current = null
+      }
+    }
+
+    const showRestoredThenFade = () => {
+      clearBannerTimer()
+      setNetworkBanner({ kind: 'restored', message: '网络已恢复连接' })
+      networkBannerTimerRef.current = window.setTimeout(() => {
+        setNetworkBanner(null)
+      }, 1800)
+    }
+
+    const handleOffline = () => {
+      clearBannerTimer()
+      setNetworkBanner({ kind: 'offline', message: '当前网络已断开，恢复联网后将自动同步' })
+    }
+
+    const handleOnline = () => {
+      showRestoredThenFade()
+    }
+
+    const handleNetworkStatus = (e: Event) => {
+      const detail = (e as CustomEvent<{ state?: string; message?: string }>).detail
+      if (!detail?.state) return
+      if (detail.state === 'reconnecting') {
+        clearBannerTimer()
+        setNetworkBanner({
+          kind: 'reconnecting',
+          message: detail.message || '服务正在瞬时重连，请稍候（数据安全保留）',
+        })
+      } else if (detail.state === 'online') {
+        showRestoredThenFade()
+      }
+    }
+
+    window.addEventListener('offline', handleOffline)
+    window.addEventListener('online', handleOnline)
+    window.addEventListener('coreforge-network-status', handleNetworkStatus)
+
+    return () => {
+      if (syncNoticeTimerRef.current) window.clearTimeout(syncNoticeTimerRef.current)
+      clearBannerTimer()
+      window.removeEventListener('offline', handleOffline)
+      window.removeEventListener('online', handleOnline)
+      window.removeEventListener('coreforge-network-status', handleNetworkStatus)
+    }
+  }, [])
+
   useVaultEvents((event) => {
     const action = event.type === 'file-changed' ? '文件已更新' : event.type === 'file-added' ? '新笔记加入' : '文件已删除'
     setSyncNotice(`${action}：${event.path.split('/').pop()}`)
-    setTimeout(() => setSyncNotice(null), 3000)
+    if (syncNoticeTimerRef.current) window.clearTimeout(syncNoticeTimerRef.current)
+    syncNoticeTimerRef.current = window.setTimeout(() => setSyncNotice(null), 3000)
     reloadStats()
   }, shouldEnableVaultSse)
 
@@ -299,8 +366,12 @@ export default function Layout({ children }: LayoutProps) {
         }
       }
       if (!event.defaultPrevented && (event.ctrlKey || event.metaKey) && !event.shiftKey && event.key.toLowerCase() === 'j') {
+        const isAssistantOpen = Boolean(currModals['ai-assistant'] || currAssistantOpen)
+        if (!isAssistantOpen && window.location.pathname === '/quiz') {
+          return
+        }
         event.preventDefault()
-        if (currModals['ai-assistant'] || currAssistantOpen) {
+        if (isAssistantOpen) {
           setAssistantOpen(false)
           closeModal('ai-assistant')
         } else {
@@ -1451,6 +1522,28 @@ export default function Layout({ children }: LayoutProps) {
           ? 'h-[calc(100dvh-2.75rem-env(safe-area-inset-top,0px))] sm:h-[calc(100dvh-3.5rem-env(safe-area-inset-top,0px))] overflow-hidden flex flex-col pb-[calc(3.75rem+env(safe-area-inset-bottom,0px))] xl:pb-0'
           : 'min-h-[calc(100dvh-2.75rem)] pb-[calc(5.5rem+env(safe-area-inset-bottom,0px))] xl:pb-8'
       }`}>
+        {networkBanner && (
+          <div
+            role="status"
+            aria-live="polite"
+            className={`fixed left-1/2 -translate-x-1/2 top-[3.35rem] sm:top-[3.9rem] z-40 flex items-center gap-2 rounded-full border px-3.5 py-1.5 text-2xs sm:text-xs font-medium shadow-lg backdrop-blur-xl animate-fade-in-up ${
+              networkBanner.kind === 'offline'
+                ? 'border-rose-300/80 bg-rose-50/95 text-rose-700 dark:border-rose-500/40 dark:bg-slate-900/95 dark:text-rose-300'
+                : networkBanner.kind === 'reconnecting'
+                ? 'border-amber-300/80 bg-amber-50/95 text-amber-800 dark:border-amber-500/40 dark:bg-slate-900/95 dark:text-amber-300'
+                : 'border-emerald-300/80 bg-emerald-50/95 text-emerald-700 dark:border-emerald-500/40 dark:bg-slate-900/95 dark:text-emerald-300'
+            }`}
+          >
+            {networkBanner.kind === 'offline' ? (
+              <WifiOff className="h-3.5 w-3.5 shrink-0" />
+            ) : networkBanner.kind === 'reconnecting' ? (
+              <RefreshCw className="h-3.5 w-3.5 shrink-0 animate-spin" />
+            ) : (
+              <CheckCircle2 className="h-3.5 w-3.5 shrink-0" />
+            )}
+            <span className="truncate max-w-[260px] sm:max-w-xs">{networkBanner.message}</span>
+          </div>
+        )}
         {syncNotice && (
           <div className="fixed right-3 sm:right-5 top-[3.5rem] sm:top-[4rem] z-30 flex items-center gap-2 rounded-full border border-emerald-200 bg-white/95 px-3 py-1 sm:px-3.5 sm:py-1.5 text-2xs sm:text-xs font-medium text-emerald-700 shadow-xl backdrop-blur-xl animate-fade-in-up">
             <AlertCircle className="h-3.5 w-3.5 shrink-0" />

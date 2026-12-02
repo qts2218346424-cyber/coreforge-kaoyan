@@ -69,6 +69,7 @@ export function addDeletedModel(model: string): string[] {
   try {
     const fp = getDeletedModelsPath()
     fs.writeFileSync(fp, JSON.stringify(updated, null, 2), 'utf-8')
+    invalidateLocalModelsCache()
   } catch (err) {
     console.error('Failed to save deleted model to blacklist:', err)
   }
@@ -82,6 +83,7 @@ export function removeDeletedModel(model: string): string[] {
   try {
     const fp = getDeletedModelsPath()
     fs.writeFileSync(fp, JSON.stringify(updated, null, 2), 'utf-8')
+    invalidateLocalModelsCache()
   } catch (err) {
     console.error('Failed to remove deleted model from blacklist:', err)
   }
@@ -92,10 +94,32 @@ export function clearDeletedModels(): void {
   try {
     const fp = getDeletedModelsPath()
     fs.writeFileSync(fp, '[]', 'utf-8')
+    invalidateLocalModelsCache()
   } catch {}
 }
 
-export function scanHostLocalModels(): DiscoveredLocalModels {
+const LOCAL_MODELS_CACHE_TTL_MS = 60_000
+let cachedScanResult: DiscoveredLocalModels | null = null
+let cachedScanAt = 0
+
+export function invalidateLocalModelsCache(): void {
+  cachedScanResult = null
+  cachedScanAt = 0
+}
+
+function cloneScannedModels(data: DiscoveredLocalModels): DiscoveredLocalModels {
+  return {
+    'claude-code': [...data['claude-code']],
+    'codex': [...data['codex']],
+    'web': [...data['web']],
+  }
+}
+
+export function scanHostLocalModels(options?: { forceRefresh?: boolean }): DiscoveredLocalModels {
+  if (!options?.forceRefresh && cachedScanResult && Date.now() - cachedScanAt < LOCAL_MODELS_CACHE_TTL_MS) {
+    return cloneScannedModels(cachedScanResult)
+  }
+
   const userDeleted = new Set(getDeletedModels())
 
   const isModelPermitted = (m: string): boolean => {
@@ -253,10 +277,13 @@ export function scanHostLocalModels(): DiscoveredLocalModels {
     })
   }
 
-  return {
+  const result: DiscoveredLocalModels = {
     'claude-code': clean(models['claude-code']),
     'codex': cleanCodex(models['codex']),
     'web': clean(models['web']),
   }
+  cachedScanResult = cloneScannedModels(result)
+  cachedScanAt = Date.now()
+  return result
 }
 

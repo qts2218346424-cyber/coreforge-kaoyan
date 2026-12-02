@@ -567,6 +567,105 @@ export default function Quiz() {
     [customQuestions]
   )
 
+  // 承接来自知识图谱【提分急救舱】与【仿真课件】的 URL 靶向刷题请求 (?subject=...&keyword=...&quick3=true)
+  const handledRescueQueryRef = useRef<string | null>(null)
+  useEffect(() => {
+    const quick3Param = searchParams.get('quick3')
+    const keywordParam = (searchParams.get('keyword') || '').trim()
+    const subjectParam = (searchParams.get('subject') || '').trim()
+    if (!quick3Param && !keywordParam) return
+    if (unifiedQuestionPool.length === 0) return
+
+    const querySig = `${subjectParam}|${keywordParam}|${quick3Param || ''}`
+    if (handledRescueQueryRef.current === querySig) return
+    handledRescueQueryRef.current = querySig
+
+    const tokens = keywordParam
+      .split(/[\s、,，/与和的及（）()·\-]+/)
+      .map(t => t.trim().toLowerCase())
+      .filter(t => t.length >= 2 || /^[a-z0-9]{1,}$/i.test(t))
+
+    const matchSubject = (q: ActiveQuizQuestion): boolean => {
+      if (!subjectParam || subjectParam === 'all') return true
+      if (subjectParam === '408') return q.domain === 'cs_408'
+      if (subjectParam === '考研数学') return q.domain === 'math'
+      if (subjectParam === '考研政治') return q.domain === 'politics'
+      if (q.subject.includes(subjectParam) || subjectParam.includes(q.subject)) return true
+      return false
+    }
+
+    const scored = unifiedQuestionPool.map(q => {
+      const subMatch = matchSubject(q)
+      const haystack = `${q.subject} ${q.chapter || ''} ${q.question} ${(q.tags || []).join(' ')} ${q.explanation || ''}`.toLowerCase()
+      let kwScore = 0
+      if (keywordParam && haystack.includes(keywordParam.toLowerCase())) {
+        kwScore += 15
+      }
+      for (const tk of tokens) {
+        if (haystack.includes(tk)) kwScore += 5
+      }
+      return { q, subMatch, kwScore }
+    })
+
+    const targetCount = quick3Param === 'true' ? 3 : 5
+    const directHits = shuffleArray(
+      scored.filter(item => item.kwScore > 0 && (item.subMatch || !subjectParam))
+    )
+      .sort((a, b) => b.kwScore - a.kwScore)
+      .map(item => item.q)
+
+    const pickedMap = new Map<string, ActiveQuizQuestion>()
+    for (const q of directHits) {
+      if (pickedMap.size >= targetCount) break
+      pickedMap.set(q.id, q)
+    }
+
+    if (pickedMap.size < targetCount) {
+      const fallbackPool = shuffleArray(
+        scored.filter(item => item.subMatch && !pickedMap.has(item.q.id)).map(item => item.q)
+      )
+      for (const q of fallbackPool) {
+        if (pickedMap.size >= targetCount) break
+        pickedMap.set(q.id, q)
+      }
+    }
+
+    const finalSelected = Array.from(pickedMap.values())
+    if (finalSelected.length === 0) return
+
+    // 同步筛选科目状态，方便退出后回到对应学科大厅
+    const matchedSubjectKeys = ALL_SUBJECTS.filter(s => {
+      if (!subjectParam) return false
+      if (subjectParam === '408') return s.domain === 'cs_408'
+      if (subjectParam === '考研数学') return s.domain === 'math'
+      return s.key.includes(subjectParam) || subjectParam.includes(s.key)
+    }).map(s => s.key)
+    if (matchedSubjectKeys.length > 0) {
+      setSelectedSubjects(new Set(matchedSubjectKeys))
+    }
+
+    setActivePaperContext(null)
+    setActiveTopicLabel(`🚑 提分急救 · ${keywordParam || subjectParam || '核心考点'}`)
+    setQuestions(finalSelected)
+    setCurrentIndex(0)
+    setAnswers({})
+    setSelectedOption(null)
+    setMultiDraft([])
+    setPassageExpanded(true)
+    setBlankInput('')
+    setShowFeedback(false)
+    setShowSteps(false)
+    setTimeElapsed(0)
+    setIsTimerPaused(false)
+    setTimerMode('elapsed')
+    setBookmarkedIds(new Set())
+    setErrorReasons({})
+    setScratchpads({})
+    setActiveSideTab('palette')
+    setView('quiz')
+    showExamToast(`已启动【${keywordParam || subjectParam}】提分急救专练（共 ${finalSelected.length} 题）`, 'info')
+  }, [searchParams, unifiedQuestionPool, showExamToast])
+
   const populatedTopics = useMemo(
     () => buildPopulatedTopicCategories(unifiedQuestionPool, mathCategory),
     [unifiedQuestionPool, mathCategory]
@@ -1169,6 +1268,9 @@ export default function Quiz() {
       }
 
       if (e.ctrlKey || e.metaKey || e.altKey) return
+
+      // 若全局弹窗/模态框处于打开状态，禁止快捷键穿透至后台刷题区
+      if (document.querySelector('[role="dialog"], [aria-modal="true"]')) return
 
       const activeEl = document.activeElement as HTMLElement | null
       const isInput = activeEl instanceof HTMLInputElement || 
@@ -2453,15 +2555,24 @@ export default function Quiz() {
           </div>
         )}
 
-        {/* 开源纯净研学提示卡片 */}
-        <div className="rounded-xl border border-indigo-200/90 bg-indigo-50/70 p-3.5 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 text-indigo-950 text-xs animate-fade-in-up">
+        {/* 做题计费与免积分透明公示卡片 */}
+        <div className="rounded-xl border border-emerald-200/90 bg-emerald-50/70 p-3.5 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 text-emerald-950 text-xs animate-fade-in-up">
           <div className="flex items-center gap-2.5">
-            <CheckCircle2 className="h-4 w-4 text-indigo-600 shrink-0" />
+            <CheckCircle2 className="h-4 w-4 text-emerald-600 shrink-0" />
             <div className="leading-relaxed">
-              <span className="font-bold text-indigo-900">开源单机纯净研学：</span>
-              <span className="text-indigo-800">所有科目题库、真题卷库与知识点自测均在本地私密运行，支持自由调用本地智能体（Claude Code / Antigravity）深度伴学解析！</span>
+              <span className="font-bold text-emerald-900">做题自测永久 100% 免费：</span>
+              <span className="text-emerald-800">所有统考科目刷题、组卷模考与参考解析均免费开放，不扣除任何积分！仅在主动调用 AI 导师深度答疑或 AI 变式题强化时按 0.1 积分/次扣除。</span>
             </div>
           </div>
+          <button
+            type="button"
+            onClick={() => {
+              window.dispatchEvent(new CustomEvent('open-checkin-modal', { detail: { tab: 'logs' } }))
+            }}
+            className="text-2xs font-bold text-emerald-700 underline hover:text-emerald-900 whitespace-nowrap shrink-0 cursor-pointer"
+          >
+            查阅我的积分消费明细 →
+          </button>
         </div>
 
         {/* Resource Ingestion & Student Analytics Banner Card */}

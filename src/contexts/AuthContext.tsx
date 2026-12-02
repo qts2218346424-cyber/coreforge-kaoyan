@@ -16,6 +16,7 @@ import type {
   ResetPasswordResponse,
 } from '../types/auth'
 import * as authService from '../services/auth'
+import { clearVaultDataCache } from '../hooks/useVaultData'
 
 export interface AuthContextValue {
   user: UserProfile | null
@@ -152,6 +153,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     checkStatus()
 
     const onUnauthorized = () => {
+      clearVaultDataCache()
       setUser(null)
       setToken(null)
       authService.setStoredToken(null)
@@ -245,6 +247,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     try {
       await authService.logout()
     } finally {
+      clearVaultDataCache()
       setUser(null)
       setToken(null)
     }

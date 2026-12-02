@@ -1,12 +1,14 @@
 import { createPortal } from 'react-dom'
-import { Sparkles, ShieldAlert, CheckCircle2, AlertTriangle, ArrowRight, Play, BookOpen, X, Flame } from 'lucide-react'
-import type { MasteryPoint } from '../data/masteryData'
+import { Sparkles, ShieldAlert, ArrowRight, Play, X, Flame, Layers } from 'lucide-react'
+import { INTERACTIVE_COURSEWARES } from '../data/interactiveCourseware'
+import { getCoursewareShortTitle, matchCoursewareForNode, type MasteryPoint } from '../data/masteryData'
 
 interface MasteryRescueModalProps {
   isOpen: boolean
   onClose: () => void
   point: MasteryPoint | null
   onOpenCourseware?: (coursewareId: string) => void
+  onOpenCoursewareLibrary?: () => void
   onPractice?: (point: MasteryPoint) => void
   onOpenNote?: (path: string) => void
 }
@@ -16,10 +18,28 @@ export default function MasteryRescueModal({
   onClose,
   point,
   onOpenCourseware,
+  onOpenCoursewareLibrary,
   onPractice,
-  onOpenNote,
 }: MasteryRescueModalProps) {
   if (!isOpen || !point) return null
+
+  const resolvedCourseware = (() => {
+    if (point.coursewareId) {
+      const found = INTERACTIVE_COURSEWARES.find(cw => cw.id === point.coursewareId)
+      if (found) {
+        return { courseware: found, matchType: point.coursewareMatchType || 'exact' as const }
+      }
+    }
+    return matchCoursewareForNode({
+      nodeId: point.id,
+      nodeLabel: point.label,
+      explicitCoursewareId: point.coursewareId,
+    })
+  })()
+
+  const matchedCourseware = resolvedCourseware.courseware
+  const matchType = resolvedCourseware.matchType
+  const isDirectMatch = matchType === 'exact' || matchType === 'keyword'
 
   const isCritical = point.rate < 50
   const isModerate = point.rate >= 50 && point.rate < 80
@@ -148,32 +168,64 @@ export default function MasteryRescueModal({
               {/* 急救动作 1：看动态仿真课件 */}
               <div className="rounded-xl border border-indigo-200 bg-gradient-to-br from-indigo-50/70 to-white p-3.5 flex flex-col justify-between hover:border-indigo-300 transition-all shadow-xs">
                 <div>
-                  <div className="flex items-center justify-between mb-1">
+                  <div className="flex items-center justify-between mb-1 gap-2">
                     <span className="text-2xs font-bold text-indigo-700 bg-indigo-100/80 px-2 py-0.5 rounded-md">
-                      动作一 · 算法/原理具象化
+                      {matchedCourseware
+                        ? isDirectMatch
+                          ? '动作一 · 专属交互仿真实验室'
+                          : '动作一 · 同学科精选仿真'
+                        : '动作一 · 全学科交互仿真库'}
                     </span>
-                    <Play className="w-3.5 h-3.5 text-indigo-600" />
+                    {matchedCourseware ? (
+                      <Play className="w-3.5 h-3.5 text-indigo-600 shrink-0" />
+                    ) : (
+                      <Layers className="w-3.5 h-3.5 text-indigo-600 shrink-0" />
+                    )}
                   </div>
-                  <h4 className="text-xs font-bold text-slate-900 mt-1">
-                    {point.coursewareId ? '动态仿真实验室单步推演' : '知识拓扑交互推演'}
+                  <h4 className="text-xs font-bold text-slate-900 mt-1 line-clamp-2">
+                    {matchedCourseware
+                      ? matchedCourseware.title
+                      : `探索 ${INTERACTIVE_COURSEWARES.length} 套 408 / 数学 / 政治仿真实验室`}
                   </h4>
                   <p className="text-2xs text-slate-500 mt-1 line-clamp-2">
-                    通过交互式仿真视窗单步运行，实时观测指针跳变、状态机迁移与内存结构。
+                    {matchedCourseware
+                      ? isDirectMatch
+                        ? matchedCourseware.summary
+                        : `当前考点暂无独立仿真，推荐同科高频交互实验巩固理解：${matchedCourseware.summary}`
+                      : '该考点偏概念辨析或暂无独立仿真，可进入全学科交互仿真库自选其他实验强化直觉。'}
                   </p>
                 </div>
-                <button
-                  onClick={() => {
-                    if (point.coursewareId && onOpenCourseware) {
-                      onOpenCourseware(point.coursewareId)
-                    } else if (onOpenCourseware) {
-                      onOpenCourseware('cw-avl-tree')
-                    }
-                  }}
-                  className="mt-3 w-full py-2 px-3 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold flex items-center justify-center gap-1.5 transition-all shadow-xs active:scale-[0.98] cursor-pointer"
-                >
-                  <Play className="w-3.5 h-3.5 fill-current" />
-                  <span>立即启动仿真课件</span>
-                </button>
+                <div className="mt-3 flex flex-col gap-1.5">
+                  {matchedCourseware ? (
+                    <button
+                      onClick={() => onOpenCourseware && onOpenCourseware(matchedCourseware.id)}
+                      className="w-full py-2 px-3 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold flex items-center justify-center gap-1.5 transition-all shadow-xs active:scale-[0.98] cursor-pointer"
+                    >
+                      <Play className="w-3.5 h-3.5 fill-current shrink-0" />
+                      <span className="truncate">立即启动：{getCoursewareShortTitle(matchedCourseware)}</span>
+                    </button>
+                  ) : (
+                    <button
+                      onClick={() => {
+                        if (onOpenCoursewareLibrary) onOpenCoursewareLibrary()
+                        else if (onOpenCourseware) onOpenCourseware('')
+                      }}
+                      className="w-full py-2 px-3 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold flex items-center justify-center gap-1.5 transition-all shadow-xs active:scale-[0.98] cursor-pointer"
+                    >
+                      <Layers className="w-3.5 h-3.5 shrink-0" />
+                      <span>浏览全学科仿真课件库</span>
+                    </button>
+                  )}
+                  {matchedCourseware && onOpenCoursewareLibrary && (
+                    <button
+                      type="button"
+                      onClick={onOpenCoursewareLibrary}
+                      className="text-2xs text-indigo-600 hover:text-indigo-800 font-semibold text-center py-0.5 cursor-pointer"
+                    >
+                      换其他仿真课件 ({INTERACTIVE_COURSEWARES.length} 套) →
+                    </button>
+                  )}
+                </div>
               </div>
 
               {/* 急救动作 2：靶向刷 3 道同类真题 */}

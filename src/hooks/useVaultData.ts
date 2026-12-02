@@ -16,6 +16,14 @@ let cachedGraph: GraphData | null = null
 let cachedTree: TreeNode[] | null = null
 let cachedHealthStatus: boolean | null = null
 
+export function clearVaultDataCache(): void {
+  cachedStats = null
+  cachedHealth = null
+  cachedGraph = null
+  cachedTree = null
+  cachedHealthStatus = null
+}
+
 interface UseVaultGraphResult {
   data: GraphData | null
   loading: boolean
@@ -175,11 +183,16 @@ export function useVaultTree(): UseVaultTreeResult {
 
   useEffect(() => {
     const handleSync = () => { load() }
+    const handleStorage = (e: StorageEvent) => {
+      if (e.key === null || e.key === 'coreforge_vault_updated') {
+        load()
+      }
+    }
     window.addEventListener('vault-updated', handleSync)
-    window.addEventListener('storage', handleSync)
+    window.addEventListener('storage', handleStorage)
     return () => {
       window.removeEventListener('vault-updated', handleSync)
-      window.removeEventListener('storage', handleSync)
+      window.removeEventListener('storage', handleStorage)
     }
   }, [load])
 

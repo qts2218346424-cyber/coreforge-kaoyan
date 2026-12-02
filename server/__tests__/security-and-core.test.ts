@@ -1,0 +1,233 @@
+import { describe, it, after } from 'node:test'
+import assert from 'node:assert/strict'
+import fs from 'node:fs'
+import os from 'node:os'
+import path from 'node:path'
+
+import {
+  resolvePathInsideRoot,
+  sanitizeFilename,
+  assertSafeExternalUrl,
+  writeFileAtomic,
+  maskSecret,
+} from '../utils/security.js'
+import { calculateSM2 } from '../algorithms/sm2.js'
+import { database } from '../db/database.js'
+import { scanHostLocalModels, invalidateLocalModelsCache } from '../local-model-scanner.js'
+import { createAiClient } from '../ai-client.js'
+
+const tempDirs: string[] = []
+function makeTempDir(prefix: string): string {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), prefix))
+  tempDirs.push(dir)
+  return dir
+}
+
+after(() => {
+  for (const dir of tempDirs) {
+    try {
+      fs.rmSync(dir, { recursive: true, force: true })
+    } catch {}
+  }
+})
+
+describe('security utils', () => {
+  it('resolvePathInsideRoot: 允许合法子路径并拦截目录穿越/同前缀兄弟目录/空字节', () => {
+    const base = makeTempDir('cf-sec-')
+    const vaultRoot = path.join(base, 'vault')
+    const siblingRoot = path.join(base, 'vault-secret')
+    fs.mkdirSync(vaultRoot, { recursive: true })
+    fs.mkdirSync(siblingRoot, { recursive: true })
+
+    const okPath = resolvePathInsideRoot(vaultRoot, '408/os/process.md')
+    assert.equal(okPath, path.resolve(vaultRoot, '408/os/process.md'))
+
+    assert.throws(() => resolvePathInsideRoot(vaultRoot, '../vault-secret/leak.txt'), /Path traversal/)
+    assert.throws(() => resolvePathInsideRoot(vaultRoot, '../../etc/passwd'), /Path traversal/)
+    assert.throws(() => resolvePathInsideRoot(vaultRoot, '/etc/passwd'), /Path traversal/)
+    assert.throws(() => resolvePathInsideRoot(vaultRoot, 'a\0b.md'), /Path traversal/)
+    assert.throws(() => resolvePathInsideRoot(vaultRoot, ''), /Path traversal/)
+  })
+
+  it('sanitizeFilename: 剥离路径分隔符与非法字符并拦截 . / ..', () => {
+    assert.equal(sanitizeFilename('../../evil<name>?.md'), 'evil_name__.md')
+    assert.equal(sanitizeFilename('..', 'fallback'), 'fallback')
+    assert.equal(sanitizeFilename('.', 'fallback'), 'fallback')
+    assert.equal(sanitizeFilename('正常笔记_01.md'), '正常笔记_01.md')
+  })
+
+  it('assertSafeExternalUrl: 放行公网 HTTPS，拦截危险协议与内网/元数据地址', () => {
+    assert.equal(assertSafeExternalUrl('https://api.deepseek.com/v1').hostname, 'api.deepseek.com')
+    assert.throws(() => assertSafeExternalUrl('file:///etc/passwd'), /协议/)
+    assert.throws(() => assertSafeExternalUrl('javascript:alert(1)'), /协议/)
+    assert.throws(() => assertSafeExternalUrl('http://127.0.0.1:3001/api/health'), /安全拦截/)
+    assert.throws(() => assertSafeExternalUrl('http://localhost:11434'), /安全拦截/)
+    assert.throws(() => assertSafeExternalUrl('http://169.254.169.254/latest/meta-data'), /安全拦截/)
+    assert.throws(() => assertSafeExternalUrl('http://10.0.0.1/internal'), /安全拦截/)
+    assert.throws(() => assertSafeExternalUrl('http://192.168.1.10/admin'), /安全拦截/)
+    assert.throws(() => assertSafeExternalUrl('http://[::1]:8080/'), /安全拦截/)
+
+    // allowLocal=true 允许本地 Ollama / LM Studio
+    assert.equal(
+      assertSafeExternalUrl('http://localhost:11434/v1', { allowLocal: true }).port,
+      '11434'
+    )
+  })
+
+  it('writeFileAtomic: 原子写入成功且无残留 .tmp 临时文件', () => {
+    const dir = makeTempDir('cf-atomic-')
+    const target = path.join(dir, 'nested', 'data.json')
+    writeFileAtomic(target, JSON.stringify({ ok: true, count: 42 }))
+    assert.equal(JSON.parse(fs.readFileSync(target, 'utf-8')).count, 42)
+    const files = fs.readdirSync(path.dirname(target))
+    assert.deepEqual(files, ['data.json'])
+  })
+
+  it('maskSecret: 正确脱敏长短密钥', () => {
+    assert.equal(maskSecret(''), '')
+    assert.equal(maskSecret('short-key'), '***')
+    assert.equal(maskSecret('sk-1234567890abcdef'), 'sk-123...cdef')
+  })
+})
+
+describe('SM-2 algorithm & SQLite CoreForgeDatabase', () => {
+  it('calculateSM2: 评分 >= 3 递增间隔，评分 < 3 重置复习进度', () => {
+    const base = new Date('2026-12-01T00:00:00Z')
+    const step1 = calculateSM2({ cardId: 'card-1' }, 5, base)
+    assert.equal(step1.repetition, 1)
+    assert.equal(step1.intervalDays, 1)
+    assert.equal(step1.nextReviewAt, '2026-12-02')
+
+    const step2 = calculateSM2(step1, 4, base)
+    assert.equal(step2.repetition, 2)
+    assert.equal(step2.intervalDays, 6)
+
+    const forgot = calculateSM2(step2, 1, base)
+    assert.equal(forgot.repetition, 0)
+    assert.equal(forgot.intervalDays, 1)
+  })
+
+  it('CoreForgeDatabase: SM-2 多用户隔离读写与卡密原子兑换防超兑', () => {
+    const dbDir = makeTempDir('cf-db-')
+    database.init(dbDir)
+
+    const now = new Date().toISOString()
+    database.insertUser({
+      id: 'usr_alice',
+      username: 'alice',
+      displayName: 'Alice',
+      passwordHash: 'h1',
+      salt: 's1',
+      role: 'student',
+      points: 5.0,
+      createdAt: now,
+      updatedAt: now,
+    })
+    database.insertUser({
+      id: 'usr_bob',
+      username: 'bob',
+      displayName: 'Bob',
+      passwordHash: 'h2',
+      salt: 's2',
+      role: 'student',
+      points: 5.0,
+      createdAt: now,
+      updatedAt: now,
+    })
+
+    // 1. 同一张官方闪卡在不同用户下状态完全隔离
+    database.upsertSM2Flashcard({
+      cardId: 'card_os_deadlock',
+      userId: 'usr_alice',
+      title: '死锁四个必要条件',
+      subject: '操作系统',
+      syllabusId: 'os-deadlock',
+      repetition: 3,
+      intervalDays: 12,
+      easinessFactor: 2.6,
+      reviewCount: 3,
+      lastReviewAt: '2026-12-01',
+      nextReviewAt: '2026-12-02',
+      lastGrade: 5,
+      historyJson: '[]',
+    })
+    database.upsertSM2Flashcard({
+      cardId: 'card_os_deadlock',
+      userId: 'usr_bob',
+      title: '死锁四个必要条件',
+      subject: '操作系统',
+      syllabusId: 'os-deadlock',
+      repetition: 0,
+      intervalDays: 1,
+      easinessFactor: 2.2,
+      reviewCount: 1,
+      lastReviewAt: '2026-12-01',
+      nextReviewAt: '2026-12-02',
+      lastGrade: 1,
+      historyJson: '[]',
+    })
+
+    const aliceCard = database.getSM2Flashcard('card_os_deadlock', 'usr_alice')
+    const bobCard = database.getSM2Flashcard('card_os_deadlock', 'usr_bob')
+    assert.equal(aliceCard?.repetition, 3)
+    assert.equal(bobCard?.repetition, 0)
+
+    const aliceDue = database.getDueFlashcards('2026-12-03', undefined, 'usr_alice')
+    assert.equal(aliceDue.length, 1)
+    assert.equal(aliceDue[0].cardId, 'card_os_deadlock')
+
+    // 2. 单次使用卡密防重复与防超兑
+    const coupons = database.createCoupons({
+      points: 10,
+      count: 1,
+      maxUses: 1,
+      customCode: 'TEST-ONCE-2026',
+    })
+    assert.equal(coupons.length, 1)
+
+    const r1 = database.redeemCoupon('usr_alice', 'TEST-ONCE-2026')
+    assert.equal(r1.success, true)
+    assert.equal(r1.points, 15)
+
+    // 同一人重复兑换拦截
+    const r1Repeat = database.redeemCoupon('usr_alice', 'TEST-ONCE-2026')
+    assert.equal(r1Repeat.success, false)
+
+    // 第二人兑换同一单次卡密拦截（used_count 已达 max_uses）
+    const r2 = database.redeemCoupon('usr_bob', 'TEST-ONCE-2026')
+    assert.equal(r2.success, false)
+    assert.equal(database.getUserPoints('usr_bob')?.points, 5)
+  })
+})
+
+describe('Sprint 2 stability & abort propagation', () => {
+  it('scanHostLocalModels: TTL 缓存返回等价独立拷贝且支持失效刷新', () => {
+    invalidateLocalModelsCache()
+    const first = scanHostLocalModels()
+    const second = scanHostLocalModels()
+    assert.notEqual(first, second)
+    assert.deepEqual(first, second)
+    first['claude-code'].push('__mutated_only_in_copy__')
+    const third = scanHostLocalModels()
+    assert.equal(third['claude-code'].includes('__mutated_only_in_copy__'), false)
+    invalidateLocalModelsCache()
+    const refreshed = scanHostLocalModels({ forceRefresh: true })
+    assert.deepEqual(refreshed['codex'], third['codex'])
+  })
+
+  it('createAiClient: 外部 AbortSignal 中止时立即拒绝请求而不挂起', async () => {
+    const client = createAiClient({
+      provider: 'openai-compatible',
+      apiKey: 'test-key',
+      baseURL: 'http://127.0.0.1:1',
+    })
+    await assert.rejects(async () => {
+      await client.messages.create({
+        model: 'gpt-4o-mini',
+        max_tokens: 64,
+        signal: AbortSignal.abort(),
+        messages: [{ role: 'user', content: 'ping' }],
+      })
+    })
+  })
+})

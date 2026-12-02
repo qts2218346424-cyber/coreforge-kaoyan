@@ -26,6 +26,13 @@ export function useVaultEvents(onEvent?: EventHandler, enabled = true) {
 
   const connect = useCallback(() => {
     if (!enabled) return
+    if (typeof navigator !== 'undefined' && navigator.onLine === false) return
+    if (typeof document !== 'undefined' && document.hidden) return
+
+    if (reconnectTimeoutRef.current) {
+      clearTimeout(reconnectTimeoutRef.current)
+      reconnectTimeoutRef.current = undefined
+    }
     if (eventSourceRef.current) {
       eventSourceRef.current.close()
     }
@@ -53,10 +60,15 @@ export function useVaultEvents(onEvent?: EventHandler, enabled = true) {
       es.close()
       eventSourceRef.current = null
 
-      // Exponential backoff reconnect
-      const delay = reconnectDelayRef.current
+      if (typeof navigator !== 'undefined' && navigator.onLine === false) return
+      if (typeof document !== 'undefined' && document.hidden) return
+
+      // Exponential backoff reconnect with ±20% jitter
+      const baseDelay = reconnectDelayRef.current
+      const jitter = 0.8 + Math.random() * 0.4
+      const delay = Math.round(baseDelay * jitter)
       reconnectTimeoutRef.current = setTimeout(() => {
-        reconnectDelayRef.current = Math.min(delay * 2, 30000)
+        reconnectDelayRef.current = Math.min(baseDelay * 2, 30000)
         connect()
       }, delay)
     }
@@ -69,7 +81,33 @@ export function useVaultEvents(onEvent?: EventHandler, enabled = true) {
     }
     connect()
 
+    const handleVisibilityChange = () => {
+      if (document.hidden) return
+      if (!eventSourceRef.current && (typeof navigator === 'undefined' || navigator.onLine !== false)) {
+        reconnectDelayRef.current = 1000
+        connect()
+      }
+    }
+
+    const handleOnline = () => {
+      reconnectDelayRef.current = 1000
+      if (!document.hidden && !eventSourceRef.current) {
+        connect()
+      }
+    }
+
+    const handleOffline = () => {
+      disconnect()
+    }
+
+    document.addEventListener('visibilitychange', handleVisibilityChange)
+    window.addEventListener('online', handleOnline)
+    window.addEventListener('offline', handleOffline)
+
     return () => {
+      document.removeEventListener('visibilitychange', handleVisibilityChange)
+      window.removeEventListener('online', handleOnline)
+      window.removeEventListener('offline', handleOffline)
       disconnect()
     }
   }, [enabled, connect, disconnect])

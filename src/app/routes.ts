@@ -38,7 +38,7 @@ export function prefetchRoute(routePath: string) {
         routeLoaders.editor()
         break
       case '/graph':
-        routeLoaders.knowledgeGraph()
+        routeLoaders.study()
         break
       case '/history':
       case '/politics':
@@ -128,6 +128,36 @@ export function safeLazy<T extends React.ComponentType<any>>(
 
       throw err
     }
+  })
+}
+
+let idlePrefetchScheduled = false
+
+/**
+ * 在浏览器空闲期低优先级静默预热高频核心路由，省流或 2G 网络自动跳过
+ */
+export function prefetchCoreRoutesOnIdle(currentPathname?: string) {
+  if (idlePrefetchScheduled || typeof window === 'undefined') return
+  idlePrefetchScheduled = true
+
+  const conn = (navigator as any)?.connection
+  if (conn?.saveData || (typeof conn?.effectiveType === 'string' && /2g/i.test(conn.effectiveType))) {
+    return
+  }
+
+  const targets = ['/dashboard', '/study', '/quiz', '/chat'].filter(p => p !== currentPathname)
+  const scheduleIdle =
+    (window as any).requestIdleCallback ||
+    ((cb: () => void) => window.setTimeout(cb, 2000))
+
+  scheduleIdle(() => {
+    targets.forEach((routePath, idx) => {
+      window.setTimeout(() => {
+        if (!document.hidden) {
+          prefetchRoute(routePath)
+        }
+      }, idx * 450)
+    })
   })
 }
 

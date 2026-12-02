@@ -327,7 +327,7 @@ export async function* runAgentLoop(
   messages: { role: 'user' | 'assistant'; content: any }[],
   vaultPath: string,
   customSystemPrompt?: string,
-  options?: { reasoningEffort?: 'low' | 'medium' | 'high' | 'xhigh' | 'none' },
+  options?: { reasoningEffort?: 'low' | 'medium' | 'high' | 'xhigh' | 'none'; signal?: AbortSignal },
 ): AsyncGenerator<AgentEvent> {
   const systemPrompt = customSystemPrompt || getEffectiveSystemPrompt(vaultPath)
 
@@ -347,6 +347,7 @@ export async function* runAgentLoop(
     const finalResponse = await anthropic.messages.create({
       model,
       max_tokens: 8192,
+      signal: options?.signal,
       system: `${systemPrompt}
 
 你已经收集到足够的知识库信息。现在停止调用工具，直接基于已经返回的工具结果给用户一个完整、简洁、可执行的总结。
@@ -365,6 +366,7 @@ export async function* runAgentLoop(
   }
 
   for (let iteration = 0; iteration < maxIterations; iteration++) {
+    if (options?.signal?.aborted) return
     try {
       let responseContent: any[] = []
       let streamedTextOut = false
@@ -378,6 +380,7 @@ export async function* runAgentLoop(
           max_tokens: 8192,
           system: systemPrompt,
           reasoning_effort: options?.reasoningEffort,
+          signal: options?.signal,
           messages: conversationMessages as any,
           tools: tools.length > 0 ? tools : undefined,
         })) {
@@ -446,6 +449,7 @@ export async function* runAgentLoop(
           max_tokens: 8192,
           system: systemPrompt,
           reasoning_effort: options?.reasoningEffort,
+          signal: options?.signal,
           messages: conversationMessages as any,
           tools: tools.length > 0 ? tools : undefined,
         })

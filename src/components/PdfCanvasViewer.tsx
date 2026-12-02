@@ -120,6 +120,8 @@ export default function PdfCanvasViewer({
 
   const [pdfDoc, setPdfDoc] = useState<PDFDocumentProxy | null>(null)
   const [currentPage, setCurrentPage] = useState<number>(initialPage)
+  const currentPageRef = useRef<number>(initialPage)
+  currentPageRef.current = currentPage
   const [totalPages, setTotalPages] = useState<number>(0)
   const [scale, setScale] = useState<number>(1.0)
   const [fitMode, setFitMode] = useState<'width' | 'page' | 'custom'>('width')
@@ -304,13 +306,13 @@ export default function PdfCanvasViewer({
           .then(tc => {
             const cleaned = extractCleanPageText(tc)
             pageTextCacheRef.current.set(targetPageNum, cleaned)
-            setCurrentPageText(prev => (targetPageNum === currentPage ? cleaned : prev))
+            setCurrentPageText(prev => (targetPageNum === currentPageRef.current ? cleaned : prev))
           })
           .catch(() => {
-            if (targetPageNum === currentPage) setCurrentPageText('')
+            if (targetPageNum === currentPageRef.current) setCurrentPageText('')
           })
           .finally(() => {
-            if (targetPageNum === currentPage) setExtractingText(false)
+            if (targetPageNum === currentPageRef.current) setExtractingText(false)
           })
       }
 

@@ -180,14 +180,47 @@ function escapeHtml(value: string) {
     .replace(/'/g, '&#039;')
 }
 
+function sanitizeHrefOrSrc(rawUrl: string, allowDataImage = false): string {
+  const decoded = rawUrl
+    .replace(/&amp;/g, '&')
+    .replace(/&quot;/g, '"')
+    .replace(/&#039;/g, "'")
+    .trim()
+  if (!decoded) return '#'
+  if (decoded.startsWith('/') || decoded.startsWith('./') || decoded.startsWith('../') || decoded.startsWith('#')) {
+    return escapeHtml(decoded)
+  }
+  if (allowDataImage && /^data:image\/(?:png|jpeg|jpg|gif|webp|bmp);base64,[a-zA-Z0-9+/=]+$/i.test(decoded)) {
+    return decoded
+  }
+  try {
+    const parsed = new URL(decoded)
+    if (parsed.protocol === 'http:' || parsed.protocol === 'https:' || parsed.protocol === 'mailto:') {
+      return escapeHtml(decoded)
+    }
+  } catch {
+    // 非法 URL 拒绝
+  }
+  return '#'
+}
+
 function inlineMarkdownToHtml(value: string) {
   let html = escapeHtml(value)
   // 解析标准 Markdown 图片：![alt](url)
-  html = html.replace(/!\[([^\]]*)\]\(([^)]+)\)/g, '<img src="$2" alt="$1" style="max-width: 100%; border-radius: 8px; margin: 8px 0;" />')
+  html = html.replace(/!\[([^\]]*)\]\(([^)]+)\)/g, (_m, alt, src) => {
+    const safeSrc = sanitizeHrefOrSrc(src, true)
+    return `<img src="${safeSrc}" alt="${alt}" style="max-width: 100%; border-radius: 8px; margin: 8px 0;" />`
+  })
   // 解析 Obsidian 维基图片：![[filename.png]]
-  html = html.replace(/!\[\[(.*?\.(?:png|jpg|jpeg|gif|webp|svg|bmp))\]\]/gi, '<img src="/api/vault/attachment?path=attachments/$1" alt="$1" style="max-width: 100%; border-radius: 8px; margin: 8px 0;" />')
+  html = html.replace(/!\[\[(.*?\.(?:png|jpg|jpeg|gif|webp|svg|bmp))\]\]/gi, (_m, fname) => {
+    const safeFile = encodeURIComponent(fname.replace(/&amp;/g, '&'))
+    return `<img src="/api/vault/attachment?path=attachments/${safeFile}" alt="${fname}" style="max-width: 100%; border-radius: 8px; margin: 8px 0;" />`
+  })
   html = html.replace(/`([^`]+)`/g, '<code>$1</code>')
-  html = html.replace(/\[([^\]]+)\]\(([^)]+)\)/g, '<a href="$2">$1</a>')
+  html = html.replace(/\[([^\]]+)\]\(([^)]+)\)/g, (_m, label, href) => {
+    const safeHref = sanitizeHrefOrSrc(href, false)
+    return `<a href="${safeHref}">${label}</a>`
+  })
   html = html.replace(/\[\[([^\]]+)\]\]/g, '<span class="wiki-link">[[$1]]</span>')
   html = html.replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')
   html = html.replace(/__([^_]+)__/g, '<strong>$1</strong>')
@@ -287,8 +320,8 @@ function collectFolders(nodes: TreeNode[]): string[] {
 
 function htmlToMarkdown(html: string) {
   if (typeof document === 'undefined') return html
-  const root = document.createElement('div')
-  root.innerHTML = html
+  const parsed = new DOMParser().parseFromString(html, 'text/html')
+  const root = parsed.body
 
   const render = (node: Node): string => {
     if (node.nodeType === Node.TEXT_NODE) return (node.textContent || '').replace(/\u00A0/g, ' ')
@@ -453,6 +486,7 @@ export default function Editor() {
   const richEditorRef = useRef<HTMLDivElement>(null)
   const richEditorFocusedRef = useRef(false)
   const isComposingRef = useRef(false)
+  const loadRequestIdRef = useRef(0)
   const richSyncSourceRef = useRef<'external' | 'rich-input'>('external')
   const [obsidianSyncModalOpen, setObsidianSyncModalOpen] = useState(false)
   const [showHandwritingModal, setShowHandwritingModal] = useState(false)
@@ -501,8 +535,10 @@ export default function Editor() {
   }, [dirty])
 
   const loadFile = useCallback(async (filePath: string) => {
+    const requestId = ++loadRequestIdRef.current
     try {
       const note = await api.getFile(filePath)
+      if (requestId !== loadRequestIdRef.current) return
       richSyncSourceRef.current = 'external'
       setCurrentFile(note)
       setContent(note.content)

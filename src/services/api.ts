@@ -2,6 +2,47 @@
 import { getAuthHeaders, getAuthTokenHeaders, getStoredToken } from './auth'
 
 const BASE = '/api'
+const GATEWAY_RETRY_STATUSES = new Set([502, 503, 504])
+const inFlightGetText = new Map<string, Promise<string>>()
+let isReconnectingBannerActive = false
+
+function emitNetworkStatus(state: 'reconnecting' | 'online', message?: string) {
+  if (typeof window === 'undefined') return
+  try {
+    window.dispatchEvent(new CustomEvent('coreforge-network-status', { detail: { state, message } }))
+  } catch { /* ignore */ }
+}
+
+function sleepWithSignal(ms: number, signal?: AbortSignal): Promise<void> {
+  if (!signal) return new Promise(resolve => setTimeout(resolve, ms))
+  if (signal.aborted) return Promise.reject(new DOMException('Aborted', 'AbortError'))
+  return new Promise((resolve, reject) => {
+    const onAbort = () => {
+      clearTimeout(timer)
+      reject(new DOMException('Aborted', 'AbortError'))
+    }
+    const timer = setTimeout(() => {
+      signal.removeEventListener('abort', onAbort)
+      resolve()
+    }, ms)
+    signal.addEventListener('abort', onAbort, { once: true })
+  })
+}
+
+async function resolveGatewayRetryDelayMs(res: Response | null, attempt: number): Promise<number> {
+  const defaultDelays = [700, 1600]
+  const fallback = defaultDelays[attempt] ?? 1600
+  if (!res) return fallback
+  try {
+    const clone = res.clone()
+    const body = await clone.json()
+    const retryAfterSec = Number(body?.retryAfter)
+    if (Number.isFinite(retryAfterSec) && retryAfterSec > 0) {
+      return Math.min(4000, Math.max(500, Math.round(retryAfterSec * 1000)))
+    }
+  } catch { /* not JSON */ }
+  return fallback
+}
 
 // Extract error message from response body, fall back to status text
 async function extractErrorMessage(res: Response): Promise<string> {
@@ -15,71 +56,160 @@ async function extractErrorMessage(res: Response): Promise<string> {
   return `HTTP ${res.status} ${res.statusText}`
 }
 
-async function fetchJSON<T>(url: string): Promise<T> {
-  const res = await fetch(`${BASE}${url}`, { headers: getAuthHeaders() })
-  if (!res.ok) {
-    throw new Error(await extractErrorMessage(res))
+async function fetchTextWithTimeout(
+  fullUrl: string,
+  init: RequestInit,
+  timeoutMs: number,
+  retryOnGateway: boolean
+): Promise<string> {
+  const maxRetries = retryOnGateway ? 2 : 0
+  const externalSignal = init.signal ?? undefined
+
+  for (let attempt = 0; attempt <= maxRetries; attempt++) {
+    if (externalSignal?.aborted) {
+      throw new DOMException('Aborted', 'AbortError')
+    }
+
+    const controller = new AbortController()
+    let timedOut = false
+    const onExternalAbort = () => controller.abort(externalSignal?.reason)
+    if (externalSignal) {
+      externalSignal.addEventListener('abort', onExternalAbort, { once: true })
+    }
+    const timer = timeoutMs > 0
+      ? setTimeout(() => {
+          timedOut = true
+          controller.abort(new Error('请求超时'))
+        }, timeoutMs)
+      : null
+
+    try {
+      const res = await fetch(fullUrl, {
+        ...init,
+        headers: {
+          ...getAuthHeaders(),
+          ...(init.headers as Record<string, string> | undefined),
+        },
+        signal: controller.signal,
+      })
+
+      if (!res.ok) {
+        if (retryOnGateway && GATEWAY_RETRY_STATUSES.has(res.status) && attempt < maxRetries) {
+          isReconnectingBannerActive = true
+          emitNetworkStatus('reconnecting', '服务瞬时重连中，正在自动恢复…')
+          const delayMs = await resolveGatewayRetryDelayMs(res, attempt)
+          await sleepWithSignal(delayMs, externalSignal)
+          continue
+        }
+        throw new Error(await extractErrorMessage(res))
+      }
+
+      if (isReconnectingBannerActive) {
+        isReconnectingBannerActive = false
+        emitNetworkStatus('online')
+      }
+      return await res.text()
+    } catch (err: any) {
+      if (externalSignal?.aborted) {
+        throw err
+      }
+      const isNetworkOrTimeout =
+        timedOut ||
+        err?.name === 'TypeError' ||
+        (err?.name === 'AbortError' && !externalSignal?.aborted)
+      if (retryOnGateway && isNetworkOrTimeout && attempt < maxRetries) {
+        isReconnectingBannerActive = true
+        emitNetworkStatus('reconnecting', '服务瞬时重连中，正在自动恢复…')
+        const delayMs = await resolveGatewayRetryDelayMs(null, attempt)
+        await sleepWithSignal(delayMs, externalSignal)
+        continue
+      }
+      if (timedOut) {
+        throw new Error('请求超时，请检查网络或稍后重试')
+      }
+      throw err
+    } finally {
+      if (timer) clearTimeout(timer)
+      if (externalSignal) {
+        externalSignal.removeEventListener('abort', onExternalAbort)
+      }
+    }
   }
-  return res.json()
+
+  throw new Error('请求失败')
+}
+
+async function requestJSON<T>(
+  url: string,
+  init: RequestInit = {},
+  options?: { timeoutMs?: number; retryOnGateway?: boolean; deduplicate?: boolean }
+): Promise<T> {
+  const method = (init.method || 'GET').toUpperCase()
+  const isGet = method === 'GET'
+  const timeoutMs = options?.timeoutMs ?? (isGet ? 30_000 : 120_000)
+  const retryOnGateway = options?.retryOnGateway ?? isGet
+  const deduplicate = options?.deduplicate ?? isGet
+  const fullUrl = `${BASE}${url}`
+
+  if (deduplicate && isGet && !init.signal) {
+    const key = `${getStoredToken() || 'anon'}::${url}`
+    let pending = inFlightGetText.get(key)
+    if (!pending) {
+      pending = fetchTextWithTimeout(fullUrl, { ...init, method: 'GET' }, timeoutMs, retryOnGateway).finally(() => {
+        inFlightGetText.delete(key)
+      })
+      inFlightGetText.set(key, pending)
+    }
+    const raw = await pending
+    return (raw ? JSON.parse(raw) : null) as T
+  }
+
+  const raw = await fetchTextWithTimeout(fullUrl, init, timeoutMs, retryOnGateway)
+  return (raw ? JSON.parse(raw) : null) as T
+}
+
+async function fetchJSON<T>(url: string): Promise<T> {
+  return requestJSON<T>(url, { method: 'GET' }, { timeoutMs: 30_000, retryOnGateway: true, deduplicate: true })
 }
 
 async function postJSON<T>(url: string, body: unknown = {}): Promise<T> {
-  const res = await fetch(`${BASE}${url}`, {
-    method: 'POST',
-    headers: getAuthHeaders(),
-    body: JSON.stringify(body),
-  })
-  if (!res.ok) {
-    throw new Error(await extractErrorMessage(res))
-  }
-  return res.json()
+  return requestJSON<T>(
+    url,
+    { method: 'POST', body: JSON.stringify(body) },
+    { timeoutMs: 120_000, retryOnGateway: false, deduplicate: false }
+  )
 }
 
 async function deleteJSON<T>(url: string): Promise<T> {
-  const res = await fetch(`${BASE}${url}`, {
-    method: 'DELETE',
-    headers: getAuthHeaders(),
-  })
-  if (!res.ok) {
-    throw new Error(await extractErrorMessage(res))
-  }
-  return res.json()
+  return requestJSON<T>(
+    url,
+    { method: 'DELETE' },
+    { timeoutMs: 120_000, retryOnGateway: false, deduplicate: false }
+  )
 }
 
 async function putJSON<T>(url: string, body: unknown): Promise<T> {
-  const res = await fetch(`${BASE}${url}`, {
-    method: 'PUT',
-    headers: getAuthHeaders(),
-    body: JSON.stringify(body),
-  })
-  if (!res.ok) {
-    throw new Error(await extractErrorMessage(res))
-  }
-  return res.json()
+  return requestJSON<T>(
+    url,
+    { method: 'PUT', body: JSON.stringify(body) },
+    { timeoutMs: 120_000, retryOnGateway: false, deduplicate: false }
+  )
 }
 
 async function delJSON<T>(url: string, body: unknown): Promise<T> {
-  const res = await fetch(`${BASE}${url}`, {
-    method: 'DELETE',
-    headers: getAuthHeaders(),
-    body: JSON.stringify(body),
-  })
-  if (!res.ok) {
-    throw new Error(await extractErrorMessage(res))
-  }
-  return res.json()
+  return requestJSON<T>(
+    url,
+    { method: 'DELETE', body: JSON.stringify(body) },
+    { timeoutMs: 120_000, retryOnGateway: false, deduplicate: false }
+  )
 }
 
 async function patchJSON<T>(url: string, body: unknown): Promise<T> {
-  const res = await fetch(`${BASE}${url}`, {
-    method: 'PATCH',
-    headers: getAuthHeaders(),
-    body: JSON.stringify(body),
-  })
-  if (!res.ok) {
-    throw new Error(await extractErrorMessage(res))
-  }
-  return res.json()
+  return requestJSON<T>(
+    url,
+    { method: 'PATCH', body: JSON.stringify(body) },
+    { timeoutMs: 120_000, retryOnGateway: false, deduplicate: false }
+  )
 }
 
 // ===== Types =====

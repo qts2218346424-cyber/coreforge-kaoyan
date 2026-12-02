@@ -496,8 +496,18 @@ aiRouter.post('/agent/chat', requireAuth, async (req, res) => {
   res.setHeader('Connection', 'keep-alive')
   res.flushHeaders()
 
+  const abortController = new AbortController()
+  const onClientClose = () => {
+    if (!res.writableEnded) {
+      abortController.abort()
+    }
+  }
+  res.on('close', onClientClose)
+
   const sendEvent = (event: AgentEvent) => {
-    res.write(`data: ${JSON.stringify(event)}\n\n`)
+    if (!res.writableEnded) {
+      res.write(`data: ${JSON.stringify(event)}\n\n`)
+    }
   }
 
   try {
@@ -527,12 +537,18 @@ aiRouter.post('/agent/chat', requireAuth, async (req, res) => {
       messages,
       userVaultPath,
       agentMemoryPrompt,
+      { signal: abortController.signal },
     )) {
+      if (abortController.signal.aborted) break
       sendEvent(event)
       if (event.type === 'error') break
     }
   } catch (err: any) {
-    sendEvent({ type: 'error', content: err.message })
+    if (!abortController.signal.aborted) {
+      sendEvent({ type: 'error', content: err.message })
+    }
+  } finally {
+    res.off('close', onClientClose)
   }
 
   res.end()

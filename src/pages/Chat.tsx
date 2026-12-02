@@ -122,20 +122,32 @@ export default function Chat() {
 
   // 版面宽度模式
   const [chatWidthMode, setChatWidthMode] = useState<ChatWidthMode>(() => {
-    return (localStorage.getItem('coreforge_chat_width_mode') as ChatWidthMode) || 'wide'
+    try {
+      return (localStorage.getItem('coreforge_chat_width_mode') as ChatWidthMode) || 'wide'
+    } catch {
+      return 'wide'
+    }
   })
   const handleSetWidthMode = useCallback((mode: ChatWidthMode) => {
     setChatWidthMode(mode)
-    localStorage.setItem('coreforge_chat_width_mode', mode)
+    try {
+      localStorage.setItem('coreforge_chat_width_mode', mode)
+    } catch {}
   }, [])
 
   // 字体大小控制
   const [chatFontSize, setChatFontSize] = useState<ChatFontSize>(() => {
-    return (localStorage.getItem('coreforge_chat_font_size') as ChatFontSize) || 'base'
+    try {
+      return (localStorage.getItem('coreforge_chat_font_size') as ChatFontSize) || 'base'
+    } catch {
+      return 'base'
+    }
   })
   const handleSetFontSize = useCallback((size: ChatFontSize) => {
     setChatFontSize(size)
-    localStorage.setItem('coreforge_chat_font_size', size)
+    try {
+      localStorage.setItem('coreforge_chat_font_size', size)
+    } catch {}
   }, [])
 
   // 沉浸全屏专注阅读模式
@@ -150,9 +162,17 @@ export default function Chat() {
     return 248
   })
   const isResizingSidebarRef = useRef(false)
+  const sidebarDragCleanupRef = useRef<(() => void) | null>(null)
+
+  useEffect(() => {
+    return () => {
+      sidebarDragCleanupRef.current?.()
+    }
+  }, [])
 
   const handleSidebarResizeStart = (e: React.MouseEvent) => {
     e.preventDefault()
+    sidebarDragCleanupRef.current?.()
     isResizingSidebarRef.current = true
     const startX = e.clientX
     const startW = sidebarWidth
@@ -168,9 +188,16 @@ export default function Chat() {
       isResizingSidebarRef.current = false
       window.removeEventListener('mousemove', handleMouseMove)
       window.removeEventListener('mouseup', handleMouseUp)
+      sidebarDragCleanupRef.current = null
       try {
         localStorage.setItem('coreforge_chat_sidebar_width', String(latestW))
       } catch {}
+    }
+
+    sidebarDragCleanupRef.current = () => {
+      isResizingSidebarRef.current = false
+      window.removeEventListener('mousemove', handleMouseMove)
+      window.removeEventListener('mouseup', handleMouseUp)
     }
 
     window.addEventListener('mousemove', handleMouseMove)
@@ -1469,30 +1496,55 @@ export default function Chat() {
       ) => {
         let pendingDelta = ''
         let rafId: number | null = null
+        let flushTimer: ReturnType<typeof setTimeout> | null = null
+        let lastFlushAt = 0
+        const FLUSH_INTERVAL_MS = 65
 
         const flushNow = () => {
           if (rafId !== null) {
             cancelAnimationFrame(rafId)
             rafId = null
           }
+          if (flushTimer !== null) {
+            clearTimeout(flushTimer)
+            flushTimer = null
+          }
           if (pendingDelta) {
             const chunk = pendingDelta
             pendingDelta = ''
+            lastFlushAt = performance.now()
             onFlushDelta(chunk)
           }
         }
 
         const scheduleFlush = (delta: string) => {
           pendingDelta += delta
-          if (rafId === null) {
+          if (rafId !== null || flushTimer !== null) return
+
+          const elapsed = performance.now() - lastFlushAt
+          if (lastFlushAt === 0 || elapsed >= FLUSH_INTERVAL_MS) {
             rafId = requestAnimationFrame(() => {
               rafId = null
               if (pendingDelta) {
                 const chunk = pendingDelta
                 pendingDelta = ''
+                lastFlushAt = performance.now()
                 onFlushDelta(chunk)
               }
             })
+          } else {
+            flushTimer = setTimeout(() => {
+              flushTimer = null
+              rafId = requestAnimationFrame(() => {
+                rafId = null
+                if (pendingDelta) {
+                  const chunk = pendingDelta
+                  pendingDelta = ''
+                  lastFlushAt = performance.now()
+                  onFlushDelta(chunk)
+                }
+              })
+            }, FLUSH_INTERVAL_MS - elapsed)
           }
         }
 

@@ -101,28 +101,75 @@ export function getAuthTokenHeaders(): Record<string, string> {
   return headers
 }
 
+const GATEWAY_RETRY_STATUSES = new Set([502, 503, 504])
+
 async function requestJSON<T>(url: string, options: RequestInit = {}): Promise<T> {
+  const method = (options.method || 'GET').toUpperCase()
+  const maxRetries = method === 'GET' ? 2 : 0
+  const retryDelays = [600, 1500]
   const headers = {
     ...getAuthHeaders(),
     ...(options.headers as Record<string, string> || {}),
   }
 
-  const res = await fetch(url, { ...options, headers })
-  if (!res.ok) {
-    let errorMsg = `HTTP ${res.status}`
+  for (let attempt = 0; attempt <= maxRetries; attempt++) {
+    const controller = new AbortController()
+    let timedOut = false
+    const externalSignal = options.signal ?? undefined
+    const onExternalAbort = () => controller.abort(externalSignal?.reason)
+    if (externalSignal) {
+      if (externalSignal.aborted) throw new DOMException('Aborted', 'AbortError')
+      externalSignal.addEventListener('abort', onExternalAbort, { once: true })
+    }
+    const timer = setTimeout(() => {
+      timedOut = true
+      controller.abort(new Error('认证请求超时'))
+    }, 15_000)
+
     try {
-      const data = await res.json()
-      if (data.error) errorMsg = data.error
-    } catch {
-      // not json
+      const res = await fetch(url, { ...options, headers, signal: controller.signal })
+      if (!res.ok) {
+        if (method === 'GET' && GATEWAY_RETRY_STATUSES.has(res.status) && attempt < maxRetries) {
+          await new Promise(resolve => setTimeout(resolve, retryDelays[attempt] ?? 1500))
+          continue
+        }
+        let errorMsg = `HTTP ${res.status}`
+        try {
+          const data = await res.json()
+          if (data.error) errorMsg = data.error
+        } catch {
+          // not json
+        }
+        // 如果是 401 凭证过期，广播事件通知前端上下文重置
+        if (res.status === 401) {
+          window.dispatchEvent(new CustomEvent('auth-unauthorized'))
+        }
+        throw new Error(errorMsg)
+      }
+      return await res.json()
+    } catch (err: any) {
+      if (externalSignal?.aborted) throw err
+      const isRetryableNetwork =
+        timedOut ||
+        err?.name === 'TypeError' ||
+        (err?.name === 'AbortError' && !externalSignal?.aborted)
+      if (method === 'GET' && isRetryableNetwork && attempt < maxRetries) {
+        await new Promise(resolve => setTimeout(resolve, retryDelays[attempt] ?? 1500))
+        continue
+      }
+      if (timedOut) {
+        throw new Error('认证请求超时，请检查网络连接')
+      }
+      throw err
+    } finally {
+      clearTimeout(timer)
+      if (externalSignal) {
+        externalSignal.removeEventListener('abort', onExternalAbort)
+      }
     }
-    // 如果是 401 凭证过期，广播事件通知前端上下文重置
-    if (res.status === 401) {
-      window.dispatchEvent(new CustomEvent('auth-unauthorized'))
-    }
-    throw new Error(errorMsg)
   }
-  return res.json()
+
+  throw new Error('认证请求失败')
 }
 
 /** 探查系统初始化状态 */

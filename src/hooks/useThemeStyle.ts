@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from 'react'
+import { useCallback, useSyncExternalStore } from 'react'
 
 export type ThemeStyle = 'vibrant' | 'minimal' | 'eyecare' | 'dark'
 
@@ -104,66 +104,76 @@ function applyStyleToDOM(style: ThemeStyle) {
   } catch {}
 }
 
-// 立即在模块加载时安全应用一次，防止页面初次渲染时闪烁
-if (typeof window !== 'undefined') {
+function isValidThemeStyle(value: unknown): value is ThemeStyle {
+  return value === 'vibrant' || value === 'minimal' || value === 'eyecare' || value === 'dark'
+}
+
+let currentStyle: ThemeStyle = getInitialStyle()
+const styleListeners = new Set<() => void>()
+let globalListenersBound = false
+
+function notifyStyleChange(nextStyle: ThemeStyle) {
+  if (nextStyle === currentStyle) return
+  currentStyle = nextStyle
+  applyStyleToDOM(nextStyle)
+  for (const listener of styleListeners) {
+    listener()
+  }
+}
+
+function ensureGlobalStyleListeners() {
+  if (globalListenersBound || typeof window === 'undefined') return
+  globalListenersBound = true
   try {
-    applyStyleToDOM(getInitialStyle())
+    applyStyleToDOM(currentStyle)
   } catch {}
+
+  window.addEventListener(EVENT_KEY, (e: Event) => {
+    const detail = (e as CustomEvent<ThemeStyle>).detail
+    if (isValidThemeStyle(detail)) {
+      notifyStyleChange(detail)
+    }
+  })
+
+  window.addEventListener('storage', (e: StorageEvent) => {
+    if (e.key === STORAGE_KEY && isValidThemeStyle(e.newValue)) {
+      notifyStyleChange(e.newValue)
+    }
+  })
+}
+
+ensureGlobalStyleListeners()
+
+function subscribeThemeStyle(listener: () => void) {
+  ensureGlobalStyleListeners()
+  styleListeners.add(listener)
+  return () => {
+    styleListeners.delete(listener)
+  }
+}
+
+function getThemeSnapshot(): ThemeStyle {
+  return currentStyle
 }
 
 export function useThemeStyle() {
-  const [themeStyle, setThemeStyleState] = useState<ThemeStyle>(getInitialStyle)
-
-  useEffect(() => {
-    applyStyleToDOM(themeStyle)
-
-    const handleCustomChange = (e: Event) => {
-      const customEvent = e as CustomEvent<ThemeStyle>
-      if (customEvent.detail && customEvent.detail !== themeStyle) {
-        setThemeStyleState(customEvent.detail)
-        applyStyleToDOM(customEvent.detail)
-      }
-    }
-
-    const handleStorageChange = (e: StorageEvent) => {
-      if (
-        e.key === STORAGE_KEY &&
-        (e.newValue === 'vibrant' ||
-          e.newValue === 'minimal' ||
-          e.newValue === 'eyecare' ||
-          e.newValue === 'dark')
-      ) {
-        const nextStyle = e.newValue as ThemeStyle
-        setThemeStyleState(nextStyle)
-        applyStyleToDOM(nextStyle)
-      }
-    }
-
-    window.addEventListener(EVENT_KEY, handleCustomChange)
-    window.addEventListener('storage', handleStorageChange)
-
-    return () => {
-      window.removeEventListener(EVENT_KEY, handleCustomChange)
-      window.removeEventListener('storage', handleStorageChange)
-    }
-  }, [themeStyle])
+  const themeStyle = useSyncExternalStore(subscribeThemeStyle, getThemeSnapshot, () => 'vibrant' as ThemeStyle)
 
   const setThemeStyle = useCallback((newStyle: ThemeStyle) => {
-    setThemeStyleState(newStyle)
     try {
       localStorage.setItem(STORAGE_KEY, newStyle)
     } catch {}
-    applyStyleToDOM(newStyle)
+    notifyStyleChange(newStyle)
     try {
       window.dispatchEvent(new CustomEvent(EVENT_KEY, { detail: newStyle }))
     } catch {}
   }, [])
 
   const toggleThemeStyle = useCallback(() => {
-    const currentIndex = THEME_CYCLE_ORDER.indexOf(themeStyle)
+    const currentIndex = THEME_CYCLE_ORDER.indexOf(currentStyle)
     const nextIndex = (currentIndex + 1) % THEME_CYCLE_ORDER.length
     setThemeStyle(THEME_CYCLE_ORDER[nextIndex])
-  }, [themeStyle, setThemeStyle])
+  }, [setThemeStyle])
 
   return {
     themeStyle,
