@@ -1293,7 +1293,7 @@ export default function DesktopPet({ onOpenQuickPractice }: DesktopPetProps) {
         title={`点击唤出${persona.name}伴学小助手（可按住沿边缘自由拖动位置）`}
       >
         <GripVertical className={`w-3 h-3 shrink-0 ${isFeiyu ? 'text-white/60' : 'text-amber-900/40'}`} />
-        <PetChibiHead className="w-5 h-5 shrink-0 drop-shadow-xs" withWhiteRim decorative />
+        <PetChibiHead className="w-6 h-6 shrink-0" withWhiteRim decorative />
         <span className="text-2xs font-extrabold">{persona.name}</span>
       </div>
     )
@@ -1774,7 +1774,7 @@ export default function DesktopPet({ onOpenQuickPractice }: DesktopPetProps) {
             title={`按住自由拖拽位置，轻点展开伴学${persona.name}`}
           >
             <GripVertical className={`w-3 h-3 shrink-0 ${isFeiyu ? 'text-blue-500/70' : 'text-amber-500/70'}`} />
-            <LuluAvatar petId={persona.id} size="xs" showAccessories={false} />
+            <PetChibiHead petId={persona.id} className="w-6 h-6 shrink-0" withWhiteRim decorative />
             <span>{persona.name}</span>
             {focusActive && (
               <span className={`text-2xs font-mono ${isFeiyu ? 'text-blue-600' : 'text-amber-600'}`}>

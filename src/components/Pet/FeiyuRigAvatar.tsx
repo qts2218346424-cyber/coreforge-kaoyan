@@ -1,11 +1,9 @@
-import React, { useId, memo } from 'react'
+import React, { useState, memo } from 'react'
 import type { PetMood, HitZone, DialogueLine } from './NailongRigAvatar'
 
 /**
- * Q 版大肥鱼（DeepSeek 二次元鲸鱼娘）精致矢量小头像组件
- * 严格还原原画核心特征：弯弯海蓝呆毛 + 白色波浪荷叶蕾丝女仆发箍 +
- * 海蓝→浅水蓝渐变齐刘海与蓬松长发 + 两侧系浅蓝蝴蝶结的鲸鱼胸鳍小耳朵 +
- * 水润星光海蓝二次元大眼 + 软萌圆润包子脸与精致小微笑嘴
+ * Q 版大肥鱼（DeepSeek 二次元鲸鱼娘）真实原画大头特写头像组件
+ * 直接裁切自原画立绘，100% 保留呆毛、白色蕾丝女仆发箍、鲸鱼鳍耳蝴蝶结与星光大眼
  */
 export function FeiyuChibiHead({
   className = 'w-5 h-5',
@@ -18,163 +16,19 @@ export function FeiyuChibiHead({
   title?: string
   decorative?: boolean
 }) {
-  const uid = useId().replace(/:/g, '')
-  const hairGradId = `fy-hair-${uid}`
-  const frontHairGradId = `fy-fhair-${uid}`
-  const eyeGradId = `fy-eye-${uid}`
-
   return (
-    <svg
-      viewBox="0 0 64 64"
-      fill="none"
-      xmlns="http://www.w3.org/2000/svg"
-      className={className}
-      role={decorative ? undefined : 'img'}
-      aria-label={decorative ? undefined : title}
+    <img
+      src="/pets/feiyu_head.webp?v=4"
+      alt={decorative ? '' : title}
       aria-hidden={decorative ? 'true' : undefined}
-    >
-      <defs>
-        <linearGradient id={hairGradId} x1="32" y1="12" x2="32" y2="59" gradientUnits="userSpaceOnUse">
-          <stop offset="0%" stopColor="#3D70B8" />
-          <stop offset="55%" stopColor="#2A4F8D" />
-          <stop offset="100%" stopColor="#6BB8F2" />
-        </linearGradient>
-        <linearGradient id={frontHairGradId} x1="32" y1="15" x2="32" y2="39" gradientUnits="userSpaceOnUse">
-          <stop offset="0%" stopColor="#467CC7" />
-          <stop offset="70%" stopColor="#3565AD" />
-          <stop offset="100%" stopColor="#5AA1E3" />
-        </linearGradient>
-        <linearGradient id={eyeGradId} x1="0" y1="30" x2="0" y2="44" gradientUnits="userSpaceOnUse">
-          <stop offset="0%" stopColor="#162F6A" />
-          <stop offset="50%" stopColor="#2563EB" />
-          <stop offset="100%" stopColor="#7DD3FC" />
-        </linearGradient>
-      </defs>
-
-      {/* 贴纸感纯白外描边，防止在深蓝胶囊底色中边缘融合 */}
-      {withWhiteRim && (
-        <circle cx="32" cy="35" r="27" fill="#FFFFFF" />
-      )}
-
-      {/* 后层蓬松海蓝→水蓝渐变波浪长发 */}
-      <path
-        d="M 11 27 C 7 38, 8 53, 14.5 58 C 19 56, 22 52, 23 48 L 41 48 C 42 52, 45 56, 49.5 58 C 56 53, 57 38, 53 27 Z"
-        fill={`url(#${hairGradId})`}
-        stroke="#1E3A5F"
-        strokeWidth="1.7"
-        strokeLinejoin="round"
-      />
-
-      {/* 头顶白色荷叶波浪蕾丝女仆发箍 */}
-      <path
-        d="M 12 27 C 11 22, 13.5 18, 17.5 16.5 C 19.5 12.5, 24.5 10.5, 28 11.8 C 30.5 9.8, 33.5 9.8, 36 11.8 C 39.5 10.5, 44.5 12.5, 46.5 16.5 C 50.5 18, 53 22, 52 27 C 46 21, 39 18, 32 18 C 25 18, 18 21, 12 27 Z"
-        fill="#FFFFFF"
-        stroke="#475569"
-        strokeWidth="1.6"
-        strokeLinejoin="round"
-      />
-      {/* 发箍内侧细深蓝蕾丝边 */}
-      <path
-        d="M 15 26 C 19 19, 25 16, 32 16 C 39 16, 45 19, 49 26"
-        stroke="#1E3A5F"
-        strokeWidth="2"
-        strokeLinecap="round"
-        fill="none"
-      />
-
-      {/* 头顶标志性弯弯翘起海蓝呆毛 */}
-      <path
-        d="M 32.5 11.5 C 30.5 4, 22.5 4.2, 21.5 9.2 C 25 6.8, 29.5 7.8, 31.2 12"
-        stroke="#2F5D9E"
-        strokeWidth="2.4"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-        fill="none"
-      />
-
-      {/* 左右鲸鱼胸鳍小耳朵（深海蓝鳍面 + 白色波浪下缘） */}
-      <path
-        d="M 12 28.5 C 5.5 30.5, 3 35.5, 7 38 C 10 38.5, 13 36.5, 15 33.5 Z"
-        fill="#2B528C"
-        stroke="#1E3A5F"
-        strokeWidth="1.6"
-        strokeLinejoin="round"
-      />
-      <path
-        d="M 7.2 37 C 9.5 37.5, 12 36, 14 34"
-        stroke="#F8FAFC"
-        strokeWidth="1.6"
-        strokeLinecap="round"
-      />
-      <path
-        d="M 52 28.5 C 58.5 30.5, 61 35.5, 57 38 C 54 38.5, 51 36.5, 49 33.5 Z"
-        fill="#2B528C"
-        stroke="#1E3A5F"
-        strokeWidth="1.6"
-        strokeLinejoin="round"
-      />
-      <path
-        d="M 56.8 37 C 54.5 37.5, 52 36, 50 34"
-        stroke="#F8FAFC"
-        strokeWidth="1.6"
-        strokeLinecap="round"
-      />
-
-      {/* 鳍耳根部精致浅蓝双瓣蝴蝶结 + 金色圆扣 */}
-      <path d="M 10.5 27.2 L 13.5 29.2 L 10.5 31.2 Z M 16.5 27.2 L 13.5 29.2 L 16.5 31.2 Z" fill="#7DD3FC" stroke="#1E3A8A" strokeWidth="1" strokeLinejoin="round" />
-      <circle cx="13.5" cy="29.2" r="1.2" fill="#FDE047" />
-      <path d="M 47.5 27.2 L 50.5 29.2 L 47.5 31.2 Z M 53.5 27.2 L 50.5 29.2 L 53.5 31.2 Z" fill="#7DD3FC" stroke="#1E3A8A" strokeWidth="1" strokeLinejoin="round" />
-      <circle cx="50.5" cy="29.2" r="1.2" fill="#FDE047" />
-
-      {/* 二次元圆嘟嘟软萌嫩白包子脸 */}
-      <path
-        d="M 15.5 30 C 15.5 21, 48.5 21, 48.5 30 C 49.5 43, 43.5 51.5, 32 51.5 C 20.5 51.5, 14.5 43, 15.5 30 Z"
-        fill="#FFF3EC"
-        stroke="#64748B"
-        strokeWidth="1.6"
-      />
-
-      {/* 前额蓬松海蓝齐刘海与微中分碎发绺 */}
-      <path
-        d="M 13.5 32.5 C 13.5 19.5, 22 15.5, 32 15.5 C 42 15.5, 50.5 19.5, 50.5 32.5 C 47.5 27.5, 45 25, 42 30.5 C 39 24.5, 35.5 24, 32 31 C 28.5 24, 25 24.5, 22 30.5 C 19 25, 16.5 27.5, 13.5 32.5 Z"
-        fill={`url(#${frontHairGradId})`}
-        stroke="#1E3A5F"
-        strokeWidth="1.6"
-        strokeLinejoin="round"
-      />
-      {/* 刘海弧形高光 */}
-      <path d="M 22 21.5 Q 25 20 27.5 21.5" stroke="#BAE6FD" strokeOpacity="0.65" strokeWidth="1.6" strokeLinecap="round" />
-      <path d="M 36.5 21.5 Q 39 20 42 21.5" stroke="#BAE6FD" strokeOpacity="0.65" strokeWidth="1.6" strokeLinecap="round" />
-
-      {/* 左眼：水润星光海蓝二次元大眼 + 浓密上睫毛 */}
-      <ellipse cx="23.5" cy="37.2" rx="4.6" ry="5.4" fill={`url(#${eyeGradId})`} />
-      <ellipse cx="23.5" cy="36.2" rx="2.3" ry="2.6" fill="#0F172A" fillOpacity="0.65" />
-      <path d="M 18.2 33.8 Q 23.5 30.8 28.5 33.8" stroke="#0F172A" strokeWidth="2.4" strokeLinecap="round" />
-      <circle cx="25.2" cy="34.6" r="1.7" fill="#FFFFFF" />
-      <circle cx="21.8" cy="39.2" r="0.8" fill="#FFFFFF" fillOpacity="0.85" />
-      <ellipse cx="23.5" cy="40.3" rx="2.3" ry="1.1" fill="#BAE6FD" fillOpacity="0.85" />
-
-      {/* 右眼：水润星光海蓝二次元大眼 + 浓密上睫毛 */}
-      <ellipse cx="40.5" cy="37.2" rx="4.6" ry="5.4" fill={`url(#${eyeGradId})`} />
-      <ellipse cx="40.5" cy="36.2" rx="2.3" ry="2.6" fill="#0F172A" fillOpacity="0.65" />
-      <path d="M 35.5 33.8 Q 40.5 30.8 45.8 33.8" stroke="#0F172A" strokeWidth="2.4" strokeLinecap="round" />
-      <circle cx="42.2" cy="34.6" r="1.7" fill="#FFFFFF" />
-      <circle cx="38.8" cy="39.2" r="0.8" fill="#FFFFFF" fillOpacity="0.85" />
-      <ellipse cx="40.5" cy="40.3" rx="2.3" ry="1.1" fill="#BAE6FD" fillOpacity="0.85" />
-
-      {/* 脸颊淡淡软萌粉腮红 */}
-      <ellipse cx="18.2" cy="43" rx="3.2" ry="1.6" fill="#FB7185" fillOpacity="0.42" />
-      <ellipse cx="45.8" cy="43" rx="3.2" ry="1.6" fill="#FB7185" fillOpacity="0.42" />
-
-      {/* 软萌微笑小嘴 */}
-      <path
-        d="M 29.8 44.8 Q 32 46.5 34.2 44.8"
-        stroke="#9F1239"
-        strokeWidth="1.7"
-        strokeLinecap="round"
-        fill="none"
-      />
-    </svg>
+      draggable={false}
+      decoding="async"
+      className={`${className} object-cover object-top rounded-full select-none pointer-events-none ${
+        withWhiteRim
+          ? 'ring-2 ring-white/95 bg-sky-100/80 shadow-xs'
+          : 'drop-shadow-xs'
+      }`}
+    />
   )
 }
 
@@ -446,7 +300,9 @@ export const FeiyuRigAvatar = memo(function FeiyuRigAvatar({
   className = '',
   onZoneTrigger,
 }: FeiyuRigProps) {
-  // 12 姿态全图鉴映射：每一类动作均有专属手绘 Q 版鲸鱼娘透明立绘
+  const [animFailed, setAnimFailed] = useState(false)
+
+  // 12 姿态全图鉴映射：待机使用 Flow 生成的透明 Animated WebP，其余动作使用对应情绪贴图
   const imageSrc = isDragging
     ? '/pets/feiyu_drag.webp?v=3'
     : mood === 'dizzy'
@@ -469,7 +325,9 @@ export const FeiyuRigAvatar = memo(function FeiyuRigAvatar({
     ? '/pets/feiyu_derp.webp?v=3'
     : mood === 'sleepy'
     ? '/pets/feiyu_sleepy.webp?v=3'
-    : '/pets/feiyu_idle.webp?v=3'
+    : animFailed
+    ? '/pets/feiyu_idle.webp?v=3'
+    : '/pets/feiyu_idle_anim.webp?v=4'
 
   const lookTransform = eyeOffset
     ? `translate3d(${eyeOffset.x * 4}px, ${eyeOffset.y * 2.5}px, 0) rotate(${headPatting ? -4.5 : eyeOffset.x * 5}deg)`
@@ -537,6 +395,9 @@ export const FeiyuRigAvatar = memo(function FeiyuRigAvatar({
           alt="大肥鱼"
           draggable={false}
           decoding="async"
+          onError={() => {
+            if (imageSrc.includes('feiyu_idle_anim')) setAnimFailed(true)
+          }}
           style={{ transform: flipX === -1 ? 'scaleX(-1)' : undefined }}
           className="w-full h-full object-contain pointer-events-none select-none will-change-transform drop-shadow-[0_8px_16px_rgba(37,99,235,0.26)]"
         />

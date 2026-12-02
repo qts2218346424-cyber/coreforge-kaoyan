@@ -1,8 +1,8 @@
-import React, { useId, memo } from 'react'
+import React, { useState, memo } from 'react'
 
 /**
- * Q 版奶龙小头像 SVG 组件（严格贴合 3D 原画：圆润蛋形明黄头部 + 宽眼距抹茶绿眼眶 + 憨萌微笑 + 微露奶油肚皮）
- * 适用于边缘隐藏胶囊、气泡标题、AI 对话头像等小尺寸精致展示场景
+ * Q 版奶龙真实原画大头特写头像组件（直接裁切自正版 3D 奶龙原画，100% 还原神态）
+ * 适用于最小化胶囊、边缘隐藏胶囊、气泡标题、AI 对话头像等小尺寸精致展示场景
  */
 export function NailongChibiHead({
   className = 'w-5 h-5',
@@ -15,127 +15,19 @@ export function NailongChibiHead({
   title?: string
   decorative?: boolean
 }) {
-  const uid = useId().replace(/:/g, '')
-  const bodyGradId = `nl-head-body-${uid}`
-  const eyeGradId = `nl-head-eye-${uid}`
-  const bellyGradId = `nl-head-belly-${uid}`
-  const headPath =
-    'M 32 7.5 C 43 7.5, 50 15.5, 53.5 28 C 57.2 41, 52.5 54.5, 32 55.5 C 11.5 54.5, 6.8 41, 10.5 28 C 14 15.5, 21 7.5, 32 7.5 Z'
-
   return (
-    <svg
-      viewBox="0 0 64 64"
-      fill="none"
-      xmlns="http://www.w3.org/2000/svg"
-      className={className}
-      role={decorative ? undefined : 'img'}
-      aria-label={decorative ? undefined : title}
+    <img
+      src="/pets/nailong_head.webp?v=4"
+      alt={decorative ? '' : title}
       aria-hidden={decorative ? 'true' : undefined}
-    >
-      <defs>
-        <radialGradient id={bodyGradId} cx="42%" cy="28%" r="72%">
-          <stop offset="0%" stopColor="#FFF694" />
-          <stop offset="48%" stopColor="#FFE033" />
-          <stop offset="100%" stopColor="#F2AD00" />
-        </radialGradient>
-        <radialGradient id={eyeGradId} cx="42%" cy="34%" r="65%">
-          <stop offset="0%" stopColor="#C8F5A0" />
-          <stop offset="60%" stopColor="#8FD468" />
-          <stop offset="100%" stopColor="#5FA840" />
-        </radialGradient>
-        <linearGradient id={bellyGradId} x1="32" y1="44" x2="32" y2="55" gradientUnits="userSpaceOnUse">
-          <stop offset="0%" stopColor="#FFF7D6" />
-          <stop offset="100%" stopColor="#FCE9B3" />
-        </linearGradient>
-      </defs>
-
-      {/* 贴纸感奶油白外圈描边，防止在黄色按钮底色中边缘融合 */}
-      {withWhiteRim && (
-        <path
-          d={headPath}
-          stroke="#FFFDF7"
-          strokeWidth="7"
-          strokeLinejoin="round"
-          strokeLinecap="round"
-        />
-      )}
-
-      {/* 奶龙圆润亮黄色蛋形头部轮廓 */}
-      <path
-        d={headPath}
-        fill={`url(#${bodyGradId})`}
-        stroke="#9A5B13"
-        strokeWidth="1.8"
-        strokeLinejoin="round"
-      />
-
-      {/* 下部微露招牌浅奶油色圆肚皮弧影 */}
-      <path
-        d="M 18 49.5 C 22 44.8, 42 44.8, 46 49.5 C 42 53.5, 37.5 54.6, 32 54.6 C 26.5 54.6, 22 53.5, 18 49.5 Z"
-        fill={`url(#${bellyGradId})`}
-        fillOpacity="0.9"
-      />
-
-      {/* 头顶 Q 弹柔和反光 */}
-      <ellipse
-        cx="27"
-        cy="13.5"
-        rx="7.5"
-        ry="2.6"
-        transform="rotate(-10 27 13.5)"
-        fill="#FFFDE7"
-        fillOpacity="0.7"
-      />
-
-      {/* 左眼：宽眼距、柔和鹅蛋圆抹茶绿眼眶 + 乌黑圆瞳 + 双高光 */}
-      <ellipse
-        cx="20.8"
-        cy="23.5"
-        rx="6.1"
-        ry="6.5"
-        fill={`url(#${eyeGradId})`}
-        stroke="#4D8A34"
-        strokeWidth="0.9"
-      />
-      <circle cx="21" cy="23.8" r="3.9" fill="#141416" />
-      <circle cx="22.4" cy="22.1" r="1.45" fill="#FFFFFF" />
-      <circle cx="19.6" cy="25.2" r="0.65" fill="#FFFFFF" fillOpacity="0.7" />
-
-      {/* 右眼：宽眼距、柔和鹅蛋圆抹茶绿眼眶 + 乌黑圆瞳 + 双高光 */}
-      <ellipse
-        cx="43.2"
-        cy="23.5"
-        rx="6.1"
-        ry="6.5"
-        fill={`url(#${eyeGradId})`}
-        stroke="#4D8A34"
-        strokeWidth="0.9"
-      />
-      <circle cx="43" cy="23.8" r="3.9" fill="#141416" />
-      <circle cx="44.4" cy="22.1" r="1.45" fill="#FFFFFF" />
-      <circle cx="41.6" cy="25.2" r="0.65" fill="#FFFFFF" fillOpacity="0.7" />
-
-      {/* 两颊淡淡软萌腮红 */}
-      <ellipse cx="14.5" cy="33.5" rx="3.8" ry="2.1" fill="#FB7185" fillOpacity="0.32" />
-      <ellipse cx="49.5" cy="33.5" rx="3.8" ry="2.1" fill="#FB7185" fillOpacity="0.32" />
-
-      {/* 原画同款极简憨萌微弧小嘴 + 柔和下唇影 */}
-      <path
-        d="M 25.5 33.2 Q 32 36.2 38.5 33.2"
-        stroke="#7C4A12"
-        strokeWidth="2.1"
-        strokeLinecap="round"
-        fill="none"
-      />
-      <path
-        d="M 29.5 36.6 Q 32 37.8 34.5 36.6"
-        stroke="#B46914"
-        strokeOpacity="0.38"
-        strokeWidth="1.2"
-        strokeLinecap="round"
-        fill="none"
-      />
-    </svg>
+      draggable={false}
+      decoding="async"
+      className={`${className} object-cover object-top rounded-full select-none pointer-events-none ${
+        withWhiteRim
+          ? 'ring-2 ring-white/95 bg-amber-100/80 shadow-xs'
+          : 'drop-shadow-xs'
+      }`}
+    />
   )
 }
 
@@ -415,7 +307,9 @@ export const NailongRigAvatar = memo(function NailongRigAvatar({
   className = '',
   onZoneTrigger,
 }: NailongRigProps) {
-  // 根据情绪状态选择对应的正版 3D 高清免抠贴图 (WebP 极速加载版)
+  const [animFailed, setAnimFailed] = useState(false)
+
+  // 根据情绪状态选择对应的正版 3D 高清免抠贴图 / Flow 生成透明动图
   const imageSrc = isDragging
     ? '/pets/nailong_drag.webp'
     : mood === 'walking'
@@ -430,7 +324,9 @@ export const NailongRigAvatar = memo(function NailongRigAvatar({
     ? '/pets/nailong_sleepy.webp'
     : mood === 'eating' || holdingDrumstick
     ? '/pets/nailong_happy.webp'
-    : '/pets/nailong.webp'
+    : animFailed
+    ? '/pets/nailong.webp'
+    : '/pets/nailong_idle_anim.webp?v=4'
 
   // 视差微倾斜与旋转（优先使用外部传入，未传则直接读取宿主注入的 CSS 变量，实现零重渲染跟随）
   const lookTransform = eyeOffset
@@ -496,6 +392,9 @@ export const NailongRigAvatar = memo(function NailongRigAvatar({
           alt="奶龙"
           draggable={false}
           decoding="async"
+          onError={() => {
+            if (imageSrc.includes('nailong_idle_anim')) setAnimFailed(true)
+          }}
           style={{ transform: flipX === -1 ? 'scaleX(-1)' : undefined }}
           className="w-full h-full object-contain pointer-events-none select-none will-change-transform drop-shadow-[0_8px_16px_rgba(245,158,11,0.28)]"
         />
