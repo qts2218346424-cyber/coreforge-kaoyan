@@ -49,7 +49,7 @@ Instead of a generic chatbot wrapper, CoreForge connects AI tutors directly to y
 
 ## 3. Core Exam-Prep Toolkit
 
-- **3-Step Workbook Mistake Logging**: Built-in catalogs for 660 / 880 / 1800 / Wangdao CS 408 / Xiao 1000; log book, chapter, question #, and error reason with **Day 1, 3, 7, 15** spaced retries.
+- **3-Step Workbook Mistake Logging**: Built-in **1,200+ past-paper & curated practice questions** (including 228 CS 408 classics, 974 Math problems & 145 core flashcards), plus 3-step paper workbook logging (chapter, question #, error reason) with **Day 1, 3, 7, 15** spaced retries.
 - **Target University Score-Gap Diagnosis**: Tracks estimated total score, points needed to reach your target cutoff, and highest-leverage subjects with shareable PNG reports.
 - **Stage-Aware "Today's Checklist"**: Automatically adapts between Foundation, Reinforcement, and Sprint phases.
 - **Subject Power Tools**: **29 single-step interactive 408 visual labs**, Math problem-pattern grouping, English real-exam frequency vocab & long sentence breakdown, and Politics 1839–2026 Historical Map + keyword cloze drills.

@@ -123,7 +123,7 @@ body {
 
 /* WCAG 2.1 AA 规范：全站键盘导航高可见性聚焦环 */
 :focus-visible {
-  outline: 2px solid #0071E3;
+  outline: 2px solid #2D6A4F;
   outline-offset: 2px;
 }
 
@@ -722,7 +722,7 @@ body {
   background: rgba(255, 255, 255, 0.85);
   backdrop-filter: blur(8px);
   border: 1px solid rgba(226, 232, 240, 0.9);
-  border-left: 3.5px solid #0071E3;
+  border-left: 3.5px solid #2D6A4F;
   border-radius: 0.875rem;
   overflow-x: auto;
   overflow-y: hidden;
@@ -1362,7 +1362,7 @@ html {
   min-block-size: 2.75rem;
   padding: 0.625rem 1.5rem;
   border-radius: 9999px;
-  background-color: #0071e3;
+  background-color: #2D6A4F;
   color: #ffffff;
   font-size: 0.9375rem;
   line-height: 1.25;
@@ -1372,7 +1372,7 @@ html {
 
 .apple-btn-blue:hover,
 .landing-cta-primary:hover {
-  background-color: #0077ed;
+  background-color: #23533D;
 }
 
 .apple-btn-outline {
@@ -1383,9 +1383,9 @@ html {
   min-block-size: 2.75rem;
   padding: 0.625rem 1.45rem;
   border-radius: 9999px;
-  border: 1px solid #0071e3;
+  border: 1px solid #2D6A4F;
   background-color: transparent;
-  color: #0066cc;
+  color: #2D6A4F;
   font-size: 0.9375rem;
   line-height: 1.25;
   font-weight: 500;
@@ -1393,7 +1393,7 @@ html {
 }
 
 .apple-btn-outline:hover {
-  background-color: #0071e3;
+  background-color: #2D6A4F;
   color: #ffffff;
 }
 
@@ -1410,7 +1410,7 @@ html {
 }
 
 .group:hover .apple-circle-action {
-  background-color: #0071e3;
+  background-color: #2D6A4F;
   color: #ffffff;
 }
 
@@ -1427,7 +1427,7 @@ html {
 }
 
 .group:hover .apple-circle-action-dark {
-  background-color: #0071e3;
+  background-color: #2D6A4F;
   color: #ffffff;
 }
 
