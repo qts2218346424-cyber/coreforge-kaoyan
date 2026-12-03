@@ -84,13 +84,13 @@ const subjectSpecialties = [
 
 const primaryNavItems: NavItem[] = [
   { to: '/dashboard', label: '首页', shortLabel: '首页', icon: Home, iconBg: 'bg-slate-100', iconColor: 'text-slate-700', desc: '备考驾驶舱与每日计划' },
+  { to: '/editor', label: '笔记编辑', shortLabel: '笔记', icon: FileEdit, iconBg: 'bg-teal-50', iconColor: 'text-teal-600', badge: '双链核心', desc: '双模写作、Σ公式与Obsidian同步' },
   { to: '/quiz', label: '刷题中心', shortLabel: '刷题', icon: ClipboardList, iconBg: 'bg-indigo-50', iconColor: 'text-indigo-600', badge: '真题+错题', desc: '历年整卷、演草白板与错题本' },
   { to: '/study', label: '研学中心', shortLabel: '研学', icon: GraduationCap, iconBg: 'bg-amber-50', iconColor: 'text-amber-600', desc: '讲义、PDF提取、闪卡与仿真课件' },
   { to: '/vocabulary', label: '考研背词', shortLabel: '单词', icon: Headphones, iconBg: 'bg-sky-50', iconColor: 'text-sky-600', badge: '默写巡航', desc: '拼写默写、随身连播与词根色谱' },
   { to: '/english', label: '考研英语', shortLabel: '英语', icon: BookOpen, iconBg: 'bg-emerald-50', iconColor: 'text-emerald-600', badge: '20分精批', desc: '整卷点词精读与四维智能批改' },
   { to: '/politics', label: '考研政治', shortLabel: '政治', icon: Landmark, iconBg: 'bg-rose-50', iconColor: 'text-rose-600', badge: '1839–2026', desc: '史纲全景中国地图与千题精粹' },
   { to: '/graph', label: '知识图谱', shortLabel: '图谱', icon: Network, iconBg: 'bg-violet-50', iconColor: 'text-violet-600', desc: '红黄绿掌握热力图与急救舱' },
-  { to: '/editor', label: '笔记编辑', shortLabel: '笔记', icon: FileEdit, iconBg: 'bg-teal-50', iconColor: 'text-teal-600', desc: '双模写作、Σ公式与Obsidian同步' },
   { to: '/chat', label: 'AI 伴学', shortLabel: '伴学', icon: MessageCircle, iconBg: 'bg-amber-50', iconColor: 'text-amber-600', desc: '思考流四师会诊与双宠伴学' },
 ]
 
@@ -110,7 +110,7 @@ interface LayoutProps {
 }
 
 function navClass(isActive: boolean) {
-  return `relative inline-flex items-center gap-1.5 xl:gap-2 rounded-lg px-2 lg:px-2.5 2xl:px-3 py-1.5 text-xs font-medium transition-all duration-150 whitespace-nowrap cursor-pointer select-none active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-400 ${
+  return `relative inline-flex items-center gap-1 xl:gap-1.5 rounded-lg px-2 lg:px-2.5 xl:px-3 py-1.5 text-xs font-medium transition-all duration-150 whitespace-nowrap cursor-pointer select-none active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-400 ${
     isActive
       ? 'bg-slate-900 text-white shadow-xs'
       : 'text-slate-600 hover:bg-slate-100/90 hover:text-slate-900'
@@ -787,7 +787,7 @@ export default function Layout({ children }: LayoutProps) {
                 研核
               </span>
               <div 
-                className="hidden xl:inline-flex items-center gap-1.5 subframe-pill text-2xs px-2 py-0.5"
+                className="hidden 2xl:inline-flex items-center gap-1.5 subframe-pill text-2xs px-2 py-0.5"
                 title={connected ? `知识库已连接：共 ${noteCount ?? 0} 篇笔记` : '知识库离线'}
               >
                 <span className={`h-1.5 w-1.5 rounded-full ${connected ? 'bg-emerald-500 animate-pulse' : 'bg-rose-500'}`} />
@@ -842,8 +842,8 @@ export default function Layout({ children }: LayoutProps) {
             </span>
           </div>
 
-          {/* ── 5 核心模块主导航 (Linear / Notion 极简克制呼吸感) ── */}
-          <nav className="ml-2 lg:ml-3 2xl:ml-4 mr-2 lg:mr-3 2xl:mr-4 hidden flex-1 items-center justify-center gap-2 lg:gap-2.5 xl:gap-3 2xl:gap-3.5 md:flex min-w-0" aria-label="主导航">
+          {/* ── 6 核心模块主导航 (总览 + 笔记编辑 + 刷题 + 专项 + 研学 + AI伴学) ── */}
+          <nav className="ml-1.5 lg:ml-2.5 2xl:ml-4 mr-1.5 lg:mr-2.5 2xl:mr-4 hidden flex-1 items-center justify-center gap-1 lg:gap-1.5 xl:gap-2.5 2xl:gap-3 md:flex min-w-0" aria-label="主导航">
             {/* 1. 总览 */}
             <NavLink
               to="/dashboard"
@@ -856,6 +856,25 @@ export default function Layout({ children }: LayoutProps) {
                 <>
                   <Home className={`h-3.5 w-3.5 shrink-0 ${isActive ? 'text-white' : 'text-slate-400'}`} />
                   <span className="whitespace-nowrap font-medium">总览</span>
+                </>
+              )}
+            </NavLink>
+
+            {/* 2. 笔记编辑（核心知识沉淀与双链工作台） */}
+            <NavLink
+              to="/editor"
+              data-tour="nav-editor"
+              onPointerEnter={() => prefetchRoute('/editor')}
+              className={({ isActive }) => navClass(isActive)}
+              title="双链 Markdown 笔记工作台、Σ公式与考纲骨架"
+            >
+              {({ isActive }) => (
+                <>
+                  <FileEdit className={`h-3.5 w-3.5 shrink-0 ${isActive ? 'text-white' : 'text-teal-600'}`} />
+                  <span className="whitespace-nowrap font-medium">
+                    <span className="inline lg:hidden">笔记</span>
+                    <span className="hidden lg:inline">笔记编辑</span>
+                  </span>
                 </>
               )}
             </NavLink>
@@ -1058,7 +1077,7 @@ export default function Layout({ children }: LayoutProps) {
               className="inline-flex items-center gap-1.5 xl:gap-2 h-8 px-2 xl:px-2.5 rounded-xl border border-slate-200/80 bg-slate-50/80 hover:bg-white hover:border-slate-300 text-slate-500 hover:text-slate-800 text-xs shadow-xs transition-all cursor-pointer active:scale-95 shrink-0"
             >
               <Search className="h-3.5 w-3.5 text-slate-400 shrink-0" />
-              <span className="hidden xl:inline font-normal">搜索...</span>
+              <span className="hidden 2xl:inline font-normal">搜索...</span>
               <kbd className="hidden xl:inline-flex items-center text-2xs font-mono text-slate-400 bg-white border border-slate-200/90 rounded px-1.5 py-0.5 shadow-xs">
                 ⌘K
               </kbd>
@@ -1361,15 +1380,6 @@ export default function Layout({ children }: LayoutProps) {
                 )}
               </div>
             )}
-
-            {/* Mobile App Center Sheet Trigger */}
-            <button
-              onClick={() => setMobileNavOpen(true)}
-              aria-label="打开全站工具抽屉"
-              className="relative inline-flex h-8 w-8 items-center justify-center rounded-lg border border-slate-200/90 bg-white text-slate-700 hover:bg-slate-50 active:scale-95 xl:hidden shadow-xs cursor-pointer"
-            >
-              <LayoutGrid className="h-3.5 w-3.5" />
-            </button>
           </div>
         </div>
       </header>
@@ -1409,7 +1419,7 @@ export default function Layout({ children }: LayoutProps) {
       {/* Mobile Full-Featured Bottom Sheet Navigation */}
       {mobileNavOpen && (
         <div
-          className="fixed inset-0 z-50 flex flex-col justify-end xl:hidden bg-slate-950/45 backdrop-blur-xs modal-backdrop-contain"
+          className="fixed inset-0 z-50 flex flex-col justify-end md:hidden bg-slate-950/45 backdrop-blur-xs modal-backdrop-contain"
           onClick={() => setMobileNavOpen(false)}
         >
           <div
@@ -1630,8 +1640,8 @@ export default function Layout({ children }: LayoutProps) {
       {/* Main Content Area */}
       <main className={`mx-auto max-w-[1600px] w-full min-w-0 max-w-full overflow-x-clip ${
         isFullHeightPage
-          ? 'h-[calc(100dvh-2.75rem-env(safe-area-inset-top,0px))] sm:h-[calc(100dvh-3.5rem-env(safe-area-inset-top,0px))] overflow-hidden flex flex-col pb-[calc(3.75rem+env(safe-area-inset-bottom,0px))] xl:pb-0'
-          : 'min-h-[calc(100dvh-2.75rem)] pb-[calc(5.5rem+env(safe-area-inset-bottom,0px))] xl:pb-8'
+          ? 'h-[calc(100dvh-2.75rem-env(safe-area-inset-top,0px))] sm:h-[calc(100dvh-3.5rem-env(safe-area-inset-top,0px))] overflow-hidden flex flex-col pb-[calc(3.75rem+env(safe-area-inset-bottom,0px))] md:pb-0'
+          : 'min-h-[calc(100dvh-2.75rem)] pb-[calc(5.5rem+env(safe-area-inset-bottom,0px))] md:pb-8'
       }`}>
         {networkBanner && (
           <div

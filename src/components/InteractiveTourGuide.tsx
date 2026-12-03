@@ -254,14 +254,14 @@ export const TOUR_STEPS: TourStep[] = [
     highlightColor: 'text-sky-800 bg-sky-50 border-sky-200',
     summary:
       '点击「考纲骨架」按 408/数英政自动建页，统一五段结构告别挑模板；输入 / 呼出快捷菜单或写 :: / {{}} 保存即入 SM-2，支持 AI 费曼追问漏洞、导入讲义立弹 5 题检测与 Obsidian 双向同步！',
-    whereHint: '顶栏「更多功能 → 笔记编辑」（手机端「全部 → 笔记编辑」）',
+    whereHint: '点击顶部主导航「笔记编辑」（手机端「全部 → 笔记编辑」）',
     checklist: [
       '点击顶栏「考纲骨架」选择科目，一键生成按考纲章节排好的「一考点一页」骨架',
       '在编辑区输入 / 弹出快捷菜单，或手写 问题 :: 答案 / {{挖空}}，Ctrl+S 保存即入 SM-2 队列',
       '写完「我的理解」点「AI 费曼追问」查漏，再点下方按钮开启 7 步编辑器专属精讲导览',
     ],
     tips: ['所有笔记以通用 .md 纯文本落盘本机硬盘，绝无封闭格式锁定'],
-    targetSelectors: ['[data-tour="btn-more"]', '[data-tour="nav-mobile-all"]'],
+    targetSelectors: ['[data-tour="nav-editor"]', '[data-tour="nav-mobile-all"]'],
     pointerLabel: '双链 Markdown 笔记工作台入口',
     actionLabel: '进入笔记工作台并开启专属导览',
     actionType: 'open_editor',
