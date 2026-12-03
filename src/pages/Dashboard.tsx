@@ -7,7 +7,6 @@ import {
   ChevronRight,
   ClipboardList,
   Clock,
-  Compass,
   Cpu,
   FilePlus2,
   FileText,
@@ -23,10 +22,6 @@ import {
   Tv,
   Search,
   Code2,
-  Palette,
-  Moon,
-  Sun,
-  Leaf,
   Play,
   Target,
   Zap,
@@ -38,7 +33,6 @@ import { useVaultHealth, useVaultStats } from '../hooks/useVaultData'
 import { useThemeStyle } from '../hooks/useThemeStyle'
 import { useIsMobile } from '../hooks/useIsMobile'
 import { useAuth } from '../contexts/AuthContext'
-import DangoAvatar from '../components/DangoAvatar'
 import MobileDashboardView from '../components/mobile/MobileDashboardView'
 import StudyPlanSummaryCard from '../components/plan/StudyPlanSummaryCard'
 import TodayChecklistDashboard from '../components/dashboard/TodayChecklistDashboard'
@@ -183,7 +177,7 @@ function MetricCard({ label, value, subtext, icon: Icon, to, colorTheme = 'amber
 export default function Dashboard() {
   const { isMobile } = useIsMobile()
   const { user, points } = useAuth()
-  const { themeStyle, isVibrant, isMinimal, isEyecare, isDark, currentThemeMeta, toggleThemeStyle, toggleDarkMode } = useThemeStyle()
+  const { isVibrant, isMinimal, isEyecare, isDark } = useThemeStyle()
   const { stats, loading: statsLoading, reload: reloadStats } = useVaultStats()
   const { report, loading: healthLoading, reload: reloadHealth } = useVaultHealth()
   const [recentFiles, setRecentFiles] = useState<FileListItem[]>([])
@@ -443,92 +437,6 @@ export default function Dashboard() {
 
   return (
     <div className="mx-auto max-w-[1560px] space-y-6 animate-fade-in-up">
-      {/* ── 单机版顶栏快捷胶囊（去掉重复倒计时与重复计划数） ── */}
-      <div className="w-full flex items-center justify-end gap-3 flex-wrap">
-        <div className="inline-flex items-center gap-2">
-          {/* 视觉主题循环切换 + 一键暗夜余烬切换胶囊 */}
-          <button
-            type="button"
-            onClick={toggleThemeStyle}
-            className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full border text-xs font-medium transition-colors cursor-pointer ${
-              isDark
-                ? 'border-white/[0.12] text-[#f9ae65] bg-[#101114] hover:border-[#f27f24]/40'
-                : isEyecare
-                ? 'border-emerald-200/90 text-emerald-800 bg-emerald-50/70 hover:bg-emerald-50'
-                : 'border-black/[0.06] text-slate-700 bg-white hover:bg-slate-50'
-            }`}
-            title={`当前风格：${currentThemeMeta.name}（点击切换下一主题）`}
-          >
-            {isDark ? (
-              <Moon className="w-3.5 h-3.5 text-[#f27f24]" />
-            ) : isEyecare ? (
-              <Leaf className="w-3.5 h-3.5 text-emerald-600" />
-            ) : (
-              <Palette className="w-3.5 h-3.5 text-slate-500" />
-            )}
-            <span>{currentThemeMeta.shortName}</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={toggleDarkMode}
-            className={`inline-flex items-center justify-center w-8 h-8 rounded-full border transition-colors cursor-pointer ${
-              isDark
-                ? 'border-white/[0.12] text-[#f9ae65] bg-[#101114] hover:border-[#f27f24]/40'
-                : 'border-black/[0.06] text-slate-600 bg-white hover:bg-slate-50'
-            }`}
-            title={isDark ? '恢复亮色主题' : '一键进入暗夜余烬模式'}
-            aria-label={isDark ? '恢复亮色主题' : '一键进入暗夜余烬模式'}
-          >
-            {isDark ? <Sun className="w-3.5 h-3.5" /> : <Moon className="w-3.5 h-3.5" />}
-          </button>
-
-          {/* 产品导览 + AI 中枢 + 头像 */}
-          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white border border-black/[0.06]">
-            <button
-              type="button"
-              onClick={() =>
-                window.dispatchEvent(new CustomEvent('open-user-guide', { detail: { tab: 'tour' } }))
-              }
-              className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full hover:bg-slate-100 text-slate-700 text-xs font-medium transition-colors cursor-pointer"
-              title="查看 1 分钟视觉巡礼与使用手册"
-            >
-              <Compass className="w-3.5 h-3.5 text-[#0071e3]" />
-              <span>产品导览</span>
-            </button>
-
-            <span className="h-3 w-px bg-slate-200" aria-hidden="true" />
-
-            <button
-              type="button"
-              onClick={() => window.dispatchEvent(new CustomEvent('open-mobile-modal'))}
-              className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full hover:bg-teal-50 text-teal-700 text-xs font-medium transition-colors cursor-pointer"
-              title="手机/平板随时随地扫码跨端研学（局域网秒连 / 自习室穿透）"
-            >
-              <Smartphone className="w-3.5 h-3.5 text-teal-600" />
-              <span className="hidden sm:inline">手机互联</span>
-            </button>
-
-            <span className="h-3 w-px bg-slate-200" aria-hidden="true" />
-
-            <Link
-              to="/chat"
-              className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full hover:bg-slate-100 transition-colors text-xs font-medium text-slate-800"
-              title="推理引擎已就绪：DeepSeek 思考流 · Claude · Codex"
-            >
-              <Sparkles className="w-3.5 h-3.5 text-[#0071e3]" />
-              <span className="hidden sm:inline">AI 导师</span>
-            </Link>
-            <DangoAvatar
-              seed={user?.username || user?.displayName}
-              size="sm"
-              className="shadow-2xs"
-              title={`${user?.displayName || user?.username || '考研上岸人'}`}
-            />
-          </div>
-        </div>
-      </div>
-
       {/* ── 主控导航台：夜间模式下切换为暗夜余烬玻璃驾驶舱 ── */}
       {isDark ? (
         <section className="relative overflow-hidden rounded-[28px] border border-white/[0.08] bg-[#101114] px-6 py-8 sm:px-10 sm:py-10 shadow-[0_24px_48px_-18px_rgba(0,0,0,0.75),inset_0_1px_0_rgba(255,255,255,0.06)]">

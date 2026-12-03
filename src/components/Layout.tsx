@@ -49,7 +49,7 @@ import DesktopPet from './Pet/DesktopPet'
 import { usePetEnabled } from './Pet/LuluAvatar'
 import { useAuth } from '../contexts/AuthContext'
 import DangoAvatar, { DangoColorPicker } from './DangoAvatar'
-import { HelpCircle, Compass, KeyRound, History as HistoryIcon } from 'lucide-react'
+import { Compass, KeyRound, History as HistoryIcon } from 'lucide-react'
 import { LogOut, Users as UsersIcon, ShieldAlert as ShieldAlertIcon } from 'lucide-react'
 import { prefetchRoute } from '../app/routes'
 import { useUIModalStore } from '../shared/store/useUIModalStore'
@@ -129,7 +129,6 @@ export default function Layout({ children }: LayoutProps) {
     isDark,
     currentThemeMeta,
     themeConfigs,
-    toggleThemeStyle,
     setThemeStyle,
   } = useThemeStyle()
   const { isMobile } = useIsMobile()
@@ -1239,22 +1238,6 @@ export default function Layout({ children }: LayoutProps) {
               </kbd>
             </button>
 
-            {/* 1.5 使用手册快捷入口 */}
-            <button
-              type="button"
-              data-tour="btn-guide"
-              onClick={() => {
-                setGuideOptions({ tab: 'tour' })
-                setGuideOpen(true)
-                openModal('user-guide')
-              }}
-              className="hidden 2xl:inline-flex items-center gap-1.5 h-8 px-2.5 rounded-xl border border-slate-200/80 bg-slate-50/80 hover:bg-white hover:border-indigo-300 text-slate-600 hover:text-indigo-700 text-xs font-medium shadow-xs transition-all cursor-pointer active:scale-95 shrink-0"
-              title="打开 1 分钟视觉巡礼与全功能使用手册"
-            >
-              <BookOpen className="h-3.5 w-3.5 text-indigo-600 shrink-0" />
-              <span>手册</span>
-            </button>
-
             {/* 2. 手机 / 平板跨端研学常驻胶囊 */}
             <button
               type="button"
@@ -1342,7 +1325,7 @@ export default function Layout({ children }: LayoutProps) {
                       </button>
 
                       <Link
-                        to="/vocabulary"
+                        to="/english?tab=vocab"
                         onClick={() => setMoreOpen(false)}
                         className="w-full flex items-center justify-between rounded-xl px-2.5 py-1.5 text-xs text-slate-700 hover:bg-slate-100 transition-colors cursor-pointer"
                       >
@@ -1433,82 +1416,14 @@ export default function Layout({ children }: LayoutProps) {
                       </Link>
                     </div>
 
-                    {/* 分组 2: 界面与偏好 */}
+                    {/* 分组 3: 新手指引与全站全景面板 */}
                     <div className="px-2.5 pt-2 pb-0.5 text-2xs font-bold text-slate-400 uppercase tracking-wider border-t border-slate-100 mt-1">
-                      界面与偏好
+                      指引与全景
                     </div>
                     <div className="space-y-0.5">
-                      <div className="rounded-xl p-1.5 bg-slate-50/70 border border-slate-100 dark:bg-slate-800/40 dark:border-slate-700/50 space-y-1.5">
-                        <button
-                          type="button"
-                          onClick={() => {
-                            toggleThemeStyle()
-                          }}
-                          className="w-full flex items-center justify-between rounded-lg px-1.5 py-1 text-xs text-slate-700 dark:text-slate-200 hover:bg-white/80 dark:hover:bg-slate-800 transition-colors cursor-pointer"
-                          title="点击循环切换视觉风格"
-                        >
-                          <div className="flex items-center gap-2">
-                            {isDark ? (
-                              <Moon className="h-3.5 w-3.5 text-sky-400" />
-                            ) : isEyecare ? (
-                              <Leaf className="h-3.5 w-3.5 text-emerald-600" />
-                            ) : isVibrant ? (
-                              <Palette className="h-3.5 w-3.5 text-indigo-600" />
-                            ) : (
-                              <Palette className="h-3.5 w-3.5 text-slate-500" />
-                            )}
-                            <span className="font-medium">视觉风格</span>
-                          </div>
-                          <span className={`text-[10px] font-bold px-1.5 py-0.5 rounded-md border flex items-center gap-1 ${
-                            isDark
-                              ? 'bg-slate-900 border-sky-500/40 text-sky-300'
-                              : isEyecare
-                              ? 'bg-emerald-50 border-emerald-300 text-emerald-800'
-                              : isVibrant
-                              ? 'bg-indigo-50 border-indigo-200 text-indigo-700'
-                              : 'bg-white border-slate-200 text-slate-700'
-                          }`}>
-                            <span>{currentThemeMeta.icon}</span>
-                            <span>{currentThemeMeta.name}</span>
-                          </span>
-                        </button>
-
-                        {/* 4 风格快捷网格切换按钮 */}
-                        <div className="grid grid-cols-4 gap-1">
-                          {(['vibrant', 'minimal', 'eyecare', 'dark'] as const).map(styleKey => {
-                            const meta = themeConfigs[styleKey]
-                            const isActive = themeStyle === styleKey
-                            return (
-                              <button
-                                key={styleKey}
-                                type="button"
-                                onClick={(e) => {
-                                  e.stopPropagation()
-                                  setThemeStyle(styleKey)
-                                }}
-                                className={`flex flex-col items-center justify-center py-1 px-1 rounded-lg text-[10px] border transition-all cursor-pointer ${
-                                  isActive
-                                    ? styleKey === 'dark'
-                                      ? 'bg-slate-900 border-sky-400 text-sky-300 shadow-2xs font-bold scale-[1.02]'
-                                      : styleKey === 'eyecare'
-                                      ? 'bg-emerald-100/90 border-emerald-400 text-emerald-800 shadow-2xs font-bold scale-[1.02]'
-                                      : styleKey === 'vibrant'
-                                      ? 'bg-indigo-100/90 border-indigo-400 text-indigo-800 shadow-2xs font-bold scale-[1.02]'
-                                      : 'bg-slate-200 border-slate-400 text-slate-900 shadow-2xs font-bold scale-[1.02]'
-                                    : 'bg-white/90 border-slate-200/80 text-slate-600 hover:bg-white hover:text-slate-900 dark:bg-slate-800 dark:border-slate-700 dark:text-slate-300'
-                                }`}
-                                title={meta.description}
-                              >
-                                <span className="text-xs leading-none mb-0.5">{meta.icon}</span>
-                                <span className="leading-none text-[9px] font-medium">{meta.shortName}</span>
-                              </button>
-                            )
-                          })}
-                        </div>
-                      </div>
-
                       <button
                         type="button"
+                        data-tour="btn-guide"
                         onClick={() => {
                           setMoreOpen(false)
                           setGuideOptions({ tab: 'tour' })
@@ -1517,34 +1432,8 @@ export default function Layout({ children }: LayoutProps) {
                         }}
                         className="w-full flex items-center gap-2 rounded-xl px-2.5 py-1.5 text-xs text-slate-700 hover:bg-slate-100 transition-colors cursor-pointer"
                       >
-                        <Sparkles className="h-3.5 w-3.5 text-amber-500" />
-                        <span className="font-medium">1 分钟视觉巡礼手册</span>
-                      </button>
-
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setMoreOpen(false)
-                          setGuideOptions({ tab: 'doc' })
-                          setGuideOpen(true)
-                          openModal('user-guide')
-                        }}
-                        className="w-full flex items-center gap-2 rounded-xl px-2.5 py-1.5 text-xs text-slate-700 hover:bg-slate-100 transition-colors cursor-pointer"
-                      >
-                        <HelpCircle className="h-3.5 w-3.5 text-slate-500" />
-                        <span className="font-medium">全功能百科与快捷键</span>
-                      </button>
-
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setMoreOpen(false)
-                          setInteractiveTourOpen(true)
-                        }}
-                        className="w-full flex items-center gap-2 rounded-xl px-2.5 py-1.5 text-xs text-slate-700 hover:bg-slate-100 transition-colors cursor-pointer"
-                      >
-                        <Compass className="h-3.5 w-3.5 text-indigo-500" />
-                        <span className="font-medium">开启手把手实景导览</span>
+                        <BookOpen className="h-3.5 w-3.5 text-indigo-600" />
+                        <span className="font-medium">使用手册与实景导览</span>
                       </button>
                       <button
                         type="button"
