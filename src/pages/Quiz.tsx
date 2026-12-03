@@ -63,6 +63,7 @@ const AlgorithmSandboxModal = lazy(() => import('../features/quiz/components/Alg
 const ExamPaperHubView = lazy(() => import('../features/quiz/components/ExamPaperHubView'))
 const TopicCategoryHubView = lazy(() => import('../features/quiz/components/TopicCategoryHubView'))
 const ErrorNotebookHubView = lazy(() => import('../features/quiz/components/ErrorNotebookHubView'))
+const ScoreGapCard = lazy(() => import('../components/score/ScoreGapCard'))
 import { convertErrorToActiveQuestion } from '../features/quiz/utils/errorQuestions'
 import type { ErrorNotebookStats } from '../services/api'
 
@@ -4515,6 +4516,15 @@ export default function Quiz() {
             </div>
           </div>
         </div>
+
+        {/* 离目标院校还差几分（模考结算直显 + 一键生成战报） */}
+        <Suspense fallback={null}>
+          <ScoreGapCard
+            variant="exam-result"
+            latestExamTitle={activePaperContext?.title || activeTopicLabel || '全真模拟自测'}
+            latestExamAccuracy={percentage}
+          />
+        </Suspense>
 
         {/* Subject Breakdown Cards */}
         <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">

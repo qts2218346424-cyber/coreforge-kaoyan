@@ -216,6 +216,7 @@ aiRouter.get('/ai/models', async (req, res) => {
       if (ep) {
         if (!targetBaseURL) targetBaseURL = ep.baseURL
         if (!targetApiKey || targetApiKey.includes('...')) {
+          // 仅同源时还原真实 API Key
           try {
             if (!targetBaseURL || new URL(targetBaseURL).origin === new URL(ep.baseURL).origin) {
               targetApiKey = ep.apiKey
@@ -1358,5 +1359,115 @@ ${rawText}
   } catch (err: any) {
     console.error('[Essay Grading Error]', err)
     res.status(500).json({ error: err.message || '作文批改服务异常' })
+  }
+})
+
+// ===== 考研复试专业课 AI 模拟导师追问 =====
+aiRouter.post('/ai/retest-interview', async (req, res) => {
+  try {
+    const {
+      questionTitle,
+      subject = '计算机专业课',
+      standardPoints = [],
+      history = [],
+      candidateAnswer = '',
+      round = 1,
+      followUpScripts = [],
+    } = req.body as {
+      questionTitle?: string
+      subject?: string
+      standardPoints?: string[]
+      history?: Array<{ role: 'interviewer' | 'candidate'; content: string }>
+      candidateAnswer?: string
+      round?: number
+      followUpScripts?: string[]
+    }
+
+    if (!questionTitle || !candidateAnswer.trim()) {
+      res.status(400).json({ error: '请输入你的口头回答后再提交给模拟导师' })
+      return
+    }
+
+    const answerLower = candidateAnswer.trim().toLowerCase()
+    const matchedPoints = standardPoints.filter((pt) => {
+      const tokens = pt
+        .replace(/[（）()，,。.、：:]/g, ' ')
+        .split(/\s+/)
+        .filter((t) => t.length >= 2)
+      return tokens.some((tk) => answerLower.includes(tk.toLowerCase()))
+    })
+    const missedPoints = standardPoints.filter((pt) => !matchedPoints.includes(pt))
+
+    const fallbackFollowUp =
+      followUpScripts[Math.min(Math.max(0, round - 1), Math.max(0, followUpScripts.length - 1))] ||
+      (round === 1
+        ? `你刚才提到了核心概念，如果把它放到高并发或工程实际场景中，最容易出现的瓶颈或边界条件是什么？`
+        : round === 2
+        ? `那在时间复杂度和空间复杂度（或硬件成本）之间，你会怎么做权衡取舍？有没有替代方案？`
+        : `最后一个追问：如果让你在本科毕设或工程项目里验证刚才的结论，你会怎么设计实验对比指标？`)
+
+    let result = {
+      mode: 'local' as 'ai' | 'local',
+      feedback:
+        matchedPoints.length > 0
+          ? `回答思路清晰，已命中关键点：${matchedPoints.slice(0, 3).join('；')}。${
+              missedPoints.length > 0 ? `建议补充：${missedPoints[0]}。` : '核心要点覆盖较完整！'
+            }`
+          : `回答偏概括，建议先给出定义或结论，再展开底层机制。${
+              missedPoints.length > 0 ? `参考补充要点：${missedPoints.slice(0, 2).join('；')}。` : ''
+            }`,
+      scoreDelta: matchedPoints.length >= 2 ? 2 : matchedPoints.length === 1 ? 1 : 0,
+      followUpQuestion: round >= 3 ? '' : fallbackFollowUp,
+      hint: missedPoints[0] || '注意用“结论先行 + 底层原理 + 对比场景”三段式口头作答。',
+      finished: round >= 3,
+    }
+
+    if (anthropic) {
+      try {
+        const prompt = `你是一位985高校计算机/理工科考研复试主考导师，正在进行第 ${round} 轮（共3轮）面试压力追问。
+【考察科目】：${subject}
+【原题】：${questionTitle}
+【参考踩分要点】：${standardPoints.join('；')}
+【历史对话】：${history.map((h) => `${h.role === 'interviewer' ? '导师' : '考生'}: ${h.content}`).join('\n')}
+【考生本轮回答】：${candidateAnswer}
+
+请严格返回 JSON（不要 Markdown 代码块）：
+{
+  "feedback": "80字以内的犀利点评（指出回答亮点+漏掉的底层细节）",
+  "scoreDelta": 0或1或2,
+  "followUpQuestion": "${round >= 3 ? '' : '基于考生回答的1个由浅入深的追问，不超过45字'}",
+  "hint": "给考生的1句回答提示（30字以内）"
+}`
+
+        const aiRes = await anthropic.messages.create({
+          model: config.ai?.model || 'deepseek-v4-pro',
+          max_tokens: 600,
+          system: '你是高校考研复试面试官，只返回严格 JSON。',
+          messages: [{ role: 'user', content: prompt }],
+        })
+
+        const textBlock = Array.isArray(aiRes.content)
+          ? (aiRes.content.find((b: any) => b.type === 'text') as any)?.text || ''
+          : ''
+        const cleaned = textBlock.replace(/^```json\s*/i, '').replace(/^```\s*/i, '').replace(/\s*```$/i, '').trim()
+        const parsed = JSON.parse(cleaned)
+        if (parsed && typeof parsed.feedback === 'string') {
+          result = {
+            mode: 'ai',
+            feedback: parsed.feedback,
+            scoreDelta: typeof parsed.scoreDelta === 'number' ? parsed.scoreDelta : result.scoreDelta,
+            followUpQuestion: round >= 3 ? '' : String(parsed.followUpQuestion || fallbackFollowUp),
+            hint: String(parsed.hint || result.hint),
+            finished: round >= 3,
+          }
+        }
+      } catch (aiErr: any) {
+        console.warn('[Retest Interview] AI 追问降级至本地导师脚本:', aiErr?.message)
+      }
+    }
+
+    res.json(result)
+  } catch (err: any) {
+    res.status(500).json({ error: err?.message || '复试模拟导师服务异常' })
   }
 })

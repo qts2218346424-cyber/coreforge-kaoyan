@@ -309,3 +309,137 @@ describe('学习计划持久层与 AI 优化规则引擎', () => {
     assert.ok(rec.recommendedSubjectMinutes.cs_408 > 0)
   })
 })
+
+describe('习题册错题秒录 1/3/7/15 天排期与目标分差诊断', () => {
+  it('支持 3 步秒录、同题号累计重做、1->3->7->15 天进阶移出与做错重置', () => {
+    const dir = makeTempDir('viz-book-mistakes-')
+    database.init(dir)
+    const uid = `bm_user_${Date.now()}`
+
+    const { item, isDuplicateBumped } = database.createOrBumpBookMistake({
+      userId: uid,
+      bookId: 'math_660',
+      bookName: '660 题',
+      domain: 'math',
+      subject: '线性代数',
+      chapterId: '660-c3',
+      chapterName: '第 3 章',
+      questionNo: '17',
+      reason: '概念不清',
+      questionType: '矩阵秩与线性方程组',
+      baseDate: '2026-10-01',
+    })
+    assert.equal(isDuplicateBumped, false)
+    assert.equal(item.reviewStage, 0)
+    assert.equal(item.nextReviewAt, '2026-10-02')
+
+    const r1 = database.reviewBookMistake(item.id, uid, 'correct', false, '2026-10-02')
+    assert.equal(r1.item?.reviewStage, 1)
+    assert.equal(r1.item?.nextReviewAt, '2026-10-05')
+
+    const r2 = database.reviewBookMistake(item.id, uid, 'correct', false, '2026-10-05')
+    assert.equal(r2.item?.reviewStage, 2)
+    assert.equal(r2.item?.nextReviewAt, '2026-10-12')
+
+    const r3 = database.reviewBookMistake(item.id, uid, 'correct', false, '2026-10-12')
+    assert.equal(r3.item?.reviewStage, 3)
+    assert.equal(r3.item?.nextReviewAt, '2026-10-27')
+
+    const rw = database.reviewBookMistake(item.id, uid, 'wrong', false, '2026-10-27')
+    assert.equal(rw.item?.reviewStage, 0)
+    assert.equal(rw.item?.wrongCount, 2)
+    assert.equal(rw.item?.nextReviewAt, '2026-10-28')
+
+    const rMaster = database.reviewBookMistake(item.id, uid, 'correct', true, '2026-10-28')
+    assert.equal(rMaster.item?.status, 'mastered')
+
+    const dueAfterMaster = database.listBookMistakes(uid, { status: 'active', dueOnly: true, today: '2026-10-30' })
+    assert.equal(dueAfterMaster.length, 0)
+  })
+
+  it('按考前天数自动切换基础/强化/冲刺阶段，并计算目标院校分数差距', async () => {
+    const { computeExamStage, computeScoreGapSummary } = await import('../routes/study.js')
+    assert.equal(computeExamStage(220, 'auto').stage, 'foundation')
+    assert.equal(computeExamStage(120, 'auto').stage, 'reinforcement')
+    assert.equal(computeExamStage(30, 'auto').stage, 'sprint')
+    assert.equal(computeExamStage(30, 'foundation').stage, 'foundation')
+
+    const dir = makeTempDir('viz-score-gap-')
+    database.init(dir)
+    const uid = `sg_user_${Date.now()}`
+    const goal = database.upsertStudyGoal(uid, {
+      targetSchool: '华中科技大学',
+      lastYearCutoff: 370,
+      targetTotalScore: 370,
+      estimatedSelfScores: { math: 105, cs_408: 108, english: 72, politics: 67 },
+    })
+    const gapRes = computeScoreGapSummary(goal, {
+      today: '2026-12-01',
+      daysToExam: 20,
+      todayQuestionsDone: 0,
+      todayVocabDone: 0,
+      vocabDueToday: 0,
+      vocabMastered: 0,
+      vocabPoolTotal: 100,
+      flashcardsDue: 0,
+      flashcardsForgotten: 0,
+      errorPending: 0,
+      errorMastered: 0,
+      weeklyQuestionsDone: 0,
+      subjectAccuracies: {
+        cs_408: { attempted: 0, accuracy: null },
+        math: { attempted: 0, accuracy: null },
+        english: { attempted: 0, accuracy: null },
+        politics: { attempted: 0, accuracy: null },
+      },
+      domainErrorPending: { cs_408: 0, math: 0, english: 0, politics: 0 },
+      weakestNodes: [],
+    })
+    assert.equal(gapRes.estimatedTotal, 352)
+    assert.equal(gapRes.gap, 18)
+    assert.equal(gapRes.targetScore, 370)
+  })
+})
+
+describe('flashcard seed content revision refresh', () => {
+  it('刷新已修正种子卡内容并保留用户 SM-2 进度，同时注入新种子卡', async () => {
+    const { loadFlashcardsForVault } = await import('../services/flashcard-store.js')
+    const tmpVault = makeTempDir('cf-fc-rev-')
+    const quizDir = path.join(tmpVault, '做题记录')
+    fs.mkdirSync(quizDir, { recursive: true })
+    const oldCard = {
+      id: 'fc-cs408-net-02',
+      title: 'TCP 拥塞控制四种算法与阈值变化',
+      domain: 'cs_408',
+      subject: '计算机网络',
+      chapter: '传输层',
+      front: '旧题干',
+      back: '1. **慢开始 (Slow Start)**：$cwnd < ssthresh$，每收到一个 ACK，cwnd 翻倍（指数级增长）；',
+      isForgotten: false,
+      difficulty: 'medium',
+      tags: ['408统考大题'],
+      repetition: 3,
+      intervalDays: 7,
+      easinessFactor: 2.6,
+      reviewCount: 5,
+      masteryLevel: 2,
+      createdAt: '2026-01-01T00:00:00.000Z',
+      updatedAt: '2026-01-01T00:00:00.000Z',
+    }
+    fs.writeFileSync(path.join(quizDir, 'flashcards.json'), JSON.stringify([oldCard], null, 2), 'utf8')
+
+    const loaded = loadFlashcardsForVault(tmpVault)
+    const refreshed = loaded.find(c => c.id === 'fc-cs408-net-02')
+    assert.ok(refreshed, '应保留并刷新 fc-cs408-net-02')
+    assert.match(refreshed.back, /每收到一个对新报文段的确认/)
+    assert.doesNotMatch(refreshed.back, /每收到一个 ACK，cwnd 翻倍/)
+    assert.equal(refreshed.reviewCount, 5)
+    assert.equal(refreshed.repetition, 3)
+    assert.equal(refreshed.intervalDays, 7)
+    assert.equal(refreshed.masteryLevel, 2)
+    assert.ok(loaded.length > 100, '应自动注入缺失的官方种子卡')
+
+    const seededMeta = JSON.parse(fs.readFileSync(path.join(quizDir, 'flashcards-seeded.json'), 'utf8'))
+    assert.equal(seededMeta.contentRevision, 1)
+  })
+})

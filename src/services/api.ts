@@ -1749,6 +1749,202 @@ export const api = {
 
   saveStrokes: (notePath: string, strokes: HandwritingStroke[]) =>
     postJSON<{ success: boolean; count: number }>('/vault/strokes', { path: notePath, strokes }),
+
+  // ===== 习题册错题秒录（660/880/1800/王道/肖1000） =====
+  getBookMistakes: (params?: {
+    status?: 'active' | 'mastered' | 'all'
+    domain?: string
+    bookId?: string
+    questionType?: string
+    dueOnly?: boolean
+  }) => {
+    const qs = new URLSearchParams()
+    if (params?.status) qs.set('status', params.status)
+    if (params?.domain) qs.set('domain', params.domain)
+    if (params?.bookId) qs.set('bookId', params.bookId)
+    if (params?.questionType) qs.set('questionType', params.questionType)
+    if (params?.dueOnly) qs.set('dueOnly', 'true')
+    const suffix = qs.toString()
+    return fetchJSON<{
+      items: BookMistakeItem[]
+      summary: { activeCount: number; dueCount: number; masteredCount: number }
+      dueItems: BookMistakeItem[]
+    }>(`/book-mistakes${suffix ? `?${suffix}` : ''}`)
+  },
+
+  createBookMistake: (payload: {
+    bookId: string
+    bookName: string
+    domain: string
+    subject: string
+    chapterId: string
+    chapterName: string
+    questionNo: string
+    reason: string
+    questionType?: string
+    syllabusId?: string
+    coursewareId?: string
+    photoData?: string
+    note?: string
+  }) =>
+    postJSON<{
+      success: boolean
+      item: BookMistakeItem
+      isDuplicateBumped: boolean
+      message: string
+    }>('/book-mistakes', payload),
+
+  reviewBookMistake: (id: string, result: 'correct' | 'wrong', masterNow = false) =>
+    postJSON<{ success: boolean; item: BookMistakeItem; message: string }>(
+      `/book-mistakes/${encodeURIComponent(id)}/review`,
+      { result, masterNow }
+    ),
+
+  updateBookMistake: (
+    id: string,
+    patch: Partial<Pick<BookMistakeItem, 'reason' | 'questionType' | 'syllabusId' | 'coursewareId' | 'note' | 'status'>>
+  ) =>
+    patchJSON<{ success: boolean; item: BookMistakeItem }>(
+      `/book-mistakes/${encodeURIComponent(id)}`,
+      patch
+    ),
+
+  deleteBookMistake: (id: string) =>
+    deleteJSON<{ success: boolean }>(`/book-mistakes/${encodeURIComponent(id)}`),
+
+  exportBookMistakesMd: () =>
+    fetchJSON<{ filename: string; markdown: string; count: number }>('/book-mistakes/export-md'),
+
+  // ===== 目标院校分差诊断 + 首页今日清单 =====
+  getScoreGap: () => fetchJSON<ScoreGapSummary>('/study/score-gap'),
+
+  getTodayChecklist: () => fetchJSON<TodayChecklistResponse>('/study/today-checklist'),
+
+  updateGoalSettings: (payload: {
+    targetSchool?: string
+    targetMajor?: string
+    lastYearCutoff?: number
+    targetTotalScore?: number
+    estimatedSelfScores?: { cs_408?: number; math?: number; english?: number; politics?: number }
+    stageOverride?: 'auto' | 'foundation' | 'reinforcement' | 'sprint'
+  }) => putJSON<{ success: boolean; goals: any }>('/study/progress-goals', payload),
+
+  // ===== 复试 AI 模拟导师追问 =====
+  askRetestInterviewer: (payload: {
+    questionTitle: string
+    subject: string
+    standardPoints: string[]
+    history: Array<{ role: 'interviewer' | 'candidate'; content: string }>
+    candidateAnswer: string
+    round: number
+    followUpScripts?: string[]
+  }) =>
+    postJSON<{
+      mode: 'ai' | 'local'
+      feedback: string
+      scoreDelta: number
+      followUpQuestion: string
+      hint: string
+      finished: boolean
+    }>('/ai/retest-interview', payload),
+}
+
+export interface BookMistakeItem {
+  id: string
+  userId: string
+  bookId: string
+  bookName: string
+  domain: string
+  subject: string
+  chapterId: string
+  chapterName: string
+  questionNo: string
+  reason: string
+  questionType: string
+  syllabusId: string
+  coursewareId: string
+  photoData: string
+  note: string
+  reviewStage: number
+  nextReviewAt: string
+  lastReviewedAt: string
+  reviewCount: number
+  wrongCount: number
+  status: 'active' | 'mastered'
+  createdAt: string
+  updatedAt: string
+}
+
+export interface ScoreGapSubjectEstimate {
+  domain: 'math' | 'cs_408' | 'english' | 'politics'
+  label: string
+  maxScore: number
+  estimatedScore: number
+  targetScore: number
+  accuracy: number | null
+  attempted: number
+  source: 'practice' | 'self' | 'baseline'
+}
+
+export interface ScoreGapSummary {
+  targetSchool: string
+  targetMajor: string
+  lastYearCutoff: number
+  targetScore: number
+  estimatedTotal: number
+  gap: number
+  subjectEstimates: ScoreGapSubjectEstimate[]
+  easiestGain: {
+    label: string
+    domain: string
+    accuracy: number
+    potentialPoints: number
+    route: string
+    reason: string
+  }
+  hasConfiguredTarget: boolean
+}
+
+export interface TodayChecklistItem {
+  id: string
+  title: string
+  subtitle: string
+  count: number
+  unit: string
+  done: boolean
+  route: string
+  actionLabel: string
+  priority: number
+}
+
+export interface TodayChecklistResponse {
+  today: string
+  daysToExam: number
+  stageOverride: 'auto' | 'foundation' | 'reinforcement' | 'sprint'
+  stage: 'foundation' | 'reinforcement' | 'sprint'
+  stageLabel: string
+  monthsHint: string
+  stageTip: string
+  flashcardsDue: number
+  quizErrorsPending: number
+  todayQuestionsDone: number
+  todayVocabDone: number
+  bookMistakesSummary: {
+    activeCount: number
+    dueCount: number
+    masteredCount: number
+  }
+  bookMistakesDue: BookMistakeItem[]
+  weakestNode: {
+    syllabusId: string
+    domain: string
+    subject: string
+    topic: string
+    score: number
+    wrongCount: number
+  } | null
+  scoreGap: ScoreGapSummary
+  checklistItems: TodayChecklistItem[]
 }
 
 export interface HandwritingPoint {

@@ -199,10 +199,49 @@ export interface StudyPlanUndoSnapshot {
   dailyTasks: StudyDailyTask[]
 }
 
+export type ExamStageOverride = 'auto' | 'foundation' | 'reinforcement' | 'sprint'
+
+export interface EstimatedSelfScores {
+  cs_408?: number
+  math?: number
+  english?: number
+  politics?: number
+}
+
+export interface DbBookMistake {
+  id: string
+  userId: string
+  bookId: string
+  bookName: string
+  domain: string
+  subject: string
+  chapterId: string
+  chapterName: string
+  questionNo: string
+  reason: string
+  questionType: string
+  syllabusId: string
+  coursewareId: string
+  photoData: string
+  note: string
+  reviewStage: number
+  nextReviewAt: string
+  lastReviewedAt: string
+  reviewCount: number
+  wrongCount: number
+  status: 'active' | 'mastered'
+  createdAt: string
+  updatedAt: string
+}
+
 export interface DbStudyGoal {
   userId: string
   targetSchool: string
+  targetMajor: string
+  lastYearCutoff: number
   targetTotalScore: number
+  estimatedSelfScores: EstimatedSelfScores
+  stageOverride: ExamStageOverride
   weeklyQuestionGoal: number
   dailyQuestionGoal: number
   dailyVocabGoal: number
@@ -219,6 +258,8 @@ export interface DbStudyGoal {
   aiUndoSnapshot?: StudyPlanUndoSnapshot | null
   updatedAt: string
 }
+
+export const BOOK_MISTAKE_INTERVALS = [1, 3, 7, 15] as const
 
 class CoreForgeDatabase {
   private db: DatabaseSync | null = null
@@ -462,6 +503,36 @@ class CoreForgeDatabase {
       );
     `)
 
+    // 10. 习题册错题秒录与 1/3/7/15 天重做排期表 (book_mistakes)
+    this.db.exec(`
+      CREATE TABLE IF NOT EXISTS book_mistakes (
+        id TEXT PRIMARY KEY,
+        user_id TEXT NOT NULL DEFAULT 'default',
+        book_id TEXT NOT NULL,
+        book_name TEXT NOT NULL,
+        domain TEXT NOT NULL,
+        subject TEXT NOT NULL,
+        chapter_id TEXT NOT NULL,
+        chapter_name TEXT NOT NULL,
+        question_no TEXT NOT NULL,
+        reason TEXT NOT NULL,
+        question_type TEXT DEFAULT '',
+        syllabus_id TEXT DEFAULT '',
+        courseware_id TEXT DEFAULT '',
+        photo_data TEXT DEFAULT '',
+        note TEXT DEFAULT '',
+        review_stage INTEGER NOT NULL DEFAULT 0,
+        next_review_at TEXT NOT NULL,
+        last_reviewed_at TEXT DEFAULT '',
+        review_count INTEGER NOT NULL DEFAULT 0,
+        wrong_count INTEGER NOT NULL DEFAULT 1,
+        status TEXT NOT NULL DEFAULT 'active',
+        created_at TEXT NOT NULL,
+        updated_at TEXT NOT NULL
+      );
+      CREATE INDEX IF NOT EXISTS idx_book_mistakes_user_due ON book_mistakes (user_id, status, next_review_at);
+    `)
+
     // 8. 多租户数据隔离字段与积分字段自动补齐 (向后兼容)
     this.ensureColumn('quiz_records', 'user_id', "TEXT DEFAULT 'default'")
     this.ensureColumn('error_questions', 'user_id', "TEXT DEFAULT 'default'")
@@ -478,6 +549,10 @@ class CoreForgeDatabase {
     this.ensureColumn('study_goals', 'preset_id', "TEXT DEFAULT 'balanced'")
     this.ensureColumn('study_goals', 'subject_minutes_json', 'TEXT')
     this.ensureColumn('study_goals', 'ai_snapshot_json', 'TEXT')
+    this.ensureColumn('study_goals', 'target_major', "TEXT DEFAULT ''")
+    this.ensureColumn('study_goals', 'last_year_cutoff', 'INTEGER DEFAULT 0')
+    this.ensureColumn('study_goals', 'estimated_self_scores_json', "TEXT DEFAULT ''")
+    this.ensureColumn('study_goals', 'stage_override', "TEXT DEFAULT 'auto'")
 
     // 平滑修复旧用户可能为 null 的积分值
     try {
@@ -1733,8 +1808,12 @@ class CoreForgeDatabase {
     const today = this.getTodayDateString()
     return {
       userId,
-      targetSchool: '985/211 计算机考研目标',
-      targetTotalScore: 380,
+      targetSchool: '目标院校（点此填写）',
+      targetMajor: '计算机科学与技术 / 电子信息',
+      lastYearCutoff: 370,
+      targetTotalScore: 370,
+      estimatedSelfScores: {},
+      stageOverride: 'auto',
       weeklyQuestionGoal: 100,
       dailyQuestionGoal: 20,
       dailyVocabGoal: 30,
@@ -1927,11 +2006,32 @@ class CoreForgeDatabase {
 
       const validPresets: StudyPlanPresetId[] = ['sprint', 'balanced', 'work', 'custom']
       const presetId: StudyPlanPresetId = validPresets.includes(row.preset_id) ? row.preset_id : defaults.presetId
+      const validOverrides: ExamStageOverride[] = ['auto', 'foundation', 'reinforcement', 'sprint']
+      const stageOverride: ExamStageOverride = validOverrides.includes(row.stage_override) ? row.stage_override : 'auto'
+
+      let estimatedSelfScores: EstimatedSelfScores = {}
+      try {
+        if (row.estimated_self_scores_json) {
+          const parsedSelf = JSON.parse(row.estimated_self_scores_json)
+          if (parsedSelf && typeof parsedSelf === 'object') {
+            estimatedSelfScores = {
+              cs_408: parsedSelf.cs_408 !== undefined ? Math.min(150, Math.max(0, Number(parsedSelf.cs_408) || 0)) : undefined,
+              math: parsedSelf.math !== undefined ? Math.min(150, Math.max(0, Number(parsedSelf.math) || 0)) : undefined,
+              english: parsedSelf.english !== undefined ? Math.min(100, Math.max(0, Number(parsedSelf.english) || 0)) : undefined,
+              politics: parsedSelf.politics !== undefined ? Math.min(100, Math.max(0, Number(parsedSelf.politics) || 0)) : undefined,
+            }
+          }
+        }
+      } catch {}
 
       return {
         userId: uid,
         targetSchool: row.target_school || defaults.targetSchool,
+        targetMajor: row.target_major || defaults.targetMajor,
+        lastYearCutoff: row.last_year_cutoff !== undefined && row.last_year_cutoff !== null ? Number(row.last_year_cutoff) : defaults.lastYearCutoff,
         targetTotalScore: Number(row.target_total_score) || defaults.targetTotalScore,
+        estimatedSelfScores,
+        stageOverride,
         weeklyQuestionGoal: Number(row.weekly_question_goal) || defaults.weeklyQuestionGoal,
         dailyQuestionGoal: Number(row.daily_question_goal) || defaults.dailyQuestionGoal,
         dailyVocabGoal: Number(row.daily_vocab_goal) || defaults.dailyVocabGoal,
@@ -1971,10 +2071,24 @@ class CoreForgeDatabase {
         ? Math.min(14, Math.max(1, Number(patch.dailyHours) || current.dailyHours))
         : current.dailyHours
 
+    const validOverrides: ExamStageOverride[] = ['auto', 'foundation', 'reinforcement', 'sprint']
+    const nextEstimatedSelfScores: EstimatedSelfScores = patch.estimatedSelfScores !== undefined
+      ? {
+          cs_408: patch.estimatedSelfScores.cs_408 !== undefined ? Math.min(150, Math.max(0, Number(patch.estimatedSelfScores.cs_408) || 0)) : undefined,
+          math: patch.estimatedSelfScores.math !== undefined ? Math.min(150, Math.max(0, Number(patch.estimatedSelfScores.math) || 0)) : undefined,
+          english: patch.estimatedSelfScores.english !== undefined ? Math.min(100, Math.max(0, Number(patch.estimatedSelfScores.english) || 0)) : undefined,
+          politics: patch.estimatedSelfScores.politics !== undefined ? Math.min(100, Math.max(0, Number(patch.estimatedSelfScores.politics) || 0)) : undefined,
+        }
+      : current.estimatedSelfScores
+
     const merged: DbStudyGoal = {
       userId: uid,
       targetSchool: patch.targetSchool !== undefined ? String(patch.targetSchool).trim().slice(0, 80) : current.targetSchool,
-      targetTotalScore: patch.targetTotalScore !== undefined ? Math.min(500, Math.max(100, Number(patch.targetTotalScore) || 380)) : current.targetTotalScore,
+      targetMajor: patch.targetMajor !== undefined ? String(patch.targetMajor).trim().slice(0, 80) : current.targetMajor,
+      lastYearCutoff: patch.lastYearCutoff !== undefined ? Math.min(500, Math.max(0, Number(patch.lastYearCutoff) || 0)) : current.lastYearCutoff,
+      targetTotalScore: patch.targetTotalScore !== undefined ? Math.min(500, Math.max(100, Number(patch.targetTotalScore) || 370)) : current.targetTotalScore,
+      estimatedSelfScores: nextEstimatedSelfScores,
+      stageOverride: patch.stageOverride && validOverrides.includes(patch.stageOverride) ? patch.stageOverride : current.stageOverride,
       weeklyQuestionGoal: patch.weeklyQuestionGoal !== undefined ? Math.min(2000, Math.max(10, Number(patch.weeklyQuestionGoal) || 100)) : current.weeklyQuestionGoal,
       dailyQuestionGoal: patch.dailyQuestionGoal !== undefined ? Math.min(200, Math.max(5, Number(patch.dailyQuestionGoal) || 20)) : current.dailyQuestionGoal,
       dailyVocabGoal: patch.dailyVocabGoal !== undefined ? Math.min(500, Math.max(5, Number(patch.dailyVocabGoal) || 30)) : current.dailyVocabGoal,
@@ -2002,13 +2116,19 @@ class CoreForgeDatabase {
     if (this.db) {
       this.db.prepare(`
         INSERT INTO study_goals (
-          user_id, target_school, target_total_score, weekly_question_goal, daily_question_goal,
+          user_id, target_school, target_major, last_year_cutoff, target_total_score,
+          estimated_self_scores_json, stage_override,
+          weekly_question_goal, daily_question_goal,
           daily_vocab_goal, daily_hours, preset_id, subject_minutes_json,
           subject_goals_json, daily_tasks_json, ai_snapshot_json, updated_at
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         ON CONFLICT(user_id) DO UPDATE SET
           target_school = excluded.target_school,
+          target_major = excluded.target_major,
+          last_year_cutoff = excluded.last_year_cutoff,
           target_total_score = excluded.target_total_score,
+          estimated_self_scores_json = excluded.estimated_self_scores_json,
+          stage_override = excluded.stage_override,
           weekly_question_goal = excluded.weekly_question_goal,
           daily_question_goal = excluded.daily_question_goal,
           daily_vocab_goal = excluded.daily_vocab_goal,
@@ -2022,7 +2142,11 @@ class CoreForgeDatabase {
       `).run(
         merged.userId,
         merged.targetSchool,
+        merged.targetMajor,
+        merged.lastYearCutoff,
         merged.targetTotalScore,
+        JSON.stringify(merged.estimatedSelfScores || {}),
+        merged.stageOverride,
         merged.weeklyQuestionGoal,
         merged.dailyQuestionGoal,
         merged.dailyVocabGoal,
@@ -2065,6 +2189,403 @@ class CoreForgeDatabase {
 
     const goal = this.upsertStudyGoal(uid, { dailyTasks: nextTasks })
     return { goal, toggledTask }
+  }
+
+  // ===== 习题册错题秒录与 1/3/7/15 天重做排期 (book_mistakes) =====
+  private addDaysIsoDate(baseDateStr: string, days: number): string {
+    const [y, m, d] = baseDateStr.split('-').map(Number)
+    const dt = new Date(Date.UTC(y, (m || 1) - 1, d || 1))
+    dt.setUTCDate(dt.getUTCDate() + days)
+    return dt.toISOString().slice(0, 10)
+  }
+
+  private mapBookMistakeRow(row: any): DbBookMistake {
+    return {
+      id: String(row.id),
+      userId: String(row.user_id || 'default'),
+      bookId: String(row.book_id),
+      bookName: String(row.book_name),
+      domain: String(row.domain),
+      subject: String(row.subject),
+      chapterId: String(row.chapter_id),
+      chapterName: String(row.chapter_name),
+      questionNo: String(row.question_no),
+      reason: String(row.reason),
+      questionType: String(row.question_type || ''),
+      syllabusId: String(row.syllabus_id || ''),
+      coursewareId: String(row.courseware_id || ''),
+      photoData: String(row.photo_data || ''),
+      note: String(row.note || ''),
+      reviewStage: Number(row.review_stage || 0),
+      nextReviewAt: String(row.next_review_at),
+      lastReviewedAt: String(row.last_reviewed_at || ''),
+      reviewCount: Number(row.review_count || 0),
+      wrongCount: Number(row.wrong_count || 1),
+      status: row.status === 'mastered' ? 'mastered' : 'active',
+      createdAt: String(row.created_at),
+      updatedAt: String(row.updated_at),
+    }
+  }
+
+  createOrBumpBookMistake(input: {
+    userId?: string
+    bookId: string
+    bookName: string
+    domain: string
+    subject: string
+    chapterId: string
+    chapterName: string
+    questionNo: string
+    reason: string
+    questionType?: string
+    syllabusId?: string
+    coursewareId?: string
+    photoData?: string
+    note?: string
+    baseDate?: string
+  }): { item: DbBookMistake; isDuplicateBumped: boolean } {
+    const uid = input.userId || 'default'
+    const today = input.baseDate || this.getTodayDateString()
+    const nextReviewAt = this.addDaysIsoDate(today, BOOK_MISTAKE_INTERVALS[0])
+    const now = new Date().toISOString()
+
+    if (!this.db) {
+      return {
+        item: {
+          id: crypto.randomUUID(),
+          userId: uid,
+          bookId: input.bookId,
+          bookName: input.bookName,
+          domain: input.domain,
+          subject: input.subject,
+          chapterId: input.chapterId,
+          chapterName: input.chapterName,
+          questionNo: input.questionNo,
+          reason: input.reason,
+          questionType: input.questionType || '',
+          syllabusId: input.syllabusId || '',
+          coursewareId: input.coursewareId || '',
+          photoData: input.photoData || '',
+          note: input.note || '',
+          reviewStage: 0,
+          nextReviewAt,
+          lastReviewedAt: '',
+          reviewCount: 0,
+          wrongCount: 1,
+          status: 'active',
+          createdAt: now,
+          updatedAt: now,
+        },
+        isDuplicateBumped: false,
+      }
+    }
+
+    const existing = this.db
+      .prepare(
+        `SELECT * FROM book_mistakes
+         WHERE user_id = ? AND book_id = ? AND chapter_id = ? AND question_no = ?
+         LIMIT 1`
+      )
+      .get(uid, input.bookId, input.chapterId, input.questionNo) as any
+
+    if (existing) {
+      const nextWrongCount = Number(existing.wrong_count || 1) + 1
+      this.db
+        .prepare(
+          `UPDATE book_mistakes SET
+            reason = ?,
+            question_type = CASE WHEN ? != '' THEN ? ELSE question_type END,
+            syllabus_id = CASE WHEN ? != '' THEN ? ELSE syllabus_id END,
+            courseware_id = CASE WHEN ? != '' THEN ? ELSE courseware_id END,
+            photo_data = CASE WHEN ? != '' THEN ? ELSE photo_data END,
+            note = CASE WHEN ? != '' THEN ? ELSE note END,
+            review_stage = 0,
+            next_review_at = ?,
+            wrong_count = ?,
+            status = 'active',
+            updated_at = ?
+           WHERE id = ? AND user_id = ?`
+        )
+        .run(
+          input.reason,
+          input.questionType || '',
+          input.questionType || '',
+          input.syllabusId || '',
+          input.syllabusId || '',
+          input.coursewareId || '',
+          input.coursewareId || '',
+          input.photoData || '',
+          input.photoData || '',
+          input.note || '',
+          input.note || '',
+          nextReviewAt,
+          nextWrongCount,
+          now,
+          existing.id,
+          uid
+        )
+      const updated = this.db
+        .prepare('SELECT * FROM book_mistakes WHERE id = ? AND user_id = ?')
+        .get(existing.id, uid) as any
+      return { item: this.mapBookMistakeRow(updated), isDuplicateBumped: true }
+    }
+
+    const id = `bm_${Date.now().toString(36)}_${crypto.randomBytes(3).toString('hex')}`
+    this.db
+      .prepare(
+        `INSERT INTO book_mistakes (
+          id, user_id, book_id, book_name, domain, subject, chapter_id, chapter_name,
+          question_no, reason, question_type, syllabus_id, courseware_id, photo_data, note,
+          review_stage, next_review_at, last_reviewed_at, review_count, wrong_count, status,
+          created_at, updated_at
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, '', 0, 1, 'active', ?, ?)`
+      )
+      .run(
+        id,
+        uid,
+        input.bookId,
+        input.bookName,
+        input.domain,
+        input.subject,
+        input.chapterId,
+        input.chapterName,
+        input.questionNo,
+        input.reason,
+        input.questionType || '',
+        input.syllabusId || '',
+        input.coursewareId || '',
+        input.photoData || '',
+        input.note || '',
+        nextReviewAt,
+        now,
+        now
+      )
+    const created = this.db
+      .prepare('SELECT * FROM book_mistakes WHERE id = ? AND user_id = ?')
+      .get(id, uid) as any
+    return { item: this.mapBookMistakeRow(created), isDuplicateBumped: false }
+  }
+
+  listBookMistakes(
+    userId: string,
+    filters?: {
+      status?: 'active' | 'mastered' | 'all'
+      domain?: string
+      bookId?: string
+      questionType?: string
+      dueOnly?: boolean
+      today?: string
+    }
+  ): DbBookMistake[] {
+    if (!this.db) return []
+    const uid = userId || 'default'
+    const conditions: string[] = ['user_id = ?']
+    const params: any[] = [uid]
+
+    const status = filters?.status || 'active'
+    if (status !== 'all') {
+      conditions.push('status = ?')
+      params.push(status)
+    }
+    if (filters?.domain && filters.domain !== 'all') {
+      conditions.push('domain = ?')
+      params.push(filters.domain)
+    }
+    if (filters?.bookId && filters.bookId !== 'all') {
+      conditions.push('book_id = ?')
+      params.push(filters.bookId)
+    }
+    if (filters?.questionType && filters.questionType !== 'all') {
+      conditions.push('question_type = ?')
+      params.push(filters.questionType)
+    }
+    if (filters?.dueOnly) {
+      const today = filters.today || this.getTodayDateString()
+      conditions.push("status = 'active' AND next_review_at <= ?")
+      params.push(today)
+    }
+
+    const sql = `SELECT * FROM book_mistakes WHERE ${conditions.join(' AND ')} ORDER BY next_review_at ASC, updated_at DESC`
+    const rows = this.db.prepare(sql).all(...params) as any[]
+    return rows.map((r) => this.mapBookMistakeRow(r))
+  }
+
+  reviewBookMistake(
+    id: string,
+    userId: string,
+    result: 'correct' | 'wrong',
+    masterNow = false,
+    baseDate?: string
+  ): { item: DbBookMistake | null; message: string } {
+    if (!this.db) return { item: null, message: '数据库未初始化' }
+    const uid = userId || 'default'
+    const existing = this.db
+      .prepare('SELECT * FROM book_mistakes WHERE id = ? AND user_id = ?')
+      .get(id, uid) as any
+    if (!existing) {
+      return { item: null, message: '错题记录不存在' }
+    }
+
+    const today = baseDate || this.getTodayDateString()
+    const now = new Date().toISOString()
+    const currentStage = Number(existing.review_stage || 0)
+    const nextReviewCount = Number(existing.review_count || 0) + 1
+
+    if (result === 'correct') {
+      const isFinalMastered = masterNow || currentStage >= BOOK_MISTAKE_INTERVALS.length - 1
+      if (isFinalMastered) {
+        this.db
+          .prepare(
+            `UPDATE book_mistakes SET
+              status = 'mastered',
+              review_stage = ?,
+              last_reviewed_at = ?,
+              review_count = ?,
+              updated_at = ?
+             WHERE id = ? AND user_id = ?`
+          )
+          .run(BOOK_MISTAKE_INTERVALS.length, now, nextReviewCount, now, id, uid)
+        const updated = this.db
+          .prepare('SELECT * FROM book_mistakes WHERE id = ? AND user_id = ?')
+          .get(id, uid) as any
+        return { item: this.mapBookMistakeRow(updated), message: '已彻底掌握并移出错题重做队列' }
+      }
+
+      const nextStage = currentStage + 1
+      const intervalDays = BOOK_MISTAKE_INTERVALS[nextStage] || 15
+      const nextDate = this.addDaysIsoDate(today, intervalDays)
+      this.db
+        .prepare(
+          `UPDATE book_mistakes SET
+            status = 'active',
+            review_stage = ?,
+            next_review_at = ?,
+            last_reviewed_at = ?,
+            review_count = ?,
+            updated_at = ?
+           WHERE id = ? AND user_id = ?`
+        )
+        .run(nextStage, nextDate, now, nextReviewCount, now, id, uid)
+      const updated = this.db
+        .prepare('SELECT * FROM book_mistakes WHERE id = ? AND user_id = ?')
+        .get(id, uid) as any
+      return {
+        item: this.mapBookMistakeRow(updated),
+        message: `重做对了！已排期 ${intervalDays} 天后（${nextDate}）再次提醒`,
+      }
+    }
+
+    const resetDate = this.addDaysIsoDate(today, BOOK_MISTAKE_INTERVALS[0])
+    const nextWrongCount = Number(existing.wrong_count || 1) + 1
+    this.db
+      .prepare(
+        `UPDATE book_mistakes SET
+          status = 'active',
+          review_stage = 0,
+          next_review_at = ?,
+          last_reviewed_at = ?,
+          review_count = ?,
+          wrong_count = ?,
+          updated_at = ?
+         WHERE id = ? AND user_id = ?`
+      )
+      .run(resetDate, now, nextReviewCount, nextWrongCount, now, id, uid)
+    const updated = this.db
+      .prepare('SELECT * FROM book_mistakes WHERE id = ? AND user_id = ?')
+      .get(id, uid) as any
+    return {
+      item: this.mapBookMistakeRow(updated),
+      message: `已重置周期，将在 1 天后（${resetDate}）优先提醒重做`,
+    }
+  }
+
+  updateBookMistake(
+    id: string,
+    userId: string,
+    patch: Partial<Pick<DbBookMistake, 'reason' | 'questionType' | 'syllabusId' | 'coursewareId' | 'note' | 'status'>>
+  ): DbBookMistake | null {
+    if (!this.db) return null
+    const uid = userId || 'default'
+    const existing = this.db
+      .prepare('SELECT * FROM book_mistakes WHERE id = ? AND user_id = ?')
+      .get(id, uid) as any
+    if (!existing) return null
+
+    const now = new Date().toISOString()
+    this.db
+      .prepare(
+        `UPDATE book_mistakes SET
+          reason = ?,
+          question_type = ?,
+          syllabus_id = ?,
+          courseware_id = ?,
+          note = ?,
+          status = ?,
+          updated_at = ?
+         WHERE id = ? AND user_id = ?`
+      )
+      .run(
+        patch.reason !== undefined ? patch.reason : existing.reason,
+        patch.questionType !== undefined ? patch.questionType : existing.question_type,
+        patch.syllabusId !== undefined ? patch.syllabusId : existing.syllabus_id,
+        patch.coursewareId !== undefined ? patch.coursewareId : existing.courseware_id,
+        patch.note !== undefined ? patch.note : existing.note,
+        patch.status !== undefined ? patch.status : existing.status,
+        now,
+        id,
+        uid
+      )
+    const updated = this.db
+      .prepare('SELECT * FROM book_mistakes WHERE id = ? AND user_id = ?')
+      .get(id, uid) as any
+    return this.mapBookMistakeRow(updated)
+  }
+
+  deleteBookMistake(id: string, userId: string): boolean {
+    if (!this.db) return false
+    const uid = userId || 'default'
+    const info = this.db
+      .prepare('DELETE FROM book_mistakes WHERE id = ? AND user_id = ?')
+      .run(id, uid)
+    return Number(info.changes || 0) > 0
+  }
+
+  getBookMistakeSummary(userId: string, todayIso?: string): {
+    activeCount: number
+    dueCount: number
+    masteredCount: number
+    dueItems: DbBookMistake[]
+  } {
+    if (!this.db) {
+      return { activeCount: 0, dueCount: 0, masteredCount: 0, dueItems: [] }
+    }
+    const uid = userId || 'default'
+    const today = todayIso || this.getTodayDateString()
+    const counts = this.db
+      .prepare(
+        `SELECT
+          SUM(CASE WHEN status = 'active' THEN 1 ELSE 0 END) AS active_count,
+          SUM(CASE WHEN status = 'active' AND next_review_at <= ? THEN 1 ELSE 0 END) AS due_count,
+          SUM(CASE WHEN status = 'mastered' THEN 1 ELSE 0 END) AS mastered_count
+         FROM book_mistakes WHERE user_id = ?`
+      )
+      .get(today, uid) as any
+
+    const dueRows = this.db
+      .prepare(
+        `SELECT * FROM book_mistakes
+         WHERE user_id = ? AND status = 'active' AND next_review_at <= ?
+         ORDER BY next_review_at ASC, wrong_count DESC
+         LIMIT 20`
+      )
+      .all(uid, today) as any[]
+
+    return {
+      activeCount: Number(counts?.active_count || 0),
+      dueCount: Number(counts?.due_count || 0),
+      masteredCount: Number(counts?.mastered_count || 0),
+      dueItems: dueRows.map((r) => this.mapBookMistakeRow(r)),
+    }
   }
 
   close() {

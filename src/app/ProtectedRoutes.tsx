@@ -20,6 +20,7 @@ const Politics = safeLazy(routeLoaders.politics, 'politics')
 const Music = safeLazy(routeLoaders.music, 'music')
 const Pomodoro = safeLazy(routeLoaders.pomodoro, 'pomodoro')
 const English = safeLazy(routeLoaders.english, 'english')
+const Retest = safeLazy(routeLoaders.retest, 'retest')
 
 export default function ProtectedRoutes() {
   const { isAuthenticated, isLoading, isLocalMode } = useAuth()
@@ -64,6 +65,7 @@ export default function ProtectedRoutes() {
               <Route path="/music" element={<Music />} />
               <Route path="/pomodoro" element={<Pomodoro />} />
               <Route path="/chat" element={<Chat />} />
+              <Route path="/retest" element={<Retest />} />
               <Route path="/settings" element={<Settings />} />
               <Route path="*" element={<Navigate to="/dashboard" replace />} />
             </Routes>

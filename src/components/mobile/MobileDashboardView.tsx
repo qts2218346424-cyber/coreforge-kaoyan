@@ -34,9 +34,8 @@ import {
   CalendarCheck2,
   Settings,
 } from 'lucide-react'
-import { useExamCountdown } from '../../utils/examDate'
 import { useThemeStyle } from '../../hooks/useThemeStyle'
-import DailyTaskGuideCard from '../plan/DailyTaskGuideCard'
+import TodayChecklistDashboard from '../dashboard/TodayChecklistDashboard'
 import type { StudyPlanResponse } from '../../services/api'
 
 interface MobileDashboardViewProps {
@@ -49,7 +48,8 @@ interface MobileDashboardViewProps {
   politicsQuestionsCount: number
   user: any
   points: number
-  onOpenQuickNote: () => void
+  onOpenCheckin?: () => void
+  onOpenQuickNote?: () => void
   studyPlan?: StudyPlanResponse | null
   studyPlanLoading?: boolean
   onTogglePlanTask?: (taskId: string) => void
@@ -66,6 +66,7 @@ export default function MobileDashboardView({
   politicsQuestionsCount,
   user,
   points,
+  onOpenCheckin,
   onOpenQuickNote,
   studyPlan = null,
   studyPlanLoading = false,
@@ -73,8 +74,6 @@ export default function MobileDashboardView({
   togglingTaskIds = {},
 }: MobileDashboardViewProps) {
   const navigate = useNavigate()
-  const countdown = useExamCountdown()
-  const countdownDays = countdown.days
   const { themeStyle, isVibrant, isMinimal, isEyecare, isDark, currentThemeMeta, toggleThemeStyle } = useThemeStyle()
 
   // 问候语
@@ -380,112 +379,57 @@ export default function MobileDashboardView({
   const progressPct = Math.min(100, Math.round((doneCount / dailyGoal) * 100))
 
   return (
-    <div className="space-y-2.5 pb-16 w-full min-w-0 font-sans">
-      {/* ── 1. 考研倒计时核心看板 (多风格沉浸式高定卡片) ── */}
-      <section className={`relative overflow-hidden rounded-xl sm:rounded-2xl text-white p-3.5 sm:p-5 shadow-xs border transition-all duration-300 ${themePalette.countdownCard}`}>
-        <div className="space-y-3">
-          {/* 顶栏：问候 + 视觉风格切换按钮 */}
-          <div className="flex items-center justify-between gap-2">
-            <div className="flex items-center gap-2.5 min-w-0">
-              <DangoAvatar seed={user?.username || user?.displayName} size="lg" className="shadow-sm" />
-              <div className="min-w-0">
-                <span className={`text-2xs font-bold flex items-center gap-1.5 ${themePalette.greetingText}`}>
-                  <span className={`w-1.5 h-1.5 rounded-full animate-pulse ${themePalette.greetingDot}`} />
-                  {greeting}
-                </span>
-                <h2 className="text-sm sm:text-base font-extrabold tracking-tight text-white mt-0.5 truncate">
-                  {user?.displayName || user?.username || '考研上岸人'}
-                </h2>
-              </div>
-            </div>
-
-            <div className="flex items-center gap-1.5 shrink-0">
-              <button
-                type="button"
-                onClick={toggleThemeStyle}
-                className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl text-xs font-bold shadow-xs active:scale-95 transition-all cursor-pointer ${
-                  isDark
-                    ? 'bg-slate-900/90 border border-sky-400/50 text-sky-300'
-                    : isEyecare
-                    ? 'bg-emerald-950/60 border border-emerald-400/50 text-emerald-200'
-                    : isVibrant
-                    ? 'bg-gradient-to-r from-pink-500/25 via-purple-500/25 to-indigo-500/25 border border-indigo-400/50 text-indigo-200'
-                    : 'bg-white/10 hover:bg-white/15 border border-white/20 text-slate-300'
-                }`}
-                title={`当前为${currentThemeMeta.name}，点击切换视觉风格`}
-              >
-                {isDark ? (
-                  <Moon className="w-3.5 h-3.5 text-sky-300" />
-                ) : isEyecare ? (
-                  <Leaf className="w-3.5 h-3.5 text-emerald-300" />
-                ) : isVibrant ? (
-                  <Palette className="w-3.5 h-3.5 text-pink-400" />
-                ) : (
-                  <Palette className="w-3.5 h-3.5 text-slate-300" />
-                )}
-                <span>{currentThemeMeta.shortName}</span>
-              </button>
-            </div>
-          </div>
-
-          {/* 倒计时主展示区 */}
-          <div className={`p-2.5 sm:p-3.5 rounded-lg sm:rounded-xl border flex items-center justify-between gap-2.5 transition-colors ${themePalette.countdownBox}`}>
-            <div>
-              <div className="text-2xs font-bold text-slate-200 uppercase tracking-wider flex items-center gap-1">
-                <Calendar className={`w-3 h-3 ${themePalette.calendarIcon}`} />
-                <span>{countdown.targetLabel}</span>
-              </div>
-              <p className="text-2xs text-slate-300/80 mt-0.5 font-medium">{countdown.displayDate} 政治统考开考</p>
-            </div>
-            <div className="flex items-baseline gap-1 text-right">
-              <span className={`text-2xs font-bold ${themePalette.countdownUnit}`}>倒计时</span>
-              <span className={`text-2xl sm:text-3xl font-black font-mono tracking-tight ${themePalette.countdownNum}`}>
-                {countdownDays}
+    <div className="space-y-3 pb-16 w-full min-w-0 font-sans">
+      {/* ── 1. 精简单行问候与主题切换顶栏（不再重复展示大号倒计时） ── */}
+      <section className={`rounded-2xl px-3.5 py-3 shadow-xs border transition-all duration-300 ${themePalette.countdownCard}`}>
+        <div className="flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <DangoAvatar seed={user?.username || user?.displayName} size="md" className="shadow-sm" />
+            <div className="min-w-0">
+              <span className={`text-2xs font-bold flex items-center gap-1.5 ${themePalette.greetingText}`}>
+                <span className={`w-1.5 h-1.5 rounded-full animate-pulse ${themePalette.greetingDot}`} />
+                {greeting}
               </span>
-              <span className={`text-xs font-bold ${themePalette.countdownUnit}`}>天</span>
+              <h2 className="text-sm font-extrabold tracking-tight text-white mt-0.5 truncate">
+                {user?.displayName || user?.username || '考研上岸人'}
+              </h2>
             </div>
           </div>
 
-          {/* 今日计划达成度进度条（与每日任务引导实时联动） */}
-          {(() => {
-            const tasks = studyPlan?.plan?.dailyTasks || []
-            const hasTasks = tasks.length > 0
-            const doneTasks = tasks.filter(t => t.done).length
-            const totalMin = tasks.reduce((s, t) => s + (Number(t.estimatedMinutes) || 0), 0)
-            const doneMin = tasks.filter(t => t.done).reduce((s, t) => s + (Number(t.estimatedMinutes) || 0), 0)
-            const displayPct = hasTasks ? Math.round((doneTasks / tasks.length) * 100) : progressPct
-
-            return (
-              <Link to="/plan" className="block space-y-1 group">
-                <div className="flex items-center justify-between text-2xs">
-                  <span className="text-slate-200/90 font-medium">
-                    {hasTasks ? `今日计划达成度（已学 ${doneMin}/${totalMin} 分钟）` : '今日真题自测进度'}
-                  </span>
-                  <span className={`font-mono tabular-nums ${themePalette.progressText}`}>
-                    {hasTasks
-                      ? `${doneTasks} / ${tasks.length} 项 (${displayPct}%)`
-                      : `${doneCount} / ${dailyGoal} 题 (${progressPct}%)`}
-                  </span>
-                </div>
-                <div className="w-full h-1.5 rounded-full bg-white/15 overflow-hidden">
-                  <div
-                    className={`h-full rounded-full transition-all duration-300 ${themePalette.progressBar}`}
-                    style={{ width: `${displayPct}%` }}
-                  />
-                </div>
-              </Link>
-            )
-          })()}
+          <button
+            type="button"
+            onClick={toggleThemeStyle}
+            className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-xs font-bold shadow-xs active:scale-95 transition-all cursor-pointer shrink-0 ${
+              isDark
+                ? 'bg-slate-900/90 border border-sky-400/50 text-sky-300'
+                : isEyecare
+                ? 'bg-emerald-950/60 border border-emerald-400/50 text-emerald-200'
+                : isVibrant
+                ? 'bg-gradient-to-r from-pink-500/25 via-purple-500/25 to-indigo-500/25 border border-indigo-400/50 text-indigo-200'
+                : 'bg-white/10 hover:bg-white/15 border border-white/20 text-slate-300'
+            }`}
+            title={`当前为${currentThemeMeta.name}，点击切换视觉风格`}
+          >
+            {isDark ? (
+              <Moon className="w-3.5 h-3.5 text-sky-300" />
+            ) : isEyecare ? (
+              <Leaf className="w-3.5 h-3.5 text-emerald-300" />
+            ) : isVibrant ? (
+              <Palette className="w-3.5 h-3.5 text-pink-400" />
+            ) : (
+              <Palette className="w-3.5 h-3.5 text-slate-300" />
+            )}
+            <span>{currentThemeMeta.shortName}</span>
+          </button>
         </div>
       </section>
 
-      {/* ── 1.5 今日任务引导（支持勾选同步 & 直达练习） ── */}
-      <DailyTaskGuideCard
-        plan={studyPlan?.plan || null}
-        loading={studyPlanLoading}
-        onToggleTask={id => onTogglePlanTask?.(id)}
-        togglingIds={togglingTaskIds}
-        variant="mobile"
+      {/* ── 1.2 核心「今日清单」（目标分差 + 3 步秒录错题 + 到期提醒 + 个人计划打卡 + 一键开始） ── */}
+      <TodayChecklistDashboard
+        compact
+        customTasks={studyPlan?.plan?.dailyTasks || []}
+        onToggleCustomTask={id => onTogglePlanTask?.(id)}
+        togglingTaskIds={togglingTaskIds}
       />
 
       {/* ── 2. 四核备考专区 (2x2 紧凑原生感卡片，全主题自适应) ── */}
@@ -694,34 +638,6 @@ export default function MobileDashboardView({
             </div>
           </Link>
 
-          {/* 知识图谱 */}
-          <Link
-            to="/graph"
-            className={`p-2 sm:p-2.5 rounded-lg sm:rounded-xl border shadow-xs active:scale-95 transition-all flex items-center gap-2 text-left ${themePalette.toolCard}`}
-          >
-            <span className={`w-7 h-7 rounded-lg flex items-center justify-center shrink-0 ${themePalette.toolIcons.graph}`}>
-              <Network className="w-4 h-4" />
-            </span>
-            <div className="min-w-0">
-              <div className={`text-2xs sm:text-xs font-bold ${themePalette.toolTitle}`}>知识图谱</div>
-              <div className={`text-2xs truncate ${themePalette.toolDesc}`}>全库双链网络拓扑</div>
-            </div>
-          </Link>
-
-          {/* 研学中心 */}
-          <Link
-            to="/study"
-            className={`p-2 sm:p-2.5 rounded-lg sm:rounded-xl border shadow-xs active:scale-95 transition-all flex items-center gap-2 text-left ${themePalette.toolCard}`}
-          >
-            <span className={`w-7 h-7 rounded-lg flex items-center justify-center shrink-0 ${themePalette.toolIcons.study}`}>
-              <GraduationCap className="w-4 h-4" />
-            </span>
-            <div className="min-w-0">
-              <div className={`text-2xs sm:text-xs font-bold ${themePalette.toolTitle}`}>研学中心</div>
-              <div className={`text-2xs truncate ${themePalette.toolDesc}`}>大纲讲义与课件</div>
-            </div>
-          </Link>
-
           {/* 随手记 */}
           <button
             type="button"
@@ -747,21 +663,7 @@ export default function MobileDashboardView({
             </span>
             <div className="min-w-0">
               <div className={`text-2xs sm:text-xs font-bold ${themePalette.toolTitle}`}>番茄专注</div>
-              <div className={`text-2xs truncate ${themePalette.toolDesc}`}>深度沉浸学习</div>
-            </div>
-          </Link>
-
-          {/* 白噪音 */}
-          <Link
-            to="/music"
-            className={`p-2 sm:p-2.5 rounded-lg sm:rounded-xl border shadow-xs active:scale-95 transition-all flex items-center gap-2 text-left ${themePalette.toolCard}`}
-          >
-            <span className={`w-7 h-7 rounded-lg flex items-center justify-center shrink-0 ${themePalette.toolIcons.noise}`}>
-              <Music className="w-4 h-4" />
-            </span>
-            <div className="min-w-0">
-              <div className={`text-2xs sm:text-xs font-bold ${themePalette.toolTitle}`}>白噪音</div>
-              <div className={`text-2xs truncate ${themePalette.toolDesc}`}>自习室与雨声</div>
+              <div className={`text-2xs truncate ${themePalette.toolDesc}`}>心流计时与白噪音</div>
             </div>
           </Link>
         </div>

@@ -1,4 +1,5 @@
 import { calculusQuestions } from './calculus'
+import { classicSelectedMathQuestions } from './classic-selected'
 import { linearAlgebraQuestions } from './linear-algebra'
 import { probabilityQuestions } from './probability'
 import { lilin6CalculusQuestions } from './lilin6-calculus'
@@ -12,6 +13,7 @@ import { jiumingProbabilityQuestions } from './jiuming-probability'
 import type { MathCategory, MathSubject, UnifiedQuestion } from '../../../types/subject'
 
 export { calculusQuestions } from './calculus'
+export { classicSelectedMathQuestions } from './classic-selected'
 export { linearAlgebraQuestions } from './linear-algebra'
 export { probabilityQuestions } from './probability'
 export { lilin6CalculusQuestions } from './lilin6-calculus'
@@ -28,6 +30,7 @@ export { jiumingProbabilityQuestions } from './jiuming-probability'
  */
 export const MATH_QUESTION_BANK: UnifiedQuestion[] = [
   ...calculusQuestions,
+  ...classicSelectedMathQuestions,
   ...lilin6CalculusQuestions,
   ...linearAlgebraQuestions,
   ...lilin6LinearAlgebraQuestions,

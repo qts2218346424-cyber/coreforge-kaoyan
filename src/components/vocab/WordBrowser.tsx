@@ -6,12 +6,13 @@ import {
 } from 'lucide-react'
 import { api, type VocabBrowseData, type VocabBrowseItem } from '../../services/api'
 import WarmButton from '../ui/WarmButton'
+import { getWordExamCount } from '../../utils/vocabFrequency'
 
 // ===== Helpers =====
 
-type SortKey = 'alpha' | 'frequency' | 'unit' | 'reviews'
+type SortKey = 'examCount' | 'alpha' | 'frequency' | 'unit' | 'reviews'
 const sortLabels: Record<SortKey, string> = {
-  alpha: '字母', frequency: '词频', unit: 'Unit', reviews: '复习次数',
+  examCount: '真题出现次数', alpha: '字母', frequency: '词频档位', unit: 'Unit', reviews: '复习次数',
 }
 
 const freqColor: Record<string, string> = {
@@ -45,7 +46,7 @@ export default function WordBrowser() {
   const [unit, setUnit] = useState(0)
   const [frequency, setFrequency] = useState('')
   const [status, setStatus] = useState('')
-  const [sort, setSort] = useState<SortKey>('alpha')
+  const [sort, setSort] = useState<SortKey>('examCount')
   const [page, setPage] = useState(1)
   const [data, setData] = useState<VocabBrowseData | null>(null)
   const [loading, setLoading] = useState(false)
@@ -214,9 +215,17 @@ export default function WordBrowser() {
         ) : data?.words.length === 0 ? (
           <div className="text-center py-12 text-warm-400 text-sm">没有找到匹配的单词</div>
         ) : (
-          data?.words.map(item => {
+          (sort === 'examCount'
+            ? [...(data?.words || [])].sort((a, b) => getWordExamCount(b as any) - getWordExamCount(a as any))
+            : sort === 'unit'
+            ? [...(data?.words || [])].sort((a, b) => a.unit - b.unit)
+            : sort === 'reviews'
+            ? [...(data?.words || [])].sort((a, b) => (b.progress?.reviews || 0) - (a.progress?.reviews || 0))
+            : data?.words || []
+          ).map(item => {
             const isExpanded = expanded === item.word
             const isAdded = addedWords.has(item.word) || item.progress !== null
+            const examCount = getWordExamCount(item as any)
             return (
               <div key={item.word} className="bg-surface border border-cream-200 rounded-xl transition-all">
                 {/* Row Header */}
@@ -241,6 +250,9 @@ export default function WordBrowser() {
                           {item.frequency}
                         </span>
                       )}
+                      <span className="px-2 py-0.5 rounded-full text-2xs font-bold bg-amber-500/12 text-amber-700 dark:text-amber-300 tabular-nums">
+                        真题 {examCount} 次
+                      </span>
                       <StatusIcon item={item} />
                       <span className="text-2xs text-warm-400">U{item.unit}</span>
                     </div>

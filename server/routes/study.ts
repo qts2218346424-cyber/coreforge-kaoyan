@@ -2188,3 +2188,337 @@ studyRouter.post('/study/plan/ai-undo', (req, res) => {
     res.status(500).json({ error: err.message || '撤销 AI 优化失败' })
   }
 })
+
+// ===== 阶段自动判定 + 目标院校分数差距 + 首页「今日清单」聚合 =====
+
+export type ExamPrepStage = 'foundation' | 'reinforcement' | 'sprint'
+
+export function computeExamStage(
+  daysToExam: number,
+  override?: string
+): { stage: ExamPrepStage; label: string; monthsHint: string; tip: string } {
+  let stage: ExamPrepStage
+  if (override === 'foundation' || override === 'reinforcement' || override === 'sprint') {
+    stage = override
+  } else if (daysToExam > 180) {
+    stage = 'foundation'
+  } else if (daysToExam > 90) {
+    stage = 'reinforcement'
+  } else {
+    stage = 'sprint'
+  }
+
+  if (stage === 'foundation') {
+    return {
+      stage,
+      label: '基础期',
+      monthsHint: '3–6 月',
+      tip: '重在吃透概念与做新题，顺手 3 步秒录错题打牢地基',
+    }
+  }
+  if (stage === 'reinforcement') {
+    return {
+      stage,
+      label: '强化期',
+      monthsHint: '7–9 月',
+      tip: '重在重做错题与题型专项突破，压缩会做题的失误率',
+    }
+  }
+  return {
+    stage,
+    label: '冲刺期',
+    monthsHint: '10–12 月',
+    tip: '重在全真模考限时拉分、政治主观题关键词默写与错题清零',
+  }
+}
+
+export function computeScoreGapSummary(
+  goal: ReturnType<typeof database.getStudyGoal>,
+  liveMetrics: StudyLiveMetrics
+) {
+  const maxScores: Record<'cs_408' | 'math' | 'english' | 'politics', number> = {
+    cs_408: 150,
+    math: 150,
+    english: 100,
+    politics: 100,
+  }
+  const labels: Record<'cs_408' | 'math' | 'english' | 'politics', string> = {
+    cs_408: '408 专业课',
+    math: '考研数学',
+    english: '考研英语',
+    politics: '考研政治',
+  }
+  const baselineRates: Record<'cs_408' | 'math' | 'english' | 'politics', number> = {
+    cs_408: 0.68,
+    math: 0.65,
+    english: 0.68,
+    politics: 0.66,
+  }
+
+  const subjectEstimates = (['math', 'cs_408', 'english', 'politics'] as const).map((domain) => {
+    const maxScore = maxScores[domain]
+    const stat = liveMetrics.subjectAccuracies[domain]
+    const selfScore = goal.estimatedSelfScores?.[domain]
+    const targetSubScore = goal.subjectGoals?.[domain]?.targetScore || Math.round(maxScore * 0.76)
+
+    let estimatedScore: number
+    let source: 'practice' | 'self' | 'baseline'
+    let accuracy: number | null = stat.accuracy
+
+    if (stat.attempted >= 3 && stat.accuracy !== null) {
+      // 平滑折算：避免样本少时出现 0 分或 150 分极端抖动
+      const blendedRate = 0.75 * (stat.accuracy / 100) + 0.25 * baselineRates[domain]
+      estimatedScore = Math.round(maxScore * blendedRate)
+      source = 'practice'
+    } else if (typeof selfScore === 'number' && selfScore > 0) {
+      estimatedScore = Math.min(maxScore, Math.round(selfScore))
+      source = 'self'
+      accuracy = Math.round((estimatedScore / maxScore) * 100)
+    } else {
+      estimatedScore = Math.round(maxScore * baselineRates[domain])
+      source = 'baseline'
+    }
+
+    return {
+      domain,
+      label: labels[domain],
+      maxScore,
+      estimatedScore,
+      targetScore: targetSubScore,
+      accuracy,
+      attempted: stat.attempted,
+      source,
+    }
+  })
+
+  const estimatedTotal = subjectEstimates.reduce((sum, s) => sum + s.estimatedScore, 0)
+  const targetScore = goal.lastYearCutoff > 0 ? goal.lastYearCutoff : goal.targetTotalScore || 370
+  const gap = targetScore - estimatedTotal
+
+  // 寻找最容易提分的子科目（优先从真实考纲掌握度中找正确率最低的模块）
+  const masteryRecords = database.getAllMasteryRecords().filter((m) => m.totalAttempted > 0)
+  const subSubjectMap = new Map<string, { subject: string; domain: string; attempted: number; correct: number }>()
+  for (const m of masteryRecords) {
+    const key = `${m.domain}::${m.subject}`
+    const prev = subSubjectMap.get(key) || { subject: m.subject, domain: m.domain, attempted: 0, correct: 0 }
+    prev.attempted += m.totalAttempted
+    prev.correct += m.correctCount
+    subSubjectMap.set(key, prev)
+  }
+
+  let easiestGain: {
+    label: string
+    domain: string
+    accuracy: number
+    potentialPoints: number
+    route: string
+    reason: string
+  }
+
+  const subEntries = Array.from(subSubjectMap.values())
+    .map((entry) => ({
+      ...entry,
+      accuracy: entry.attempted > 0 ? Math.round((entry.correct / entry.attempted) * 100) : 100,
+    }))
+    .sort((a, b) => a.accuracy - b.accuracy)
+
+  if (subEntries.length > 0 && subEntries[0].accuracy < 90) {
+    const lowest = subEntries[0]
+    const domainPrefix = lowest.domain === 'math' ? '数学' : lowest.domain === 'cs_408' ? '408' : ''
+    const displayLabel = domainPrefix && !lowest.subject.includes(domainPrefix)
+      ? `${domainPrefix}${lowest.subject}`
+      : lowest.subject
+    const potentialPoints = Math.max(6, Math.round(((85 - lowest.accuracy) / 100) * 35))
+    easiestGain = {
+      label: displayLabel,
+      domain: lowest.domain,
+      accuracy: lowest.accuracy,
+      potentialPoints,
+      route: lowest.domain === 'math' ? '/quiz?domain=math' : '/quiz?domain=cs_408',
+      reason: `当前正确率 ${lowest.accuracy}%，优先补齐预计可再抢 ${potentialPoints} 分`,
+    }
+  } else {
+    // 若尚无细分子科做题记录，则按四大科正确率最低项推荐
+    const lowestMain = [...subjectEstimates].sort((a, b) => (a.accuracy ?? 65) - (b.accuracy ?? 65))[0]
+    const acc = lowestMain.accuracy ?? 65
+    easiestGain = {
+      label: lowestMain.label,
+      domain: lowestMain.domain,
+      accuracy: acc,
+      potentialPoints: Math.max(8, Math.round((lowestMain.maxScore - lowestMain.estimatedScore) * 0.4)),
+      route:
+        lowestMain.domain === 'politics'
+          ? '/politics'
+          : lowestMain.domain === 'english'
+          ? '/english'
+          : `/quiz?domain=${lowestMain.domain}`,
+      reason: `当前估分 ${lowestMain.estimatedScore}/${lowestMain.maxScore}，提分空间最大`,
+    }
+  }
+
+  const hasConfiguredTarget =
+    Boolean(goal.targetSchool && !goal.targetSchool.includes('点此填写') && !goal.targetSchool.includes('985/211')) ||
+    goal.lastYearCutoff > 0
+
+  return {
+    targetSchool: goal.targetSchool,
+    targetMajor: goal.targetMajor,
+    lastYearCutoff: goal.lastYearCutoff || targetScore,
+    targetScore,
+    estimatedTotal,
+    gap,
+    subjectEstimates,
+    easiestGain,
+    hasConfiguredTarget,
+  }
+}
+
+studyRouter.get('/study/score-gap', (req, res) => {
+  try {
+    const userId = req.user?.id || 'default'
+    const goal = database.getStudyGoal(userId)
+    const liveMetrics = computeTodayLiveMetrics(req)
+    const scoreGap = computeScoreGapSummary(goal, liveMetrics)
+    res.json(scoreGap)
+  } catch (err: any) {
+    res.status(500).json({ error: err?.message || '计算分数差距失败' })
+  }
+})
+
+studyRouter.get('/study/today-checklist', (req, res) => {
+  try {
+    const userId = req.user?.id || 'default'
+    const goal = database.getStudyGoal(userId)
+    const liveMetrics = computeTodayLiveMetrics(req)
+    const stageInfo = computeExamStage(liveMetrics.daysToExam, goal.stageOverride)
+    const bookSummary = database.getBookMistakeSummary(userId, liveMetrics.today)
+    const scoreGap = computeScoreGapSummary(goal, liveMetrics)
+
+    const totalDueMistakes = bookSummary.dueCount + liveMetrics.errorPending
+    const checklistItems = [
+      {
+        id: 'flashcards',
+        title: `复习 ${liveMetrics.flashcardsDue} 张到期记忆卡`,
+        subtitle: liveMetrics.flashcardsDue > 0 ? '艾宾浩斯临界点卡片，5 分钟过一遍' : '今日闪卡已清空，可再刷一组',
+        count: liveMetrics.flashcardsDue,
+        unit: '张',
+        done: liveMetrics.flashcardsDue === 0,
+        route: '/study?tab=flashcards',
+        actionLabel: '开始复习',
+        priority: 1,
+      },
+      {
+        id: 'mistakes',
+        title: `重做 ${totalDueMistakes} 道错题`,
+        subtitle:
+          bookSummary.dueItems.length > 0
+            ? `今日到期：重做 ${bookSummary.dueItems[0].bookName} ${bookSummary.dueItems[0].chapterName} 第 ${bookSummary.dueItems[0].questionNo} 题等`
+            : '支持 3 步秒录 660/880/1800/王道 错题并按 1/3/7/15 天提醒',
+        count: totalDueMistakes,
+        unit: '题',
+        done: totalDueMistakes === 0,
+        route: '/quiz?mode=errors',
+        actionLabel: totalDueMistakes > 0 ? '去重做' : '录错题',
+        priority: 2,
+      },
+      stageInfo.stage === 'foundation'
+        ? {
+            id: 'main_drill',
+            title: '新做 408 操作系统 / 数学基础 10 题',
+            subtitle: `基础期（${stageInfo.monthsHint}）：重在新题拓展与概念建模`,
+            count: Math.max(0, 10 - liveMetrics.todayQuestionsDone),
+            unit: '题',
+            done: liveMetrics.todayQuestionsDone >= 10,
+            route: '/quiz?domain=cs_408',
+            actionLabel: '开始做题',
+            priority: 3,
+          }
+        : stageInfo.stage === 'reinforcement'
+        ? {
+            id: 'main_drill',
+            title: '数学按题型专项突破 10 题',
+            subtitle: `强化期（${stageInfo.monthsHint}）：攻克中值定理、线性方程组等高频母题`,
+            count: Math.max(0, 10 - liveMetrics.todayQuestionsDone),
+            unit: '题',
+            done: liveMetrics.todayQuestionsDone >= 10,
+            route: '/quiz?domain=math',
+            actionLabel: '专项突破',
+            priority: 3,
+          }
+        : {
+            id: 'main_drill',
+            title: '全真套卷限时模考 / 高频错题清零',
+            subtitle: `冲刺期（${stageInfo.monthsHint}）：180 分钟实战计时，交卷直出院校分差`,
+            count: Math.max(0, 15 - liveMetrics.todayQuestionsDone),
+            unit: '题',
+            done: liveMetrics.todayQuestionsDone >= 15,
+            route: '/quiz?mode=papers',
+            actionLabel: '去模考',
+            priority: 3,
+          },
+      stageInfo.stage === 'sprint'
+        ? {
+            id: 'politics',
+            title: '政治主观题「关键词挖空默写」2 题',
+            subtitle: '冲刺期提分最快：不整段死背，专练阅卷踩分关键词',
+            count: 2,
+            unit: '题',
+            done: false,
+            route: '/politics?tab=subjective',
+            actionLabel: '去默写',
+            priority: 4,
+          }
+        : {
+            id: 'politics',
+            title: '政治选择题速刷 20 题',
+            subtitle: '碎片时间单手可刷，自动沉淀易错混淆陷阱',
+            count: 20,
+            unit: '题',
+            done: false,
+            route: '/politics?tab=xiao1000',
+            actionLabel: '开始刷题',
+            priority: 4,
+          },
+      {
+        id: 'english',
+        title:
+          stageInfo.stage === 'foundation'
+            ? `真题高频词按考频背诵 ${Math.max(15, goal.dailyVocabGoal || 30)} 词`
+            : '真题长难句拆解 + 高频词巩固',
+        subtitle: '按历年真题出现次数从高到低排序，优先背最常考的词',
+        count: Math.max(0, (goal.dailyVocabGoal || 30) - liveMetrics.todayVocabDone),
+        unit: '词',
+        done: liveMetrics.todayVocabDone >= (goal.dailyVocabGoal || 30),
+        route: '/english?tab=vocab',
+        actionLabel: '去背词',
+        priority: 5,
+      },
+    ]
+
+    res.json({
+      today: liveMetrics.today,
+      daysToExam: liveMetrics.daysToExam,
+      stageOverride: goal.stageOverride,
+      stage: stageInfo.stage,
+      stageLabel: stageInfo.label,
+      monthsHint: stageInfo.monthsHint,
+      stageTip: stageInfo.tip,
+      flashcardsDue: liveMetrics.flashcardsDue,
+      quizErrorsPending: liveMetrics.errorPending,
+      todayQuestionsDone: liveMetrics.todayQuestionsDone,
+      todayVocabDone: liveMetrics.todayVocabDone,
+      bookMistakesSummary: {
+        activeCount: bookSummary.activeCount,
+        dueCount: bookSummary.dueCount,
+        masteredCount: bookSummary.masteredCount,
+      },
+      bookMistakesDue: bookSummary.dueItems.slice(0, 8),
+      weakestNode: liveMetrics.weakestNodes[0] || null,
+      scoreGap,
+      checklistItems,
+    })
+  } catch (err: any) {
+    console.error('[TodayChecklist Error]:', err)
+    res.status(500).json({ error: err?.message || '获取今日清单失败' })
+  }
+})

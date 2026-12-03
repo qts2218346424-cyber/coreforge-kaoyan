@@ -39,13 +39,10 @@ import { useIsMobile } from '../hooks/useIsMobile'
 import { useAuth } from '../contexts/AuthContext'
 import DangoAvatar from '../components/DangoAvatar'
 import MobileDashboardView from '../components/mobile/MobileDashboardView'
-import DailyTaskGuideCard from '../components/plan/DailyTaskGuideCard'
 import StudyPlanSummaryCard from '../components/plan/StudyPlanSummaryCard'
+import TodayChecklistDashboard from '../components/dashboard/TodayChecklistDashboard'
 import { getQuestionCounts } from '../data/questionCounts'
 import { getDailyPomodoroStats, onDailyPomodoroStatsUpdate } from '../utils/pomodoroSync'
-
-
-import { useExamCountdown } from '../utils/examDate'
 
 // 模块级 SWR 快照缓存，确保跨路由切回首页 0ms 秒显不闪烁
 let cachedProgressOverview: StudyProgressOverview | null = null
@@ -329,17 +326,12 @@ export default function Dashboard() {
     [report],
   )
   const totalQuestions = qCounts.cs + qCounts.math + (qCounts.politics || 0) + (qCounts.paperQuestions || 0) + customCount
-  const dueFlashcardsCount = progressOverview?.summary?.flashcardsDue ?? null
   const syllabusMasteryRate = useMemo(() => {
     const s = progressOverview?.summary
     if (!s || !s.syllabusTotal) return 82
     if (s.syllabusMastered === 0 && s.syllabusInProgress === 0) return 82
     return Math.round(((s.syllabusMastered + s.syllabusInProgress * 0.5) / s.syllabusTotal) * 100)
   }, [progressOverview])
-
-  // 考研初试统一倒计时
-  const countdown = useExamCountdown()
-  const daysToExam = countdown.days
 
   const openQuickNote = () => {
     window.dispatchEvent(new CustomEvent('open-quick-note'))
@@ -450,41 +442,8 @@ export default function Dashboard() {
 
   return (
     <div className="mx-auto max-w-[1560px] space-y-6 animate-fade-in-up">
-      {/* ── Apple Studio 风格精炼状态顶栏 ── */}
-      <div className="w-full flex items-center justify-between gap-3 flex-wrap">
-        <div className="inline-flex items-center gap-2.5 px-3 py-1.5 rounded-full bg-white border border-black/[0.06] text-xs">
-          <Link
-            to="/study?tab=flashcards"
-            className="inline-flex items-center gap-1.5 font-medium text-slate-800 hover:text-[#0066cc] transition-colors"
-            title="点击进入艾宾浩斯今日待复盘队列"
-          >
-            <span className="w-2 h-2 rounded-full bg-[#30d158] shrink-0" />
-            <span>
-              {dueFlashcardsCount !== null && dueFlashcardsCount > 0
-                ? `${dueFlashcardsCount} 张今日待复盘闪卡`
-                : `${getTimeGreeting()}`}
-            </span>
-          </Link>
-          <span className="h-3 w-px bg-slate-200" aria-hidden="true" />
-          <span className="text-slate-500">
-            距初试 <strong className="font-semibold text-slate-900 tabular-nums">{daysToExam}</strong> 天
-          </span>
-          {studyPlan?.plan?.dailyTasks && (
-            <>
-              <span className="h-3 w-px bg-slate-200" aria-hidden="true" />
-              <Link
-                to="/plan"
-                className="inline-flex items-center gap-1 font-medium text-slate-700 hover:text-[#0066cc] transition-colors tabular-nums"
-              >
-                <span>今日计划</span>
-                <strong className="font-semibold text-slate-900">
-                  {studyPlan.plan.dailyTasks.filter(t => t.done).length}/{studyPlan.plan.dailyTasks.length}
-                </strong>
-              </Link>
-            </>
-          )}
-        </div>
-
+      {/* ── 单机版顶栏快捷胶囊（去掉重复倒计时与重复计划数） ── */}
+      <div className="w-full flex items-center justify-end gap-3 flex-wrap">
         <div className="inline-flex items-center gap-2">
           {/* 视觉主题循环切换胶囊 */}
           <button
@@ -565,12 +524,12 @@ export default function Dashboard() {
             : 'bg-white border-black/[0.04] shadow-[0_4px_24px_rgba(0,0,0,0.025)]'
         }`}
       >
-        {/* Apple Segmented Control 五核切换胶囊 */}
+        {/* 分段切换胶囊（跟随护眼/暗黑/极简/默认主题） */}
         <div
           role="group"
           aria-label="切换工作台学科焦点"
           className={`inline-flex items-center gap-1 p-1 rounded-full max-w-full overflow-x-auto no-scrollbar mb-7 select-none ${
-            isDark ? 'bg-slate-800/90' : 'bg-[#f5f5f7]'
+            isDark ? 'bg-slate-800/90' : isEyecare ? 'bg-[#e3ece0]' : 'bg-[#f5f5f7]'
           }`}
         >
           {[
@@ -590,10 +549,14 @@ export default function Dashboard() {
                 className={`min-h-9 px-4 sm:px-5 py-1.5 rounded-full text-xs sm:text-[13px] whitespace-nowrap transition-all cursor-pointer ${
                   active
                     ? isDark
-                      ? 'bg-sky-600 text-white font-semibold shadow-xs'
+                      ? 'bg-[#f27f24] text-[#07080a] font-semibold shadow-xs'
+                      : isEyecare
+                      ? 'bg-[#fafbf8] text-[#1b4332] font-semibold shadow-xs'
                       : 'bg-white text-[#1d1d1f] font-semibold shadow-[0_2px_8px_rgba(0,0,0,0.08)]'
                     : isDark
                     ? 'text-slate-400 hover:text-white font-medium'
+                    : isEyecare
+                    ? 'text-[#4a5d50] hover:text-[#1b4332] font-medium'
                     : 'text-[#515154] hover:text-[#1d1d1f] font-medium'
                 }`}
               >
@@ -604,24 +567,38 @@ export default function Dashboard() {
         </div>
 
         {/* 主标题与清透副标题 */}
-        <h1 className="text-2xl sm:text-4xl md:text-[44px] font-semibold tracking-[-0.032em] leading-[1.12] text-slate-900 mb-3">
+        <h1 className={`text-2xl sm:text-4xl md:text-[44px] font-semibold tracking-[-0.032em] leading-[1.12] mb-3 ${
+          isDark ? 'text-white' : isEyecare ? 'text-[#1b4332]' : 'text-slate-900'
+        }`}>
           {currentModeData.headline}
         </h1>
 
-        <p className="text-sm sm:text-base md:text-[17px] font-normal tracking-[-0.01em] text-slate-500 max-w-[640px] mb-6">
+        <p className={`text-sm sm:text-base md:text-[17px] font-normal tracking-[-0.01em] max-w-[640px] mb-6 ${
+          isDark ? 'text-slate-300' : isEyecare ? 'text-[#4a5d50]' : 'text-slate-500'
+        }`}>
           {currentModeData.subheadline}
         </p>
 
         {/* 克制状态说明行 */}
-        <div className="mb-7 inline-flex items-center gap-2 text-xs text-slate-500">
+        <div className={`mb-7 inline-flex items-center gap-2 text-xs ${
+          isDark ? 'text-slate-400' : isEyecare ? 'text-[#4a5d50]' : 'text-slate-500'
+        }`}>
           {currentModeData.badge}
         </div>
 
-        {/* Apple 双圆角胶囊按钮组 */}
+        {/* 主题协调双圆角胶囊按钮组 */}
         <div className="flex flex-wrap items-center justify-center gap-3">
           <Link
             to={currentModeData.actionPrimary}
-            className="min-h-10 px-6 py-2.5 rounded-full bg-[#0071e3] hover:bg-[#0077ed] text-white text-xs sm:text-sm font-medium transition-colors inline-flex items-center gap-1.5"
+            className={`min-h-10 px-6 py-2.5 rounded-full text-xs sm:text-sm font-medium transition-colors inline-flex items-center gap-1.5 ${
+              isDark
+                ? 'bg-[#f27f24] hover:bg-[#ea580c] text-[#07080a]'
+                : isEyecare
+                ? 'bg-[#2D6A4F] hover:bg-[#23543e] text-white'
+                : isMinimal
+                ? 'bg-zinc-900 hover:bg-black text-white'
+                : 'bg-slate-900 hover:bg-slate-800 text-white'
+            }`}
           >
             <span>{currentModeData.actionPrimaryLabel}</span>
             <ArrowRight className="h-3.5 w-3.5" />
@@ -632,7 +609,11 @@ export default function Dashboard() {
             className={`min-h-10 px-6 py-2.5 rounded-full border text-xs sm:text-sm font-medium transition-colors inline-flex items-center gap-1.5 ${
               isDark
                 ? 'border-slate-700 text-slate-200 hover:bg-slate-800'
-                : 'border-[#0071e3] text-[#0066cc] hover:bg-[#0071e3] hover:text-white'
+                : isEyecare
+                ? 'border-[#2D6A4F]/60 text-[#2D6A4F] hover:bg-[#2D6A4F] hover:text-white'
+                : isMinimal
+                ? 'border-zinc-300 text-zinc-800 hover:bg-zinc-900 hover:text-white'
+                : 'border-slate-300 text-slate-700 hover:bg-slate-900 hover:text-white'
             }`}
           >
             <span>{currentModeData.actionSecondaryLabel}</span>
@@ -710,13 +691,11 @@ export default function Dashboard() {
             </div>
           )}
 
-          {/* 网页端今日任务引导工作台 */}
-          <DailyTaskGuideCard
-            plan={studyPlan?.plan || null}
-            loading={studyPlanLoading}
-            onToggleTask={handleTogglePlanTask}
-            togglingIds={togglingTaskIds}
-            variant="desktop"
+          {/* 网页端今日清单（已整合阶段切换、分差诊断、3 步秒录错题、个人计划打卡与番茄钟/急救/复试） */}
+          <TodayChecklistDashboard
+            customTasks={studyPlan?.plan?.dailyTasks || []}
+            onToggleCustomTask={handleTogglePlanTask}
+            togglingTaskIds={togglingTaskIds}
           />
 
         </div>

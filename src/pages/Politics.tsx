@@ -82,6 +82,7 @@ const ImportResourceModal = lazyWithRetry(() => import('../components/ImportReso
 const HandoutReaderModal = lazyWithRetry(() => import('../components/HandoutReaderModal'), 'handoutReaderModal')
 const PdfViewerModal = lazyWithRetry(() => import('../components/PdfViewerModal'), 'pdfViewerModal')
 const MarkdownRenderer = lazyWithRetry(() => import('../components/MarkdownRenderer'), 'markdownRenderer')
+const SubjectiveClozePractice = lazyWithRetry(() => import('../components/politics/SubjectiveClozePractice'), 'subjectiveCloze')
 
 type PoliticsTab = 'timeline' | 'library' | 'xiao1000' | 'booster' | 'matrices' | 'favorites'
 type AnniversaryMode = 'both' | '2027' | '2026'
@@ -3699,6 +3700,11 @@ export default function Politics() {
           {/* ── 子舱 B：34–38 主观材料分析大题踩点背诵与 AI 阅卷舱 ── */}
           {boosterSubTab === 'subjective' && (
             <div className="space-y-4">
+              {/* 冲刺期高频关键词挖空默写（优先推荐） */}
+              <Suspense fallback={null}>
+                <SubjectiveClozePractice />
+              </Suspense>
+
               {/* 顶部 34–38 题号导航卡片 */}
               <div className="grid grid-cols-2 sm:grid-cols-5 gap-2.5">
                 {POLITICS_SUBJECTIVE_QUESTIONS.map((item) => {

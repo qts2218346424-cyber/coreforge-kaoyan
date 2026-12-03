@@ -18,6 +18,7 @@ export const routeLoaders = {
   plan: () => import('../pages/StudyPlan'),
   chat: () => import('../pages/Chat'),
   pdfReader: () => import('../pages/PdfReaderPage'),
+  retest: () => import('../pages/Retest'),
 }
 
 // 供全局导航栏悬浮（Hover）与空闲时预热路由模块
@@ -71,6 +72,9 @@ export function prefetchRoute(routePath: string) {
         break
       case '/chat':
         routeLoaders.chat()
+        break
+      case '/retest':
+        routeLoaders.retest()
         break
       default:
         break

@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo, useCallback } from 'react'
+import { useState, useEffect, useMemo, useCallback, lazy, Suspense } from 'react'
 import {
   BookOpen,
   Sparkles,
@@ -34,6 +34,8 @@ import {
   Download,
   Wand2,
   Loader2,
+  FlaskConical,
+  Zap,
 } from 'lucide-react'
 import {
   api,
@@ -43,6 +45,12 @@ import {
 import type { ActiveQuizQuestion } from '../utils/questionTopics'
 import { convertErrorToActiveQuestion } from '../utils/errorQuestions'
 import MarkdownRenderer from '../../../components/MarkdownRenderer'
+import BookMistakeListPanel from '../../../components/mistakes/BookMistakeListPanel'
+import { findMatchingCoursewares } from '../../../data/coursewareMapping'
+import type { InteractiveCoursewareItem } from '../../../data/interactiveCourseware'
+import { inferMathProblemType, MATH_PROBLEM_TYPES } from '../../../data/workbookCatalog'
+
+const CoursewareViewerModal = lazy(() => import('../../../components/CoursewareViewerModal'))
 
 interface ErrorNotebookHubViewProps {
   onStartRetest: (questions: ActiveQuizQuestion[], title?: string) => void
@@ -97,6 +105,9 @@ export default function ErrorNotebookHubView({
   const [toastMsg, setToastMsg] = useState<string | null>(null)
 
   // 筛选与搜索
+  const [notebookMode, setNotebookMode] = useState<'workbook' | 'quiz'>('workbook')
+  const [mathTypeFilter, setMathTypeFilter] = useState<string>('全部')
+  const [activeCourseware, setActiveCourseware] = useState<InteractiveCoursewareItem | null>(null)
   const [subjectFilter, setSubjectFilter] = useState('全部')
   const [statusFilter, setStatusFilter] = useState<'all' | 'active' | 'mastered'>('active')
   const [errorTypeFilter, setErrorTypeFilter] = useState('全部')
@@ -334,6 +345,11 @@ export default function ErrorNotebookHubView({
   // 过滤后的错题列表
   const filteredErrors = useMemo(() => {
     let list = [...errors]
+    if (mathTypeFilter !== '全部') {
+      list = list.filter(
+        (e) => inferMathProblemType(`${e.chapter} ${e.question} ${e.explanation}`) === mathTypeFilter
+      )
+    }
     if (searchKw.trim()) {
       const kw = searchKw.trim().toLowerCase()
       list = list.filter(
@@ -354,7 +370,7 @@ export default function ErrorNotebookHubView({
       list.sort((a, b) => (a.sm2?.reviewCount || 0) - (b.sm2?.reviewCount || 0))
     }
     return list
-  }, [errors, searchKw, sortBy])
+  }, [errors, searchKw, sortBy, mathTypeFilter])
 
   // 发起重测（全部当前筛选题目 或 选中的题目）
   const handleLaunchRetest = (targetQuestions: DetailedErrorQuestion[], title?: string) => {
@@ -535,6 +551,40 @@ export default function ErrorNotebookHubView({
 
   return (
     <div className="space-y-5 animate-fade-in-up">
+      {/* 顶部模式切换：习题册 3 步秒录 vs 站内真题错题本 */}
+      <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-slate-200/80 dark:border-white/10 bg-white dark:bg-[#12141a] p-2 shadow-xs">
+        <div className="flex items-center gap-1.5 w-full sm:w-auto">
+          <button
+            type="button"
+            onClick={() => setNotebookMode('workbook')}
+            className={`flex-1 sm:flex-initial min-h-[40px] px-3.5 py-2 rounded-xl text-xs font-extrabold inline-flex items-center justify-center gap-1.5 transition-all cursor-pointer ${
+              notebookMode === 'workbook'
+                ? 'bg-amber-500 text-white shadow-xs'
+                : 'text-slate-600 dark:text-zinc-300 hover:bg-slate-100 dark:hover:bg-white/5'
+            }`}
+          >
+            <Zap className="w-3.5 h-3.5" />
+            <span>习题册秒录 (660/880/1800/王道)</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => setNotebookMode('quiz')}
+            className={`flex-1 sm:flex-initial min-h-[40px] px-3.5 py-2 rounded-xl text-xs font-extrabold inline-flex items-center justify-center gap-1.5 transition-all cursor-pointer ${
+              notebookMode === 'quiz'
+                ? 'bg-slate-900 dark:bg-white text-white dark:text-slate-900 shadow-xs'
+                : 'text-slate-600 dark:text-zinc-300 hover:bg-slate-100 dark:hover:bg-white/5'
+            }`}
+          >
+            <BookOpen className="w-3.5 h-3.5" />
+            <span>站内真题错题本 ({totalCount})</span>
+          </button>
+        </div>
+      </div>
+
+      {notebookMode === 'workbook' ? (
+        <BookMistakeListPanel />
+      ) : (
+        <>
       {/* 消息 Toast 浮动条 */}
       {toastMsg && (
         <div className="fixed top-20 right-6 z-50 flex items-center gap-2 bg-neutral-900/95 text-white px-4 py-2.5 rounded-xl shadow-xl text-xs font-medium backdrop-blur-md border border-neutral-700 animate-in fade-in slide-in-from-top-4">
@@ -795,6 +845,21 @@ export default function ErrorNotebookHubView({
               </button>
             )
           })}
+          {['全部', '高等数学', '线性代数', '概率统计'].includes(subjectFilter) && (
+            <select
+              value={mathTypeFilter}
+              onChange={(e) => setMathTypeFilter(e.target.value)}
+              className="ml-auto px-2.5 py-1.5 rounded-xl text-xs font-semibold border border-sky-200 bg-sky-50/80 text-sky-800 shrink-0"
+              aria-label="按数学题型归类筛选"
+            >
+              <option value="全部">📐 数学按题型归类（全部）</option>
+              {MATH_PROBLEM_TYPES.map((tp) => (
+                <option key={tp} value={tp}>
+                  {tp}
+                </option>
+              ))}
+            </select>
+          )}
         </div>
 
         {/* 状态与错因混合筛选栏 */}
@@ -1398,6 +1463,27 @@ export default function ErrorNotebookHubView({
                       </button>
                     )}
 
+                    {/* 408 错题直达交互可视化实验室 */}
+                    {item.domain === 'cs_408' && (() => {
+                      const labs = findMatchingCoursewares({
+                        syllabusId: item.syllabusId,
+                        subject: item.subject,
+                        chapter: item.chapter,
+                        question: item.question,
+                      })
+                      if (labs.length === 0) return null
+                      return (
+                        <button
+                          type="button"
+                          onClick={() => setActiveCourseware(labs[0])}
+                          className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-bold border border-indigo-200 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 transition-all cursor-pointer active:scale-95"
+                        >
+                          <FlaskConical className="w-3.5 h-3.5 text-indigo-600" />
+                          <span>打开实验室：{labs[0].subject}</span>
+                        </button>
+                      )
+                    })()}
+
                     {/* 变式题强化 */}
                     {onGenerateVariants && (() => {
                       const isGeneratingThis =
@@ -1927,6 +2013,18 @@ export default function ErrorNotebookHubView({
             </div>
           </div>
         </div>
+      )}
+        </>
+      )}
+
+      {activeCourseware && (
+        <Suspense fallback={null}>
+          <CoursewareViewerModal
+            isOpen={true}
+            item={activeCourseware}
+            onClose={() => setActiveCourseware(null)}
+          />
+        </Suspense>
       )}
     </div>
   )

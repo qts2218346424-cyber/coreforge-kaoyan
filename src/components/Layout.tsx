@@ -1,8 +1,9 @@
 import { useEffect, useState, useRef, lazy, Suspense, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
-import { Link, NavLink, useLocation } from 'react-router-dom'
+import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom'
 import {
   AlertCircle,
+  ArrowLeft,
   BookOpen,
   CalendarCheck2,
   ClipboardList,
@@ -94,6 +95,7 @@ const primaryNavItems: NavItem[] = [
 ]
 
 const moreNavItems: NavItem[] = [
+  { to: '/retest', label: '复试冲刺', shortLabel: '复试', icon: GraduationCap, iconBg: 'bg-indigo-50', iconColor: 'text-indigo-600', badge: '4月护航', desc: '英语自我介绍与专业课模拟导师追问' },
   { to: '/plan', label: '学习计划', shortLabel: '计划', icon: CalendarCheck2, iconBg: 'bg-emerald-50', iconColor: 'text-emerald-600', badge: 'AI优化', desc: '每日任务配比与AI智能调优' },
   { to: '/workflow', label: '知识整理', shortLabel: '整理', icon: Workflow, iconBg: 'bg-blue-50', iconColor: 'text-blue-600', desc: '质检、标签治理与结构优化' },
   { to: '/pomodoro', label: '番茄专注', shortLabel: '专注', icon: Timer, iconBg: 'bg-orange-50', iconColor: 'text-orange-600', desc: '心流计时与专注统计' },
@@ -131,6 +133,50 @@ export default function Layout({ children }: LayoutProps) {
   const { isMobile } = useIsMobile()
   const countdown = useExamCountdown()
   const location = useLocation()
+  const navigate = useNavigate()
+  const routeHistoryRef = useRef<string[]>([])
+  const isGoingBackRef = useRef(false)
+  const canGoBack = location.pathname !== '/dashboard'
+
+  useEffect(() => {
+    const fullPath = `${location.pathname}${location.search}`
+    if (isGoingBackRef.current) {
+      isGoingBackRef.current = false
+      return
+    }
+    const stack = routeHistoryRef.current
+    if (stack[stack.length - 1] !== fullPath) {
+      stack.push(fullPath)
+      if (stack.length > 30) stack.shift()
+    }
+  }, [location.pathname, location.search])
+
+  const handleGoBack = () => {
+    if (!canGoBack) return
+    const stack = routeHistoryRef.current
+    if (stack.length > 1) {
+      stack.pop()
+      isGoingBackRef.current = true
+      navigate(-1)
+    } else {
+      navigate('/dashboard')
+    }
+  }
+
+  useEffect(() => {
+    const onAltLeft = (e: KeyboardEvent) => {
+      if (!e.altKey || e.key !== 'ArrowLeft') return
+      const tag = (e.target as HTMLElement)?.tagName
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return
+      if (canGoBack) {
+        e.preventDefault()
+        handleGoBack()
+      }
+    }
+    window.addEventListener('keydown', onAltLeft)
+    return () => window.removeEventListener('keydown', onAltLeft)
+  }, [canGoBack])
+
   const currentPage = allNavItems.find(item => location.pathname === item.to)
   const isFullHeightPage = ['/chat', '/editor', '/graph'].includes(location.pathname)
   const apiHealthy = useApiHealth()
@@ -593,8 +639,27 @@ export default function Layout({ children }: LayoutProps) {
       <header className="sticky top-0 z-40 bg-white/90 glass-header border-b border-slate-200/80 pt-[env(safe-area-inset-top,0px)]">
         {/* ── 📱 移动端专属精炼 Header (精致轻盈防挤压) ── */}
         <div className="flex md:hidden w-full h-11 items-center justify-between gap-1.5 px-2.5 max-w-full">
-          {/* 左侧：Logo + 考研倒计时金牌 */}
+          {/* 左侧：返回按钮(非首页) + Logo + 考研倒计时金牌 */}
           <div className="flex items-center gap-1.5 select-none shrink-0 min-w-0">
+            {canGoBack && (
+              <button
+                type="button"
+                onClick={handleGoBack}
+                className={`inline-flex items-center justify-center w-7 h-7 rounded-lg border transition-all active:scale-95 shrink-0 cursor-pointer ${
+                  isEyecare
+                    ? 'bg-[#EBF0E7] border-[#c5d9c0] text-[#1b4332]'
+                    : isDark
+                    ? 'bg-white/[0.06] border-white/15 text-zinc-200'
+                    : isMinimal
+                    ? 'bg-zinc-100 border-zinc-200 text-zinc-800'
+                    : 'bg-slate-100 border-slate-200 text-slate-700'
+                }`}
+                title="返回上一页 (Alt + ←)"
+                aria-label="返回上一页"
+              >
+                <ArrowLeft className="w-3.5 h-3.5" />
+              </button>
+            )}
             <Link to="/dashboard" className="flex items-center gap-1 shrink-0 active:scale-95 transition-transform">
               <div className="flex h-6 w-6 items-center justify-center overflow-hidden rounded-md shadow-xs ring-1 ring-rose-200/70 shrink-0">
                 <img src="/icon-192.png?v=dango" alt="研核" className="h-full w-full object-cover" />
@@ -732,6 +797,50 @@ export default function Layout({ children }: LayoutProps) {
               </div>
             </div>
           </Link>
+
+          {canGoBack && (
+            <button
+              type="button"
+              onClick={handleGoBack}
+              className={`inline-flex items-center justify-center gap-1 h-8 px-2.5 rounded-lg border text-xs font-semibold leading-none transition-all active:scale-95 shrink-0 cursor-pointer ${
+                isEyecare
+                  ? 'bg-[#EBF0E7] border-[#c5d9c0] text-[#1b4332] hover:bg-[#dce8d8]'
+                  : isDark
+                  ? 'bg-white/[0.06] border-white/15 text-zinc-200 hover:bg-white/[0.12]'
+                  : isMinimal
+                  ? 'bg-zinc-100 border-zinc-200 text-zinc-800 hover:bg-zinc-200/70'
+                  : 'bg-slate-100/90 border-slate-200/90 text-slate-700 hover:bg-slate-200/70'
+              }`}
+              title="返回上一页 (Alt + ←)"
+              aria-label="返回上一页"
+            >
+              <ArrowLeft className="w-3.5 h-3.5" />
+              <span>返回</span>
+            </button>
+          )}
+
+          {/* 桌面端唯一常驻微缩倒计时胶囊 */}
+          <div
+            className={`hidden lg:inline-flex items-center gap-1.5 h-7 px-2.5 rounded-full border text-xs font-semibold leading-none tabular-nums shrink-0 transition-colors ${
+              isEyecare
+                ? 'bg-[#EBF0E7] border-[#c5d9c0] text-[#1b4332]'
+                : isDark
+                ? 'bg-white/[0.05] border-[#f27f24]/35 text-[#f9ae65]'
+                : isMinimal
+                ? 'bg-zinc-100 border-zinc-200 text-zinc-800'
+                : 'bg-amber-50/90 border-amber-200/80 text-amber-900'
+            }`}
+            title={`${countdown.targetLabel}（${countdown.displayDate}）`}
+          >
+            <span
+              className={`w-1.5 h-1.5 rounded-full animate-pulse shrink-0 ${
+                isEyecare ? 'bg-[#2D6A4F]' : isDark ? 'bg-[#f27f24]' : isMinimal ? 'bg-zinc-700' : 'bg-amber-500'
+              }`}
+            />
+            <span>
+              距初试 <strong className="font-extrabold">{countdown.days}</strong> 天
+            </span>
+          </div>
 
           {/* ── 5 核心模块主导航 (Linear / Notion 极简克制呼吸感) ── */}
           <nav className="ml-2 lg:ml-3 2xl:ml-4 mr-2 lg:mr-3 2xl:mr-4 hidden flex-1 items-center justify-center gap-2 lg:gap-2.5 xl:gap-3 2xl:gap-3.5 md:flex min-w-0" aria-label="主导航">

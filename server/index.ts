@@ -21,6 +21,7 @@ import { aiRouter } from './routes/ai.js'
 import { booksRouter } from './routes/books.js'
 import { memoryRouter } from './routes/memory.js'
 import { flashcardsRouter } from './routes/flashcards.js'
+import { bookMistakesRouter } from './routes/book-mistakes.js'
 import { authRouter } from './routes/auth.js'
 import { authenticate, readOnlyGuard } from './middleware/auth.js'
 import { adaptiveCompression } from './middleware/compression.js'
@@ -104,8 +105,8 @@ if (fs.existsSync(distPath)) {
       etag: false,
       setHeaders: (res, filePath) => {
         const normalized = filePath.replace(/\\/g, '/')
-        // index.html 严禁浏览器与边缘 CDN 强缓存，确保每次发版用户刷新即刻获取最新资源哈希
-        if (normalized.endsWith('.html')) {
+        // index.html 与 sw.js 严禁浏览器与边缘 CDN 强缓存，确保每次发版用户刷新即刻获取最新资源哈希
+        if (normalized.endsWith('.html') || normalized.endsWith('/sw.js')) {
           res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, proxy-revalidate, max-age=0')
           res.setHeader('Pragma', 'no-cache')
           res.setHeader('Expires', '0')
@@ -156,6 +157,7 @@ app.use('/api', aiRouter)
 app.use('/api', booksRouter)
 app.use('/api', memoryRouter)
 app.use('/api', flashcardsRouter)
+app.use('/api', bookMistakesRouter)
 
 // ===== Background Services =====
 startWatcher()

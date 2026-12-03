@@ -56,6 +56,7 @@ import VocabStats from '../components/vocab/VocabStats'
 import DailyReadingTab from '../components/english/DailyReadingTab'
 import EnglishPracticeView from '../components/english/EnglishPracticeView'
 import EnglishFullPaperView from '../components/english/EnglishFullPaperView'
+import LongSentenceLab from '../components/english/LongSentenceLab'
 import WordLookupPopover, { useEnglishWordLookup } from '../components/english/WordLookupPopover'
 
 const WordRelations = lazyWithRetry(() => import('../components/vocab/WordRelations'), 'wordRelations')
@@ -76,6 +77,7 @@ type EnglishMainTab =
   | 'practice'
   | 'papers'
   | 'dailyReading'
+  | 'longSentence'
   | 'grading'
   | 'templates'
   | 'vocab'
@@ -93,6 +95,7 @@ export default function English() {
       tab === 'papers' ||
       tab === 'practice' ||
       tab === 'dailyReading' ||
+      tab === 'longSentence' ||
       tab === 'grading' ||
       tab === 'templates' ||
       tab === 'vocab' ||
@@ -701,6 +704,19 @@ ${essayInput.trim()}
 
           <button
             type="button"
+            onClick={() => setActiveTab('longSentence')}
+            className={`inline-flex items-center gap-1.5 px-3 sm:px-4 py-1.5 sm:py-2 rounded-xl text-xs font-bold transition-all shrink-0 cursor-pointer ${
+              activeTab === 'longSentence'
+                ? 'bg-emerald-600 text-white shadow-md shadow-emerald-600/20'
+                : 'bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 border border-slate-200/80 dark:border-slate-700'
+            }`}
+          >
+            <BookOpen className="w-3.5 h-3.5 shrink-0" />
+            <span>长难句拆解</span>
+          </button>
+
+          <button
+            type="button"
             onClick={() => setActiveTab('grading')}
             className={`inline-flex items-center gap-1.5 px-3 sm:px-4 py-1.5 sm:py-2 rounded-xl text-xs font-bold transition-all shrink-0 cursor-pointer ${
               activeTab === 'grading'
@@ -764,6 +780,12 @@ ${essayInput.trim()}
           板块 0: 每日文献精读 (动态自选外刊挂载 + 流式 AI 伴读 + 真实入库)
           ───────────────────────────────────────────────────────────── */}
       {activeTab === 'dailyReading' && <DailyReadingTab />}
+
+      {activeTab === 'longSentence' && (
+        <div className="mb-6">
+          <LongSentenceLab />
+        </div>
+      )}
 
       {/* ─────────────────────────────────────────────────────────────
           板块 1: 作文高分模板库 & 万能金句

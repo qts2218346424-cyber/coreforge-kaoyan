@@ -196,7 +196,7 @@ export const INITIAL_FLASHCARDS: FlashcardItem[] = [
     chapter: '传输层',
     front: '慢开始、拥塞避免、快重传、快恢复四个阶段中，拥塞窗口 (cwnd) 和慢开始门限 (ssthresh) 是如何动态调整的？收到 3 个重复 ACK 和超时重传的处理有何区别？',
     back: `### 1. 阶段演化规律
-1. **慢开始 (Slow Start)**：$cwnd < ssthresh$，每收到一个 ACK，cwnd 翻倍（指数级增长）；
+1. **慢开始 (Slow Start)**：$cwnd < ssthresh$，每收到一个对新报文段的确认，$cwnd$ 增加 1 个 MSS（即每经过一个传输轮次 RTT，$cwnd$ 大约翻倍，呈指数级增长）；
 2. **拥塞避免 (Congestion Avoidance)**：$cwnd \\ge ssthresh$，每个 RTT 周期内 cwnd 仅增加 1 MSS（加法增大，线性增长）；
 3. **网络拥塞 (超时 Timeout)**：
    - $ssthresh = \\max(cwnd / 2, 2)$；
@@ -292,9 +292,18 @@ function loadBaseFlashcards(vaultDir: string): FlashcardItem[] {
   }
 }
 
+const SEED_CONTENT_REVISION = 1
+const SEED_CONTENT_FIX_IDS: string[] = [
+  'fc-cs408-net-02',
+  'fc-math-handout-03',
+  'fc-math-handout-06',
+  'fc-math-handout-11',
+]
+
 /**
  * 增量播种全科（408 / 考研数学 / 考研政治与马原）预置闪卡到指定用户空间：
- * 只要官方种子卡尚未进入该用户卡库且未被该用户主动删除，则自动补充注入，
+ * 只要官方种子卡尚未进入该用户卡库且未被该用户主动删除，则自动补充注入；
+ * 当 SEED_CONTENT_REVISION 递增时，同步刷新 SEED_CONTENT_FIX_IDS 中已修正卡片的内容字段，
  * 已有卡片的学习进度和复习状态（SM-2 艾宾浩斯）完整保留，绝不覆盖。
  */
 export function loadFlashcardsForVault(vaultDir: string): FlashcardItem[] {
@@ -302,10 +311,12 @@ export function loadFlashcardsForVault(vaultDir: string): FlashcardItem[] {
   try {
     const seedPath = path.join(path.dirname(getFlashcardsFilePath(vaultDir)), 'flashcards-seeded.json')
     let deletedIds: string[] = []
+    let prevRevision = 0
     if (fs.existsSync(seedPath)) {
       try {
         const parsed = JSON.parse(fs.readFileSync(seedPath, 'utf8'))
         if (Array.isArray(parsed?.deletedIds)) deletedIds = parsed.deletedIds
+        if (typeof parsed?.contentRevision === 'number') prevRevision = parsed.contentRevision
       } catch {}
     }
     const deletedSet = new Set(deletedIds)
@@ -317,10 +328,35 @@ export function loadFlashcardsForVault(vaultDir: string): FlashcardItem[] {
       ...buildPoliticsFlashcards(),
     ].filter((c): c is FlashcardItem => Boolean(c && typeof c === 'object' && typeof c.id === 'string' && c.id.trim()))
 
+    const needRevisionFix = prevRevision < SEED_CONTENT_REVISION
     const missing = allSeedCards.filter(c => c && c.id && !existing.has(c.id) && !deletedSet.has(c.id))
-    if (missing.length === 0) return cards
+    if (missing.length === 0 && !needRevisionFix) return cards
 
-    const merged = [...cards, ...missing]
+    let updatedCards = cards
+    if (needRevisionFix) {
+      const fixSet = new Set(SEED_CONTENT_FIX_IDS)
+      const seedMap = new Map(allSeedCards.map(c => [c.id, c]))
+      const nowIso = new Date().toISOString()
+      updatedCards = cards.map(c => {
+        if (!c?.id || !fixSet.has(c.id)) return c
+        const seed = seedMap.get(c.id)
+        if (!seed) return c
+        return {
+          ...c,
+          title: seed.title,
+          front: seed.front,
+          back: seed.back,
+          mnemonic: seed.mnemonic,
+          pitfall: seed.pitfall,
+          chapter: seed.chapter,
+          tags: [...seed.tags],
+          difficulty: seed.difficulty,
+          updatedAt: nowIso,
+        }
+      })
+    }
+
+    const merged = [...updatedCards, ...missing]
     saveFlashcardsForVault(vaultDir, merged)
     writeFileAtomic(
       seedPath,
@@ -331,6 +367,7 @@ export function loadFlashcardsForVault(vaultDir: string): FlashcardItem[] {
             math: MATH_FLASHCARD_SEED_VERSION,
             politics: POLITICS_FLASHCARD_SEED_VERSION,
           },
+          contentRevision: SEED_CONTENT_REVISION,
           totalCount: merged.length,
           deletedIds: [...deletedSet],
           updatedAt: new Date().toISOString(),

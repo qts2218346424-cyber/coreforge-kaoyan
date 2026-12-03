@@ -28,6 +28,7 @@ import {
   Filter,
 } from 'lucide-react'
 import { api } from '../../services/api'
+import { getWordExamCount, sortWordsByExamFrequency } from '../../utils/vocabFrequency'
 import * as authService from '../../services/auth'
 
 type VocabPoolEntry = {
@@ -479,7 +480,7 @@ export default function VocabTab() {
     let loadedPool: VocabPoolEntry[] = []
     try {
       const poolPromise = import('@shared/data/vocabulary')
-        .then((mod) => (mod.VOCAB_POOL || []) as VocabPoolEntry[])
+        .then((mod) => sortWordsByExamFrequency((mod.VOCAB_POOL || []) as VocabPoolEntry[]))
         .catch(() => [] as VocabPoolEntry[])
 
       const timeoutPromise = new Promise((_, reject) =>
@@ -1587,6 +1588,9 @@ export default function VocabTab() {
                       : currentWord.phonetic || '点击发音'}
                   </span>
                 </button>
+                <span className="px-2.5 py-1 rounded-full text-2xs font-bold bg-amber-500/15 text-amber-700 dark:text-amber-300 tabular-nums">
+                  真题出现 {getWordExamCount(currentWord as any)} 次
+                </span>
               </div>
             </div>
 

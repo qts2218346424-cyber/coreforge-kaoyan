@@ -6,8 +6,8 @@
  */
 
 export const STATIC_QUESTION_COUNTS = {
-  cs: 156,
-  math: 944,
+  cs: 228,
+  math: 974,
   politics: 15,
   papers: 43,
   paperQuestions: 864,

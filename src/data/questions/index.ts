@@ -4,11 +4,13 @@ export { dataStructureQuestions } from './data-structures'
 export { computerOrganizationQuestions } from './computer-organization'
 export { operatingSystemQuestions } from './operating-systems'
 export { computerNetworkQuestions } from './computer-networks'
+export { cs408ClassicQuestions } from './cs408-classic'
 
 import { dataStructureQuestions } from './data-structures'
 import { computerOrganizationQuestions } from './computer-organization'
 import { operatingSystemQuestions } from './operating-systems'
 import { computerNetworkQuestions } from './computer-networks'
+import { cs408ClassicQuestions } from './cs408-classic'
 
 /** 408 考研全部题库，包含四门科目的所有题目 */
 export const QUESTION_BANK = [
@@ -16,6 +18,7 @@ export const QUESTION_BANK = [
   ...computerOrganizationQuestions,
   ...operatingSystemQuestions,
   ...computerNetworkQuestions,
+  ...cs408ClassicQuestions,
 ] as const
 
 /** 按科目获取题目 */
