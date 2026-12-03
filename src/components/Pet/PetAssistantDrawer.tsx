@@ -22,7 +22,7 @@ import { api, type LocalAgentStatus } from '../../services/api'
 import { STUDY_AGENTS } from '../../data/studyAgents'
 import { formatUnifiedModelName, detectCrossSubjectProxy } from '../../utils/modelDisplay'
 import type { PetMood } from './DesktopPet'
-import LuluAvatar, { useActivePetPersona, PetChibiHead, type PetId } from './LuluAvatar'
+import { useActivePetPersona, PetChibiHead, type PetId } from './LuluAvatar'
 import DangoAvatar from '../DangoAvatar'
 import { useAuth } from '../../contexts/AuthContext'
 import { getAuthHeaders } from '../../services/auth'
@@ -73,8 +73,8 @@ interface WindowRect {
   height: number
 }
 
-const MIN_WIDTH = 348
-const MIN_HEIGHT = 420
+const MIN_WIDTH = 300
+const MIN_HEIGHT = 360
 const DEFAULT_WIDTH = 416
 const DEFAULT_HEIGHT = 560
 const RECT_STORAGE_KEY = 'coreforge_pet_drawer_rect_v1'
@@ -105,10 +105,12 @@ function clampWindowRect(rect: WindowRect): WindowRect {
   if (typeof window === 'undefined') return rect
   const vw = window.innerWidth
   const vh = window.innerHeight
-  const maxWidth = Math.max(MIN_WIDTH, vw - 24)
-  const maxHeight = Math.max(MIN_HEIGHT, vh - 24)
-  const width = Math.min(maxWidth, Math.max(MIN_WIDTH, Math.round(rect.width)))
-  const height = Math.min(maxHeight, Math.max(MIN_HEIGHT, Math.round(rect.height)))
+  const safeMaxW = Math.max(280, vw - 16)
+  const safeMaxH = Math.max(320, vh - 16)
+  const minW = Math.min(MIN_WIDTH, safeMaxW)
+  const minH = Math.min(MIN_HEIGHT, safeMaxH)
+  const width = Math.min(safeMaxW, Math.max(minW, Math.round(rect.width)))
+  const height = Math.min(safeMaxH, Math.max(minH, Math.round(rect.height)))
   const x = Math.min(Math.max(8, vw - width - 8), Math.max(8, Math.round(rect.x)))
   const y = Math.min(Math.max(8, vh - height - 8), Math.max(8, Math.round(rect.y)))
   return { x, y, width, height }
@@ -188,6 +190,13 @@ export default function PetAssistantDrawer({
       window.removeEventListener('orientationchange', handleResize)
     }
   }, [])
+
+  // 打开随身聊时重新钳位窗口大小与位置，避免切屏/缩放后溢出屏幕
+  useEffect(() => {
+    if (isOpen && !isMobile) {
+      setRect(prev => clampWindowRect(prev))
+    }
+  }, [isOpen, isMobile])
 
   useEffect(() => {
     api.getLocalAgentStatus()
@@ -797,17 +806,23 @@ export default function PetAssistantDrawer({
     ? undefined
     : isMaximized
       ? {
-          left: 'max(16px, calc(50vw - min(440px, 45vw)))',
-          top: 'max(16px, 6vh)',
-          width: 'min(880px, calc(100vw - 32px))',
-          height: 'min(800px, calc(100vh - 32px))',
+          left: 'max(8px, calc(50vw - min(440px, 46vw)))',
+          top: 'max(8px, 5vh)',
+          width: 'min(880px, calc(100vw - 16px))',
+          height: 'min(800px, calc(100dvh - 16px))',
+          maxWidth: 'calc(100vw - 16px)',
+          maxHeight: 'calc(100dvh - 16px)',
         }
       : {
           left: `${rect.x}px`,
           top: `${rect.y}px`,
           width: `${rect.width}px`,
           height: `${rect.height}px`,
+          maxWidth: 'calc(100vw - 16px)',
+          maxHeight: 'calc(100dvh - 16px)',
         }
+
+  const isCompactHeader = isMobile || (!isMaximized && rect.width < 520)
 
   return (
     <>
@@ -828,7 +843,7 @@ export default function PetAssistantDrawer({
           isInteractingWindow ? 'select-none' : 'transition-[box-shadow] duration-200'
         } ${
           isMobile
-            ? 'inset-x-2 bottom-3.5 h-[72vh] max-h-[580px] rounded-3xl animate-in fade-in slide-in-from-bottom-5'
+            ? 'inset-x-2 bottom-2.5 h-[min(74dvh,580px)] max-h-[calc(100dvh-20px)] max-w-[calc(100vw-16px)] rounded-3xl animate-in fade-in slide-in-from-bottom-5'
             : 'rounded-3xl animate-in fade-in duration-150'
         }`}
       >
@@ -883,11 +898,11 @@ export default function PetAssistantDrawer({
           </>
         )}
 
-        {/* ── 可自由拖动顶栏 Header（双击可快速放大/还原，永不竖排折行） ────── */}
+        {/* ── 可自由拖动顶栏 Header（窄窗双行自适应，永不溢出屏幕；宽窗单行排布） ── */}
         <div
           onPointerDown={handleHeaderPointerDown}
           onDoubleClick={toggleMaximize}
-          className={`px-3 py-2 border-b flex items-center justify-between gap-1.5 shrink-0 select-none ${
+          className={`px-2.5 sm:px-3 py-2 border-b flex flex-wrap items-center justify-between gap-x-1.5 gap-y-1.5 shrink-0 select-none ${
             !isMobile && !isMaximized ? 'cursor-grab active:cursor-grabbing' : ''
           } ${
             isFeiyu
@@ -898,19 +913,13 @@ export default function PetAssistantDrawer({
         >
           <div className="flex items-center gap-1.5 min-w-0 shrink-0">
             <div
-              className={`w-7 h-7 rounded-full flex items-center justify-center shrink-0 border ${
+              className={`w-7 h-7 rounded-full flex items-center justify-center shrink-0 border overflow-hidden ${
                 isFeiyu
                   ? 'bg-sky-100 dark:bg-sky-950 border-sky-300/80'
                   : 'bg-amber-100 dark:bg-amber-950 border-amber-300/80'
               }`}
             >
-              <LuluAvatar
-                petId={persona.id}
-                size="xs"
-                mood={loading ? 'thinking' : 'idle'}
-                isSpeaking={loading}
-                showAccessories={false}
-              />
+              <PetChibiHead petId={persona.id} className="w-6 h-6 shrink-0" withWhiteRim decorative />
             </div>
             <div className="flex items-center gap-1 whitespace-nowrap">
               <h3 className="font-bold text-slate-800 dark:text-slate-100 text-xs whitespace-nowrap">
@@ -923,52 +932,12 @@ export default function PetAssistantDrawer({
             )}
           </div>
 
-          <div className="flex items-center gap-1 shrink-0" data-no-drag="true">
-            {/* 双宠快捷切换小胶囊 */}
-            <div
-              className="inline-flex items-center p-0.5 rounded-lg bg-white/85 dark:bg-slate-800 border border-slate-200/80 dark:border-slate-700 whitespace-nowrap"
-              role="group"
-              aria-label="切换伴学宠物"
-            >
-              <button
-                type="button"
-                onClick={() => setPetPersona('nailong')}
-                aria-pressed={!isFeiyu}
-                className={`px-1.5 py-0.5 rounded-md text-[10px] font-bold whitespace-nowrap transition-all cursor-pointer ${
-                  !isFeiyu
-                    ? 'bg-amber-400 text-amber-950 shadow-2xs'
-                    : 'text-slate-500 hover:text-slate-800 dark:text-slate-400'
-                }`}
-                title="切换为奶龙"
-              >
-                🐲奶龙
-              </button>
-              <button
-                type="button"
-                onClick={() => setPetPersona('feiyu')}
-                aria-pressed={isFeiyu}
-                className={`px-1.5 py-0.5 rounded-md text-[10px] font-bold whitespace-nowrap transition-all cursor-pointer ${
-                  isFeiyu
-                    ? 'bg-blue-600 text-white shadow-2xs'
-                    : 'text-slate-500 hover:text-slate-800 dark:text-slate-400'
-                }`}
-                title="切换为大肥鱼 (DeepSeek)"
-              >
-                🐟大肥鱼
-              </button>
-            </div>
-
-            <button
-              type="button"
-              onClick={() => setShowConfig(!showConfig)}
-              className="flex items-center gap-0.5 px-1.5 py-0.5 rounded-lg text-[11px] font-semibold bg-white/85 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700 hover:border-sky-300 transition-all cursor-pointer shadow-2xs whitespace-nowrap"
-              title="点击快速切换 AI 引擎"
-            >
-              <Bot className={`w-3 h-3 shrink-0 ${isFeiyu ? 'text-blue-600' : 'text-amber-500'}`} />
-              <span className="max-w-[72px] truncate">{PROVIDER_INFO[provider]?.short || provider}</span>
-              <ChevronDown className={`w-2.5 h-2.5 text-slate-400 shrink-0 transition-transform ${showConfig ? 'rotate-180' : ''}`} />
-            </button>
-
+          <div
+            className={`flex items-center gap-0.5 sm:gap-1 shrink-0 ${
+              isCompactHeader ? 'order-2' : 'order-3'
+            }`}
+            data-no-drag="true"
+          >
             {!isMobile && (
               <button
                 type="button"
@@ -996,6 +965,60 @@ export default function PetAssistantDrawer({
               title="收起随身伴学窗"
             >
               <X className="w-4 h-4" />
+            </button>
+          </div>
+
+          {/* 双宠头像切换胶囊 & AI 引擎切换 */}
+          <div
+            className={`flex items-center gap-1.5 min-w-0 ${
+              isCompactHeader ? 'order-3 w-full justify-between pt-0.5' : 'order-2 ml-auto'
+            }`}
+            data-no-drag="true"
+          >
+            <div
+              className="inline-flex items-center p-0.5 rounded-lg bg-white/85 dark:bg-slate-800 border border-slate-200/80 dark:border-slate-700 whitespace-nowrap shrink-0"
+              role="group"
+              aria-label="切换伴学宠物"
+            >
+              <button
+                type="button"
+                onClick={() => setPetPersona('nailong')}
+                aria-pressed={!isFeiyu}
+                className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md text-[10.5px] font-bold whitespace-nowrap transition-all cursor-pointer ${
+                  !isFeiyu
+                    ? 'bg-amber-400 text-amber-950 shadow-2xs'
+                    : 'text-slate-500 hover:text-slate-800 dark:text-slate-400'
+                }`}
+                title="切换为奶龙"
+              >
+                <PetChibiHead petId="nailong" className="w-3.5 h-3.5 shrink-0" decorative />
+                <span>奶龙</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setPetPersona('feiyu')}
+                aria-pressed={isFeiyu}
+                className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md text-[10.5px] font-bold whitespace-nowrap transition-all cursor-pointer ${
+                  isFeiyu
+                    ? 'bg-blue-600 text-white shadow-2xs'
+                    : 'text-slate-500 hover:text-slate-800 dark:text-slate-400'
+                }`}
+                title="切换为大肥鱼 (DeepSeek)"
+              >
+                <PetChibiHead petId="feiyu" className="w-3.5 h-3.5 shrink-0" decorative />
+                <span>大肥鱼</span>
+              </button>
+            </div>
+
+            <button
+              type="button"
+              onClick={() => setShowConfig(!showConfig)}
+              className="flex items-center gap-0.5 px-1.5 py-0.5 rounded-lg text-[11px] font-semibold bg-white/85 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700 hover:border-sky-300 transition-all cursor-pointer shadow-2xs whitespace-nowrap shrink-0"
+              title="点击快速切换 AI 引擎"
+            >
+              <Bot className={`w-3 h-3 shrink-0 ${isFeiyu ? 'text-blue-600' : 'text-amber-500'}`} />
+              <span className="max-w-[78px] truncate">{PROVIDER_INFO[provider]?.short || provider}</span>
+              <ChevronDown className={`w-2.5 h-2.5 text-slate-400 shrink-0 transition-transform ${showConfig ? 'rotate-180' : ''}`} />
             </button>
           </div>
         </div>
@@ -1109,7 +1132,7 @@ export default function PetAssistantDrawer({
         )}
 
         {/* 对话消息滚动主区 */}
-        <div className="flex-1 overflow-y-auto px-3.5 py-3 space-y-3 custom-scrollbar text-xs">
+        <div className="flex-1 min-w-0 overflow-y-auto overflow-x-hidden px-3 sm:px-3.5 py-3 space-y-3 custom-scrollbar text-xs">
           {messages.map((m, idx) => {
             const isGeneratingThis = loading && activeGeneratingId === m.id
             const canReload =
@@ -1147,7 +1170,7 @@ export default function PetAssistantDrawer({
                   />
                 )}
 
-                <div className={`space-y-1.5 max-w-[86%] ${m.role === 'user' ? 'items-end' : ''}`}>
+                <div className={`space-y-1.5 min-w-0 max-w-[85%] overflow-hidden ${m.role === 'user' ? 'items-end' : ''}`}>
                   {m.role === 'assistant' && (m.agentName || m.isProxyReply) && (
                     <div className="flex flex-wrap items-center gap-1 text-2xs px-1">
                       <span className="font-bold text-slate-700 dark:text-slate-300">
