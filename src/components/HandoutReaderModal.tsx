@@ -10,7 +10,8 @@ import {
   Edit3,
   Eye,
   EyeOff,
-  Type
+  Type,
+  ChevronDown
 } from 'lucide-react'
 import MarkdownRenderer from './MarkdownRenderer'
 import type { HandoutItem } from '../data/handoutsData'
@@ -32,7 +33,10 @@ interface TocItem {
 
 type PaperThemeMode = 'auto' | 'light' | 'sepia' | 'dark'
 type EffectivePaperSkin = 'light' | 'sepia' | 'dark'
-type ReaderFontSize = 'compact' | 'comfortable' | 'large'
+type ReaderFontSize = 'xs' | 'compact' | 'comfortable' | 'large'
+
+const FONT_SIZE_STORAGE_KEY = 'handout-reader-font-size'
+const VALID_FONT_SIZES: ReaderFontSize[] = ['xs', 'compact', 'comfortable', 'large']
 
 interface ParsedFrontmatter {
   cleanContent: string
@@ -99,7 +103,31 @@ export default function HandoutReaderModal({
   // 阅读器纸张底色切换（默认 'auto' 跟随全局四大主题）与字号调节
   const [paperTheme, setPaperTheme] = useState<PaperThemeMode>('auto')
   const [globalSkin, setGlobalSkin] = useState<EffectivePaperSkin>(() => detectGlobalSkin())
-  const [fontSize, setFontSize] = useState<ReaderFontSize>('comfortable')
+  const [fontSize, setFontSize] = useState<ReaderFontSize>(() => {
+    if (typeof window !== 'undefined') {
+      try {
+        const saved = window.localStorage.getItem(FONT_SIZE_STORAGE_KEY) as ReaderFontSize | null
+        if (saved && VALID_FONT_SIZES.includes(saved)) {
+          return saved
+        }
+      } catch {
+        // 忽略存储读取异常
+      }
+      return window.innerWidth < 640 ? 'compact' : 'comfortable'
+    }
+    return 'comfortable'
+  })
+  const [showPrefs, setShowPrefs] = useState(false)
+  const [summaryExpanded, setSummaryExpanded] = useState(false)
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return
+    try {
+      window.localStorage.setItem(FONT_SIZE_STORAGE_KEY, fontSize)
+    } catch {
+      // 忽略存储写入异常
+    }
+  }, [fontSize])
 
   // 核心词挖空背诵模式状态
   const [clozeMode, setClozeMode] = useState<boolean>(false)
@@ -343,11 +371,13 @@ export default function HandoutReaderModal({
       : 'bg-amber-50/55 border-amber-200/70 text-slate-700'
 
   const fontSizeStyles =
-    fontSize === 'compact'
-      ? 'text-[13.5px] leading-[1.7]'
-      : fontSize === 'large'
-        ? 'text-[16.5px] sm:text-[17.5px] leading-[1.9]'
-        : 'text-[15px] leading-[1.8]'
+    fontSize === 'xs'
+      ? 'text-[12px] leading-[1.6]'
+      : fontSize === 'compact'
+        ? 'text-[13px] leading-[1.65]'
+        : fontSize === 'large'
+          ? 'text-[16px] sm:text-[17px] leading-[1.85]'
+          : 'text-[14px] sm:text-[15px] leading-[1.75]'
 
   const domainColor =
     handout.domain === 'cs_408'
@@ -427,6 +457,78 @@ export default function HandoutReaderModal({
           border-bottom: 1.5px solid rgba(16, 185, 129, 0.55);
           filter: none;
         }
+        /* 高密度阅读模式样式覆盖（优先级高于 index.css 中的 .academic-body p） */
+        .handout-reader-body.reader-size-xs,
+        .handout-reader-body.reader-size-xs p,
+        .handout-reader-body.reader-size-xs li {
+          line-height: 1.6 !important;
+        }
+        .handout-reader-body.reader-size-compact,
+        .handout-reader-body.reader-size-compact p,
+        .handout-reader-body.reader-size-compact li {
+          line-height: 1.65 !important;
+        }
+        .handout-reader-body.reader-size-comfortable,
+        .handout-reader-body.reader-size-comfortable p,
+        .handout-reader-body.reader-size-comfortable li {
+          line-height: 1.75 !important;
+        }
+        .handout-reader-body.reader-size-xs p,
+        .handout-reader-body.reader-size-compact p {
+          margin: 0.3rem 0 !important;
+        }
+        .handout-reader-body.reader-size-xs h1,
+        .handout-reader-body.reader-size-xs h2,
+        .handout-reader-body.reader-size-xs h3,
+        .handout-reader-body.reader-size-xs h4,
+        .handout-reader-body.reader-size-compact h1,
+        .handout-reader-body.reader-size-compact h2,
+        .handout-reader-body.reader-size-compact h3,
+        .handout-reader-body.reader-size-compact h4 {
+          margin-top: 1em !important;
+          margin-bottom: 0.4em !important;
+          line-height: 1.35 !important;
+        }
+        .handout-reader-body.reader-size-xs h1,
+        .handout-reader-body.reader-size-compact h1 {
+          font-size: 1.3em !important;
+        }
+        .handout-reader-body.reader-size-xs h2,
+        .handout-reader-body.reader-size-compact h2 {
+          font-size: 1.15em !important;
+        }
+        .handout-reader-body.reader-size-xs h3,
+        .handout-reader-body.reader-size-xs h4,
+        .handout-reader-body.reader-size-compact h3,
+        .handout-reader-body.reader-size-compact h4 {
+          font-size: 1.05em !important;
+        }
+        .handout-reader-body.reader-size-xs ul,
+        .handout-reader-body.reader-size-xs ol,
+        .handout-reader-body.reader-size-compact ul,
+        .handout-reader-body.reader-size-compact ol {
+          margin: 0.35em 0 !important;
+          padding-left: 1.2em !important;
+        }
+        .handout-reader-body.reader-size-xs li,
+        .handout-reader-body.reader-size-compact li {
+          margin: 0.1em 0 !important;
+        }
+        .handout-reader-body.reader-size-xs pre,
+        .handout-reader-body.reader-size-xs table,
+        .handout-reader-body.reader-size-xs blockquote,
+        .handout-reader-body.reader-size-compact pre,
+        .handout-reader-body.reader-size-compact table,
+        .handout-reader-body.reader-size-compact blockquote {
+          font-size: 0.92em !important;
+          margin: 0.5em 0 !important;
+        }
+        .handout-reader-body h1:first-child,
+        .handout-reader-body h2:first-child,
+        .handout-reader-body h3:first-child,
+        .handout-reader-body h4:first-child {
+          margin-top: 0 !important;
+        }
       `}</style>
 
       <div
@@ -434,12 +536,12 @@ export default function HandoutReaderModal({
       >
         {/* Header */}
         <div
-          className={`px-3.5 py-2.5 pt-[max(0.75rem,env(safe-area-inset-top))] sm:px-6 sm:py-3.5 border-b ${headerFooterStyles} flex flex-col gap-2 shrink-0`}
+          className={`px-2.5 py-1.5 pt-[max(0.4rem,env(safe-area-inset-top))] sm:px-6 sm:py-3.5 border-b ${headerFooterStyles} flex flex-col gap-1.5 sm:gap-2 shrink-0`}
         >
-          <div className="flex items-center justify-between gap-2">
+          <div className="flex items-center justify-between gap-2 min-w-0">
             <div className="flex items-center gap-2 sm:gap-3 min-w-0 flex-1">
               <div
-                className={`p-1.5 sm:p-2 rounded-xl border shrink-0 ${
+                className={`hidden sm:block p-1.5 sm:p-2 rounded-xl border shrink-0 ${
                   isDark
                     ? 'bg-orange-500/15 text-orange-400 border-orange-500/25'
                     : isSepia
@@ -450,8 +552,8 @@ export default function HandoutReaderModal({
                 <BookOpen className="w-4 h-4 sm:w-5 sm:h-5" />
               </div>
               <div className="min-w-0 flex-1">
-                <div className="flex items-center gap-1.5 sm:gap-2 flex-wrap">
-                  <span className={`px-1.5 sm:px-2 py-0.5 rounded text-2xs font-semibold border ${domainColor} truncate max-w-[150px] sm:max-w-none`}>
+                <div className="flex items-center gap-1.5 sm:gap-2 flex-nowrap sm:flex-wrap overflow-hidden">
+                  <span className={`px-1.5 sm:px-2 py-0.5 rounded text-[10px] sm:text-2xs leading-none sm:leading-normal font-semibold border ${domainColor} truncate max-w-[60vw] sm:max-w-none`}>
                     {handout.domain === 'cs_408'
                       ? '408'
                       : handout.domain === 'politics'
@@ -478,18 +580,22 @@ export default function HandoutReaderModal({
                     </span>
                   )}
                 </div>
-                <h2 className={`text-sm sm:text-base font-bold mt-0.5 truncate ${isDark ? 'text-white' : isSepia ? 'text-[#1c2b21]' : 'text-slate-900'}`}>
+                <h2
+                  title={handout.title}
+                  className={`text-[13px] sm:text-base font-bold leading-tight mt-0.5 truncate ${isDark ? 'text-white' : isSepia ? 'text-[#1c2b21]' : 'text-slate-900'}`}
+                >
                   {handout.title}
                 </h2>
               </div>
             </div>
 
-            <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+            <div className="flex items-center gap-1 sm:gap-2 shrink-0">
               {/* 🙈 核心词挖空背诵模式开关 */}
               <button
                 type="button"
                 onClick={() => setClozeMode(prev => !prev)}
-                className={`flex items-center gap-1 px-2.5 sm:px-3 py-1.5 rounded-xl border text-xs font-semibold transition-all cursor-pointer active:scale-95 ${
+                aria-label={clozeMode ? '退出挖空' : '挖空背诵'}
+                className={`flex items-center justify-center gap-1 h-8 w-8 sm:w-auto sm:h-auto p-0 sm:px-3 sm:py-1.5 rounded-xl border text-xs font-semibold transition-all cursor-pointer active:scale-95 ${
                   clozeMode
                     ? 'bg-indigo-600 text-white border-indigo-500 shadow-sm'
                     : isDark
@@ -501,12 +607,12 @@ export default function HandoutReaderModal({
                 title="开启后将遮盖讲义中的加粗核心概念词，悬停透视、点击显影，专治政治与 408 背诵"
               >
                 {clozeMode ? <Eye className="w-3.5 h-3.5 shrink-0" /> : <EyeOff className="w-3.5 h-3.5 shrink-0" />}
-                <span>{clozeMode ? '退出挖空' : '🙈 挖空背诵'}</span>
+                <span className="hidden sm:inline">{clozeMode ? '退出挖空' : '🙈 挖空背诵'}</span>
               </button>
 
               <button
                 onClick={() => onPractice(handout)}
-                className={`flex items-center gap-1 px-2.5 sm:px-3 py-1.5 rounded-xl border text-xs font-semibold transition-all cursor-pointer active:scale-95 ${
+                className={`hidden sm:flex items-center gap-1 px-2.5 sm:px-3 py-1.5 rounded-xl border text-xs font-semibold transition-all cursor-pointer active:scale-95 ${
                   isDark
                     ? 'bg-orange-500/15 hover:bg-orange-500/25 text-orange-400 border-orange-500/30'
                     : 'bg-orange-50 hover:bg-orange-100 text-orange-700 border-orange-200'
@@ -535,7 +641,8 @@ export default function HandoutReaderModal({
 
               <button
                 onClick={() => onAskAI(handout)}
-                className={`flex items-center gap-1 px-2.5 sm:px-3 py-1.5 rounded-xl border text-xs font-semibold transition-all cursor-pointer active:scale-95 ${
+                aria-label="噜噜伴学"
+                className={`flex items-center justify-center gap-1 h-8 w-8 sm:w-auto sm:h-auto p-0 sm:px-3 sm:py-1.5 rounded-xl border text-xs font-semibold transition-all cursor-pointer active:scale-95 ${
                   isDark
                     ? 'bg-purple-500/15 hover:bg-purple-500/25 text-purple-300 border-purple-500/30'
                     : 'bg-purple-50 hover:bg-purple-100 text-purple-700 border-purple-200'
@@ -546,9 +653,28 @@ export default function HandoutReaderModal({
                 <span className="hidden md:inline">噜噜伴学</span>
               </button>
 
+              {/* 手机端阅读设置折叠按钮 */}
+              <button
+                type="button"
+                onClick={() => setShowPrefs(p => !p)}
+                className={`sm:hidden h-8 w-8 flex items-center justify-center p-0 rounded-xl border text-xs transition-colors cursor-pointer ${
+                  showPrefs
+                    ? isDark
+                      ? 'bg-white/15 text-white border-white/25'
+                      : 'bg-slate-200/80 text-slate-900 border-slate-300'
+                    : isDark
+                      ? 'bg-transparent text-slate-400 border-white/10 hover:bg-white/5'
+                      : 'bg-white/70 text-slate-600 border-slate-200 hover:bg-slate-100'
+                }`}
+                title="阅读底色与字号设置"
+                aria-label="阅读设置"
+              >
+                <Type className="w-4 h-4" />
+              </button>
+
               <button
                 onClick={() => setShowToc(!showToc)}
-                className={`p-2 rounded-xl border text-xs transition-colors cursor-pointer ${
+                className={`h-8 w-8 sm:w-auto sm:h-auto flex items-center justify-center p-1.5 sm:p-2 rounded-xl border text-xs transition-colors cursor-pointer ${
                   showToc
                     ? isDark
                       ? 'bg-white/15 text-white border-white/25'
@@ -565,7 +691,7 @@ export default function HandoutReaderModal({
 
               <button
                 onClick={onClose}
-                className={`p-2 rounded-xl transition-colors cursor-pointer ${
+                className={`h-8 w-8 sm:w-auto sm:h-auto flex items-center justify-center p-1.5 sm:p-2 rounded-xl transition-colors cursor-pointer ${
                   isDark
                     ? 'bg-white/5 text-slate-300 hover:text-white hover:bg-white/15'
                     : 'bg-slate-200/60 text-slate-600 hover:text-slate-900 hover:bg-slate-200'
@@ -577,8 +703,8 @@ export default function HandoutReaderModal({
             </div>
           </div>
 
-          {/* 第二行轻量阅读偏好工具栏：三色护眼纸张切换胶囊 + 字号大小调节 + 挖空背诵控制 */}
-          <div className="flex flex-wrap items-center justify-between gap-2 pt-1.5 border-t border-current/10 text-xs">
+          {/* 第二行轻量阅读偏好工具栏：三色护眼纸张切换胶囊 + 字号大小调节（手机端默认收起） */}
+          <div className={`${showPrefs ? 'flex' : 'hidden'} sm:flex flex-wrap items-center justify-between gap-1.5 sm:gap-2 pt-1.5 border-t border-current/10 text-xs`}>
             {/* 纸张皮肤快捷胶囊 */}
             <div className="flex items-center gap-1 overflow-x-auto no-scrollbar">
               <span className={`text-[11px] mr-1 hidden sm:inline ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
@@ -586,10 +712,10 @@ export default function HandoutReaderModal({
               </span>
               {(
                 [
-                  { key: 'auto', label: '🔄 跟随主题' },
-                  { key: 'light', label: '☀️ 白昼' },
-                  { key: 'sepia', label: '🌿 豆沙护眼' },
-                  { key: 'dark', label: '🌙 暗夜' },
+                  { key: 'auto', short: '跟随', label: '🔄 跟随主题' },
+                  { key: 'light', short: '白昼', label: '☀️ 白昼' },
+                  { key: 'sepia', short: '护眼', label: '🌿 豆沙护眼' },
+                  { key: 'dark', short: '暗夜', label: '🌙 暗夜' },
                 ] as const
               ).map(opt => {
                 const active = paperTheme === opt.key
@@ -598,7 +724,7 @@ export default function HandoutReaderModal({
                     key={opt.key}
                     type="button"
                     onClick={() => setPaperTheme(opt.key)}
-                    className={`px-2.5 py-1 rounded-full text-[11px] font-semibold transition-all cursor-pointer shrink-0 border ${
+                    className={`px-2 py-0.5 text-[10.5px] sm:px-2.5 sm:py-1 sm:text-[11px] rounded-full font-semibold transition-all cursor-pointer shrink-0 border ${
                       active
                         ? isDark
                           ? 'bg-cyan-500/25 text-cyan-200 border-cyan-400/50 shadow-2xs'
@@ -610,45 +736,24 @@ export default function HandoutReaderModal({
                           : 'bg-white/80 text-slate-600 border-slate-200/90 hover:bg-white'
                     }`}
                   >
-                    {opt.label}
+                    <span className="sm:hidden">{opt.short}</span>
+                    <span className="hidden sm:inline">{opt.label}</span>
                   </button>
                 )
               })}
             </div>
 
             <div className="flex items-center gap-2 ml-auto">
-              {/* 挖空背诵辅助快捷控制 */}
-              {clozeMode && (
-                <div className="flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-indigo-500/15 border border-indigo-400/30 text-[11px]">
-                  <span className={isDark ? 'text-indigo-200' : 'text-indigo-800'}>
-                    悬停透视 · 点击词条显影 {revealedCount > 0 ? `(已显 ${revealedCount} 处)` : ''}
-                  </span>
-                  <button
-                    type="button"
-                    onClick={handleRevealAllCloze}
-                    className="underline font-semibold text-indigo-500 hover:text-indigo-400 cursor-pointer ml-1"
-                  >
-                    全显
-                  </button>
-                  <button
-                    type="button"
-                    onClick={handleResetAllCloze}
-                    className="underline font-semibold text-amber-600 hover:text-amber-500 cursor-pointer"
-                  >
-                    重遮
-                  </button>
-                </div>
-              )}
-
               {/* 字号大小调节 */}
               <div
                 className={`inline-flex items-center rounded-full p-0.5 border ${
                   isDark ? 'bg-white/5 border-white/10' : 'bg-white/80 border-slate-200'
                 }`}
               >
-                <Type className={`w-3.5 h-3.5 ml-2 mr-1 ${isDark ? 'text-slate-400' : 'text-slate-500'}`} />
+                <Type className={`w-3.5 h-3.5 ml-1.5 mr-1 ${isDark ? 'text-slate-400' : 'text-slate-500'}`} />
                 {(
                   [
+                    { key: 'xs', label: '极小' },
                     { key: 'compact', label: '紧凑' },
                     { key: 'comfortable', label: '舒适' },
                     { key: 'large', label: '大字' },
@@ -658,7 +763,7 @@ export default function HandoutReaderModal({
                     key={sz.key}
                     type="button"
                     onClick={() => setFontSize(sz.key)}
-                    className={`px-2 py-0.5 rounded-full text-[11px] font-medium transition-colors cursor-pointer ${
+                    className={`px-2 py-0.5 rounded-full text-[10.5px] sm:text-[11px] font-medium transition-colors cursor-pointer ${
                       fontSize === sz.key
                         ? isDark
                           ? 'bg-white/20 text-white font-bold'
@@ -676,6 +781,31 @@ export default function HandoutReaderModal({
               </div>
             </div>
           </div>
+
+          {/* 挖空背诵辅助快捷控制条：独立一行，确保手机端偏好收起时也可见 */}
+          {clozeMode && (
+            <div className="flex items-center justify-between gap-2 px-2.5 py-0.5 rounded-full bg-indigo-500/15 border border-indigo-400/30 text-[10.5px]">
+              <span className={isDark ? 'text-indigo-200' : 'text-indigo-800'}>
+                <span className="hidden sm:inline">悬停透视 · </span>点击显影 {revealedCount > 0 ? `(已显 ${revealedCount} 处)` : ''}
+              </span>
+              <div className="flex items-center gap-2 shrink-0">
+                <button
+                  type="button"
+                  onClick={handleRevealAllCloze}
+                  className="underline font-semibold text-indigo-500 hover:text-indigo-400 cursor-pointer"
+                >
+                  全显
+                </button>
+                <button
+                  type="button"
+                  onClick={handleResetAllCloze}
+                  className="underline font-semibold text-amber-600 hover:text-amber-500 cursor-pointer"
+                >
+                  重遮
+                </button>
+              </div>
+            </div>
+          )}
         </div>
 
         {/* Content Layout */}
@@ -746,16 +876,24 @@ export default function HandoutReaderModal({
           {/* Main Reading Text */}
           <div
             ref={scrollContainerRef}
-            className="flex-1 overflow-y-auto px-3.5 py-4 sm:px-8 sm:py-6 space-y-5 pb-16 sm:pb-6 scroll-smooth"
+            className="flex-1 overflow-y-auto px-3 py-2.5 sm:px-8 sm:py-6 space-y-3 sm:space-y-5 pb-6 sm:pb-6 scroll-smooth"
           >
             {/* Quick summary & stripped frontmatter tags card */}
-            <div className={`p-4 rounded-xl border ${summaryCardStyles} space-y-2`}>
-              <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className={`p-2.5 sm:p-4 rounded-xl border ${summaryCardStyles} space-y-1.5 sm:space-y-2`}>
+              <div
+                onClick={() => setSummaryExpanded(e => !e)}
+                className="flex flex-wrap items-center justify-between gap-2 cursor-pointer sm:cursor-default select-none sm:select-auto"
+              >
                 <div className={`text-xs font-semibold flex items-center gap-1.5 ${isDark ? 'text-orange-400' : isSepia ? 'text-[#2d6a4f]' : 'text-orange-600'}`}>
                   <Sparkles className="w-3.5 h-3.5" /> 考点精要速览
+                  <ChevronDown
+                    className={`w-3.5 h-3.5 sm:hidden transition-transform duration-200 ${
+                      summaryExpanded ? 'rotate-180' : ''
+                    }`}
+                  />
                 </div>
                 {displayTags.length > 0 && (
-                  <div className="flex flex-wrap items-center gap-1">
+                  <div className={`${summaryExpanded ? 'flex' : 'hidden sm:flex'} flex-wrap items-center gap-1`}>
                     {displayTags.map(tag => (
                       <span
                         key={tag}
@@ -773,11 +911,15 @@ export default function HandoutReaderModal({
                   </div>
                 )}
               </div>
-              <p className="text-xs leading-relaxed">
+              <p className={`text-[11.5px] sm:text-xs leading-relaxed ${summaryExpanded ? '' : 'line-clamp-2 sm:line-clamp-none'}`}>
                 {handout.summary}
               </p>
               {handout.keyTheorems && handout.keyTheorems.length > 0 && (
-                <div className={`pt-2 border-t grid grid-cols-1 md:grid-cols-2 gap-2 mt-2 ${isDark ? 'border-white/10' : 'border-current/10'}`}>
+                <div
+                  className={`pt-2 border-t ${summaryExpanded ? 'grid' : 'hidden sm:grid'} grid-cols-1 md:grid-cols-2 gap-1.5 sm:gap-2 mt-1.5 sm:mt-2 ${
+                    isDark ? 'border-white/10' : 'border-current/10'
+                  }`}
+                >
                   {handout.keyTheorems.map((th, i) => (
                     <div key={i} className={`text-2xs flex items-start gap-1.5 ${isDark ? 'text-slate-400' : 'opacity-85'}`}>
                       <span className="text-orange-500 font-bold">•</span>
@@ -792,7 +934,7 @@ export default function HandoutReaderModal({
             <div
               ref={markdownBodyRef}
               onClick={handleMarkdownBodyClick}
-              className={`prose max-w-none academic-body ${fontSizeStyles} ${
+              className={`prose max-w-none academic-body handout-reader-body reader-size-${fontSize} ${fontSizeStyles} ${
                 clozeMode ? 'handout-cloze-active' : ''
               } ${
                 isDark
@@ -811,11 +953,13 @@ export default function HandoutReaderModal({
         </div>
 
         {/* Footer actions */}
-        <div className={`px-4 sm:px-6 py-3 border-t ${headerFooterStyles} flex flex-wrap items-center justify-between gap-2 text-xs`}>
+        <div
+          className={`px-3 sm:px-6 py-1.5 sm:py-3 pb-[max(0.375rem,env(safe-area-inset-bottom))] sm:pb-3 border-t ${headerFooterStyles} flex flex-nowrap items-center justify-between gap-2 text-xs`}
+        >
           <div className="flex items-center gap-2">
             <button
               onClick={() => setIsMastered(!isMastered)}
-              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg border transition-all cursor-pointer ${
+              className={`flex items-center gap-1.5 px-2.5 py-1 sm:px-3 sm:py-1.5 text-[11px] sm:text-xs rounded-lg border transition-all cursor-pointer ${
                 isMastered
                   ? 'bg-emerald-500/20 text-emerald-600 dark:text-emerald-300 border-emerald-500/40 font-semibold'
                   : isDark
@@ -831,13 +975,14 @@ export default function HandoutReaderModal({
             </span>
           </div>
 
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-3 shrink-0">
             <button
               onClick={() => onPractice(handout)}
-              className="px-4 py-1.5 rounded-lg bg-orange-500 text-white font-semibold hover:bg-orange-600 transition-colors shadow-sm flex items-center gap-1 cursor-pointer"
+              className="px-3 py-1 sm:px-4 sm:py-1.5 text-[11px] sm:text-xs rounded-lg bg-orange-500 text-white font-semibold hover:bg-orange-600 transition-colors shadow-sm flex items-center gap-1 cursor-pointer"
             >
               <Target className="w-3.5 h-3.5" />
-              开始本篇随堂测验
+              <span className="sm:hidden">随堂测验</span>
+              <span className="hidden sm:inline">开始本篇随堂测验</span>
             </button>
           </div>
         </div>
