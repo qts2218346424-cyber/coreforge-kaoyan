@@ -475,7 +475,6 @@ export default function Layout({ children }: LayoutProps) {
     }
     window.addEventListener('keydown', handler)
     return () => {
-      if (onboardingTimer) clearTimeout(onboardingTimer)
       window.removeEventListener('keydown', handler)
       window.removeEventListener('open-quick-note', onOpenQuickNote)
       window.removeEventListener('open-user-guide', onOpenGuide)
