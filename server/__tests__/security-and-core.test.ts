@@ -536,4 +536,47 @@ describe('official postgraduate syllabus completeness and guard', () => {
       assert.ok(found.tree.length > 0, `域 ${dom} 树结构应非空`)
     }
   })
+
+  it('SYLLABUS_PRESET_QUESTIONS 与 PRESET_TOPIC_DEFS 严格对齐 CORE_SYLLABUS 且 100% 可归类', async () => {
+    const bankModulePath = '../../src/data/questions/syllabus-preset-bank.js'
+    const topicsModulePath = '../../src/features/quiz/utils/questionTopics.js'
+    const [
+      { CORE_SYLLABUS },
+      { SYLLABUS_PRESET_QUESTIONS },
+      { PRESET_TOPIC_DEFS, classifyQuestionTopicId, getTopicDefsBySyllabusId, resolveTopicSyllabusIds },
+    ] = await Promise.all([
+      import('../data/syllabus.js'),
+      import(bankModulePath),
+      import(topicsModulePath),
+    ])
+
+    const validSyllabusIds = new Set(CORE_SYLLABUS.map(n => n.id))
+    assert.ok(SYLLABUS_PRESET_QUESTIONS.length >= 55, `预设题量应 >= 55，当前为 ${SYLLABUS_PRESET_QUESTIONS.length}`)
+
+    const qIds = new Set<string>()
+    const qDomains = new Set<string>()
+    for (const q of SYLLABUS_PRESET_QUESTIONS) {
+      assert.ok(q.id && !qIds.has(q.id), `预设题目 ID 重复或为空: ${q.id}`)
+      qIds.add(q.id)
+      qDomains.add(q.domain)
+      assert.ok(q.syllabusId && validSyllabusIds.has(q.syllabusId), `题目 ${q.id} 的 syllabusId 无效: ${q.syllabusId}`)
+      const topicId = classifyQuestionTopicId(q)
+      assert.ok(topicId, `题目 ${q.id} 未能匹配任何题型专题`)
+      assert.ok(PRESET_TOPIC_DEFS.some((t: any) => t.id === topicId), `题目 ${q.id} 匹配了不存在的专题 ${topicId}`)
+    }
+    assert.deepEqual([...qDomains].sort(), ['cs_408', 'english', 'math', 'politics'])
+
+    const topicDomains = new Set(PRESET_TOPIC_DEFS.map((t: any) => t.domain))
+    assert.deepEqual([...topicDomains].sort(), ['cs_408', 'english', 'math', 'politics'])
+    for (const topic of PRESET_TOPIC_DEFS) {
+      assert.ok(topic.syllabusIds && topic.syllabusIds.length > 0, `专题 ${topic.id} 缺少 syllabusIds`)
+      for (const sid of topic.syllabusIds) {
+        assert.ok(validSyllabusIds.has(sid), `专题 ${topic.id} 引用了不存在的考纲节点 ${sid}`)
+      }
+      assert.deepEqual(resolveTopicSyllabusIds(topic.id), topic.syllabusIds)
+    }
+
+    assert.ok(getTopicDefsBySyllabusId('POL_XI_02').some((t: any) => t.id === 'pol-xi-thought'))
+    assert.ok(getTopicDefsBySyllabusId('ENG_TRANS_01').some((t: any) => t.id === 'eng-translation'))
+  })
 })

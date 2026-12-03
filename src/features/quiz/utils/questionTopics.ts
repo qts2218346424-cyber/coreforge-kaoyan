@@ -1,6 +1,7 @@
 import { QUESTION_BANK, type QuizQuestion } from '../../../data/questions'
 import { MATH_QUESTION_BANK } from '../../../data/questions/math'
 import { ALL_EXAM_PAPERS, type ExamPaperQuestion } from '../../../data/examPapers'
+import { SYLLABUS_PRESET_QUESTIONS } from '../../../data/questions/syllabus-preset-bank'
 import type { ResourceDomain } from '../../../services/api'
 import type { CsSubject, MathCategory, MathSubject, UnifiedQuestion } from '../../../types/subject'
 
@@ -23,6 +24,8 @@ export interface ActiveQuizQuestion {
   steps?: string[]
   keyPoints?: string[]
   tags: string[]
+  syllabusId?: string
+  examScope?: string
   paperTitle?: string
   paperQuestionNumber?: number
   score?: number
@@ -40,6 +43,8 @@ export interface TopicCategoryDef {
   subjectGroup: string
   emoji: string
   keywords: string[]
+  syllabusIds?: string[]
+  questionTypeHint?: string
   isHot?: boolean
   order: number
 }
@@ -232,6 +237,9 @@ function ensureStaticBasePool(): StaticBasePoolCache {
   for (const q of MATH_QUESTION_BANK) {
     upsert(convertMathQuestion(q))
   }
+  for (const q of SYLLABUS_PRESET_QUESTIONS) {
+    upsert(q)
+  }
   for (const paper of ALL_EXAM_PAPERS) {
     for (const pq of paper.questions) {
       upsert(convertExamPaperQuestion(pq, paper.title, paper.paperType))
@@ -283,6 +291,8 @@ export const PRESET_TOPIC_DEFS: TopicCategoryDef[] = [
     subjectGroup: '高等数学',
     emoji: '∞',
     keywords: ['极限计算', '泰勒展开', '间断点', '渐近线'],
+    syllabusIds: ['MATH_CALC_LIMIT_01', 'MATH_CALC_LIMIT_02'],
+    questionTypeHint: '选择 / 填空 / 解答',
     isHot: true,
     order: 10,
   },
@@ -294,6 +304,8 @@ export const PRESET_TOPIC_DEFS: TopicCategoryDef[] = [
     subjectGroup: '高等数学',
     emoji: '🌀',
     keywords: ['曲线积分', '曲面积分', '格林/高斯公式', '斯托克斯'],
+    syllabusIds: ['MATH_CALC_MULTI_05', 'MATH_CALC_MULTI_06'],
+    questionTypeHint: '选择 / 填空 / 大题压轴（数一）',
     isHot: true,
     order: 11,
   },
@@ -305,6 +317,8 @@ export const PRESET_TOPIC_DEFS: TopicCategoryDef[] = [
     subjectGroup: '高等数学',
     emoji: '📈',
     keywords: ['导数定义', '中值定理', '极值拐点', '不等式证明'],
+    syllabusIds: ['MATH_CALC_DIFF_01', 'MATH_CALC_DIFF_02', 'MATH_CALC_DIFF_03', 'MATH_CALC_DIFF_04', 'MATH_CALC_DIFF_05'],
+    questionTypeHint: '选择 / 证明解答题',
     order: 12,
   },
   {
@@ -315,16 +329,20 @@ export const PRESET_TOPIC_DEFS: TopicCategoryDef[] = [
     subjectGroup: '高等数学',
     emoji: '∫',
     keywords: ['定积分', '变上限积分', '反常积分', '旋转体体积'],
+    syllabusIds: ['MATH_CALC_INT_01', 'MATH_CALC_INT_02', 'MATH_CALC_INT_03'],
+    questionTypeHint: '选择 / 填空 / 计算解答',
     order: 13,
   },
   {
     id: 'math-calc-ode',
     title: '常微分方程与欧拉方程专项',
-    shortDesc: '可分离变量、一阶线性/伯努利方程、二阶常系数齐次与非齐次特解、欧拉方程',
+    shortDesc: '可分离变量、一阶线性/伯努利方程、二阶常系数齐次与非齐次特解、欧拉/差分方程',
     domain: 'math',
     subjectGroup: '高等数学',
     emoji: '⚡',
     keywords: ['通解与特解', '特征方程', '欧拉方程', '可降阶'],
+    syllabusIds: ['MATH_CALC_ODE_01', 'MATH_CALC_ODE_02', 'MATH_CALC_ODE_03'],
+    questionTypeHint: '填空 / 综合解答',
     order: 14,
   },
   {
@@ -335,6 +353,8 @@ export const PRESET_TOPIC_DEFS: TopicCategoryDef[] = [
     subjectGroup: '高等数学',
     emoji: '🧊',
     keywords: ['偏导全微分', '条件极值', '空间曲面', '梯度方向导数'],
+    syllabusIds: ['MATH_CALC_VEC_01', 'MATH_CALC_MULTI_02', 'MATH_CALC_MULTI_03'],
+    questionTypeHint: '选择 / 填空 / 极值大题',
     order: 15,
   },
   {
@@ -345,6 +365,8 @@ export const PRESET_TOPIC_DEFS: TopicCategoryDef[] = [
     subjectGroup: '高等数学',
     emoji: '∬',
     keywords: ['二重积分', '三重积分', '极坐标换序', '对称性化简'],
+    syllabusIds: ['MATH_CALC_MULTI_01', 'MATH_CALC_MULTI_04'],
+    questionTypeHint: '选择 / 填空 / 必考解答题',
     isHot: true,
     order: 16,
   },
@@ -356,6 +378,8 @@ export const PRESET_TOPIC_DEFS: TopicCategoryDef[] = [
     subjectGroup: '高等数学',
     emoji: '∑',
     keywords: ['级数敛散', '幂级数求和', '收敛半径', '傅里叶展开'],
+    syllabusIds: ['MATH_CALC_SERIES_01', 'MATH_CALC_SERIES_02'],
+    questionTypeHint: '选择 / 解答题（数一/数三）',
     order: 17,
   },
 
@@ -368,6 +392,8 @@ export const PRESET_TOPIC_DEFS: TopicCategoryDef[] = [
     subjectGroup: '线性代数',
     emoji: '▦',
     keywords: ['行列式计算', '伴随与逆', '矩阵的秩', '分块矩阵'],
+    syllabusIds: ['MATH_LA_DET_01', 'MATH_LA_MAT_01'],
+    questionTypeHint: '选择 / 填空',
     order: 20,
   },
   {
@@ -378,6 +404,8 @@ export const PRESET_TOPIC_DEFS: TopicCategoryDef[] = [
     subjectGroup: '线性代数',
     emoji: '🧭',
     keywords: ['线性相关性', '基础解系', '非齐次通解', '同解公共解'],
+    syllabusIds: ['MATH_LA_VEC_01', 'MATH_LA_VEC_02'],
+    questionTypeHint: '选择 / 线代大题',
     isHot: true,
     order: 21,
   },
@@ -389,6 +417,8 @@ export const PRESET_TOPIC_DEFS: TopicCategoryDef[] = [
     subjectGroup: '线性代数',
     emoji: '🔷',
     keywords: ['特征值', '相似对角化', '实对称矩阵', '施密特正交'],
+    syllabusIds: ['MATH_LA_EIGEN_01'],
+    questionTypeHint: '选择 / 线代大题',
     isHot: true,
     order: 22,
   },
@@ -400,6 +430,8 @@ export const PRESET_TOPIC_DEFS: TopicCategoryDef[] = [
     subjectGroup: '线性代数',
     emoji: '📐',
     keywords: ['标准形/规范形', '惯性指数', '合同矩阵', '正定判定'],
+    syllabusIds: ['MATH_LA_EIGEN_02'],
+    questionTypeHint: '选择 / 线代大题',
     order: 23,
   },
 
@@ -412,6 +444,8 @@ export const PRESET_TOPIC_DEFS: TopicCategoryDef[] = [
     subjectGroup: '概率论与数理统计',
     emoji: '🎲',
     keywords: ['全概率/贝叶斯', '二维分布', '边缘与条件', '卷积/分布函数'],
+    syllabusIds: ['MATH_PROB_EVENT_01', 'MATH_PROB_VAR_01', 'MATH_PROB_VAR_02'],
+    questionTypeHint: '选择 / 概率大题（数一/数三）',
     order: 30,
   },
   {
@@ -422,6 +456,8 @@ export const PRESET_TOPIC_DEFS: TopicCategoryDef[] = [
     subjectGroup: '概率论与数理统计',
     emoji: '📊',
     keywords: ['期望与方差', '相关系数', '切比雪夫', '中心极限定理'],
+    syllabusIds: ['MATH_PROB_VAR_01', 'MATH_PROB_LIMIT_01'],
+    questionTypeHint: '选择 / 填空 / 解答',
     order: 31,
   },
   {
@@ -432,6 +468,8 @@ export const PRESET_TOPIC_DEFS: TopicCategoryDef[] = [
     subjectGroup: '概率论与数理统计',
     emoji: '🔬',
     keywords: ['三大抽样分布', '最大似然估计', '矩估计', '无偏性'],
+    syllabusIds: ['MATH_PROB_STAT_01', 'MATH_PROB_EST_01', 'MATH_PROB_EST_02'],
+    questionTypeHint: '选择 / 填空 / 统计大题',
     order: 32,
   },
 
@@ -445,6 +483,8 @@ export const PRESET_TOPIC_DEFS: TopicCategoryDef[] = [
     subjectGroup: '数据结构',
     emoji: '🔗',
     keywords: ['顺序表', '单链表', '双向链表', '循环链表', '静态链表', '头结点'],
+    syllabusIds: ['408_DS_LIST_01', '408_DS_LIST_02'],
+    questionTypeHint: '单选 / 41题算法设计',
     isHot: true,
     order: 40,
   },
@@ -456,6 +496,8 @@ export const PRESET_TOPIC_DEFS: TopicCategoryDef[] = [
     subjectGroup: '数据结构',
     emoji: '📦',
     keywords: ['出栈序列', '卡特兰数', '循环队列', '栈模拟队列', '矩阵压缩'],
+    syllabusIds: ['408_DS_STACK_01', '408_DS_STACK_02'],
+    questionTypeHint: '单选 / 综合应用',
     isHot: true,
     order: 41,
   },
@@ -467,6 +509,8 @@ export const PRESET_TOPIC_DEFS: TopicCategoryDef[] = [
     subjectGroup: '数据结构',
     emoji: '🔤',
     keywords: ['KMP算法', 'next数组', 'nextval数组', '模式串匹配'],
+    syllabusIds: ['408_DS_STR_01'],
+    questionTypeHint: '单选高频计算',
     order: 42,
   },
   {
@@ -477,6 +521,8 @@ export const PRESET_TOPIC_DEFS: TopicCategoryDef[] = [
     subjectGroup: '数据结构',
     emoji: '🌲',
     keywords: ['二叉树性质', '遍历还原', '线索二叉树', '哈夫曼树', '并查集'],
+    syllabusIds: ['408_DS_TREE_01', '408_DS_TREE_02', '408_DS_TREE_03'],
+    questionTypeHint: '单选 / 算法与树形大题',
     isHot: true,
     order: 43,
   },
@@ -488,28 +534,34 @@ export const PRESET_TOPIC_DEFS: TopicCategoryDef[] = [
     subjectGroup: '数据结构',
     emoji: '🕸️',
     keywords: ['邻接矩阵/表', 'BFS/DFS', '最小生成树', 'Dijkstra', '拓扑排序', '关键路径'],
+    syllabusIds: ['408_DS_GRAPH_01', '408_DS_GRAPH_02'],
+    questionTypeHint: '单选 / 图论综合大题',
     isHot: true,
     order: 44,
   },
   {
     id: 'cs-ds-search',
     title: '数据结构 · 查找与平衡二叉树',
-    shortDesc: '折半查找、二叉排序树(BST)、AVL平衡二叉树旋转、B树/B+树分裂合并、散列冲突处理与ASL',
+    shortDesc: '折半查找、二叉排序树(BST)、AVL平衡二叉树旋转、红黑树、B树/B+树分裂合并、散列冲突处理与ASL',
     domain: 'cs_408',
     subjectGroup: '数据结构',
     emoji: '🔍',
     keywords: ['折半查找', '二叉排序树', 'AVL树', '红黑树', 'B树/B+树', '散列表ASL'],
+    syllabusIds: ['408_DS_SEARCH_01', '408_DS_SEARCH_02', '408_DS_SEARCH_03'],
+    questionTypeHint: '单选 / 手工建树大题',
     isHot: true,
     order: 45,
   },
   {
     id: 'cs-ds-sort',
     title: '数据结构 · 内部与外部排序专项',
-    shortDesc: '直接插入/希尔、快排划分与最坏复杂度、堆排调整、二路归并、基数排序及算法稳定性对比',
+    shortDesc: '直接插入/希尔、快排划分与最坏复杂度、堆排调整、二路归并、基数排序、外部排序及稳定性对比',
     domain: 'cs_408',
     subjectGroup: '数据结构',
     emoji: '📶',
-    keywords: ['快速排序', '堆排序', '归并排序', '希尔排序', '基数排序', '稳定性'],
+    keywords: ['快速排序', '堆排序', '归并排序', '希尔排序', '外部排序', '稳定性'],
+    syllabusIds: ['408_DS_SORT_01', '408_DS_SORT_02', '408_DS_SORT_03'],
+    questionTypeHint: '单选 / 排序趟数分析',
     isHot: true,
     order: 46,
   },
@@ -523,6 +575,8 @@ export const PRESET_TOPIC_DEFS: TopicCategoryDef[] = [
     subjectGroup: '计算机组成原理',
     emoji: '🔢',
     keywords: ['原反补移码', 'IEEE754浮点', '溢出判定', '大小端', '海明码/CRC', 'ALU'],
+    syllabusIds: ['408_CO_SYS_01', '408_CO_DATA_01', '408_CO_DATA_02', '408_CO_DATA_03'],
+    questionTypeHint: '单选 / 综合计算',
     order: 50,
   },
   {
@@ -533,6 +587,8 @@ export const PRESET_TOPIC_DEFS: TopicCategoryDef[] = [
     subjectGroup: '计算机组成原理',
     emoji: '💾',
     keywords: ['SRAM/DRAM', '主存扩展', '多体交叉', '双端口RAM', '存取周期'],
+    syllabusIds: ['408_CO_MEM_03'],
+    questionTypeHint: '单选 / 存储扩展大题',
     order: 51,
   },
   {
@@ -543,38 +599,46 @@ export const PRESET_TOPIC_DEFS: TopicCategoryDef[] = [
     subjectGroup: '计算机组成原理',
     emoji: '⚡',
     keywords: ['直接/全/组相联', 'Cache命中率', '替换算法LRU', '写策略', 'TLB快表'],
+    syllabusIds: ['408_CO_MEM_01', '408_CO_MEM_02'],
+    questionTypeHint: '单选 / 43-44 计组大题',
     isHot: true,
     order: 52,
   },
   {
     id: 'cs-co-instruction',
     title: '组成原理 · 指令系统与寻址方式',
-    shortDesc: '定长与扩展操作码设计、各类寻址方式有效地址计算、指令格式与CISC/RISC',
+    shortDesc: '定长与扩展操作码设计、各类寻址方式有效地址计算、机器级代码栈帧与CISC/RISC',
     domain: 'cs_408',
     subjectGroup: '计算机组成原理',
     emoji: '📜',
-    keywords: ['扩展操作码', '寻址方式', '有效地址EA', 'CISC/RISC'],
+    keywords: ['扩展操作码', '寻址方式', '有效地址EA', '机器级代码', 'CISC/RISC'],
+    syllabusIds: ['408_CO_INST_01', '408_CO_INST_02'],
+    questionTypeHint: '单选 / 汇编栈帧分析大题',
     order: 53,
   },
   {
     id: 'cs-co-cpu',
     title: '组成原理 · CPU 控制器与指令流水线',
-    shortDesc: 'CPU数据通路、微指令格式与编码、指令流水线阶段划分、结构/数据/控制冒险与转发',
+    shortDesc: 'CPU数据通路、微指令格式与编码、指令流水线冒险与转发、异常中断分类与多核',
     domain: 'cs_408',
     subjectGroup: '计算机组成原理',
     emoji: '⚙️',
-    keywords: ['数据通路', '微程序/硬布线', '流水线冒险', '结构/数据/控制冲突'],
+    keywords: ['数据通路', '微程序/硬布线', '流水线冒险', '异常中断', '结构/数据/控制冲突'],
+    syllabusIds: ['408_CO_CPU_01', '408_CO_CPU_02', '408_CO_CPU_03'],
+    questionTypeHint: '单选 / 数据通路与流水线大题',
     isHot: true,
     order: 54,
   },
   {
     id: 'cs-co-bus-io',
     title: '组成原理 · 总线与输入输出 I/O 系统',
-    shortDesc: '总线标准与事务定时、I/O端口编址、中断全流程与屏蔽字设置、DMA周期挪用',
+    shortDesc: '总线标准与事务定时、固态硬盘SSD、中断全流程与屏蔽字设置、DMA周期挪用',
     domain: 'cs_408',
     subjectGroup: '计算机组成原理',
     emoji: '🔌',
-    keywords: ['总线仲裁', '统一/独立编址', '中断处理', '中断屏蔽字', 'DMA传输'],
+    keywords: ['总线仲裁', '固态硬盘SSD', '中断处理', '中断屏蔽字', 'DMA传输'],
+    syllabusIds: ['408_CO_IO_01', '408_CO_IO_02'],
+    questionTypeHint: '单选 / 中断与DMA计算',
     order: 55,
   },
 
@@ -587,16 +651,20 @@ export const PRESET_TOPIC_DEFS: TopicCategoryDef[] = [
     subjectGroup: '操作系统',
     emoji: '🏛️',
     keywords: ['内核态与用户态', '特权指令', '系统调用', '中断与异常'],
+    syllabusIds: ['408_OS_SYS_01'],
+    questionTypeHint: '单选概念辨析',
     order: 60,
   },
   {
     id: 'cs-os-proc-schedule',
     title: '操作系统 · 进程线程与调度算法',
-    shortDesc: '进程控制块PCB、进程状态变迁、线程机制、典型调度算法指标与平均周转时间计算',
+    shortDesc: '进程控制块PCB、进程状态变迁、用户/内核级线程机制、典型调度算法平均周转时间计算',
     domain: 'cs_408',
     subjectGroup: '操作系统',
     emoji: '🏃',
     keywords: ['PCB', '进程状态转换', '内核级/用户级线程', 'FCFS/SJF/RR', '周转时间'],
+    syllabusIds: ['408_OS_PROC_03'],
+    questionTypeHint: '单选 / 调度甘特图计算',
     order: 61,
   },
   {
@@ -607,6 +675,8 @@ export const PRESET_TOPIC_DEFS: TopicCategoryDef[] = [
     subjectGroup: '操作系统',
     emoji: '🚦',
     keywords: ['信号量PV', '经典同步模型', '死锁必要条件', '银行家算法'],
+    syllabusIds: ['408_OS_PROC_01', '408_OS_PROC_02'],
+    questionTypeHint: '单选 / 45题 PV 算法大题',
     isHot: true,
     order: 62,
   },
@@ -618,6 +688,8 @@ export const PRESET_TOPIC_DEFS: TopicCategoryDef[] = [
     subjectGroup: '操作系统',
     emoji: '🧠',
     keywords: ['连续分配', '基本分页/分段', '多级页表', '物理地址换算', '快表TLB'],
+    syllabusIds: ['408_OS_MEM_02'],
+    questionTypeHint: '单选 / 虚实地址变换大题',
     order: 63,
   },
   {
@@ -628,6 +700,8 @@ export const PRESET_TOPIC_DEFS: TopicCategoryDef[] = [
     subjectGroup: '操作系统',
     emoji: '🔄',
     keywords: ['请求分页', '缺页异常', '页面置换OPT/LRU/Clock', '抖动与工作集'],
+    syllabusIds: ['408_OS_MEM_01'],
+    questionTypeHint: '单选 / 缺页次数计算',
     isHot: true,
     order: 64,
   },
@@ -639,6 +713,8 @@ export const PRESET_TOPIC_DEFS: TopicCategoryDef[] = [
     subjectGroup: '操作系统',
     emoji: '📁',
     keywords: ['inode混合索引', 'FCB', '硬链接与软链接', '空闲块管理', '目录项'],
+    syllabusIds: ['408_OS_FILE_01', '408_OS_FILE_02'],
+    questionTypeHint: '单选 / 46题文件系统大题',
     order: 65,
   },
   {
@@ -649,6 +725,8 @@ export const PRESET_TOPIC_DEFS: TopicCategoryDef[] = [
     subjectGroup: '操作系统',
     emoji: '💽',
     keywords: ['I/O软件层次', 'SPOOLing假脱机', '磁盘寻道', 'SCAN/C-SCAN/SSTF'],
+    syllabusIds: ['408_OS_IO_01', '408_OS_FILE_01'],
+    questionTypeHint: '单选 / 寻道长度计算',
     order: 66,
   },
 
@@ -661,26 +739,32 @@ export const PRESET_TOPIC_DEFS: TopicCategoryDef[] = [
     subjectGroup: '计算机网络',
     emoji: '📡',
     keywords: ['OSI与TCP/IP模型', '时延与带宽时延积', '奈奎斯特/香农公式', '编码与调制'],
+    syllabusIds: ['408_CN_ARCH_01', '408_CN_PHY_01'],
+    questionTypeHint: '单选定量计算',
     order: 70,
   },
   {
     id: 'cs-cn-link',
     title: '计算机网络 · 数据链路层与局域网',
-    shortDesc: '停止等待/GBN/SR滑动窗口协议信道利用率、CSMA/CD最小帧长、MAC帧、交换机自学习',
+    shortDesc: '停止等待/GBN/SR滑动窗口协议信道利用率、CSMA/CD最小帧长与CSMA/CA、MAC帧与交换机',
     domain: 'cs_408',
     subjectGroup: '计算机网络',
     emoji: '🔗',
-    keywords: ['滑动窗口GBN/SR', 'CSMA/CD', '争用期与最小帧长', '以太网MAC', '交换机与VLAN'],
+    keywords: ['滑动窗口GBN/SR', 'CSMA/CD', 'CSMA/CA', '争用期与最小帧长', '交换机与VLAN'],
+    syllabusIds: ['408_CN_LINK_01', '408_CN_LINK_02'],
+    questionTypeHint: '单选 / 帧传输计算',
     order: 71,
   },
   {
     id: 'cs-cn-net',
     title: '计算机网络 · 网络层与 IP 寻址路由',
-    shortDesc: 'IPv4报头与分片、CIDR子网划分与聚合、NAT技术、ARP与ICMP、距离向量与链路状态路由',
+    shortDesc: 'IPv4报头与分片、CIDR子网划分与聚合、NAT技术、ARP与ICMP、RIP/OSPF/BGP路由协议',
     domain: 'cs_408',
     subjectGroup: '计算机网络',
     emoji: '🗺️',
     keywords: ['IPv4头部与分片', 'CIDR子网划分', '超网路由聚合', 'ARP/ICMP', 'RIP/OSPF/BGP'],
+    syllabusIds: ['408_CN_NET_01', '408_CN_NET_02'],
+    questionTypeHint: '单选 / 47题路由表大题',
     isHot: true,
     order: 72,
   },
@@ -692,18 +776,175 @@ export const PRESET_TOPIC_DEFS: TopicCategoryDef[] = [
     subjectGroup: '计算机网络',
     emoji: '🤝',
     keywords: ['UDP特点', 'TCP三次握手/四次挥手', '序号与确认号', '流量控制', '拥塞控制'],
+    syllabusIds: ['408_CN_TRANS_01', '408_CN_TRANS_02'],
+    questionTypeHint: '单选 / TCP拥塞与序号大题',
     isHot: true,
     order: 73,
   },
   {
     id: 'cs-cn-app',
     title: '计算机网络 · 应用层协议与网络安全',
-    shortDesc: 'DNS递归与迭代查询、HTTP报文格式/状态码与持久连接、Cookie机制、常见网络协议端口',
+    shortDesc: 'DNS递归与迭代查询、HTTP报文格式/状态码与持久连接、Cookie机制、FTP与电子邮件协议',
     domain: 'cs_408',
     subjectGroup: '计算机网络',
     emoji: '🛰️',
-    keywords: ['DNS解析', 'HTTP/HTTPS与状态码', 'FTP/SMTP/DHCP', '对称/非对称加密'],
+    keywords: ['DNS解析', 'HTTP/HTTPS与状态码', 'FTP/SMTP/POP3', '持久连接'],
+    syllabusIds: ['408_CN_APP_01', '408_CN_APP_02'],
+    questionTypeHint: '单选 / 综合应用',
     order: 74,
+  },
+
+  // ── 5. 考研政治 101（6大模块专题） ────────────────────────────
+  {
+    id: 'pol-my-phil',
+    title: '考研政治 · 马原哲学（唯物论/辩证法/认识论/史观）',
+    shortDesc: '物质意识辩证关系、对立统一三大规律、实践认识真理价值、唯物史观社会基本矛盾',
+    domain: 'politics',
+    subjectGroup: '马克思主义基本原理',
+    emoji: '🧭',
+    keywords: ['唯物论', '唯物辩证法', '认识论', '唯物史观', '矛盾'],
+    syllabusIds: ['POL_MY_01', 'POL_MY_02', 'POL_MY_03', 'POL_MY_04'],
+    questionTypeHint: '单选 / 多选 / 34题分析题',
+    isHot: true,
+    order: 80,
+  },
+  {
+    id: 'pol-my-econ',
+    title: '考研政治 · 马原政经与科社（剩余价值与垄断）',
+    shortDesc: '商品二因素、劳动二重性、不变与可变资本、剩余价值率、垄断资本主义与科学社会主义',
+    domain: 'politics',
+    subjectGroup: '马克思主义基本原理',
+    emoji: '⚖️',
+    keywords: ['剩余价值', '不变资本', '可变资本', '政治经济学', '科学社会主义'],
+    syllabusIds: ['POL_MY_05', 'POL_MY_06'],
+    questionTypeHint: '单选 / 多选概念辨析',
+    order: 81,
+  },
+  {
+    id: 'pol-mzt',
+    title: '考研政治 · 毛中特（新民主主义、三大改造与中特理论）',
+    shortDesc: '毛泽东思想活的灵魂、新民主主义革命总路线、三大改造与邓小平/三个代表/科学发展观',
+    domain: 'politics',
+    subjectGroup: '毛泽东思想和中国特色社会主义理论体系概论',
+    emoji: '🚩',
+    keywords: ['毛中特', '活的灵魂', '新民主主义', '三大改造', '邓小平理论'],
+    syllabusIds: ['POL_MZT_01', 'POL_MZT_02', 'POL_MZT_03'],
+    questionTypeHint: '单选 / 多选',
+    order: 82,
+  },
+  {
+    id: 'pol-xi-thought',
+    title: '考研政治 · 习思想（中国式现代化、高质量发展与法治）',
+    shortDesc: '两个结合、中国式现代化五大特征、新质生产力、全过程人民民主、全面依法治国与大国外交',
+    domain: 'politics',
+    subjectGroup: '习近平新时代中国特色社会主义思想概论',
+    emoji: '🌟',
+    keywords: ['习思想', '两个结合', '中国式现代化', '高质量发展', '全过程人民民主'],
+    syllabusIds: ['POL_XI_01', 'POL_XI_02', 'POL_XI_03', 'POL_XI_04'],
+    questionTypeHint: '单选 / 多选 / 35题分析题',
+    isHot: true,
+    order: 83,
+  },
+  {
+    id: 'pol-sg-history',
+    title: '考研政治 · 中国近现代史纲要（重大转折与党史）',
+    shortDesc: '近代救亡探索、辛亥革命、五四运动建党、遵义会议抗战、解放战争与改革开放',
+    domain: 'politics',
+    subjectGroup: '中国近现代史纲要',
+    emoji: '📜',
+    keywords: ['史纲', '五四运动', '遵义会议', '抗日战争', '十一届三中全会'],
+    syllabusIds: ['POL_SG_01', 'POL_SG_02', 'POL_SG_03', 'POL_SG_04', 'POL_SG_05'],
+    questionTypeHint: '单选 / 多选 / 36题史纲分析',
+    isHot: true,
+    order: 84,
+  },
+  {
+    id: 'pol-sx-sz',
+    title: '考研政治 · 思修法治与时政当代',
+    shortDesc: '人生观理想信念、中国精神、社会主义核心价值观、宪法法治素养、年度时政与全球治理',
+    domain: 'politics',
+    subjectGroup: '思想道德与法治',
+    emoji: '🕊️',
+    keywords: ['思修', '中国精神', '核心价值观', '宪法', '时政'],
+    syllabusIds: ['POL_SX_01', 'POL_SX_02', 'POL_SX_03', 'POL_SZ_01'],
+    questionTypeHint: '单选 / 多选 / 37-38题分析',
+    order: 85,
+  },
+
+  // ── 6. 考研英语一 / 英语二（6大题型专题） ────────────────────
+  {
+    id: 'eng-vocab-grammar',
+    title: '考研英语 · 核心词汇熟词生义与长难句语法',
+    shortDesc: '5500 大纲词汇熟词生义、语境词义辨析、三大从句、非谓语动词、虚拟语气与倒装句剖析',
+    domain: 'english',
+    subjectGroup: '语言知识',
+    emoji: '🔤',
+    keywords: ['熟词生义', '5500词', '长难句', '虚拟语气', '倒装句'],
+    syllabusIds: ['ENG_VOCAB_01', 'ENG_GRAMMAR_01'],
+    questionTypeHint: '基础词汇 / 长难句剖析',
+    isHot: true,
+    order: 90,
+  },
+  {
+    id: 'eng-cloze',
+    title: '考研英语 · 英语知识运用（完形填空）',
+    shortDesc: '转折/因果/递进逻辑衔接词、原词复现、指代一致与高频动词介词固定搭配',
+    domain: 'english',
+    subjectGroup: '英语知识运用（完形填空）',
+    emoji: '🧩',
+    keywords: ['完形填空', '逻辑衔接', '固定搭配', '原词复现'],
+    syllabusIds: ['ENG_CLOZE_01', 'ENG_CLOZE_02'],
+    questionTypeHint: '完形 20 题（10 分）',
+    order: 91,
+  },
+  {
+    id: 'eng-read-detail',
+    title: '考研英语 · 阅读理解 Part A（细节/词义/态度）',
+    shortDesc: '精准回文定位与同义替换、干扰项排除、上下文词义推断、主旨例证与作者态度判别',
+    domain: 'english',
+    subjectGroup: '阅读理解 Part A',
+    emoji: '📖',
+    keywords: ['阅读理解', '细节定位', '同义替换', '词义猜测', '作者态度'],
+    syllabusIds: ['ENG_READ_01', 'ENG_READ_02', 'ENG_READ_03'],
+    questionTypeHint: '阅读 Part A（40 分）',
+    isHot: true,
+    order: 92,
+  },
+  {
+    id: 'eng-new-type',
+    title: '考研英语 · 阅读理解 Part B（新题型）',
+    shortDesc: '英语一七选五/段落排序/小标题匹配，英语二多项对应与小标题对应解题方法论',
+    domain: 'english',
+    subjectGroup: '阅读理解 Part B（新题型）',
+    emoji: '🔀',
+    keywords: ['新题型', '七选五', '段落排序', '多项对应', '小标题'],
+    syllabusIds: ['ENG_NEW_01', 'ENG_NEW_02'],
+    questionTypeHint: '新题型 5 题（10 分）',
+    order: 93,
+  },
+  {
+    id: 'eng-translation',
+    title: '考研英语 · 阅读理解 Part C（英译汉）',
+    shortDesc: '英语一 5 句划线长难句拆分重组（10分），英语二约 150 词短文整段语篇连贯汉译（15分）',
+    domain: 'english',
+    subjectGroup: '阅读理解 Part C（英译汉）',
+    emoji: '🌐',
+    keywords: ['英译汉', '长难句翻译', '整段翻译', '定语从句翻译'],
+    syllabusIds: ['ENG_TRANS_01', 'ENG_TRANS_02'],
+    questionTypeHint: '英一 10 分 / 英二 15 分',
+    order: 94,
+  },
+  {
+    id: 'eng-writing',
+    title: '考研英语 · 写作 Part A & B（应用文/图画/图表）',
+    shortDesc: '应用文书信通知格式与功能句（10分）、英语一图画三段论（20分）、英语二图表数据描述（15分）',
+    domain: 'english',
+    subjectGroup: '写作',
+    emoji: '✍️',
+    keywords: ['小作文', '应用文', '图画作文', '图表作文'],
+    syllabusIds: ['ENG_WRITING_01', 'ENG_WRITING_02', 'ENG_WRITING_03'],
+    questionTypeHint: '小作文 10 分 + 大作文 20/15 分',
+    order: 95,
   },
 ]
 
@@ -711,6 +952,11 @@ export const PRESET_TOPIC_DEFS: TopicCategoryDef[] = [
  * 精准识别一道题属于哪个细粒度专项
  */
 export function classifyQuestionTopicId(q: ActiveQuizQuestion): string | null {
+  if (q.syllabusId) {
+    const bySyllabus = PRESET_TOPIC_DEFS.find(def => def.syllabusIds?.includes(q.syllabusId!))
+    if (bySyllabus) return bySyllabus.id
+  }
+
   const ch = (q.chapter || '').trim()
   const tagsAndPoints = [...(q.tags || []), ...(q.keyPoints || [])].join(' ')
   const stem = q.question || ''
@@ -955,7 +1201,57 @@ export function classifyQuestionTopicId(q: ActiveQuizQuestion): string | null {
     }
   }
 
+  // ── 3. 考研政治 101 ────────────────────────────────────────────
+  if (
+    q.domain === 'politics' ||
+    ['马克思主义基本原理', '毛泽东思想和中国特色社会主义理论体系概论', '习近平新时代中国特色社会主义思想概论', '中国近现代史纲要', '思想道德与法治', '形势与政策以及当代世界经济与政治'].includes(q.subject)
+  ) {
+    const sub = q.subject || ''
+    if (sub === '马克思主义基本原理' || /马原|唯物论|辩证法|认识论|剩余价值|商品二因素/.test(primaryText)) {
+      if (/剩余价值|不变资本|可变资本|商品二因素|劳动二重性|政治经济学|垄断资本主义|科学社会主义/.test(primaryText)) {
+        return 'pol-my-econ'
+      }
+      return 'pol-my-phil'
+    }
+    if (sub === '习近平新时代中国特色社会主义思想概论' || /习思想|两个结合|中国式现代化|高质量发展|新质生产力|全过程人民民主/.test(primaryText)) {
+      return 'pol-xi-thought'
+    }
+    if (sub === '毛泽东思想和中国特色社会主义理论体系概论' || /毛中特|活的灵魂|新民主主义|三大改造|邓小平理论|三个代表|科学发展观/.test(primaryText)) {
+      return 'pol-mzt'
+    }
+    if (sub === '中国近现代史纲要' || /史纲|五四运动|遵义会议|辛亥革命|抗日战争|十一届三中全会|解放战争/.test(primaryText)) {
+      return 'pol-sg-history'
+    }
+    return 'pol-sx-sz'
+  }
+
+  // ── 4. 考研英语（一/二） ──────────────────────────────────────
+  if (
+    q.domain === 'english' ||
+    ['语言知识', '英语知识运用（完形填空）', '阅读理解 Part A', '阅读理解 Part B（新题型）', '阅读理解 Part C（英译汉）', '写作'].includes(q.subject)
+  ) {
+    const sub = q.subject || ''
+    if (sub === '英语知识运用（完形填空）' || /完形/.test(primaryText)) return 'eng-cloze'
+    if (sub === '阅读理解 Part B（新题型）' || /新题型|七选五|段落排序|多项对应|小标题对应/.test(primaryText)) return 'eng-new-type'
+    if (sub === '阅读理解 Part C（英译汉）' || /翻译|英译汉|划线句|整段翻译/.test(primaryText)) return 'eng-translation'
+    if (sub === '写作' || /写作|小作文|大作文|应用文|图画作文|图表作文/.test(primaryText)) return 'eng-writing'
+    if (sub === '语言知识' || /熟词生义|5500词|长难句|虚拟语气|倒装/.test(primaryText)) return 'eng-vocab-grammar'
+    return 'eng-read-detail'
+  }
+
   return null
+}
+
+/** 根据官方考纲节点 ID 反查关联的题型专题定义 */
+export function getTopicDefsBySyllabusId(syllabusId: string): TopicCategoryDef[] {
+  if (!syllabusId) return []
+  return PRESET_TOPIC_DEFS.filter(def => def.syllabusIds?.includes(syllabusId))
+}
+
+/** 根据题型专题 ID 获取关联的官方考纲节点 ID 列表 */
+export function resolveTopicSyllabusIds(topicId: string): string[] {
+  const def = PRESET_TOPIC_DEFS.find(d => d.id === topicId)
+  return def?.syllabusIds ? [...def.syllabusIds] : []
 }
 
 /**

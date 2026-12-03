@@ -34,6 +34,8 @@ type GroupFilter =
   | '线性代数'
   | '概率论与数理统计'
   | 'cs_408'
+  | 'english'
+  | 'politics'
   | 'custom'
   | 'other'
 
@@ -70,6 +72,9 @@ export default function TopicCategoryHubView({
     if (groupFilter === 'cs_408') {
       return categories.filter((c) => c.domain === 'cs_408' && c.isHot).slice(0, 8)
     }
+    if (groupFilter === 'english' || groupFilter === 'politics') {
+      return categories.filter((c) => c.domain === groupFilter).slice(0, 6)
+    }
     if (groupFilter === '高等数学' || groupFilter === '线性代数' || groupFilter === '概率论与数理统计') {
       return categories.filter((c) => c.subjectGroup === groupFilter && c.isHot).slice(0, 6)
     }
@@ -87,6 +92,8 @@ export default function TopicCategoryHubView({
         if (cat.domain !== 'cs_408') return false
         if (csSubjectFilter !== 'all' && cat.subjectGroup !== csSubjectFilter) return false
       }
+      if (groupFilter === 'english' && cat.domain !== 'english') return false
+      if (groupFilter === 'politics' && cat.domain !== 'politics') return false
       if (groupFilter === 'custom' && !cat.hasImported) return false
       if (groupFilter === 'other' && cat.domain !== 'general') {
         return false
@@ -197,6 +204,8 @@ export default function TopicCategoryHubView({
                 { id: '线性代数', label: '🔢 线性代数' },
                 { id: '概率论与数理统计', label: '🎲 概率统计' },
                 { id: 'cs_408', label: '🖥️ 408计算机' },
+                { id: 'english', label: '📘 考研英语' },
+                { id: 'politics', label: '📕 考研政治' },
                 ...(totalCustomCount > 0
                   ? [{ id: 'custom' as const, label: `📥 含导入 (${totalCustomCount})` }]
                   : []),
@@ -372,6 +381,16 @@ export default function TopicCategoryHubView({
                       {cat.isHot && (
                         <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-50 text-amber-700 border border-amber-200">
                           🔥 高频
+                        </span>
+                      )}
+                      {cat.syllabusIds && cat.syllabusIds.length > 0 && (
+                        <span className="text-[10px] font-medium px-2 py-0.5 rounded-full bg-slate-100 text-slate-600 border border-slate-200/80">
+                          考纲 {cat.syllabusIds.length} 考点
+                        </span>
+                      )}
+                      {cat.questionTypeHint && (
+                        <span className="text-[10px] font-medium px-2 py-0.5 rounded-full bg-indigo-50/70 text-indigo-600 border border-indigo-200/60">
+                          {cat.questionTypeHint}
                         </span>
                       )}
                       {cat.hasImported && (

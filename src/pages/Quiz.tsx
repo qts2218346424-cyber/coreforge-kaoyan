@@ -427,15 +427,7 @@ export default function Quiz() {
       setHubTab(tabParam)
     }
     const domainParam = searchParams.get('domain')
-    if (domainParam === 'english') {
-      navigate('/english', { replace: true })
-      return
-    }
-    if (domainParam === 'politics') {
-      navigate('/politics', { replace: true })
-      return
-    }
-    if (domainParam === 'cs_408' || domainParam === 'math' || domainParam === 'general') {
+    if (domainParam === 'cs_408' || domainParam === 'math' || domainParam === 'english' || domainParam === 'politics' || domainParam === 'general') {
       setDomainFilter(domainParam)
       setSelectedSubjects(new Set(ALL_SUBJECTS.filter(s => s.domain === domainParam).map(s => s.key)))
     }
@@ -2127,6 +2119,22 @@ export default function Quiz() {
                 }`}
               >
                 🖥️ 408 计算机
+              </button>
+              <button
+                onClick={() => handleDomainFilterChange('english')}
+                className={`rounded-md px-3 py-1.5 text-xs font-medium transition-all cursor-pointer ${
+                  domainFilter === 'english' ? 'bg-white text-sky-700 shadow-xs font-semibold' : 'text-slate-600 hover:text-slate-900'
+                }`}
+              >
+                📘 考研英语
+              </button>
+              <button
+                onClick={() => handleDomainFilterChange('politics')}
+                className={`rounded-md px-3 py-1.5 text-xs font-medium transition-all cursor-pointer ${
+                  domainFilter === 'politics' ? 'bg-white text-rose-700 shadow-xs font-semibold' : 'text-slate-600 hover:text-slate-900'
+                }`}
+              >
+                📕 考研政治
               </button>
               <button
                 onClick={() => handleDomainFilterChange('general')}

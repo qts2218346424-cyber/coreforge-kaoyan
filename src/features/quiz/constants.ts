@@ -10,6 +10,20 @@ export const ALL_SUBJECTS: SubjectInfo[] = [
   { key: '高等数学', domain: 'math', emoji: '📐', color: 'text-pink-600', bgColor: 'bg-pink-50 border-pink-200', categories: ['数一', '数二', '数三'] },
   { key: '线性代数', domain: 'math', emoji: '🔢', color: 'text-indigo-600', bgColor: 'bg-indigo-50 border-indigo-200', categories: ['数一', '数二', '数三'] },
   { key: '概率论与数理统计', domain: 'math', emoji: '🎲', color: 'text-teal-600', bgColor: 'bg-teal-50 border-teal-200', categories: ['数一', '数三'] },
+  // 考研政治科目
+  { key: '马克思主义基本原理', domain: 'politics', emoji: '🧭', color: 'text-rose-600', bgColor: 'bg-rose-50 border-rose-200' },
+  { key: '毛泽东思想和中国特色社会主义理论体系概论', domain: 'politics', emoji: '🚩', color: 'text-rose-600', bgColor: 'bg-rose-50 border-rose-200' },
+  { key: '习近平新时代中国特色社会主义思想概论', domain: 'politics', emoji: '🌟', color: 'text-rose-600', bgColor: 'bg-rose-50 border-rose-200' },
+  { key: '中国近现代史纲要', domain: 'politics', emoji: '📜', color: 'text-rose-600', bgColor: 'bg-rose-50 border-rose-200' },
+  { key: '思想道德与法治', domain: 'politics', emoji: '⚖️', color: 'text-rose-600', bgColor: 'bg-rose-50 border-rose-200' },
+  { key: '形势与政策以及当代世界经济与政治', domain: 'politics', emoji: '🌍', color: 'text-rose-600', bgColor: 'bg-rose-50 border-rose-200' },
+  // 考研英语题型科目
+  { key: '语言知识', domain: 'english', emoji: '🔤', color: 'text-sky-600', bgColor: 'bg-sky-50 border-sky-200' },
+  { key: '英语知识运用（完形填空）', domain: 'english', emoji: '🧩', color: 'text-sky-600', bgColor: 'bg-sky-50 border-sky-200' },
+  { key: '阅读理解 Part A', domain: 'english', emoji: '📖', color: 'text-sky-600', bgColor: 'bg-sky-50 border-sky-200' },
+  { key: '阅读理解 Part B（新题型）', domain: 'english', emoji: '🔀', color: 'text-sky-600', bgColor: 'bg-sky-50 border-sky-200' },
+  { key: '阅读理解 Part C（英译汉）', domain: 'english', emoji: '🌐', color: 'text-sky-600', bgColor: 'bg-sky-50 border-sky-200' },
+  { key: '写作', domain: 'english', emoji: '✍️', color: 'text-sky-600', bgColor: 'bg-sky-50 border-sky-200' },
   // 其他专业课 / 综合
   { key: '专业课综合', domain: 'general', emoji: '📚', color: 'text-slate-700', bgColor: 'bg-slate-50 border-slate-200' },
   { key: '复试面试', domain: 'general', emoji: '🎤', color: 'text-slate-700', bgColor: 'bg-slate-50 border-slate-200' },
