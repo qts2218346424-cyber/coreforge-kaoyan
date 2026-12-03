@@ -6,7 +6,7 @@
 
 # CoreForge Kaoyan
 
-**An open-source, free, local-first mistake notebook & spaced-repetition study system for the Chinese Postgraduate Entrance Exam (408 CS, Math, English, Politics).**
+**Open-source, free, local-first AI study companion & Obsidian-native knowledge base + mistake notebook for the Chinese Postgraduate Entrance Exam (408 CS, Math, English, Politics).**
 
 [简体中文](README.md) · English
 
@@ -21,32 +21,76 @@
   <img src="docs/demo.gif" width="100%" alt="CoreForge Kaoyan workflow demo" />
 </a>
 
-<sub>Question banks already exist. What actually matters is **your own mistake data + local privacy + 100% free**.</sub>
+<sub>Question banks already exist. What actually matters is **personalized AI tutoring grounded in your own notes, local-first `.md` privacy, and your mistake history**.</sub>
 
 </div>
 
 ---
 
-## 6 Features Built Directly for Exam Candidates
+## 1. Highlight: Personalized AI Tutoring Grounded in Your Knowledge Base
 
-1. **3-Step Quick Mistake Logging for Paper Workbooks (Zero Copyright Risk)**
-   - Built-in chapter catalogs for popular workbooks (**660, 880, 1800, Wangdao CS 408 series, Xiao 1000**).
-   - Log only **Book + Chapter + Question # + Error Reason** (Conceptual / Calculation / No Idea) plus an optional photo — no need to type full questions.
-   - Automatically schedules spaced retries at **Day 1, 3, 7, and 15** and graduates mastered items out of the queue.
-2. **Score Gap vs. Target University**
-   - Enter your target university and last year's cutoff score. Every mock exam shows: *"Estimated 352, 18 points short of 370 — highest-leverage gain: Linear Algebra (54% accuracy)"*, with one-click shareable PNG report generation.
-3. **Actionable "Today's Checklist" Home**
-   - Open directly to today's concrete queue: flashcards due, mistakes to retry, stage-specific drills, politics MCQs/cloze, and high-frequency vocabulary.
-   - Automatically adapts by days remaining (**Foundation Mar–Jun / Reinforcement Jul–Sep / Sprint Oct–Dec**) with an integrated Pomodoro timer.
-4. **Subject-Specific Power Tools**
-   - **408 CS**: Mistakes link to syllabus nodes and open **29 interactive single-step visual labs** (PV semaphores, multi-level paging, Cache mapping, CPU pipeline, sorting algorithms).
-   - **Math**: Group mistakes by **problem pattern** (e.g., Mean Value Theorem auxiliary functions) instead of just chapter, with formula OCR.
-   - **English**: Sort vocabulary by **real exam frequency**, 20-point essay grading, and **Long Sentence Clause Breakdown**.
-   - **Politics**: Interactive **1839–2026 Historical Map** and **Keyword Cloze Drills** for subjective questions.
-5. **Mobile-First (390px) & Offline PWA**
-   - Smooth single-hand layout on 390px screens with Service Worker caching and offline mistake queuing.
-6. **Second-Round Interview Prep (Retest Module)**
-   - Stay prepared through April: English self-introduction templates with a 2-minute timer + 408/CS interview questions with 3-round AI/offline follow-up questioning.
+Instead of a generic chatbot wrapper, CoreForge connects AI tutors directly to your **Obsidian notes, mistake history, and mastery heatmap**:
+
+- **Context-Aware Guidance**: Tutors read your local `.md` notes, past mistakes, and weak syllabus nodes to deliver targeted explanations rather than generic textbook summaries.
+- **9 Subject-Specialized Tutors**: Dedicated tutors for 408 CS, Math, Politics, English, Study Planning, Knowledge Management, Exam Question Design, C/C++ Coding, and Stress Relief.
+- **In-Place Follow-Ups & Knowledge Distillation (`Ctrl+J`)**: Ask follow-up questions directly from any problem or PDF handout, save explanations back to `.md` notes, extract **SM-2 flashcards**, or run instant 3-question checks.
+- **Syllabus Guardrails & Multi-Engine Freedom**: Built-in `ExamSyllabusGuard` prevents out-of-scope content; supports Cloud APIs, zero-cost local **Ollama / LM Studio**, or local **Claude Code / Codex CLI** bridges.
+- **Retest Interview Simulator**: Multi-round AI/offline advisor follow-up questioning for second-round graduate interviews.
+
+---
+
+## 2. Highlight: Obsidian-Native Bi-Directional Notes & Knowledge Graph
+
+- **100% Local-First Markdown**: Directly mounts your Obsidian Vault with real-time `.md` sync, `[[WikiLink]]` parsing, tags, and KaTeX math rendering — zero vendor lock-in.
+- **Interactive Knowledge Graph & Mastery Heatmap**: Visualizes note and syllabus links with dynamic Red/Yellow/Green mastery coloring so you can jump straight from weak nodes to notes and targeted drills.
+- **Notes + Flashcards + Mistakes Flywheel**: Read notes or PDFs → ask AI → generate SM-2 flashcards → log workbook mistakes → distill insights back into Markdown.
+
+---
+
+## 3. Core Exam-Prep Toolkit
+
+- **3-Step Workbook Mistake Logging**: Built-in catalogs for 660 / 880 / 1800 / Wangdao CS 408 / Xiao 1000; log book, chapter, question #, and error reason with **Day 1, 3, 7, 15** spaced retries.
+- **Target University Score-Gap Diagnosis**: Tracks estimated total score, points needed to reach your target cutoff, and highest-leverage subjects with shareable PNG reports.
+- **Stage-Aware "Today's Checklist"**: Automatically adapts between Foundation, Reinforcement, and Sprint phases.
+- **Subject Power Tools**: **29 single-step interactive 408 visual labs**, Math problem-pattern grouping, English real-exam frequency vocab & long sentence breakdown, and Politics 1839–2026 Historical Map + keyword cloze drills.
+- **Mobile-First (390px) & Offline PWA**: Smooth single-hand usage with Service Worker caching and offline mistake queuing.
+
+---
+
+## 4. Real-World Screenshots
+
+<a href="https://claudexxb.online">
+  <img src="docs/screenshots/app_09_ai_chat_pet.png" width="100%" alt="Personalized AI Tutor Workspace grounded in Personal Knowledge Base" />
+</a>
+<p align="center"><sub><strong>Personalized AI Tutor Workspace</strong>: 9 subject tutors grounded in your local Markdown notes and mistake profile</sub></p>
+
+<a href="https://claudexxb.online">
+  <img src="docs/screenshots/app_06_knowledge_graph.png" width="100%" alt="Obsidian Bi-Directional Knowledge Graph & Mastery Heatmap" />
+</a>
+<p align="center"><sub><strong>Obsidian Knowledge Graph & Mastery Heatmap</strong>: Bi-directional <code>.md</code> links with dynamic Red/Yellow/Green mastery coloring</sub></p>
+
+<table>
+  <tr>
+    <td width="50%" valign="top">
+      <img src="docs/screenshots/app_01_dashboard.png" width="100%" alt="Today Checklist Dashboard" />
+      <p align="center"><sub><strong>Today's Checklist</strong>: Stage-aware daily queue & score-gap tracking</sub></p>
+    </td>
+    <td width="50%" valign="top">
+      <img src="docs/screenshots/app_05_quiz_center.png" width="100%" alt="Real Exams & Mistake Center" />
+      <p align="center"><sub><strong>Quiz & Mistake Center</strong>: 1987–2024 past papers & 3-step workbook mistake logging</sub></p>
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top">
+      <img src="docs/screenshots/02_lab_408_avl.png" width="100%" alt="408 Interactive Visual Labs" />
+      <p align="center"><sub><strong>29 Interactive Visual Labs</strong>: Step-by-step AVL, Cache, Paging, Pipeline & PV simulation</sub></p>
+    </td>
+    <td width="50%" valign="top">
+      <img src="docs/screenshots/app_04_flashcard_game.png" width="100%" alt="SM-2 Flashcards & Challenge Mode" />
+      <p align="center"><sub><strong>SM-2 Flashcards</strong>: AI-distilled from your own notes and mistakes</sub></p>
+    </td>
+  </tr>
+</table>
 
 ---
 
@@ -71,10 +115,6 @@ Visit `http://localhost:5173`. Local edition runs without login or paywalls, sto
 - [Features & 29 Interactive Labs](docs/FEATURES.md) *(Chinese)*
 - [Local Deployment & Mobile Remote Access](docs/DEPLOYMENT.md) *(Chinese)*
 - [Android PWA & APK Guide](docs/ANDROID_GUIDE.md) *(Chinese)*
-- [Open-Source Architecture](docs/OPEN_SOURCE_ARCHITECTURE.md) · [Changelog](CHANGELOG.md)
-
-### Recent Highlights
-- **6 High-Impact Exam Prep Upgrades**: 3-step workbook mistake logging (`1/3/7/15d` spaced review), target university score-gap diagnosis, stage-aware Today Checklist, 29 interactive 408 labs, 390px mobile-first PWA offline queue, and retest interview simulator.
-- **UI & Theme Polish**: Unified single header countdown pill, 3-segment stage selector, full eyecare green theme compatibility, global back navigation (`Alt + ←`), and default-collapsed AI tutor header with quick agent switcher (synced with `coreforge-web`).
+- [Open-Source Architecture](docs/OPEN_SOURCE_ARCHITECTURE.md) · [Releases](https://github.com/qts2218346424-cyber/coreforge-kaoyan/releases) · [Changelog](CHANGELOG.md)
 
 Licensed under the [MIT License](LICENSE).
