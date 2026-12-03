@@ -50,6 +50,7 @@ import {
 import { ENGLISH_HANDOUTS } from '../data/englishHandouts'
 import type { HandoutItem } from '../data/handoutsData'
 import { gradeEssayLocally, type EssayGradingResult } from '../services/essayGrading'
+import { getEssayMaxScore, formatRubricForPrompt } from '../../shared/data/englishEssays'
 import VocabTab from '../components/study/VocabTab'
 import WordBrowser from '../components/vocab/WordBrowser'
 import VocabStats from '../components/vocab/VocabStats'
@@ -240,9 +241,16 @@ export default function English() {
   const [isLocalGrading, setIsLocalGrading] = useState(false)
 
   const [selectedPromptId, setSelectedPromptId] = useState<string>(PAST_ESSAY_PROMPTS[0].id)
+  const [promptExamFilter, setPromptExamFilter] = useState<'english_1' | 'english_2'>('english_1')
+  const filteredPrompts = useMemo(
+    () => PAST_ESSAY_PROMPTS.filter((p) => p.examType === promptExamFilter || p.examType === 'both'),
+    [promptExamFilter]
+  )
   const activePrompt = useMemo(() => {
     return PAST_ESSAY_PROMPTS.find((p) => p.id === selectedPromptId) || PAST_ESSAY_PROMPTS[0]
   }, [selectedPromptId])
+  const gradingExamType = activePrompt.examType === 'english_2' ? 'english_2' : 'english_1'
+  const bigEssayMaxScore = getEssayMaxScore(gradingExamType, 'big_essay')
 
   const [isAiStandardGrading, setIsAiStandardGrading] = useState(false)
   const [aiEssayEvaluation, setAiEssayEvaluation] = useState<any | null>(null)
@@ -331,6 +339,7 @@ export default function English() {
         body: JSON.stringify({
           image: handwritingImage,
           essayType: gradingEssayType,
+          examType: gradingExamType,
           questionPrompt: activePrompt.promptZh,
         }),
       })
@@ -357,7 +366,7 @@ export default function English() {
     setActiveGradingEngine('local')
     setAdoptedReplacements({})
     setTimeout(() => {
-      const res = gradeEssayLocally(essayInput, gradingEssayType)
+      const res = gradeEssayLocally(essayInput, gradingEssayType, gradingExamType)
       setGradingResult(res)
       setIsLocalGrading(false)
     }, 220)
@@ -379,6 +388,7 @@ export default function English() {
         body: JSON.stringify({
           essayText: essayInput,
           essayType: gradingEssayType,
+          examType: gradingExamType,
           questionPrompt: `${activePrompt.title}: ${activePrompt.promptZh}`,
           image: handwritingImage || undefined,
         }),
@@ -390,7 +400,7 @@ export default function English() {
         alert(data.error || 'AI 阅卷评估返回异常')
       }
     } catch (err: any) {
-      const localFallback = gradeEssayLocally(essayInput, gradingEssayType)
+      const localFallback = gradeEssayLocally(essayInput, gradingEssayType, gradingExamType)
       setGradingResult(localFallback)
       setActiveGradingEngine('local')
       alert('云端服务波动，已自动为您切换至本地离线规则诊断引擎：' + err.message)
@@ -408,13 +418,16 @@ export default function English() {
     setMojuanError(null)
     setMojuanStatusNotice('墨卷导师正在审阅考题与您的作答，推演多维诊断...')
 
-    const maxScore = gradingEssayType === 'big_essay' ? 20 : 10
+    const maxScore = getEssayMaxScore(gradingExamType, gradingEssayType)
     const promptMessage = `【考研英语作文 AI 多维批改请求】
 真题背景与题目：
 - 题目标题：${activePrompt.title} (${activePrompt.subType})
 - 官方要求：${activePrompt.promptZh}
 - 图画/图表核心要素：${activePrompt.visualDescription}
-- 目标满分制：${maxScore} 分制 (${gradingEssayType === 'big_essay' ? '大作文' : '小作文'})
+- 目标满分制：${maxScore} 分制 (${gradingExamType === 'english_2' ? '英语二' : '英语一'} ${gradingEssayType === 'big_essay' ? '大作文' : '小作文'})
+
+官方大纲写作评分标准：
+${formatRubricForPrompt(gradingExamType, gradingEssayType)}
 
 考生作答文本如下：
 """
@@ -422,7 +435,7 @@ ${essayInput.trim()}
 """
 
 请你作为【墨卷（政治/英语双科领航导师）】，按照全国考研英语大纲官方评阅标准进行深度多维诊断：
-1. 【考研官方得分评估】给出建议总得分（${maxScore}分制，如 17.5 / ${maxScore}），并拆分四项小分：切题与立意(25%)、框架结构与衔接(25%)、句法精准度(25%)、高级闪光词汇(25%)，给出所在档次（一档优秀/二档良好/三档及格）与一句话核心点评；
+1. 【考研官方得分评估】给出建议总得分（${maxScore}分制，如 17.5 / ${maxScore}），并拆分四项小分：切题与立意(25%)、框架结构与衔接(25%)、句法精准度(25%)、高级闪光词汇(25%)，按上方官方标准给出所在档次（第五档最高、第一档最低，零档为无法评价）与一句话核心点评；
 2. 【逐句排雷与语法抓虫】逐句指出考生句子中的语法缺陷、主谓不一致、介词冠词搭配不当、或过于口语化的句子，并给出地道修正；
 3. 【平庸词升级矩阵】挑选 3-5 个初级词汇（如 important, good, many 等），给出考研一档闪光升级词汇与例句示范；
 4. 【墨卷一档高分重构示范范文】根据本题立意，给出 1 篇辞藻优美、衔接自如、符合考研大纲要求的满分示范范文。`
@@ -1120,7 +1133,7 @@ ${essayInput.trim()}
                   考研英语历年真题作文题库速选
                 </span>
                 <span className="text-2xs text-slate-400 hidden sm:inline">
-                  · 点击即可载入真题题干、图意要求与参考草稿
+                  · 点击即可载入真题题干与图意要求
                 </span>
               </div>
               <span className="text-2xs font-mono text-indigo-600 dark:text-indigo-300 font-bold bg-indigo-50 dark:bg-indigo-950/60 px-2 py-0.5 rounded-lg border border-indigo-100 dark:border-indigo-800/70">
@@ -1128,8 +1141,26 @@ ${essayInput.trim()}
               </span>
             </div>
 
+            <div className="flex items-center gap-1 text-xs">
+              {(['english_1', 'english_2'] as const).map((exam) => (
+                <button
+                  key={exam}
+                  type="button"
+                  onClick={() => setPromptExamFilter(exam)}
+                  className={`px-2.5 py-1 rounded-lg font-bold transition-all cursor-pointer ${
+                    promptExamFilter === exam
+                      ? 'bg-indigo-600 text-white'
+                      : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300'
+                  }`}
+                >
+                  {exam === 'english_1' ? '英语一' : '英语二'}
+                </button>
+              ))}
+              <span className="text-2xs text-slate-400 ml-1">2017–2026 真题 · 每年大小作文各 1 题</span>
+            </div>
+
             <div className="flex items-center gap-2 overflow-x-auto no-scrollbar pb-1">
-              {PAST_ESSAY_PROMPTS.map((prompt) => (
+              {filteredPrompts.map((prompt) => (
                 <button
                   key={prompt.id}
                   type="button"
@@ -1160,7 +1191,7 @@ ${essayInput.trim()}
                   <span>{activePrompt.title}</span>
                 </h3>
                 <span className="text-2xs font-bold px-2 py-0.5 rounded-md bg-indigo-100 dark:bg-indigo-900/60 text-indigo-800 dark:text-indigo-200">
-                  {activePrompt.category === 'big_essay' ? '大作文 (满分 20 分)' : '小作文 (满分 10 分)'}
+                  {activePrompt.category === 'big_essay' ? `大作文 (满分 ${bigEssayMaxScore} 分)` : '小作文 (满分 10 分)'}
                 </span>
               </div>
 
@@ -1184,7 +1215,7 @@ ${essayInput.trim()}
                       key={kwIdx}
                       className="px-1.5 py-0.2 rounded bg-white dark:bg-slate-900 border border-indigo-200 dark:border-indigo-800 text-indigo-700 dark:text-indigo-300 font-serif text-2xs"
                     >
-                      {kw.split(' ')[0]}
+                      {kw.split(' (')[0]}
                     </span>
                   ))}
                 </div>
@@ -1230,7 +1261,7 @@ ${essayInput.trim()}
                           : 'text-slate-500 dark:text-slate-400'
                       }`}
                     >
-                      大作文 (20分)
+                      大作文 ({bigEssayMaxScore}分)
                     </button>
                     <button
                       type="button"
