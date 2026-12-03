@@ -53,6 +53,19 @@ function getErrorSubFolderByDomain(domain?: string): string {
   }
 }
 
+/**
+ * 统一解析错题档案根目录：新用户与标准 LLM-Wiki 统一归档至 wiki/07-真题与错题，
+ * 同时向后兼容老沙箱既有的 03-真题错题归因 / wiki/03-真题与错题 / 03-刷题与复盘。
+ */
+function resolveErrorArchiveFolder(vaultPath: string): string {
+  if (fs.existsSync(path.join(vaultPath, 'wiki/07-真题与错题'))) return 'wiki/07-真题与错题'
+  if (fs.existsSync(path.join(vaultPath, '03-真题错题归因'))) return '03-真题错题归因'
+  if (fs.existsSync(path.join(vaultPath, 'wiki/03-真题与错题'))) return 'wiki/03-真题与错题'
+  if (fs.existsSync(path.join(vaultPath, '03-真题与错题'))) return '03-真题与错题'
+  if (fs.existsSync(path.join(vaultPath, '03-刷题与复盘'))) return '03-刷题与复盘'
+  return 'wiki/07-真题与错题'
+}
+
 export const quizRouter = Router()
 
 function extractTextFromAiContent(content: any): string {
@@ -569,18 +582,8 @@ quizRouter.post('/quiz/save-error', (req, res) => {
       .replace(/[\\/:*?"<>|]/g, '_')
     const fileName = `${dateStr}-${safeTitle}-${timestamp}.md`
     const vaultPath = getRequestVaultPath(req)
-    // 动态探测知识库既有错题目录结构（优先匹配当前用户专属沙箱的 03-真题错题归因 目录）
-    let parentFolder = '03-真题错题归因'
-    if (fs.existsSync(path.join(vaultPath, '03-真题错题归因'))) {
-      parentFolder = '03-真题错题归因'
-    } else if (fs.existsSync(path.join(vaultPath, '03-真题与错题'))) {
-      parentFolder = '03-真题与错题'
-    } else if (fs.existsSync(path.join(vaultPath, '03-刷题与复盘'))) {
-      parentFolder = '03-刷题与复盘'
-    } else {
-      parentFolder = '03-真题错题归因'
-      fs.mkdirSync(path.join(vaultPath, parentFolder), { recursive: true })
-    }
+    // 解析当前知识库适用的错题归档根目录（新用户默认 wiki/07-真题与错题，兼容老目录）
+    const parentFolder = resolveErrorArchiveFolder(vaultPath)
     const fullSubFolder = path.join(vaultPath, parentFolder, subFolder)
     if (!fs.existsSync(fullSubFolder)) {
       fs.mkdirSync(fullSubFolder, { recursive: true })
@@ -661,14 +664,16 @@ ${question.steps ? `### 详细步骤：\n${question.steps.join('\n\n')}` : ''}
     markSelfWrite(targetPath)
     invalidateCache(req.user?.id)
 
-    // 同步将该题追加进按日期汇集的每日错题集 (错题本/YYYY-MM-DD.md 与 03-真题错题归因/每日错题集.md)
+    // 同步将该题追加进按日期汇集的每日错题集（默认 wiki/07-真题与错题/每日错题集，若老库存在根目录 错题本 则同步兼容）
     try {
       const today = dateStr
       const sourceFile = targetPath
       const dailyDirs = [
-        path.join(vaultPath, '错题本'),
-        path.join(vaultPath, parentFolder, '每日错题集')
+        path.join(vaultPath, parentFolder, '每日错题集'),
       ]
+      if (fs.existsSync(path.join(vaultPath, '错题本'))) {
+        dailyDirs.push(path.join(vaultPath, '错题本'))
+      }
       const optionsStr = optionEntries.map(([k, v]) => `${k}. ${v}`).join(' ')
       const entryText = `\n## 错题 ${new Date().toISOString()}\n- **来源笔记**: ${sourceFile}\n- **科目**: ${question.subject || ''}\n- **错因类型**: ${errorType || '概念不清'}\n- **错因反思**: ${notes || '待补充复盘反思'}\n- **题目**: ${question.question}${optionsStr ? ` (${optionsStr})` : ''}\n- **你的回答**: ${userAnswer || '未作答'}\n- **正确答案**: ${question.answer || question.correctAnswer || ''}\n- **解析**: ${question.explanation || ''}\n- **复习次数**: 0\n- **下次复习**: ${today}\n`
       for (const dailyDir of dailyDirs) {
@@ -683,8 +688,10 @@ ${question.steps ? `### 详细步骤：\n${question.steps.join('\n\n')}` : ''}
           fs.writeFileSync(dailyLogPath, header + entryText, 'utf-8')
         }
       }
-      markSelfWrite(`错题本/${today}.md`)
       markSelfWrite(`${parentFolder}/每日错题集/${today}.md`)
+      if (fs.existsSync(path.join(vaultPath, '错题本'))) {
+        markSelfWrite(`错题本/${today}.md`)
+      }
     } catch (err: any) {
       console.warn('[Daily Error Log Append]:', err.message)
     }
@@ -1003,12 +1010,13 @@ quizRouter.post('/quiz/submit', (req, res) => {
             updatedAt: dateStr,
           })
 
-          // 4.2 双轨沉淀：在用户的 03-真题错题归因 下写入 Markdown 笔记
+          // 4.2 双轨沉淀：统一归档至当前知识库错题目录（新用户为 wiki/07-真题与错题，兼顾老目录）
           try {
             const cleanSubj = (q.subject || '综合').replace(/[\\/:*?"<>|]/g, '_')
             const cleanId = rawId.replace(/[\\/:*?"<>|]/g, '_')
             const noteFileName = `${cleanId}.md`
-            const noteRelPath = `03-真题错题归因/${cleanSubj}/${noteFileName}`
+            const errorBaseFolder = resolveErrorArchiveFolder(userVault)
+            const noteRelPath = `${errorBaseFolder}/${cleanSubj}/${noteFileName}`
 
             const options = (q as any).options
             let optsText = ''
@@ -1257,9 +1265,11 @@ quizRouter.post('/quiz/errors/sync-vault', (req, res) => {
     let importedCount = 0
 
     const baseDirs = [
+      path.resolve(vaultPath, 'wiki/07-真题与错题'),
       path.resolve(vaultPath, '03-真题错题归因'),
       path.resolve(vaultPath, '错题本'),
       path.resolve(vaultPath, '03-刷题与复盘'),
+      path.resolve(vaultPath, 'wiki/03-真题与错题'),
       path.resolve(vaultPath, '03-真题与错题'),
       path.resolve(vaultPath, '做题记录'),
       path.resolve(config.vaultPath, '做题记录'),

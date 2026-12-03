@@ -17,6 +17,7 @@ import {
 import { loadFlashcardsForVault, saveFlashcardsForVault } from '../services/flashcard-store.js'
 import { WIKI_INDEX_REL_PATH, WIKI_LOG_REL_PATH } from '../services/llm-wiki-engine.js'
 import { WIKI_MEMORY_MD_REL_PATH } from '../services/memory-consolidation.js'
+import { ensureUserSandboxSync, getUserAgentMemoryPath, getUserSpaceDir, getUserVaultDir } from '../services/user-sandbox.js'
 import { createFile, getFile } from '../vault-parser.js'
 
 const tempDirs: string[] = []
@@ -157,5 +158,39 @@ describe('一考点一页 × 行内写卡 SM-2 × 三入口沉淀', () => {
     assert.ok(syncRes.syncedCount >= 2)
     assert.equal(fs.existsSync(path.join(vault, WIKI_LOG_REL_PATH)), true)
     assert.equal(fs.existsSync(path.join(vault, WIKI_MEMORY_MD_REL_PATH)), true)
+  })
+
+  it('ensureUserSandboxSync: 新用户预设四大无空壳分区、开箱写卡示例与通用初始记忆', () => {
+    const testUserId = `test_sandbox_${Date.now()}`
+    const userSpace = getUserSpaceDir(testUserId)
+    tempDirs.push(userSpace)
+
+    ensureUserSandboxSync(testUserId, '新考研同学')
+    const userVault = getUserVaultDir(testUserId)
+
+    // 1. 校验四大规范分区与初始有效文件存在
+    assert.equal(fs.existsSync(path.join(userVault, '00-新手指南', '01-CoreForge 研核完全使用手册.md')), true)
+    assert.equal(fs.existsSync(path.join(userVault, '00-新手指南', '02-快速上手 · 一考点一页与行内写卡示例.md')), true)
+    assert.equal(fs.existsSync(path.join(userVault, '随手记', '00-随手记收件箱说明.md')), true)
+    assert.equal(fs.existsSync(path.join(userVault, 'raw-sources', '00-原始资料归档说明.md')), true)
+    assert.equal(fs.existsSync(path.join(userVault, 'raw-sources', '已摄取资料')), true)
+    assert.equal(fs.existsSync(path.join(userVault, WIKI_INDEX_REL_PATH)), true)
+    assert.equal(fs.existsSync(path.join(userVault, WIKI_LOG_REL_PATH)), true)
+
+    // 2. 不应再生成旧版 3 个残缺空目录
+    assert.equal(fs.existsSync(path.join(userVault, '01-408核心考点')), false)
+    assert.equal(fs.existsSync(path.join(userVault, '02-考研数学公式推导')), false)
+    assert.equal(fs.existsSync(path.join(userVault, '03-真题错题归因')), false)
+
+    // 3. 快速上手示例内置行内卡片可直接同步入 SM-2 队列
+    const quickStartNote = getFile(userVault, '00-新手指南/02-快速上手 · 一考点一页与行内写卡示例.md')!
+    assert.ok(quickStartNote)
+    const cards = parseInlineCardsFromMarkdown(quickStartNote.content, quickStartNote.path)
+    assert.ok(cards.length >= 2)
+
+    // 4. 初始 agent.md 不应写死虚假 408 薄弱项
+    const agentRaw = fs.readFileSync(getUserAgentMemoryPath(testUserId), 'utf-8')
+    assert.doesNotMatch(agentRaw, /CPU流水线冒险冲突与 Forwarding/)
+    assert.match(agentRaw, /wiki\/07-真题与错题/)
   })
 })

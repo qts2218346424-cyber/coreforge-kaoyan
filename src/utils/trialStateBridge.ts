@@ -409,7 +409,7 @@ export async function inheritTrialDataToUserWorkspace(userId?: string): Promise<
   }
 
   if (sections.length > 4) {
-    const targetPath = '00-试玩留存笔记/首篇研学试玩精华.md'
+    const targetPath = '00-新手指南/首篇研学试玩精华.md'
     const markdownBody = sections.join('\n')
     const frontmatter = {
       title: '首篇研学试玩精华',

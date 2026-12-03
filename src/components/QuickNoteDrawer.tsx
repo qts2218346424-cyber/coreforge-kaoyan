@@ -105,9 +105,9 @@ export default function QuickNoteDrawer({ isOpen, onClose, onNoteCreated }: Quic
     setSaving(true)
     setErrorMsg(null)
 
-    // 清理非法文件名字符
+    // 清理非法文件名字符，并统一落盘至 随手记/ 收件箱（避免与 wiki/ 核心考点页混杂）
     const safeTitle = finalTitle.replace(/[/\\?%*:|"<>]/g, '_')
-    const filePath = `wiki/${safeTitle}.md`
+    const filePath = `随手记/${safeTitle}.md`
 
     try {
       const tagsArray = selectedTag

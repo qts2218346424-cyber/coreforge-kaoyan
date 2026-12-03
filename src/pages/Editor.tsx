@@ -2496,7 +2496,7 @@ export default function Editor() {
                         setShowNewDialog(false)
                       }
                     }}
-                    placeholder="或直接输入目录路径，如：408数据结构/树（留空存根目录）"
+                    placeholder="或直接输入目录路径，如：wiki/02-408计算机/数据结构（留空存根目录）"
                     className="w-full bg-white border-2 border-indigo-200 focus:border-accent-orange rounded-xl px-3 py-2 text-xs sm:text-sm font-medium text-warm-800 placeholder:text-warm-300 outline-none shadow-xs transition-all"
                   />
                 </div>

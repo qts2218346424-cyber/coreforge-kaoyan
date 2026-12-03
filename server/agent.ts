@@ -1,3 +1,5 @@
+import fs from 'node:fs'
+import path from 'node:path'
 import Anthropic from '@anthropic-ai/sdk'
 import { scanVault, getFile, getTree, createFile, updateFile, type VaultNote } from './vault-parser.js'
 import type { AiClient, AiMessageCreateParams } from './ai-client.js'
@@ -103,7 +105,7 @@ export const AGENT_TOOLS: AgentTool[] = [
   },
   {
     name: 'create_error_note',
-    description: '在知识库错题本(wiki/03-真题与错题/)中归档一道错题及其解析和错因分析',
+    description: '在知识库错题本(wiki/07-真题与错题/)中归档一道错题及其解析和错因分析',
     input_schema: {
       type: 'object',
       properties: {
@@ -264,12 +266,29 @@ export function executeTool(toolName: string, input: Record<string, any>, vaultP
         return { toolName, input, output, success: true }
       }
       case 'create_error_note': {
-        const domain = (input.subject?.includes('数学') || input.subject?.includes('数') || input.subject?.includes('代') || input.subject?.includes('率')) ? 'math' : 'cs_408'
-        const subFolder = domain === 'math' ? '数学错题本' : '408错题本'
+        const subjStr = String(input.subject || '')
+        let subFolder = '综合专业课错题本'
+        let domain = 'cs_408'
+        if (/数学|高数|微积分|线代|线性代数|概率|数理统计/.test(subjStr)) {
+          subFolder = '数学错题本'
+          domain = 'math'
+        } else if (/英语|阅读|完形|翻译|写作|长难句|词汇/.test(subjStr)) {
+          subFolder = '英语错题本'
+          domain = 'english'
+        } else if (/政治|马原|史纲|毛中特|习思想|思修|时政/.test(subjStr)) {
+          subFolder = '政治错题本'
+          domain = 'politics'
+        } else if (/408|数据结构|计组|组成原理|操作系统|计算机网络|计网/.test(subjStr)) {
+          subFolder = '408错题本'
+          domain = 'cs_408'
+        }
         const now = new Date()
         const dateStr = now.toISOString().split('T')[0]
         const safeTitle = (input.title || '错题').replace(/[\\/:*?"<>|]/g, '_')
-        const targetPath = `wiki/03-真题与错题/${subFolder}/${dateStr}-${safeTitle}-${Date.now().toString().slice(-4)}.md`
+        const baseErrorDir = fs.existsSync(path.join(vaultPath, 'wiki/03-真题与错题')) && !fs.existsSync(path.join(vaultPath, 'wiki/07-真题与错题'))
+          ? 'wiki/03-真题与错题'
+          : 'wiki/07-真题与错题'
+        const targetPath = `${baseErrorDir}/${subFolder}/${dateStr}-${safeTitle}-${Date.now().toString().slice(-4)}.md`
         const content = `# ❌ 错题复盘：${input.title}
 
 ## 1. 题目
@@ -473,7 +492,7 @@ const SYSTEM_PROMPT = `你是 CoreForge 研核「研小核」考研智能伴学�
 3. **search_notes** — 在知识库中根据考点或关键词精准检索
 4. **list_files** — 浏览整个知识库的文件与目录结构
 5. **get_stats** — 获取知识库全局统计信息（笔记数、标签分布、词数等）
-6. **create_error_note** — 一键将错题、解析与四维错因诊断归档至 wiki/03-真题与错题/
+6. **create_error_note** — 一键将错题、解析与四维错因诊断归档至 wiki/07-真题与错题/
 7. **organize_vault** — 诊断知识库健康度并给出分类、双链与重构建议
 
 操作准则：

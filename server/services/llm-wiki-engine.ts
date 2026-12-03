@@ -40,6 +40,13 @@ export function isWikiSystemFile(relPath: string): boolean {
   if (norm === 'wiki/memory.md' || norm === 'wiki/memory-facts.json') return true
   if (norm === 'agent.md' || norm === 'wiki/agent.md') return true
   if (norm === 'claude.md' || norm === 'hot.md' || norm === 'overview.md' || norm === 'log.md') return true
+  if (
+    norm === '00-新手指南/01-coreforge 研核完全使用手册.md' ||
+    norm === '随手记/00-随手记收件箱说明.md' ||
+    norm === '💡 新手指引 · coreforge 研核完全使用手册.md'
+  ) {
+    return true
+  }
   if (norm.startsWith('raw-sources/') || norm === 'raw-sources') return true
   if (norm.startsWith('.')) return true
   const base = norm.split('/').pop() || ''
@@ -86,8 +93,11 @@ function getGroupLabel(relPath: string): string {
   if (norm.startsWith('wiki/02-408计算机')) return '💻 408计算机学科综合'
   if (norm.startsWith('wiki/03-考研英语')) return '📖 考研英语'
   if (norm.startsWith('wiki/04-考研政治')) return '🏛️ 考研政治'
-  if (norm.startsWith('wiki/03-真题与错题')) return '❌ 真题与错题本'
   if (norm.startsWith('wiki/05-AI问答沉淀')) return '💡 AI 问答沉淀'
+  if (norm.startsWith('wiki/06-自命题专业课')) return '📘 自命题专业课'
+  if (norm.startsWith('wiki/07-真题与错题') || norm.startsWith('wiki/03-真题与错题')) return '❌ 真题与错题本'
+  if (norm.startsWith('00-新手指南') || norm.startsWith('00-试玩留存笔记')) return '🧭 新手指南与试玩留存'
+  if (norm.startsWith('随手记')) return '⚡ 极速随手记'
   const top = norm.includes('/') ? norm.split('/')[0] : '根目录笔记'
   return `📁 ${top}`
 }
@@ -141,6 +151,11 @@ export function ensureWikiIndex(
       '',
       `> 本索引由系统自动维护，共收录 **${contentNotes.length}** 篇知识笔记。AI 伴学与问答会优先检索本目录定位核心考点。`,
       '',
+      '## 🗺️ 标准目录约定（按需自动生长）',
+      '- `wiki/01-考研数学/` · `02-408计算机/` · `03-考研英语/` · `04-考研政治/` · `06-自命题专业课/`：在编辑器点「**考纲骨架**」按所选科目一键生成「一考点一页」',
+      '- `wiki/05-AI问答沉淀/` · `07-真题与错题/`：AI 精华归档与做题错因沉淀区',
+      '- `随手记/`：碎片速记收件箱 ｜ `raw-sources/`：PDF/讲义不可变原始档案馆',
+      '',
     ]
 
     const preferredOrder = [
@@ -148,8 +163,11 @@ export function ensureWikiIndex(
       '💻 408计算机学科综合',
       '📖 考研英语',
       '🏛️ 考研政治',
-      '❌ 真题与错题本',
+      '📘 自命题专业课',
       '💡 AI 问答沉淀',
+      '❌ 真题与错题本',
+      '⚡ 极速随手记',
+      '🧭 新手指南与试玩留存',
     ]
     const sortedGroups = [...grouped.keys()].sort((a, b) => {
       const ia = preferredOrder.indexOf(a)

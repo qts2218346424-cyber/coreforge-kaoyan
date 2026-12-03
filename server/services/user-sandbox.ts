@@ -4,7 +4,7 @@ import os from 'os'
 import type { Request } from 'express'
 import { config, runtimeDataDir } from '../context.js'
 import { resolvePathInsideRoot } from '../utils/security.js'
-import { ensureWikiIndex } from './llm-wiki-engine.js'
+import { appendWikiLog, ensureWikiIndex } from './llm-wiki-engine.js'
 
 /**
  * CoreForge 多租户用户沙箱隔离引擎
@@ -220,7 +220,12 @@ export function resolveSafeUserVaultPath(
 }
 
 /**
- * 初始化用户专属沙箱（创建私有 Vault 目录、私有 Memory 目录与官方初始研学种子）
+ * 初始化用户专属沙箱（创建私有 Vault 目录、私有 Memory 目录与全科可用的一体化研学目录骨架）
+ * 顶层清晰划分为四大功能区，杜绝残缺空文件夹与编号冲突：
+ * - 00-新手指南/（操作手册、一考点一页写卡示例、落地页试玩继承精华）
+ * - wiki/（LLM-Wiki 核心考点库：index.md、log.md 与按需生成的考纲/错题/AI沉淀子库）
+ * - 随手记/（轻量碎片灵感、截图速记与每日复盘草稿收件箱）
+ * - raw-sources/（PDF/讲义/真题原件的不可变原始资料档案馆）
  */
 export function ensureUserSandboxSync(userId: string, username: string): void {
   const userVault = getUserVaultDir(userId)
@@ -233,18 +238,26 @@ export function ensureUserSandboxSync(userId: string, username: string): void {
     fs.mkdirSync(userMemory, { recursive: true })
   }
 
-  // 1. 注入初始研学文件夹骨架
-  const subDirs = ['01-408核心考点', '02-考研数学公式推导', '03-真题错题归因']
+  const today = new Date().toISOString().split('T')[0]
+
+  // 1. 注入清晰、无空壳、零编号冲突的四大核心顶层目录
+  const subDirs = [
+    '00-新手指南',
+    'wiki',
+    '随手记',
+    'raw-sources/已摄取资料',
+  ]
   for (const sub of subDirs) {
     const dir = path.join(userVault, sub)
     if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true })
   }
 
-  // 2. 注入专属官方指引手册（优先复制主知识库完整使用手册）
-  const guideFileName = '💡 新手指引 · CoreForge 研核完全使用手册.md'
-  const guideFilePath = path.join(userVault, guideFileName)
-  if (!fs.existsSync(guideFilePath)) {
-    const publicGuidePath = path.join(config.vaultPath, guideFileName)
+  // 2. 注入专属官方指引手册（存放在 00-新手指南/ 下，避免根目录散落；同时兼容旧库根目录副本）
+  const legacyRootGuide = path.join(userVault, '💡 新手指引 · CoreForge 研核完全使用手册.md')
+  const guideFileName = '01-CoreForge 研核完全使用手册.md'
+  const guideFilePath = path.join(userVault, '00-新手指南', guideFileName)
+  if (!fs.existsSync(guideFilePath) && !fs.existsSync(legacyRootGuide)) {
+    const publicGuidePath = path.join(config.vaultPath, '💡 新手指引 · CoreForge 研核完全使用手册.md')
     let initialGuideContent = ''
     if (fs.existsSync(publicGuidePath)) {
       try {
@@ -253,64 +266,160 @@ export function ensureUserSandboxSync(userId: string, username: string): void {
     }
     if (!initialGuideContent) {
       initialGuideContent = `---
-title: 💡 新手指引 · CoreForge 研核完全使用手册
-date: ${new Date().toISOString().split('T')[0]}
+title: CoreForge 研核完全使用手册
+date: ${today}
 author: ${username}
 tags:
-  - 研学空间
-  - 408考研
-  - 考研数学
+  - 新手指南
+  - 使用手册
 ---
 
 # 💡 ${username} 的专属研学工作台
 
 欢迎来到属于您个人的 **CoreForge 研核** 独享空间！
-本目录内的所有笔记与错题均完全归您一人独享，受系统级物理沙箱安全保护。
+本目录内的所有笔记、闪卡与错题均受物理级沙箱隔离保护，且 100% 保持标准 Markdown 格式，可随时一键导出并在本地 Obsidian 中打开。
 
-## 🎯 专属三大空间
-1. **独享笔记空间**：支持双链写作与 LaTeX 实时公式推导。
-2. **独享 AI 记忆空间**：记录您的目标院校、薄弱考点与提问偏好。
-3. **独享做题档案**：真题训练得分与 SM-2 艾宾浩斯复习流自动沉淀。
+## 🗂️ 四大知识分区说明
+1. **\`00-新手指南/\`**：存放使用手册、行内写卡快速示例与落地页试玩继承精华。
+2. **\`wiki/\`**：核心知识库主阵地（内置 \`LLM-Wiki\` 总索引 \`index.md\` 与演进日志 \`log.md\`）。在编辑器左侧点 **「考纲骨架」** 选好你的科目，即可自动按章按节生成「一考点一页」标准骨架。
+3. **\`随手记/\`**：顶栏/移动端随时呼出「随手记」后的灵感与碎片草稿收件箱。
+4. **\`raw-sources/\`**：上传的 PDF 讲义、历年真题原卷等不可变原始资料归档区。
 `
     }
     fs.writeFileSync(guideFilePath, initialGuideContent, 'utf-8')
   }
 
-  // 3. 注入专属初始 agent.md 记忆文件
+  // 2.1 注入即开即用的「一考点一页 × 行内写卡」快速上手示例，让新用户首次打开即可体验卡片同步
+  const quickStartPath = path.join(userVault, '00-新手指南', '02-快速上手 · 一考点一页与行内写卡示例.md')
+  if (!fs.existsSync(quickStartPath)) {
+    const quickStartContent = `---
+title: 快速上手 · 一考点一页与行内写卡示例
+type: concept_page
+domain: general
+subject: 学习科学入门
+chapter: 系统上手
+status: learning
+tags:
+  - 新手指南
+  - 行内写卡
+  - SM-2
+created: ${today}
+updated: ${today}
+---
+
+# 快速上手 · 一考点一页与行内写卡示例
+
+> 🎯 **30 秒玩转 CoreForge 研核**：在笔记里顺手写卡片，保存即进入 SM-2 艾宾浩斯复习队列；点上方「**考纲骨架**」按你的报考科目（408 / 数学一二三 / 英语一二 / 政治 / 自命题）一键生成全套空页骨架！
+
+## 一句话定义
+主动回忆与分散复习 :: 学习科学（Dunlosky 2013）实证效率最高的两大方法，比单纯划重点和重复阅读更抗遗忘。
+
+## 我的理解
+- 在 CoreForge 中，你**不需要单独维护另一套闪卡库**，也**不需要纠结该建什么文件夹**：
+  1. 在左侧栏上方点「**考纲骨架**」选择你的真实报考科目，系统会在 \`wiki/\` 下自动铺好按考纲章节排列的考点页；
+  2. 笔记中直接用 \`/\` 菜单插入「问答卡」或「挖空卡」，保存瞬间自动同步进「每日复习」；
+  3. **刷错的题**会自动挂载到对应考点的「易错点」并留档至 \`wiki/07-真题与错题/\`；**问 AI** 可一键「存到考点」只留精华；**导讲义**会拆入骨架并立刻弹出 5 道检测题。
+
+## 易错点
+- 避免「收藏即学会」陷阱：导入讲义或问完 AI 后，用自己的话在「我的理解」复述一遍，并点击「费曼追问」自测漏洞。
+
+## 我的卡片
+- 笔记中快速创建问答卡的语法 :: 使用 \`问题 :: 答案\` 格式，保存后自动加入 SM-2 复习队列
+- 笔记中把关键术语挖空写成 \`{{关键词}}\` 时，预览复习会先遮盖空白，回忆后再点击翻看。
+
+## 相关真题
+- 打开左侧「**考纲骨架**」选择科目生成首套考点，或进入「**刷题中心**」开始首轮真题评测。
+`
+    fs.writeFileSync(quickStartPath, quickStartContent, 'utf-8')
+  }
+
+  // 2.2 为 随手记/ 与 raw-sources/ 注入轻量说明页，消除空文件夹困扰
+  const quickInboxReadmePath = path.join(userVault, '随手记', '00-随手记收件箱说明.md')
+  if (!fs.existsSync(quickInboxReadmePath)) {
+    fs.writeFileSync(
+      quickInboxReadmePath,
+      `---
+title: 随手记收件箱说明
+tags:
+  - 随手记
+created: ${today}
+updated: ${today}
+---
+
+# ⚡ 极速随手记收件箱
+
+无论你在桌面端做题、还是在手机端通勤背单词，点击顶栏或首页的「**随手记**」按钮记下的公式草稿、错题灵感与词汇升格句，都会自动保存进本目录，不影响 \`wiki/\` 主干考点结构。
+
+- 日后复盘时，可将高价值随手记中的核心结论直接复制到对应 \`wiki/\` 考点页的「我的理解」或「我的卡片」中完成沉淀。
+`,
+      'utf-8',
+    )
+  }
+
+  const rawSourceReadmePath = path.join(userVault, 'raw-sources', '00-原始资料归档说明.md')
+  if (!fs.existsSync(rawSourceReadmePath)) {
+    fs.writeFileSync(
+      rawSourceReadmePath,
+      `---
+title: 原始资料归档说明
+tags:
+  - raw-sources
+  - LLM-Wiki
+created: ${today}
+updated: ${today}
+---
+
+# 🗄️ 原始资料不可变档案馆 (raw-sources)
+
+当你在「知识库导入」或「文献/讲义上传」页面上传 PDF 讲义、Word 笔记或历年真题压缩文本时：
+1. 系统会自动把**原件不可变备份**留档在 \`raw-sources/已摄取资料/YYYY-MM/\`；
+2. 同时把提炼后的五段式考点笔记拆解归类至 \`wiki/\` 对应科目目录下，并自动弹出 5 道即时检测题检验吸收效果。
+`,
+      'utf-8',
+    )
+  }
+
+  // 3. 注入全科通用、无预置虚假薄弱点的专属初始 agent.md 记忆文件
   const agentMemoryPath = getUserAgentMemoryPath(userId)
   if (!fs.existsSync(agentMemoryPath)) {
     const defaultAgentMarkdown = `---
 name: "研小核 (CoreForge AI)"
-role: "408计算机与考研数学专属伴学导师"
+role: "考研全科智能伴学导师兼知识库管家"
 tone: "严谨犀利、亲和鼓舞、启发式推演"
 avatarEmoji: "🤖"
-version: "1.5.0"
-lastUpdated: "${new Date().toISOString().split('T')[0]}"
+version: "2.0.0"
+lastUpdated: "${today}"
 ---
 
 # 🤖 伴学导师系统画像
-- **定位**：专注考研 408 与考研数学的高阶私教导师。
-- **对话准则**：公式严谨采用标准 LaTeX，分步推导，不直接透露终解。
+- **定位**：覆盖考研数学、408计算机、考研英语、考研政治及自命题专业课的高阶私教导师。
+- **对话准则**：公式严谨采用标准 LaTeX，分步启发式推导，引导考生用自己的话完成费曼复述。
 
 # 🎯 考生专属个性化档案 (UserProfile)
 - **考生用户名**：${username}
-- **目标考试**：全国统考 408 计算机综合 + 考研数学 (数一/二/三)
-- **当前备考阶段**：基础夯实与真题专项攻坚
-- **专属薄弱考点清单**：
-  - 计组：CPU流水线冒险冲突与 Forwarding
-  - 操作系统：虚拟内存分页置换与TLB命中率
-  - 高数：泰勒公式未定式极限展开
-  - 数据结构：图的拓扑排序与关键路径
+- **目标考试**：待考生在「考纲骨架」或对话中确认真实报考科目（支持 408 / 数学一二三 / 英语一二 / 政治 / 自命题）
+- **当前备考阶段**：刚开启 CoreForge 研核专属空间
+- **动态薄弱考点清单**：
+  - （暂未记录，将在日常刷题错因诊断与费曼追问后自动沉淀更新）
 
 # 📋 考生专属指导指令集 (Directives)
-- [dir-01] 遇到算法题时优先给出示意图与复杂度分析。
-- [dir-02] 针对错题主动提醒进行四维归因诊断。
+- [dir-01] 回答完重点推导后，鼓励考生提炼 1-2 张 \`问题 :: 答案\` 记忆卡存回 \`wiki/\` 考点页。
+- [dir-02] 发现做错题时，主动触发四维归因并归档至 \`wiki/07-真题与错题/\` 与对应考点「易错点」。
 `
     fs.writeFileSync(agentMemoryPath, defaultAgentMarkdown, 'utf-8')
   }
 
-  // 4. 初始化用户专属 wiki/index.md（零串库）
-  ensureWikiIndex(userVault)
+  // 4. 初始化用户专属 wiki/index.md 与 wiki/log.md（零串库且开箱即见完整 LLM-Wiki 骨架）
+  ensureWikiIndex(userVault, { force: true })
+  const wikiLogFullPath = path.join(userVault, 'wiki', 'log.md')
+  if (!fs.existsSync(wikiLogFullPath)) {
+    appendWikiLog(userVault, {
+      op: 'ingest',
+      title: '专属研学知识库初始化',
+      detail: `已为 ${username} 构建四大规范分区（00-新手指南 / wiki / 随手记 / raw-sources），等待在「考纲骨架」选择报考科目。`,
+      relatedPaths: ['00-新手指南/02-快速上手 · 一考点一页与行内写卡示例.md'],
+    })
+  }
 }
 
 /**

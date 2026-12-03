@@ -393,8 +393,11 @@ studyRouter.get('/study/mastery-node-detail', (req, res) => {
 
 // ===== Daily Error Log (错题本) =====
 
-function getErrorLogDir() {
-  return '错题本'
+function getErrorLogDir(vaultPath?: string) {
+  if (vaultPath && fs.existsSync(path.join(vaultPath, '错题本'))) {
+    return '错题本'
+  }
+  return 'wiki/07-真题与错题/每日错题集'
 }
 
 function parseErrorLog(content: string): { questions: any[]; meta: Record<string, any> } {
@@ -503,8 +506,10 @@ studyRouter.post('/study/error-log', async (req, res) => {
       return
     }
 
+    // 修复：vaultPath 此前声明在 try 块内，后续写文件时引用会抛 ReferenceError，导致错题无法保存
+    const vaultPath = getRequestVaultPath(req)
     const today = new Date().toISOString().split('T')[0]
-    const logPath = `${getErrorLogDir()}/${today}.md`
+    const logPath = `${getErrorLogDir(vaultPath)}/${today}.md`
     const tomorrow = new Date(Date.now() + 86400000).toISOString().split('T')[0]
 
     const newQ = {
@@ -516,9 +521,6 @@ studyRouter.post('/study/error-log', async (req, res) => {
       reviewCount: '0',
       nextReview: tomorrow,
     }
-
-    // 修复：vaultPath 此前声明在 try 块内，后续写文件时引用会抛 ReferenceError，导致错题无法保存
-    const vaultPath = getRequestVaultPath(req)
     let questions: any[] = []
     try {
       const existing = getFile(vaultPath, logPath)
@@ -551,9 +553,9 @@ studyRouter.post('/study/error-log', async (req, res) => {
 studyRouter.get('/study/error-log', (req, res) => {
   try {
     const date = String(req.query.date || new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Shanghai' }).format(new Date()))
-    const logPath = `${getErrorLogDir()}/${date}.md`
+    const vaultPath = getRequestVaultPath(req)
+    const logPath = `${getErrorLogDir(vaultPath)}/${date}.md`
     try {
-      const vaultPath = getRequestVaultPath(req)
     const file = getFile(vaultPath, logPath)
       if (file) {
         const parsed = parseErrorLog(file.content)
@@ -576,9 +578,16 @@ studyRouter.get('/study/daily-review', (req, res) => {
     const allQuestions: any[] = []
     const seenQuestionKeys = new Set<string>()
 
-    // 1. 聚合多目录错题日志与单题复盘笔记 (全量覆盖 03-真题错题归因 及其子目录)
+    // 1. 聚合多目录错题日志与单题复盘笔记（优先新版 wiki/07-真题与错题，同时向后兼容所有既有目录）
     const candidateDirs = [
-      path.resolve(vaultPath, getErrorLogDir()),
+      path.resolve(vaultPath, getErrorLogDir(vaultPath)),
+      path.resolve(vaultPath, 'wiki/07-真题与错题/408错题本'),
+      path.resolve(vaultPath, 'wiki/07-真题与错题/数学错题本'),
+      path.resolve(vaultPath, 'wiki/07-真题与错题/英语错题本'),
+      path.resolve(vaultPath, 'wiki/07-真题与错题/政治错题本'),
+      path.resolve(vaultPath, 'wiki/07-真题与错题/专业课错题本'),
+      path.resolve(vaultPath, 'wiki/07-真题与错题/每日错题集'),
+      path.resolve(vaultPath, 'wiki/07-真题与错题'),
       path.resolve(vaultPath, '03-真题错题归因/408错题本'),
       path.resolve(vaultPath, '03-真题错题归因/数学错题本'),
       path.resolve(vaultPath, '03-真题错题归因/每日错题集'),
@@ -586,11 +595,13 @@ studyRouter.get('/study/daily-review', (req, res) => {
       path.resolve(vaultPath, '03-刷题与复盘/408错题本'),
       path.resolve(vaultPath, '03-刷题与复盘/数学错题本'),
       path.resolve(vaultPath, '03-刷题与复盘/错题集'),
+      path.resolve(vaultPath, 'wiki/03-真题与错题/408错题本'),
+      path.resolve(vaultPath, 'wiki/03-真题与错题/数学错题本'),
       path.resolve(vaultPath, '03-真题与错题/408错题本'),
       path.resolve(vaultPath, '03-真题与错题/数学错题本'),
     ]
     if (vaultPath === config.vaultPath) {
-      candidateDirs.push(path.resolve(config.vaultPath, getErrorLogDir()))
+      candidateDirs.push(path.resolve(config.vaultPath, getErrorLogDir(config.vaultPath)))
     }
 
     for (const errorDir of candidateDirs) {
@@ -733,9 +744,9 @@ studyRouter.post('/study/review-complete', (req, res) => {
       return
     }
 
-    const logPath = `${getErrorLogDir()}/${date}.md`
+    const vaultPath = getRequestVaultPath(req)
+    const logPath = `${getErrorLogDir(vaultPath)}/${date}.md`
     try {
-      const vaultPath = getRequestVaultPath(req)
     const file = getFile(vaultPath, logPath)
       if (!file) {
         res.status(404).json({ error: 'Log not found' })
