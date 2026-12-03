@@ -17,7 +17,6 @@ import {
   CheckCircle2,
   RefreshCw,
   Flame,
-  ChevronLeft,
   ChevronRight,
   BarChart2,
   Camera,
@@ -38,6 +37,7 @@ import { api, type BookItem } from '../services/api'
 import { lazyWithRetry } from '../utils/lazyWithRetry'
 import ChunkErrorBoundary from '../components/ChunkErrorBoundary'
 import SuspenseTimeoutFallback from '../components/ui/SuspenseTimeoutFallback'
+import HorizontalScrollRail from '../components/ui/HorizontalScrollRail'
 import MarkdownRenderer from '../components/MarkdownRenderer'
 import {
   ESSAY_TEMPLATES,
@@ -258,9 +258,6 @@ export default function English() {
   const [promptExamFilter, setPromptExamFilter] = useState<'english_1' | 'english_2'>('english_1')
   const [promptYearFilter, setPromptYearFilter] = useState<number | 'all'>('all')
   const [promptViewExpanded, setPromptViewExpanded] = useState(false)
-  const promptRailRef = useRef<HTMLDivElement>(null)
-  const [canScrollPromptsLeft, setCanScrollPromptsLeft] = useState(false)
-  const [canScrollPromptsRight, setCanScrollPromptsRight] = useState(false)
 
   const examScopedPrompts = useMemo(
     () => PAST_ESSAY_PROMPTS.filter((p) => p.examType === promptExamFilter || p.examType === 'both'),
@@ -274,44 +271,6 @@ export default function English() {
     if (promptYearFilter === 'all') return examScopedPrompts
     return examScopedPrompts.filter((p) => p.year === promptYearFilter)
   }, [examScopedPrompts, promptYearFilter])
-
-  const updatePromptScrollButtons = useCallback(() => {
-    const el = promptRailRef.current
-    if (!el) {
-      setCanScrollPromptsLeft(false)
-      setCanScrollPromptsRight(false)
-      return
-    }
-    setCanScrollPromptsLeft(el.scrollLeft > 4)
-    setCanScrollPromptsRight(el.scrollLeft + el.clientWidth < el.scrollWidth - 4)
-  }, [])
-
-  useEffect(() => {
-    updatePromptScrollButtons()
-    window.addEventListener('resize', updatePromptScrollButtons)
-    return () => window.removeEventListener('resize', updatePromptScrollButtons)
-  }, [updatePromptScrollButtons, filteredPrompts, promptViewExpanded, activeTab])
-
-  useEffect(() => {
-    const el = promptRailRef.current
-    if (!el || promptViewExpanded) return
-    const onWheel = (e: WheelEvent) => {
-      if (el.scrollWidth <= el.clientWidth) return
-      if (Math.abs(e.deltaY) > Math.abs(e.deltaX)) {
-        e.preventDefault()
-        el.scrollLeft += e.deltaY
-      }
-    }
-    el.addEventListener('wheel', onWheel, { passive: false })
-    return () => el.removeEventListener('wheel', onWheel)
-  }, [promptViewExpanded, activeTab, filteredPrompts])
-
-  const scrollPromptRail = (direction: 'left' | 'right') => {
-    const el = promptRailRef.current
-    if (!el) return
-    const delta = Math.max(240, Math.round(el.clientWidth * 0.65))
-    el.scrollBy({ left: direction === 'left' ? -delta : delta, behavior: 'smooth' })
-  }
 
   const activePrompt = useMemo(() => {
     return PAST_ESSAY_PROMPTS.find((p) => p.id === selectedPromptId) || PAST_ESSAY_PROMPTS[0]
@@ -713,7 +672,13 @@ ${essayInput.trim()}
         </div>
 
         {/* 主功能导航切换药丸 */}
-        <div className="mt-5 sm:mt-6 flex items-center gap-1.5 sm:gap-2 overflow-x-auto no-scrollbar border-t border-slate-200/60 dark:border-slate-800 pt-3 sm:pt-4">
+        <HorizontalScrollRail
+          className="mt-5 sm:mt-6 border-t border-slate-200/60 dark:border-slate-800 pt-3 sm:pt-4"
+          railClassName="flex items-center gap-1.5 sm:gap-2 pb-0.5"
+          leftLabel="向左滑动查看功能栏"
+          rightLabel="向右滑动查看功能栏"
+          buttonSize="sm"
+        >
           <button
             type="button"
             onClick={() => setActiveTab('vocab')}
@@ -842,7 +807,7 @@ ${essayInput.trim()}
               NEW
             </span>
           </button>
-        </div>
+        </HorizontalScrollRail>
       </section>
 
       {/* ─────────────────────────────────────────────────────────────
@@ -1314,45 +1279,13 @@ ${essayInput.trim()}
               }
 
               return (
-                <div className="relative flex items-center gap-1.5">
-                  <button
-                    type="button"
-                    onClick={() => scrollPromptRail('left')}
-                    disabled={!canScrollPromptsLeft}
-                    aria-label="向左滑动真题列表"
-                    title="向左查看更多真题"
-                    className={`shrink-0 h-8 w-8 rounded-full border flex items-center justify-center transition-all ${
-                      canScrollPromptsLeft
-                        ? 'border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-700 shadow-xs cursor-pointer'
-                        : 'border-slate-100 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-900/40 text-slate-300 dark:text-slate-600 cursor-not-allowed'
-                    }`}
-                  >
-                    <ChevronLeft className="w-4 h-4" />
-                  </button>
-
-                  <div
-                    ref={promptRailRef}
-                    onScroll={updatePromptScrollButtons}
-                    className="flex-1 min-w-0 flex items-center gap-2 overflow-x-auto no-scrollbar pb-1 scroll-smooth"
-                  >
-                    {promptChips}
-                  </div>
-
-                  <button
-                    type="button"
-                    onClick={() => scrollPromptRail('right')}
-                    disabled={!canScrollPromptsRight}
-                    aria-label="向右滑动真题列表"
-                    title="向右查看更多真题"
-                    className={`shrink-0 h-8 w-8 rounded-full border flex items-center justify-center transition-all ${
-                      canScrollPromptsRight
-                        ? 'border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-700 shadow-xs cursor-pointer'
-                        : 'border-slate-100 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-900/40 text-slate-300 dark:text-slate-600 cursor-not-allowed'
-                    }`}
-                  >
-                    <ChevronRight className="w-4 h-4" />
-                  </button>
-                </div>
+                <HorizontalScrollRail
+                  railClassName="flex items-center gap-2 pb-1"
+                  leftLabel="向左滑动真题列表"
+                  rightLabel="向右滑动真题列表"
+                >
+                  {promptChips}
+                </HorizontalScrollRail>
               )
             })()}
 
@@ -2282,7 +2215,12 @@ ${essayInput.trim()}
           ───────────────────────────────────────────────────────────── */}
       {activeTab === 'vocab' && (
         <div className="space-y-4 sm:space-y-5">
-          <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-1">
+          <HorizontalScrollRail
+            railClassName="flex items-center gap-1.5 pb-1"
+            leftLabel="向左滑动词库标签"
+            rightLabel="向右滑动词库标签"
+            buttonSize="sm"
+          >
             {[
               { key: 'review', label: '艾宾浩斯真题刷词' },
               { key: 'palette', label: '五阶词根色谱' },
@@ -2304,7 +2242,7 @@ ${essayInput.trim()}
                 {st.label}
               </button>
             ))}
-          </div>
+          </HorizontalScrollRail>
 
           <div
             className={`rounded-2xl sm:rounded-3xl border border-slate-200/90 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-xs ${
