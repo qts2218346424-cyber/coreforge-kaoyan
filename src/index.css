@@ -2274,8 +2274,16 @@ html {
 .theme-dark .bento-card,
 .dark .bg-white,
 .theme-dark .bg-white,
+.dark .bg-white\/99,
+.theme-dark .bg-white\/99,
+.dark .bg-white\/98,
+.theme-dark .bg-white\/98,
+.dark .bg-white\/96,
+.theme-dark .bg-white\/96,
 .dark .bg-white\/95,
 .theme-dark .bg-white\/95,
+.dark .bg-white\/92,
+.theme-dark .bg-white\/92,
 .dark .bg-white\/90,
 .theme-dark .bg-white\/90,
 .dark .bg-white\/85,
@@ -2386,6 +2394,12 @@ html {
 .theme-dark .bg-indigo-50,
 .dark .bg-indigo-50\/90,
 .theme-dark .bg-indigo-50\/90,
+.dark .bg-indigo-50\/80,
+.theme-dark .bg-indigo-50\/80,
+.dark .bg-indigo-50\/70,
+.theme-dark .bg-indigo-50\/70,
+.dark .bg-indigo-50\/60,
+.theme-dark .bg-indigo-50\/60,
 .dark .bg-indigo-100,
 .theme-dark .bg-indigo-100 {
   background-color: rgba(99, 102, 241, 0.16) !important;
@@ -2394,8 +2408,14 @@ html {
 
 .dark .bg-blue-50,
 .theme-dark .bg-blue-50,
+.dark .bg-blue-50\/90,
+.theme-dark .bg-blue-50\/90,
 .dark .bg-blue-50\/80,
 .theme-dark .bg-blue-50\/80,
+.dark .bg-blue-50\/70,
+.theme-dark .bg-blue-50\/70,
+.dark .bg-blue-50\/60,
+.theme-dark .bg-blue-50\/60,
 .dark .bg-blue-100,
 .theme-dark .bg-blue-100 {
   background-color: rgba(59, 130, 246, 0.16) !important;
@@ -2406,6 +2426,12 @@ html {
 .theme-dark .bg-amber-50,
 .dark .bg-amber-50\/90,
 .theme-dark .bg-amber-50\/90,
+.dark .bg-amber-50\/80,
+.theme-dark .bg-amber-50\/80,
+.dark .bg-amber-50\/70,
+.theme-dark .bg-amber-50\/70,
+.dark .bg-amber-50\/60,
+.theme-dark .bg-amber-50\/60,
 .dark .bg-amber-100,
 .theme-dark .bg-amber-100 {
   background-color: rgba(245, 158, 11, 0.16) !important;
@@ -2414,6 +2440,12 @@ html {
 
 .dark .bg-rose-50,
 .theme-dark .bg-rose-50,
+.dark .bg-rose-50\/90,
+.theme-dark .bg-rose-50\/90,
+.dark .bg-rose-50\/80,
+.theme-dark .bg-rose-50\/80,
+.dark .bg-rose-50\/70,
+.theme-dark .bg-rose-50\/70,
 .dark .bg-rose-100,
 .theme-dark .bg-rose-100,
 .dark .bg-red-100,
@@ -2424,6 +2456,10 @@ html {
 
 .dark .bg-pink-50,
 .theme-dark .bg-pink-50,
+.dark .bg-pink-50\/90,
+.theme-dark .bg-pink-50\/90,
+.dark .bg-pink-50\/80,
+.theme-dark .bg-pink-50\/80,
 .dark .bg-pink-100,
 .theme-dark .bg-pink-100 {
   background-color: rgba(236, 72, 153, 0.16) !important;
@@ -2432,6 +2468,14 @@ html {
 
 .dark .bg-emerald-50,
 .theme-dark .bg-emerald-50,
+.dark .bg-emerald-50\/90,
+.theme-dark .bg-emerald-50\/90,
+.dark .bg-emerald-50\/80,
+.theme-dark .bg-emerald-50\/80,
+.dark .bg-emerald-50\/70,
+.theme-dark .bg-emerald-50\/70,
+.dark .bg-emerald-50\/60,
+.theme-dark .bg-emerald-50\/60,
 .dark .bg-emerald-100,
 .theme-dark .bg-emerald-100 {
   background-color: rgba(16, 185, 129, 0.16) !important;
@@ -2440,20 +2484,32 @@ html {
 
 .dark .bg-sky-50,
 .theme-dark .bg-sky-50,
+.dark .bg-sky-50\/90,
+.theme-dark .bg-sky-50\/90,
+.dark .bg-sky-50\/80,
+.theme-dark .bg-sky-50\/80,
 .dark .bg-sky-100,
 .theme-dark .bg-sky-100,
 .dark .bg-cyan-50,
 .theme-dark .bg-cyan-50,
+.dark .bg-cyan-50\/80,
+.theme-dark .bg-cyan-50\/80,
 .dark .bg-teal-50,
-.theme-dark .bg-teal-50 {
+.theme-dark .bg-teal-50,
+.dark .bg-teal-50\/80,
+.theme-dark .bg-teal-50\/80 {
   background-color: rgba(56, 189, 248, 0.15) !important;
   border-color: rgba(56, 189, 248, 0.28) !important;
 }
 
 .dark .bg-purple-50,
 .theme-dark .bg-purple-50,
+.dark .bg-purple-50\/80,
+.theme-dark .bg-purple-50\/80,
 .dark .bg-violet-50,
 .theme-dark .bg-violet-50,
+.dark .bg-violet-50\/80,
+.theme-dark .bg-violet-50\/80,
 .dark .bg-purple-100,
 .theme-dark .bg-purple-100,
 .dark .bg-violet-100,
