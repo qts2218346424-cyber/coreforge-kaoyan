@@ -1391,6 +1391,20 @@ export default function Layout({ children }: LayoutProps) {
                         <Compass className="h-3.5 w-3.5 text-indigo-500" />
                         <span className="font-medium">开启手把手实景导览</span>
                       </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setMoreOpen(false)
+                          setMobileNavOpen(true)
+                        }}
+                        className="w-full flex items-center justify-between rounded-xl px-2.5 py-1.5 text-xs text-indigo-700 bg-indigo-50/70 hover:bg-indigo-100/80 transition-colors cursor-pointer font-semibold"
+                      >
+                        <span className="flex items-center gap-2">
+                          <LayoutGrid className="h-3.5 w-3.5 text-indigo-600" />
+                          <span>打开全站导航与工具箱面板</span>
+                        </span>
+                        <ChevronRight className="h-3.5 w-3.5" />
+                      </button>
                     </div>
                   </div>
                 </div>
@@ -1432,17 +1446,6 @@ export default function Layout({ children }: LayoutProps) {
                 )}
               </div>
             )}
-
-            {/* 全站导航与工具箱常驻触发按钮（全桌面尺寸与缩放比例下稳定展示） */}
-            <button
-              type="button"
-              onClick={() => setMobileNavOpen(true)}
-              aria-label="打开全站导航与工具箱"
-              title="打开全站导航与工具箱"
-              className="relative inline-flex h-8 w-8 items-center justify-center rounded-lg border border-slate-200/90 bg-white text-slate-700 hover:bg-slate-50 hover:border-slate-300 active:scale-95 shadow-xs cursor-pointer shrink-0 transition-all"
-            >
-              <LayoutGrid className="h-3.5 w-3.5" />
-            </button>
           </div>
         </div>
       </header>
