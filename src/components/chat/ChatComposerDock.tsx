@@ -65,6 +65,8 @@ interface ChatComposerDockProps {
   onToggleTargetedContext?: () => void
   showInlineFollowups?: boolean
   onToggleInlineFollowups?: () => void
+  onInputFocus?: () => void
+  onInputActivity?: () => void
   messageWidthClass?: string
 }
 
@@ -116,6 +118,8 @@ export const ChatComposerDock = memo(function ChatComposerDock({
   onToggleTargetedContext,
   showInlineFollowups = true,
   onToggleInlineFollowups,
+  onInputFocus,
+  onInputActivity,
   messageWidthClass = 'max-w-5xl',
 }: ChatComposerDockProps) {
   const textareaRef = useRef<HTMLTextAreaElement>(null)
@@ -452,7 +456,11 @@ export const ChatComposerDock = memo(function ChatComposerDock({
             <textarea
               ref={textareaRef}
               value={input}
-              onChange={e => onInputChange(e.target.value)}
+              onFocus={() => onInputFocus?.()}
+              onChange={e => {
+                onInputChange(e.target.value)
+                onInputActivity?.()
+              }}
               onKeyDown={handleKeyDown}
               onPaste={e => {
                 if (e.clipboardData?.files?.length) {

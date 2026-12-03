@@ -180,6 +180,58 @@ export default function Layout({ children }: LayoutProps) {
 
   const currentPage = allNavItems.find(item => location.pathname === item.to)
   const isFullHeightPage = ['/chat', '/editor', '/graph'].includes(location.pathname)
+  const [keyboardViewport, setKeyboardViewport] = useState<{ height: number; offsetTop: number } | null>(null)
+  const [isSoftKeyboardLikelyOpen, setIsSoftKeyboardLikelyOpen] = useState(false)
+
+  // 移动端/平板软键盘弹起时实时适配可视区高度，防止键盘遮挡输入舱与最新消息底端
+  useEffect(() => {
+    if (!isFullHeightPage) {
+      setKeyboardViewport(null)
+      setIsSoftKeyboardLikelyOpen(false)
+      return
+    }
+    const syncViewport = () => {
+      const vv = window.visualViewport
+      const activeTag = document.activeElement?.tagName
+      const isInputFocused = activeTag === 'TEXTAREA' || activeTag === 'INPUT'
+      if (vv) {
+        const heightDiff = window.innerHeight - vv.height
+        if (heightDiff > 100) {
+          setKeyboardViewport({
+            height: Math.round(vv.height),
+            offsetTop: Math.max(0, Math.round(vv.offsetTop)),
+          })
+          setIsSoftKeyboardLikelyOpen(true)
+          if (window.scrollY > 0) {
+            window.scrollTo(0, 0)
+          }
+          return
+        }
+      }
+      setKeyboardViewport(null)
+      const isCoarsePointer = typeof window.matchMedia === 'function' && window.matchMedia('(pointer: coarse)').matches
+      const smallHeightWithFocus =
+        isInputFocused &&
+        (isCoarsePointer || window.innerWidth <= 1024) &&
+        window.innerHeight < window.screen.height * 0.72
+      setIsSoftKeyboardLikelyOpen(smallHeightWithFocus)
+    }
+
+    syncViewport()
+    const vv = window.visualViewport
+    vv?.addEventListener('resize', syncViewport)
+    vv?.addEventListener('scroll', syncViewport)
+    window.addEventListener('resize', syncViewport)
+    window.addEventListener('focusin', syncViewport)
+    window.addEventListener('focusout', syncViewport)
+    return () => {
+      vv?.removeEventListener('resize', syncViewport)
+      vv?.removeEventListener('scroll', syncViewport)
+      window.removeEventListener('resize', syncViewport)
+      window.removeEventListener('focusin', syncViewport)
+      window.removeEventListener('focusout', syncViewport)
+    }
+  }, [isFullHeightPage])
   const apiHealthy = useApiHealth()
   const { stats, reload: reloadStats } = useVaultStats()
   const [searchOpen, setSearchOpen] = useState(false)
@@ -385,14 +437,6 @@ export default function Layout({ children }: LayoutProps) {
     window.addEventListener('vault-notes-updated', onNotesUpdated)
     window.addEventListener('vault-stats-updated', onNotesUpdated)
 
-    // 新用户首次登录智能唤起指引（仅在首次挂载时检查一次）
-    let onboardingTimer: ReturnType<typeof setTimeout> | undefined
-    try {
-      const dismissed = localStorage.getItem('coreforge_onboarding_dismissed')
-      if (!dismissed) {
-        onboardingTimer = setTimeout(() => openModal('user-guide'), 1200)
-      }
-    } catch {}
     const handler = (event: KeyboardEvent) => {
       const { activeModals: currModals, assistantOpen: currAssistantOpen } = modalStateRef.current
       if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k') {
@@ -634,10 +678,24 @@ export default function Layout({ children }: LayoutProps) {
     )
   }
 
+  const isKeyboardAdapted = isFullHeightPage && Boolean(keyboardViewport)
+
   return (
-    <div className="min-h-dvh aurora-mesh w-full max-w-full overflow-x-clip text-slate-900 selection:bg-accent-orange/20 selection:text-accent-orange font-sans antialiased relative">
+    <div
+      style={
+        isKeyboardAdapted && keyboardViewport
+          ? {
+              height: `${keyboardViewport.height}px`,
+              transform: keyboardViewport.offsetTop > 0 ? `translateY(${keyboardViewport.offsetTop}px)` : undefined,
+            }
+          : undefined
+      }
+      className={`${
+        isKeyboardAdapted ? 'flex flex-col overflow-hidden' : 'min-h-dvh'
+      } aurora-mesh w-full max-w-full overflow-x-clip text-slate-900 selection:bg-accent-orange/20 selection:text-accent-orange font-sans antialiased relative`}
+    >
       {/* Top Global Header */}
-      <header className="sticky top-0 z-40 bg-white/90 glass-header border-b border-slate-200/80 pt-[env(safe-area-inset-top,0px)]">
+      <header className={`${isKeyboardAdapted ? 'shrink-0' : 'sticky top-0'} z-40 bg-white/90 glass-header border-b border-slate-200/80 pt-[env(safe-area-inset-top,0px)]`}>
         {/* ── 📱 移动端专属精炼 Header (精致轻盈防挤压) ── */}
         <div className="flex md:hidden w-full h-11 items-center justify-between gap-1.5 px-2.5 max-w-full">
           {/* 左侧：返回按钮(非首页) + Logo + 考研倒计时金牌 */}
@@ -820,9 +878,9 @@ export default function Layout({ children }: LayoutProps) {
             </button>
           )}
 
-          {/* 桌面端唯一常驻微缩倒计时胶囊 */}
+          {/* 桌面与平板端常驻微缩倒计时胶囊 */}
           <div
-            className={`hidden lg:inline-flex items-center gap-1.5 h-7 px-2.5 rounded-full border text-xs font-semibold leading-none tabular-nums shrink-0 transition-colors ${
+            className={`inline-flex items-center gap-1.5 h-7 px-2 lg:px-2.5 rounded-full border text-[11px] lg:text-xs font-semibold leading-none tabular-nums shrink-0 transition-colors ${
               isEyecare
                 ? 'bg-[#EBF0E7] border-[#c5d9c0] text-[#1b4332]'
                 : isDark
@@ -838,8 +896,8 @@ export default function Layout({ children }: LayoutProps) {
                 isEyecare ? 'bg-[#2D6A4F]' : isDark ? 'bg-[#f27f24]' : isMinimal ? 'bg-zinc-700' : 'bg-amber-500'
               }`}
             />
-            <span>
-              距初试 <strong className="font-extrabold">{countdown.days}</strong> 天
+            <span className="whitespace-nowrap">
+              <span className="hidden lg:inline">距</span>初试 <strong className="font-extrabold">{countdown.days}</strong> 天
             </span>
           </div>
 
@@ -1705,9 +1763,13 @@ export default function Layout({ children }: LayoutProps) {
 
       {/* Main Content Area */}
       <main className={`mx-auto max-w-[1600px] w-full min-w-0 max-w-full overflow-x-clip ${
-        isFullHeightPage
-          ? 'h-[calc(100dvh-2.75rem-env(safe-area-inset-top,0px))] sm:h-[calc(100dvh-3.5rem-env(safe-area-inset-top,0px))] overflow-hidden flex flex-col pb-[calc(3.75rem+env(safe-area-inset-bottom,0px))] md:pb-0'
-          : 'min-h-[calc(100dvh-2.75rem)] pb-[calc(5.5rem+env(safe-area-inset-bottom,0px))] md:pb-8'
+        isKeyboardAdapted
+          ? 'flex-1 min-h-0 overflow-hidden flex flex-col pb-0'
+          : isFullHeightPage
+            ? `h-[calc(100dvh-2.75rem-env(safe-area-inset-top,0px))] sm:h-[calc(100dvh-3.5rem-env(safe-area-inset-top,0px))] overflow-hidden flex flex-col ${
+                isSoftKeyboardLikelyOpen ? 'pb-0' : 'pb-[calc(3.75rem+env(safe-area-inset-bottom,0px))] md:pb-0'
+              }`
+            : 'min-h-[calc(100dvh-2.75rem)] pb-[calc(5.5rem+env(safe-area-inset-bottom,0px))] md:pb-8'
       }`}>
         {networkBanner && (
           <div
@@ -1746,11 +1808,12 @@ export default function Layout({ children }: LayoutProps) {
         </div>
       </main>
 
-      {/* ── 📱 移动端专属吸底 TabBar 导航 (精致微缩，高审美与原生触感) ── */}
-      <nav
-        aria-label="移动端底部导航"
-        className="md:hidden fixed bottom-0 left-0 right-0 z-40 bg-white/95 border-t border-slate-200/90 px-1 pt-0.5 flex items-center justify-around shadow-[0_-4px_20px_rgba(15,23,42,0.05)] backdrop-blur-2xl pb-[max(0.35rem,env(safe-area-inset-bottom))]"
-      >
+      {/* ── 📱 移动端专属吸底 TabBar 导航 (精致微缩，高审美与原生触感；软键盘弹起时临时让位) ── */}
+      {!isSoftKeyboardLikelyOpen && (
+        <nav
+          aria-label="移动端底部导航"
+          className="md:hidden fixed bottom-0 left-0 right-0 z-40 bg-white/95 border-t border-slate-200/90 px-1 pt-0.5 flex items-center justify-around shadow-[0_-4px_20px_rgba(15,23,42,0.05)] backdrop-blur-2xl pb-[max(0.35rem,env(safe-area-inset-bottom))]"
+        >
         {mobileBottomTabs.map(tab => {
           if ((tab as any).isAction) {
             return (
@@ -1933,7 +1996,8 @@ export default function Layout({ children }: LayoutProps) {
             </NavLink>
           )
         })}
-      </nav>
+        </nav>
+      )}
 
       {/* ── 📱 移动端专属学科专攻上浮抽屉 (4大专项选择，与网页端学科专攻同步) ── */}
       {mobileSubjectOpen && typeof document !== 'undefined' && createPortal(

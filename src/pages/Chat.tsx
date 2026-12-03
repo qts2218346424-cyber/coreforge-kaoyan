@@ -701,6 +701,54 @@ export default function Chat() {
     messagesContainerRef.current?.scrollTo({ top: 0, behavior: 'smooth' })
   }, [])
 
+  // 交互打字 / 聚焦输入框时默认自动下滑至最底端，防止软键盘或输入区挡住最新一条回复
+  const handleComposerFocus = useCallback(() => {
+    isAtBottomRef.current = true
+    setShowScrollBottomBtn(false)
+    scrollToBottom(false)
+    requestAnimationFrame(() => scrollToBottom(false))
+    window.setTimeout(() => {
+      if (isAtBottomRef.current) scrollToBottom(false)
+    }, 140)
+    window.setTimeout(() => {
+      if (isAtBottomRef.current) scrollToBottom(false)
+    }, 340)
+  }, [scrollToBottom])
+
+  const handleComposerTyping = useCallback(() => {
+    const el = messagesContainerRef.current
+    if (!el) return
+    const gap = el.scrollHeight - el.scrollTop - el.clientHeight
+    if (!isAtBottomRef.current || gap > 8) {
+      isAtBottomRef.current = true
+      setShowScrollBottomBtn(false)
+      scrollToBottom(false)
+    }
+  }, [scrollToBottom])
+
+  // 当软键盘弹出/收起或输入舱长高导致消息区高度变化时，若处于输入态或原本贴底则自动保持最底端
+  useEffect(() => {
+    const el = messagesContainerRef.current
+    if (!el) return
+    const syncBottomIfNeeded = () => {
+      const activeTag = document.activeElement?.tagName
+      const isTypingInChat = activeTag === 'TEXTAREA' || activeTag === 'INPUT'
+      if (isAtBottomRef.current || isTypingInChat) {
+        isAtBottomRef.current = true
+        setShowScrollBottomBtn(false)
+        el.scrollTop = el.scrollHeight
+      }
+    }
+    const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(syncBottomIfNeeded) : null
+    ro?.observe(el)
+    const vv = window.visualViewport
+    vv?.addEventListener('resize', syncBottomIfNeeded)
+    return () => {
+      ro?.disconnect()
+      vv?.removeEventListener('resize', syncBottomIfNeeded)
+    }
+  }, [])
+
   useEffect(() => {
     if (isAtBottomRef.current) {
       scrollToBottom(false)
@@ -3149,6 +3197,8 @@ export default function Chat() {
             onToggleTargetedContext={handleToggleTargetedContext}
             showInlineFollowups={showInlineFollowups}
             onToggleInlineFollowups={handleToggleInlineFollowups}
+            onInputFocus={handleComposerFocus}
+            onInputActivity={handleComposerTyping}
             messageWidthClass={messageWidthClass}
           />
         </div>
