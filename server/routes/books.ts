@@ -23,6 +23,7 @@ import { normalizeQuestionMathFields } from '../utils/math-normalize.js'
 import { safeJsonParseWithLatex, rescueBalancedQuestionObjects } from '../utils/json-rescue.js'
 import { ensureRawSourcesInitialized } from '../services/raw-sources-seed.js'
 import { parseOutlineIntoChapters, runBookContentExtractor, type BookChapter } from '../services/book-outline.js'
+import { appendWikiLog } from '../services/llm-wiki-engine.js'
 
 
 export type BookScope = 'shared' | 'personal'
@@ -1050,6 +1051,12 @@ booksRouter.post('/books/upload', (req, res, next) => {
     } catch (dedupErr: any) {
       console.warn('[Deduplicate Warning]:', dedupErr.message)
     }
+
+    appendWikiLog(vaultRoot, {
+      op: 'ingest',
+      title: safeName,
+      detail: `上传原始资料至 ${relPath} (${(req.file.size / 1024).toFixed(1)} KB)`,
+    })
 
     invalidateCache(req.user.id)
     res.json({

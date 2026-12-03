@@ -4,6 +4,7 @@ import os from 'os'
 import type { Request } from 'express'
 import { config, runtimeDataDir } from '../context.js'
 import { resolvePathInsideRoot } from '../utils/security.js'
+import { ensureWikiIndex } from './llm-wiki-engine.js'
 
 /**
  * CoreForge 多租户用户沙箱隔离引擎
@@ -30,14 +31,16 @@ export function isCloudMultiTenant(): boolean {
 
 /**
  * 判断当前请求是否拥有本地全权管理员权限
- * 1. 显式拥有 admin 角色，任何环境下都是最高管理员
- * 2. 在开源桌面版 / 本地单机环境下（非云端多租户生产服务器），用户作为宿主电脑主人，默认全权管辖所有配置
+ * 1. 显式拥有 admin 角色
+ * 2. 在开源桌面版 / 本地单机环境下，用户作为宿主电脑主人，默认全权管辖（除非显式切换为 student 模拟账号）
  */
 export function isEffectiveAdmin(req?: Request): boolean {
   if (req?.user?.role === 'admin') return true
   if (!isCloudMultiTenant()) {
-    // 开源本地/桌面端单机运行：用户天然拥有本地宿主机的完全控制权
-    return true
+    // 开源本地/桌面端单机运行：未登录默认享有管理员特权（已登录普通角色按各自角色判断）
+    if (!req?.user) {
+      return true
+    }
   }
   return false
 }
@@ -305,6 +308,9 @@ lastUpdated: "${new Date().toISOString().split('T')[0]}"
 `
     fs.writeFileSync(agentMemoryPath, defaultAgentMarkdown, 'utf-8')
   }
+
+  // 4. 初始化用户专属 wiki/index.md（零串库）
+  ensureWikiIndex(userVault)
 }
 
 /**

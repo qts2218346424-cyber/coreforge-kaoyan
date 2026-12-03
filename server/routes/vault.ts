@@ -29,6 +29,16 @@ import { buildGraph } from '../graph-builder.js'
 import { checkHealth } from '../health-checker.js'
 import { organizeDocumentIntoWiki } from '../services/wiki-organizer.js'
 import {
+  WIKI_INDEX_REL_PATH,
+  WIKI_LOG_REL_PATH,
+  appendWikiLog,
+  archiveRawSource,
+  ensureWikiIndex,
+  getNoteNetworkContext,
+  isWikiSystemFile,
+} from '../services/llm-wiki-engine.js'
+import { hybridSearchNotes } from '../services/memory-consolidation.js'
+import {
   getRequestVaultPath,
   resolveSafeUserVaultPath,
   virtualizeVaultPath,
@@ -102,46 +112,15 @@ vaultRouter.get('/vault/files', (req, res) => {
   try {
     const vaultPath = getRequestVaultPath(req)
     const notes = getUserNotes(req.user?.id, vaultPath)
-    const query = String(req.query.q || '').toLowerCase().trim()
+    const query = String(req.query.q || '').trim()
     if (!query) {
       res.json(notes.map(n => ({ path: n.path, title: n.title, tags: n.tags, modified: n.modified, wordCount: n.wordCount })))
       return
     }
 
-    const tokens = query.split(/\s+/).filter(t => t.length > 0)
-    const scored = notes.map(note => {
-      let score = 0
-      let snippet = ''
-      const titleLower = note.title.toLowerCase()
-      const pathLower = note.path.toLowerCase()
-      const contentLower = note.content.toLowerCase()
+    const scored = hybridSearchNotes(notes, query, 20)
 
-      for (const token of tokens) {
-        if (titleLower.includes(token)) score += 5
-        for (const tag of note.tags) {
-          if (tag.toLowerCase().includes(token)) {
-            score += 3
-            break
-          }
-        }
-        if (pathLower.includes(token)) score += 2
-        const contentIdx = contentLower.indexOf(token)
-        if (contentIdx !== -1) {
-          score += 1
-          if (!snippet) {
-            const start = Math.max(0, contentIdx - 40)
-            const end = Math.min(note.content.length, contentIdx + token.length + 80)
-            snippet = (start > 0 ? '...' : '') + note.content.slice(start, end) + (end < note.content.length ? '...' : '')
-          }
-        }
-      }
-
-      return { note, score, snippet }
-    }).filter(r => r.score > 0)
-
-    scored.sort((a, b) => b.score - a.score)
-
-    res.json(scored.slice(0, 20).map(r => ({
+    res.json(scored.map(r => ({
       path: r.note.path,
       title: r.note.title,
       tags: r.note.tags,
@@ -171,7 +150,14 @@ vaultRouter.get('/vault/file', (req, res) => {
       res.status(404).json({ error: 'File not found' })
       return
     }
-    res.json(note)
+    const notes = getUserNotes(req.user?.id, vaultPath)
+    ensureWikiIndex(vaultPath, { notes })
+    const network = getNoteNetworkContext(vaultPath, note, notes)
+    res.json({
+      ...note,
+      backlinks: network.backlinks,
+      relatedNotes: network.relatedNotes,
+    })
   } catch (err: any) {
     res.status(500).json({ error: err.message })
   }
@@ -242,7 +228,22 @@ vaultRouter.post('/vault/file', (req, res) => {
       resolveSafeUserVaultPath(req.user, filePath)
     }
     const note = createFile(vaultPath, filePath, content, frontmatter)
-    markSelfWrite(filePath)
+    if (path.resolve(vaultPath) === path.resolve(config.vaultPath)) {
+      markSelfWrite(filePath)
+    }
+    if (!isWikiSystemFile(filePath)) {
+      ensureWikiIndex(vaultPath, { force: true })
+      appendWikiLog(vaultPath, {
+        op: 'note_save',
+        title: note.title,
+        detail: `新建笔记 ${filePath} (${note.wordCount} 字)`,
+        relatedPaths: [filePath],
+      })
+      if (path.resolve(vaultPath) === path.resolve(config.vaultPath)) {
+        markSelfWrite(WIKI_INDEX_REL_PATH)
+        markSelfWrite(WIKI_LOG_REL_PATH)
+      }
+    }
     invalidateCache(req.user?.id)
     res.json(note)
   } catch (err: any) {
@@ -272,7 +273,22 @@ vaultRouter.put('/vault/file', (req, res) => {
     } else {
       note = createFile(vaultPath, filePath, content, frontmatter)
     }
-    markSelfWrite(filePath)
+    if (path.resolve(vaultPath) === path.resolve(config.vaultPath)) {
+      markSelfWrite(filePath)
+    }
+    if (!isWikiSystemFile(filePath)) {
+      ensureWikiIndex(vaultPath, { force: true })
+      appendWikiLog(vaultPath, {
+        op: 'note_save',
+        title: note.title,
+        detail: `保存笔记 ${filePath} (${note.wordCount} 字)`,
+        relatedPaths: [filePath],
+      })
+      if (path.resolve(vaultPath) === path.resolve(config.vaultPath)) {
+        markSelfWrite(WIKI_INDEX_REL_PATH)
+        markSelfWrite(WIKI_LOG_REL_PATH)
+      }
+    }
     invalidateCache(req.user?.id)
     res.json(note)
   } catch (err: any) {
@@ -292,6 +308,18 @@ vaultRouter.delete('/vault/file', async (req, res) => {
       resolveSafeUserVaultPath(req.user, filePath)
     }
     const result = await deleteFile(vaultPath, filePath)
+    if (!isWikiSystemFile(filePath)) {
+      ensureWikiIndex(vaultPath, { force: true })
+      appendWikiLog(vaultPath, {
+        op: 'delete',
+        title: path.basename(filePath, '.md'),
+        detail: `删除笔记 ${filePath}`,
+      })
+      if (path.resolve(vaultPath) === path.resolve(config.vaultPath)) {
+        markSelfWrite(WIKI_INDEX_REL_PATH)
+        markSelfWrite(WIKI_LOG_REL_PATH)
+      }
+    }
     invalidateCache(req.user?.id)
     res.json(result)
   } catch (err: any) {
@@ -312,6 +340,19 @@ vaultRouter.patch('/vault/file/rename', (req, res) => {
       resolveSafeUserVaultPath(req.user, newPath)
     }
     const result = renameFile(vaultPath, oldPath, newPath)
+    if (!isWikiSystemFile(newPath)) {
+      ensureWikiIndex(vaultPath, { force: true })
+      appendWikiLog(vaultPath, {
+        op: 'rename',
+        title: path.basename(newPath, '.md'),
+        detail: `重命名/移动笔记：${oldPath} → ${newPath}`,
+        relatedPaths: [newPath],
+      })
+      if (path.resolve(vaultPath) === path.resolve(config.vaultPath)) {
+        markSelfWrite(WIKI_INDEX_REL_PATH)
+        markSelfWrite(WIKI_LOG_REL_PATH)
+      }
+    }
     invalidateCache(req.user?.id)
     res.json(result)
   } catch (err: any) {
@@ -666,8 +707,13 @@ vaultRouter.post('/ingest/upload', upload.single('file'), async (req, res) => {
     let markdown = ''
     let conversionMethod = 'microsoft_markitdown'
     const safeOriginalName = sanitizeFilename(originalName, `upload${ext}`)
+    const targetVaultPath = getRequestVaultPath(req)
+    let rawSourcePath: string | null = null
 
     try {
+      // 0. 不可变留档原始上传文件至 raw-sources/
+      rawSourcePath = archiveRawSource(targetVaultPath, req.file.path, originalName)
+
       const pythonCmd = process.platform === 'win32' ? 'python' : 'python3'
       const { stdout } = await execFileAsync(
         pythonCmd,
@@ -697,13 +743,18 @@ vaultRouter.post('/ingest/upload', upload.single('file'), async (req, res) => {
       markdown = `# ${path.basename(originalName, ext)}\n\n> 资料导入完成，原文件名: ${originalName}`
     }
 
-    // 2. 调用参考 AgriciDaniel/claude-obsidian 的自组织第二大脑整理引擎（按用户隔离写入对应 Vault）
-    const targetVaultPath = getRequestVaultPath(req)
-    const organized = await organizeDocumentIntoWiki(markdown, originalName, undefined, targetVaultPath)
+    // 2. 调用参考 Karpathy LLM-Wiki 与 AgriciDaniel/claude-obsidian 的自组织第二大脑整理引擎（按用户隔离写入对应 Vault）
+    const organized = await organizeDocumentIntoWiki(markdown, originalName, undefined, targetVaultPath, {
+      rawSourcePath: rawSourcePath || undefined,
+      userId: req.user?.id,
+    })
 
     res.json({
       originalName,
       markdownPath: organized.savedPath,
+      rawSourcePath: organized.rawSourcePath,
+      updatedRelatedNotes: organized.updatedRelatedNotes,
+      wikiIndexPath: organized.wikiIndexPath,
       wordCount: organized.wordCount,
       domain: organized.domain,
       subject: organized.subject,

@@ -16,6 +16,7 @@ import { VaultBackup, executeSuggestionsBatch, rollback as rollbackBackup } from
 import { detectDuplicates, mergeNotes } from '../duplicate-detector.js'
 import { loadScheduleConfig } from '../schedule-store.js'
 import { isEffectiveAdmin } from '../services/user-sandbox.js'
+import { appendWikiLog, ensureWikiIndex } from '../services/llm-wiki-engine.js'
 
 export const workflowRouter = Router()
 
@@ -160,6 +161,12 @@ workflowRouter.post('/vault/lint/fix', async (req, res) => {
       return
     }
 
+    ensureWikiIndex(config.vaultPath, { force: true })
+    appendWikiLog(config.vaultPath, {
+      op: 'lint',
+      title: `健康修复 (${category})`,
+      detail: `执行 ${category} 自动修复：成功 ${results.fixed.length} 项，跳过 ${results.skipped.length} 项`,
+    })
     invalidateCache()
     res.json({ category, fixed: results.fixed.length, skipped: results.skipped.length, details: results })
   } catch (err: any) {
@@ -337,6 +344,12 @@ workflowRouter.post('/vault/duplicates/merge', async (req, res) => {
         })
       }
     }
+    ensureWikiIndex(config.vaultPath, { force: true })
+    appendWikiLog(config.vaultPath, {
+      op: 'merge',
+      title: '重复笔记合并',
+      detail: `批量合并 ${mergePairs.length} 组重复笔记并刷新全局索引`,
+    })
     invalidateCache()
     res.json({ results })
   } catch (err: any) {
@@ -455,6 +468,12 @@ workflowRouter.post('/fold/apply', async (req, res) => {
     backup.snapshot([...filesToBackup])
 
     const result = await executeSuggestionsBatch(suggestions, config.vaultPath)
+    ensureWikiIndex(config.vaultPath, { force: true })
+    appendWikiLog(config.vaultPath, {
+      op: 'lint',
+      title: '知识库结构整理 (Fold)',
+      detail: `应用 ${suggestions.length} 条结构整理建议并刷新全局索引`,
+    })
     invalidateCache()
     res.json(result)
   } catch (err: any) {

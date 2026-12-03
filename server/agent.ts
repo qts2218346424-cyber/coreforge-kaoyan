@@ -2,6 +2,19 @@ import Anthropic from '@anthropic-ai/sdk'
 import { scanVault, getFile, getTree, createFile, updateFile, type VaultNote } from './vault-parser.js'
 import type { AiClient, AiMessageCreateParams } from './ai-client.js'
 import { getEffectiveSystemPrompt } from './memory-store.js'
+import {
+  appendWikiLog,
+  ensureWikiIndex,
+  getWikiIndexDigest,
+  isWikiSystemFile,
+} from './services/llm-wiki-engine.js'
+import {
+  getActiveMemoryDigest,
+  hybridSearchNotes,
+  recordTemporalFact,
+  type MemoryCategory,
+} from './services/memory-consolidation.js'
+import { sanitizeFilename } from './utils/security.js'
 
 // ===== Tool Definitions =====
 
@@ -110,6 +123,50 @@ export const AGENT_TOOLS: AgentTool[] = [
       properties: {},
     },
   },
+  {
+    name: 'read_wiki_index',
+    description: '读取知识库全局总目录 (wiki/index.md) 的结构化摘要，快速定位所有既有笔记与考点',
+    input_schema: {
+      type: 'object',
+      properties: {
+        maxChars: { type: 'number', description: '最大返回字符数（默认 4000）' },
+      },
+    },
+  },
+  {
+    name: 'save_wiki_insight',
+    description: '将高质量问答总结、概念对比或易错点剖析自动沉淀到 wiki/05-AI问答沉淀/ 并同步更新总目录与演进日志',
+    input_schema: {
+      type: 'object',
+      properties: {
+        title: { type: 'string', description: '沉淀笔记标题（不含 .md）' },
+        subject: { type: 'string', description: '所属学科，如 操作系统、高等数学、数据结构、考研政治等' },
+        summary: { type: 'string', description: '一句话核心结论摘要' },
+        content: { type: 'string', description: '结构化 Markdown 正文（支持 KaTeX 与 [[双链]]）' },
+        tags: { type: 'array', items: { type: 'string' }, description: '可选标签列表' },
+        relatedLinks: { type: 'array', items: { type: 'string' }, description: '可选关联笔记标题列表' },
+      },
+      required: ['title', 'subject', 'summary', 'content'],
+    },
+  },
+  {
+    name: 'update_user_memory',
+    description: '记录或更新考生的双时序长期记忆（薄弱考点、已攻克考点、学习偏好、备考目标事实），自动处理新旧状态继任并同步 wiki/memory.md',
+    input_schema: {
+      type: 'object',
+      properties: {
+        category: {
+          type: 'string',
+          enum: ['weak_point', 'mastered', 'preference', 'exam_fact'],
+          description: '记忆类型：weak_point(薄弱点) / mastered(已攻克) / preference(偏好) / exam_fact(目标事实)',
+        },
+        subject: { type: 'string', description: '所属科目或领域，如 高等数学、操作系统、综合' },
+        statement: { type: 'string', description: '简洁明确的事实描述' },
+        confidence: { type: 'number', description: '置信度 0.1~1.0（默认 0.9）' },
+      },
+      required: ['category', 'subject', 'statement'],
+    },
+  },
 ]
 
 
@@ -160,32 +217,27 @@ export function executeTool(toolName: string, input: Record<string, any>, vaultP
         } catch {
           createFile(vaultPath, input.path, input.content)
         }
+        notesCacheByVault.delete(vaultPath || '__default__')
+        if (!isWikiSystemFile(input.path)) {
+          ensureWikiIndex(vaultPath, { force: true })
+          appendWikiLog(vaultPath, {
+            op: 'note_save',
+            title: String(input.path).split('/').pop()?.replace(/\.md$/i, '') || input.path,
+            detail: `AI 助手写入/更新笔记 ${input.path}`,
+            relatedPaths: [input.path],
+          })
+        }
         return { toolName, input, output: `文件已保存: ${input.path}`, success: true }
       }
       case 'search_notes': {
         const notes = getNotes(vaultPath)
-        const query = input.query.toLowerCase()
-        const tokens = query.split(/\s+/).filter(Boolean)
-        const results = notes
-          .map(note => {
-            let score = 0
-            const titleLower = note.title.toLowerCase()
-            const contentLower = note.content.toLowerCase()
-            for (const t of tokens) {
-              if (titleLower.includes(t)) score += 5
-              if (contentLower.includes(t)) score += 1
-            }
-            return { note, score }
-          })
-          .filter(r => r.score > 0)
-          .sort((a, b) => b.score - a.score)
-          .slice(0, 10)
+        const results = hybridSearchNotes(notes, String(input.query || ''), 10)
 
         if (results.length === 0) {
           return { toolName, input, output: '未找到匹配的笔记', success: true }
         }
         const output = results.map(r =>
-          `- **${r.note.title}** (${r.note.path}) [${r.note.wordCount}字] 标签: ${r.note.tags.slice(0, 3).join(', ')}`
+          `- **${r.note.title}** (${r.note.path}) [相关度:${r.score} · ${r.note.wordCount}字] 标签: ${r.note.tags.slice(0, 3).join(', ')}${r.snippet ? `\n  > ${r.snippet}` : ''}`
         ).join('\n')
         return { toolName, input, output: `找到 ${results.length} 个结果:\n${output}`, success: true }
       }
@@ -248,6 +300,21 @@ ${input.solution}
         } catch {
           updateFile(vaultPath, targetPath, content)
         }
+        notesCacheByVault.delete(vaultPath || '__default__')
+        ensureWikiIndex(vaultPath, { force: true })
+        recordTemporalFact(vaultPath, {
+          category: 'weak_point',
+          subject: String(input.subject || '综合'),
+          statement: `错题《${input.title}》（错因：${input.errorReason || '概念不清'}）`,
+          confidence: 0.9,
+          sourceOp: 'create_error_note',
+        })
+        appendWikiLog(vaultPath, {
+          op: 'note_save',
+          title: `错题：${input.title}`,
+          detail: `AI 归档错题至 ${targetPath}（错因：${input.errorReason || '概念不清'}）`,
+          relatedPaths: [targetPath],
+        })
         return { toolName, input, output: `错题已成功归档到知识库: ${targetPath}`, success: true }
       }
       case 'organize_vault': {
@@ -275,6 +342,92 @@ ${input.solution}
 - 篇幅过短待补充笔记：${shortNotes.length > 0 ? shortNotes.join(', ') : '无'}
 建议：为孤立笔记补充双向链接 [[...]]，将重要错题笔记与核心定理笔记双向互联。`,
           success: true
+        }
+      }
+      case 'read_wiki_index': {
+        const digest = getWikiIndexDigest(vaultPath, Number(input?.maxChars) || 4000)
+        return {
+          toolName,
+          input,
+          output: digest || '当前知识库尚无已索引笔记。',
+          success: true,
+        }
+      }
+      case 'save_wiki_insight': {
+        const today = new Date().toISOString().split('T')[0]
+        const safeSubject = sanitizeFilename(String(input.subject || '综合'), '综合')
+        const safeTitle = sanitizeFilename(String(input.title || '问答沉淀'), '问答沉淀')
+        let relPath = `wiki/05-AI问答沉淀/${safeSubject}/${today}-${safeTitle}.md`
+        let counter = 1
+        while (getFile(vaultPath, relPath)) {
+          relPath = `wiki/05-AI问答沉淀/${safeSubject}/${today}-${safeTitle}_${counter}.md`
+          counter++
+        }
+
+        const relatedLinks: string[] = Array.isArray(input.relatedLinks)
+          ? input.relatedLinks.map((l: any) => String(l).trim()).filter(Boolean)
+          : []
+        let body = String(input.content || '').trim()
+        if (!body.startsWith('#')) {
+          body = `# ${input.title}\n\n${body}`
+        }
+        if (relatedLinks.length > 0) {
+          body += `\n\n## 🔗 关联知识节点\n${relatedLinks.map(l => `- [[${l.replace(/^\[\[|\]\]$/g, '')}]]`).join('\n')}\n`
+        }
+
+        const tags: string[] = Array.isArray(input.tags) && input.tags.length > 0
+          ? input.tags.map((t: any) => String(t).trim()).filter(Boolean)
+          : ['AI问答沉淀', safeSubject]
+
+        createFile(vaultPath, relPath, body, {
+          title: String(input.title || safeTitle),
+          type: 'ai_insight',
+          subject: safeSubject,
+          summary: String(input.summary || '').trim(),
+          tags,
+          created: today,
+          updated: today,
+        })
+        notesCacheByVault.delete(vaultPath || '__default__')
+        ensureWikiIndex(vaultPath, { force: true })
+        appendWikiLog(vaultPath, {
+          op: 'query',
+          title: String(input.title || safeTitle),
+          detail: `AI 问答沉淀至 ${relPath}：${String(input.summary || '').slice(0, 60)}`,
+          relatedPaths: [relPath, ...relatedLinks],
+        })
+        return {
+          toolName,
+          input,
+          output: `已将问答精华沉淀至 ${relPath}，并自动更新知识库总目录与演进日志。`,
+          success: true,
+        }
+      }
+      case 'update_user_memory': {
+        const validCats = new Set<MemoryCategory>(['weak_point', 'mastered', 'preference', 'exam_fact'])
+        const cat: MemoryCategory = validCats.has(input.category) ? input.category : 'exam_fact'
+        const subject = String(input.subject || '综合').trim()
+        const statement = String(input.statement || '').trim()
+        if (!statement) {
+          return { toolName, input, output: '记忆内容不能为空', success: false }
+        }
+        const { fact, supersededIds } = recordTemporalFact(vaultPath, {
+          category: cat,
+          subject,
+          statement,
+          confidence: typeof input.confidence === 'number' ? input.confidence : 0.9,
+          sourceOp: 'agent_memory_tool',
+        })
+        appendWikiLog(vaultPath, {
+          op: 'query',
+          title: `记忆更新 (${subject})`,
+          detail: `记录[${cat}]：${statement}${supersededIds.length > 0 ? `（已自动关闭 ${supersededIds.length} 条旧状态）` : ''}`,
+        })
+        return {
+          toolName,
+          input,
+          output: `已记录时序记忆 [${fact.category}] ${fact.subject}: ${fact.statement}${supersededIds.length > 0 ? `（自动继任关闭 ${supersededIds.length} 条历史记录）` : ''}`,
+          success: true,
         }
       }
       default:
@@ -329,7 +482,18 @@ export async function* runAgentLoop(
   customSystemPrompt?: string,
   options?: { reasoningEffort?: 'low' | 'medium' | 'high' | 'xhigh' | 'none'; signal?: AbortSignal },
 ): AsyncGenerator<AgentEvent> {
-  const systemPrompt = customSystemPrompt || getEffectiveSystemPrompt(vaultPath)
+  const baseSystemPrompt = customSystemPrompt || getEffectiveSystemPrompt(vaultPath)
+  const indexDigest = vaultPath ? getWikiIndexDigest(vaultPath, 2600) : ''
+  const memoryDigest = vaultPath ? getActiveMemoryDigest(vaultPath, 8) : ''
+  const systemPrompt = (indexDigest || memoryDigest) && !baseSystemPrompt.includes('【当前知识库总目录索引')
+    ? `${baseSystemPrompt}
+${indexDigest ? `\n【当前知识库总目录索引（LLM-Wiki 自动注入，无需用户操作）】\n${indexDigest}` : ''}
+${memoryDigest ? `\n【考生时序长期记忆档案（按活跃度排序，自动注入）】\n${memoryDigest}` : ''}
+
+【内置知识库协作准则】
+1. 回答专业问题前，先结合上方总目录索引与时序记忆；若发现高度相关的既有笔记，优先调用 read_file 精读后再作答，并在回复中使用 [[笔记标题]] 双链引用。
+2. 当本轮对话产出高价值的概念对比、解题模板或易错点总结时，可主动调用 save_wiki_insight 沉淀到 wiki/05-AI问答沉淀/；发现新薄弱点或确认用户已攻克某考点时，调用 update_user_memory 演进更新；若用户做错题，调用 create_error_note 归档。`
+    : baseSystemPrompt
 
   // Convert tool definitions to Anthropic format
   const tools: NonNullable<AiMessageCreateParams['tools']> = AGENT_TOOLS.map(t => ({

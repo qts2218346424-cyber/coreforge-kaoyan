@@ -34,6 +34,8 @@ import { checkHealth } from '../health-checker.js'
 import { runAgentLoop, type AgentEvent } from '../agent.js'
 import { runStepTutor, type TutorMode } from '../services/step-tutor.js'
 import { database } from '../db/database.js'
+import { getWikiIndexDigest } from '../services/llm-wiki-engine.js'
+import { getActiveMemoryDigest, hybridSearchNotes } from '../services/memory-consolidation.js'
 
 
 export const aiRouter = Router()
@@ -389,7 +391,8 @@ aiRouter.post('/chat', async (req, res) => {
 
   const vaultPath = getRequestVaultPath(req)
   const notes = getUserNotes(req.user?.id, vaultPath)
-  const relevantNotes = findRelevantNotes(message, notes)
+  const hybridHits = hybridSearchNotes(notes, message, 5)
+  const relevantNotes = hybridHits.length > 0 ? hybridHits.map(h => h.note) : findRelevantNotes(message, notes)
 
   const citedNotes = relevantNotes.slice(0, 3).map(note => ({
     title: note.title,
@@ -418,10 +421,12 @@ aiRouter.post('/chat', async (req, res) => {
     const userMemoryPath = getRequestAgentMemoryPath(req)
     const agentMemoryPrompt = getEffectiveSystemPrompt(userMemoryPath)
     const baseSystemPrompt = buildSystemPrompt(relevantNotes, notes.length)
+    const wikiIndexDigest = getWikiIndexDigest(vaultPath, 2000)
+    const userMemoryDigest = getActiveMemoryDigest(vaultPath, 6)
     const followupInstruction = (mode === 'followup')
       ? '\n\n【当前处于：🎯 靶向追问模式】\n你必须直接针对用户的具体疑问与卡壳细节进行精准靶向解答与逻辑剖析，深入指出认知偏差，严禁给出泛泛而谈、笼统空洞的课本概念复述与宏观套话！'
       : ''
-    const systemPrompt = `${agentMemoryPrompt}\n\n====================\n${baseSystemPrompt}${followupInstruction}`
+    const systemPrompt = `${agentMemoryPrompt}${wikiIndexDigest ? `\n\n【个人知识库总目录】\n${wikiIndexDigest}` : ''}${userMemoryDigest ? `\n\n【考生时序长期记忆】\n${userMemoryDigest}` : ''}\n\n====================\n${baseSystemPrompt}${followupInstruction}`
 
     const messages: { role: 'user' | 'assistant'; content: string }[] = []
     if (history) {
@@ -477,8 +482,10 @@ aiRouter.post('/agent/chat', requireAuth, async (req, res) => {
 
   const aiTarget = getAiClientForModel(reqModel)
   if (!aiTarget) {
-    const notes = getNotes()
-    const relevant = findRelevantNotes(message, notes)
+    const userVaultPath = getRequestVaultPath(req)
+    const notes = getUserNotes(req.user?.id, userVaultPath)
+    const hybridHits = hybridSearchNotes(notes, message, 5)
+    const relevant = hybridHits.length > 0 ? hybridHits.map(h => h.note) : findRelevantNotes(message, notes)
     let reply: string
     if (relevant.length > 0) {
       reply = `根据你的问题，找到 ${relevant.length} 篇相关笔记：\n\n`

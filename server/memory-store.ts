@@ -542,6 +542,9 @@ ${activeDirectives.length > 0
 5. get_stats — 获取知识库全局统计信息
 6. create_error_note — 一键将错题、解析与四维错因诊断归档至 wiki/03-真题与错题/
 7. organize_vault — 诊断知识库健康度并给出分类与重构建议
+8. read_wiki_index — 读取知识库全局总目录 (wiki/index.md) 摘要，快速定位既有考点
+9. save_wiki_insight — 将高价值问答总结、概念对比沉淀至 wiki/05-AI问答沉淀/ 并同步索引与日志
+10. update_user_memory — 记录或演进更新考生的时序长期记忆（薄弱点 / 已攻克 / 偏好 / 目标事实）
 
 请在每一次交流中严格履行上述智能体记忆档案中的设定与长效记忆！`
 }

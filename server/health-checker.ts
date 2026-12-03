@@ -1,4 +1,5 @@
 import { VaultNote } from './vault-parser'
+import { isWikiSystemFile } from './services/llm-wiki-engine.js'
 
 export interface HealthReport {
   overallScore: number
@@ -53,15 +54,16 @@ export interface FolderCount {
  * Run all 8 health checks on the vault.
  */
 export function checkHealth(notes: VaultNote[], vaultPath: string): HealthReport {
+  const contentNotes = notes.filter(n => !isWikiSystemFile(n.path))
   const categories = [
-    checkOrphanNotes(notes),
+    checkOrphanNotes(contentNotes),
     checkLinkIntegrity(notes),
-    checkMetadataCoverage(notes),
-    checkContentDuplicates(notes),
-    checkTagConsistency(notes),
-    checkTemplateCompliance(notes),
+    checkMetadataCoverage(contentNotes),
+    checkContentDuplicates(contentNotes),
+    checkTagConsistency(contentNotes),
+    checkTemplateCompliance(contentNotes),
     checkKnowledgeGaps(notes),
-    checkUpdateTimeliness(notes),
+    checkUpdateTimeliness(contentNotes),
   ]
 
   const overallScore = Math.round(

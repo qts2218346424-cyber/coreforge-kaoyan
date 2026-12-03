@@ -3,6 +3,11 @@ import path from 'path'
 import { config, anthropic, getNotes, invalidateCache, getAiClientForModel } from '../context.js'
 import { createFile } from '../vault-parser.js'
 import { safeJsonParseWithLatex } from '../utils/json-rescue.js'
+import {
+  appendWikiLog,
+  crossUpdateRelatedNotes,
+  ensureWikiIndex,
+} from './llm-wiki-engine.js'
 
 export type WikiDomain = 'cs_408' | 'math' | 'politics' | 'english' | 'general'
 
@@ -10,6 +15,9 @@ export interface OrganizedWikiResult {
   title: string
   originalName: string
   savedPath: string
+  rawSourcePath?: string
+  updatedRelatedNotes?: string[]
+  wikiIndexPath?: string
   wordCount: number
   domain: WikiDomain
   subject: string
@@ -82,7 +90,8 @@ export async function organizeDocumentIntoWiki(
   markdownContent: string,
   originalFilename: string,
   preferredDomain?: WikiDomain,
-  targetVaultPath?: string
+  targetVaultPath?: string,
+  options?: { rawSourcePath?: string; userId?: string },
 ): Promise<OrganizedWikiResult> {
   const vaultPath = targetVaultPath || config.vaultPath
   const notes = getNotes(vaultPath)
@@ -289,14 +298,22 @@ ${excerpt}`
   }
 
   // 6. 组装规范 Frontmatter 与笔记内容
+  const today = new Date().toISOString().split('T')[0]
+  const summaryText = typeof aiData?.summary === 'string' && aiData.summary.trim()
+    ? aiData.summary.trim()
+    : markdownContent.replace(/\s+/g, ' ').trim().slice(0, 80)
+
   const frontmatter: Record<string, any> = {
     title: finalTitle,
     aliases: [baseName],
     domain: detectedDomain,
     subject: detectedSubject,
+    summary: summaryText,
     tags,
-    created: new Date().toISOString().split('T')[0],
+    created: today,
+    updated: today,
     source_file: originalFilename,
+    ...(options?.rawSourcePath ? { raw_source: options.rawSourcePath } : {}),
     status: 'auto_organized',
     organizer: 'claude_obsidian_engine',
   }
@@ -318,7 +335,7 @@ ${excerpt}`
 
   const note = createFile(vaultPath, finalRelPath, noteBody, frontmatter)
 
-  // 8. MOC (Map of Content 内容地图) 自动挂载更新
+  // 8. MOC (Map of Content 内容地图) 自动挂载更新（若目录无 MOC 则自动创建 _index.md）
   let matchedMocPath = ''
   try {
     const possibleMocs = [
@@ -326,18 +343,19 @@ ${excerpt}`
       path.join(fullTargetDir, '00-目录_MOC.md'),
       path.join(path.dirname(fullTargetDir), '_index.md'),
     ]
-    for (const moc of possibleMocs) {
-      if (fs.existsSync(moc)) {
-        const mocContent = fs.readFileSync(moc, 'utf-8')
-        const noteWikilink = `[[${path.basename(finalRelPath, '.md')}]]`
-        if (!mocContent.includes(noteWikilink)) {
-          const appendLine = `\n- ${noteWikilink} · *${(aiData?.summary || '自动摄取精讲').slice(0, 40)}* (${new Date().toISOString().split('T')[0]})\n`
-          fs.appendFileSync(moc, appendLine, 'utf-8')
-          matchedMocPath = path.relative(vaultPath, moc).replace(/\\/g, '/')
-        }
-        break
-      }
+    let targetMoc = possibleMocs.find(m => fs.existsSync(m))
+    if (!targetMoc) {
+      targetMoc = possibleMocs[0]
+      const initMoc = `---\ntitle: "${detectedSubject} 目录索引"\ntype: moc\ntags: [${domainTagLabel}, ${detectedSubject}, MOC]\ncreated: ${today}\nupdated: ${today}\n---\n\n# 📂 ${detectedSubject} · 目录索引 (MOC)\n\n> 本目录索引由系统自动维护。\n`
+      fs.writeFileSync(targetMoc, initMoc, 'utf-8')
     }
+    const mocContent = fs.readFileSync(targetMoc, 'utf-8')
+    const noteWikilink = `[[${path.basename(finalRelPath, '.md')}]]`
+    if (!mocContent.includes(noteWikilink)) {
+      const appendLine = `\n- ${noteWikilink} · *${(aiData?.summary || '自动摄取精讲').slice(0, 40)}* (${today})\n`
+      fs.appendFileSync(targetMoc, appendLine, 'utf-8')
+    }
+    matchedMocPath = path.relative(vaultPath, targetMoc).replace(/\\/g, '/')
   } catch (mocErr: any) {
     console.warn('[MOC hook error]:', mocErr.message)
   }
@@ -387,13 +405,33 @@ ${excerpt}`
     }
   }
 
-  // 10. 缓存失效，实时通知整个系统
-  invalidateCache()
+  // 10. 多页增量融合 + 全局索引刷新 + 演进日志记录
+  const updatedRelatedNotes = crossUpdateRelatedNotes(vaultPath, {
+    title: finalTitle,
+    path: note.path,
+    summary: summaryText,
+    entities,
+    tags,
+    subject: detectedSubject,
+  })
+  const { indexPath: wikiIndexPath } = ensureWikiIndex(vaultPath, { force: true })
+  appendWikiLog(vaultPath, {
+    op: 'ingest',
+    title: finalTitle,
+    detail: `摄取文档「${originalFilename}」→ ${note.path}${options?.rawSourcePath ? `（原件归档：${options.rawSourcePath}）` : ''}，联动更新 ${updatedRelatedNotes.length} 篇旧笔记，生成 ${questionsCount} 道自测题`,
+    relatedPaths: [note.path, ...updatedRelatedNotes],
+  })
+
+  // 11. 缓存失效，实时通知对应用户沙箱
+  invalidateCache(options?.userId)
 
   return {
     title: finalTitle,
     originalName: originalFilename,
     savedPath: note.path,
+    rawSourcePath: options?.rawSourcePath,
+    updatedRelatedNotes,
+    wikiIndexPath,
     wordCount: note.wordCount,
     domain: detectedDomain,
     subject: detectedSubject,
