@@ -45,7 +45,7 @@ const PROVIDER_META: Record<
   { short: string; label: string; badgeBg: string }
 > = {
   antigravity: {
-    short: '✨ Antigravity · Gemini 4 Hydrogen',
+    short: '✨ Antigravity',
     label: '✨ Antigravity (Gemini 4 Hydrogen)',
     badgeBg: 'text-slate-900 bg-slate-100 border-slate-200',
   },
@@ -200,6 +200,9 @@ export const ChatStudioHeader = memo(function ChatStudioHeader({
   const [backdropPopoverOpen, setBackdropPopoverOpen] = useState(false)
 
   const displayModelName = formatUnifiedModelName(provider, selectedModel)
+  const compactModelName = displayModelName.includes(' · ')
+    ? displayModelName.split(' · ').slice(1).join(' · ')
+    : displayModelName
 
   const activeProviderMeta = PROVIDER_META[provider]
 
@@ -417,11 +420,11 @@ export const ChatStudioHeader = memo(function ChatStudioHeader({
       {/* 🖥️ 桌面端收起态微型悬浮条 */}
       {isHeaderCollapsed && (
         <div className="hidden md:flex items-center justify-between gap-3 bg-white/50 dark:bg-slate-900/50 border border-white/60 dark:border-slate-800/60 rounded-xl px-3 py-1 shadow-xs backdrop-blur-xl relative z-20">
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2 min-w-0">
             <button
               type="button"
               onClick={onToggleSessions}
-              className="h-6 px-2 rounded-lg text-slate-500 hover:text-slate-900 border border-slate-200/70 text-xs flex items-center gap-1 cursor-pointer"
+              className="h-6 px-2 rounded-lg text-slate-500 hover:text-slate-900 border border-slate-200/70 text-xs flex items-center gap-1 cursor-pointer shrink-0"
               title="切换会话栏"
             >
               <PanelLeft className="w-3 h-3" />
@@ -429,18 +432,20 @@ export const ChatStudioHeader = memo(function ChatStudioHeader({
             </button>
             <div
               onClick={toggleHeaderCollapse}
-              className="flex items-center gap-1.5 text-xs text-slate-700 font-medium cursor-pointer hover:text-indigo-600 transition-colors"
+              className="flex items-center gap-1.5 min-w-0 text-xs text-slate-700 font-medium cursor-pointer hover:text-indigo-600 transition-colors"
               title="点击展开完整设置"
             >
-              <span>{activeAgent.icon}</span>
-              <span className="font-bold">{activeAgent.name}</span>
-              <span className="text-slate-300">·</span>
-              <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
-              <span className="font-mono text-slate-500 text-2xs">{displayModelName}</span>
+              <span className="shrink-0">{activeAgent.icon}</span>
+              <span className="font-bold shrink-0">{activeAgent.name}</span>
+              <span className="text-slate-300 shrink-0">·</span>
+              <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 shrink-0" />
+              <span className="font-mono text-slate-500 text-2xs truncate max-w-[180px] lg:max-w-[260px]">
+                {displayModelName}
+              </span>
             </div>
           </div>
 
-          <div className="flex items-center gap-1.5">
+          <div className="flex items-center gap-1.5 shrink-0">
             <button
               type="button"
               onClick={onCreateNewConversation}
@@ -464,9 +469,9 @@ export const ChatStudioHeader = memo(function ChatStudioHeader({
       )}
 
       {/* 🖥️ 桌面端：清爽呼吸感双组工作台顶栏 (支持一键收缩，轻透磨砂质感) */}
-      <div className={`${isHeaderCollapsed ? 'hidden' : 'hidden md:flex'} items-center justify-between gap-4 bg-white/50 dark:bg-slate-900/50 border border-white/60 dark:border-slate-800/60 rounded-xl px-3.5 py-2 shadow-xs backdrop-blur-xl relative ${isAnyPopoverOpen ? 'z-40' : 'z-20'} transition-colors`}>
+      <div className={`${isHeaderCollapsed ? 'hidden' : 'hidden md:flex'} items-center justify-between gap-2 lg:gap-3 bg-white/50 dark:bg-slate-900/50 border border-white/60 dark:border-slate-800/60 rounded-xl px-3 py-2 shadow-xs backdrop-blur-xl relative ${isAnyPopoverOpen ? 'z-40' : 'z-20'} transition-colors`}>
         {/* 左组：侧栏开关 + 当值导师切换 + 新对话 */}
-        <div className="flex items-center gap-2 min-w-0">
+        <div className="flex items-center gap-1.5 lg:gap-2 shrink-0">
           <button
             type="button"
             onClick={onToggleSessions}
@@ -507,7 +512,7 @@ export const ChatStudioHeader = memo(function ChatStudioHeader({
           </div>
 
           {/* 中等桌面屏 (md ~ xl)：精致导师选择下拉，杜绝分屏挤压截断 */}
-          <div className={`relative xl:hidden ${agentDropdownOpen ? 'z-50' : ''}`}>
+          <div className={`relative xl:hidden shrink-0 ${agentDropdownOpen ? 'z-50' : ''}`}>
             <button
               type="button"
               onClick={() => {
@@ -515,14 +520,14 @@ export const ChatStudioHeader = memo(function ChatStudioHeader({
                 closeAllPopovers()
                 setAgentDropdownOpen(next)
               }}
-              className="h-9 px-3 rounded-xl bg-slate-100/80 hover:bg-slate-100 border border-slate-200/80 text-xs font-bold text-slate-800 flex items-center gap-1.5 cursor-pointer transition-all"
+              className="h-9 px-2.5 lg:px-3 rounded-xl bg-slate-100/80 hover:bg-slate-100 border border-slate-200/80 text-xs font-bold text-slate-800 flex items-center gap-1.5 whitespace-nowrap cursor-pointer transition-all"
             >
-              <span>{activeAgent.icon}</span>
+              <span className="shrink-0">{activeAgent.icon}</span>
               <span>{activeAgent.name}</span>
               <span className="text-2xs font-normal text-slate-500 hidden lg:inline">
                 · {activeAgent.title}
               </span>
-              <ChevronDown className="w-3.5 h-3.5 text-slate-400" />
+              <ChevronDown className="w-3.5 h-3.5 text-slate-400 shrink-0" />
             </button>
 
             {agentDropdownOpen && (
@@ -576,11 +581,11 @@ export const ChatStudioHeader = memo(function ChatStudioHeader({
         </div>
 
         {/* 右组：一体化引擎/模型选择舱 + 核心伴学工具 */}
-        <div className="flex items-center gap-2 shrink-0">
+        <div className="flex items-center gap-1.5 lg:gap-2 min-w-0 flex-1 justify-end">
           {!isFocusMode && (
             <>
               {/* 一体化「AI 引擎 · 模型」选择舱 */}
-              <div className={`relative ${modelPopoverOpen ? 'z-50' : ''}`}>
+              <div className={`relative min-w-0 max-w-full ${modelPopoverOpen ? 'z-50' : ''}`}>
                 <button
                   type="button"
                   onClick={() => {
@@ -588,7 +593,7 @@ export const ChatStudioHeader = memo(function ChatStudioHeader({
                     closeAllPopovers()
                     setModelPopoverOpen(next)
                   }}
-                  className={`h-9 px-3 rounded-lg border text-xs flex items-center gap-2 transition-all cursor-pointer ${
+                  className={`h-9 px-2 lg:px-2.5 rounded-lg border text-xs flex items-center gap-1.5 transition-all cursor-pointer max-w-full min-w-0 ${
                     modelPopoverOpen
                       ? 'bg-slate-100 border-slate-900 text-slate-900 shadow-xs'
                       : 'bg-slate-50 hover:bg-slate-100 border-slate-200/80 text-slate-800'
@@ -597,12 +602,12 @@ export const ChatStudioHeader = memo(function ChatStudioHeader({
                 >
                   <span className="w-2 h-2 rounded-full bg-emerald-500 shrink-0" />
                   <span
-                    className={`px-1.5 py-0.5 rounded-md text-2xs font-bold border ${activeProviderMeta.badgeBg}`}
+                    className={`px-1.5 py-0.5 rounded-md text-2xs font-bold border shrink-0 whitespace-nowrap max-w-[96px] lg:max-w-none truncate ${activeProviderMeta.badgeBg}`}
                   >
                     {activeProviderMeta.short}
                   </span>
-                  <span className="font-mono font-medium text-slate-800 max-w-[140px] 2xl:max-w-[180px] truncate">
-                    {displayModelName}
+                  <span className="font-mono font-medium text-slate-800 max-w-[96px] lg:max-w-[136px] 2xl:max-w-[180px] truncate min-w-0">
+                    {compactModelName}
                   </span>
                   <ChevronDown className="w-3.5 h-3.5 text-slate-400 shrink-0" />
                 </button>
@@ -637,7 +642,7 @@ export const ChatStudioHeader = memo(function ChatStudioHeader({
                         <div className="grid grid-cols-2 gap-1.5">
                           {(
                             [
-                              { key: 'antigravity', label: '✨ Antigravity · Gemini 3.8 Flash' },
+                              { key: 'antigravity', label: '✨ Antigravity' },
                               { key: 'codex', label: '🤖 Codex' },
                               { key: 'claude-code', label: '⚡ Claude Code' },
                               { key: 'web', label: '☁️ 云端接口' },
@@ -818,7 +823,7 @@ export const ChatStudioHeader = memo(function ChatStudioHeader({
           <button
             type="button"
             onClick={onToggleFiles}
-            className={`h-9 px-3 rounded-xl border text-xs font-semibold flex items-center gap-1.5 transition-all cursor-pointer ${
+            className={`h-9 px-2.5 lg:px-3 rounded-xl border text-xs font-semibold flex items-center gap-1.5 transition-all cursor-pointer shrink-0 ${
               showFiles || selectedNote
                 ? 'bg-amber-50 text-amber-800 border-amber-300 shadow-xs'
                 : 'bg-white text-slate-600 border-slate-200/85 hover:bg-slate-50 hover:text-slate-900'
@@ -833,7 +838,7 @@ export const ChatStudioHeader = memo(function ChatStudioHeader({
           </button>
 
           {/* 考研专项 Skills 快选下拉 */}
-          <div className={`relative ${skillsDropdownOpen ? 'z-50' : ''}`}>
+          <div className={`relative shrink-0 ${skillsDropdownOpen ? 'z-50' : ''}`}>
             <button
               type="button"
               onClick={() => {
@@ -841,7 +846,7 @@ export const ChatStudioHeader = memo(function ChatStudioHeader({
                 closeAllPopovers()
                 setSkillsDropdownOpen(next)
               }}
-              className={`h-9 px-3 rounded-xl border text-xs font-semibold flex items-center gap-1.5 transition-all cursor-pointer ${
+              className={`h-9 px-2.5 lg:px-3 rounded-xl border text-xs font-semibold flex items-center gap-1.5 transition-all cursor-pointer shrink-0 ${
                 activeSkill || selectedLocalSkill
                   ? 'bg-purple-50 text-purple-800 border-purple-300 shadow-xs'
                   : 'bg-white text-slate-600 border-slate-200/85 hover:bg-slate-50 hover:text-slate-900'
@@ -912,7 +917,7 @@ export const ChatStudioHeader = memo(function ChatStudioHeader({
           </div>
 
           {/* 偏好、记忆与视图控制聚合按钮 */}
-          <div className={`relative ${hubPopoverOpen ? 'z-50' : ''}`}>
+          <div className={`relative shrink-0 ${hubPopoverOpen ? 'z-50' : ''}`}>
             <button
               type="button"
               onClick={() => {
@@ -1082,7 +1087,7 @@ export const ChatStudioHeader = memo(function ChatStudioHeader({
           </div>
 
           {/* 伴学聊天背景氛围快切器 */}
-          <div className="relative hidden sm:block">
+          <div className="relative hidden sm:block shrink-0">
             <button
               type="button"
               onClick={() => setBackdropPopoverOpen(prev => !prev)}
@@ -1153,7 +1158,7 @@ export const ChatStudioHeader = memo(function ChatStudioHeader({
           <button
             type="button"
             onClick={onToggleFocusMode}
-            className={`h-9 w-9 inline-flex items-center justify-center rounded-xl border text-xs transition-all cursor-pointer active:scale-95 ${
+            className={`h-9 w-9 inline-flex items-center justify-center rounded-xl border text-xs transition-all cursor-pointer active:scale-95 shrink-0 ${
               isFocusMode
                 ? 'bg-indigo-600 text-white border-indigo-600 shadow-xs'
                 : 'bg-white text-slate-600 border-slate-200/85 hover:bg-slate-50 hover:text-slate-900'
@@ -1171,7 +1176,7 @@ export const ChatStudioHeader = memo(function ChatStudioHeader({
           <button
             type="button"
             onClick={toggleHeaderCollapse}
-            className="h-9 px-2.5 inline-flex items-center justify-center gap-1 rounded-xl border border-slate-200/85 bg-slate-50 hover:bg-slate-100 text-slate-600 hover:text-slate-900 text-xs font-medium transition-all cursor-pointer active:scale-95"
+            className="h-9 px-2.5 inline-flex items-center justify-center gap-1 rounded-xl border border-slate-200/85 bg-slate-50 hover:bg-slate-100 text-slate-600 hover:text-slate-900 text-xs font-medium transition-all cursor-pointer active:scale-95 shrink-0"
             title="收起顶部设置栏，获得更大聊天屏幕视野"
           >
             <ChevronUp className="w-3.5 h-3.5 text-slate-500" />

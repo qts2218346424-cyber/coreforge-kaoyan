@@ -108,7 +108,7 @@ interface LayoutProps {
 }
 
 function navClass(isActive: boolean) {
-  return `relative inline-flex items-center gap-1 xl:gap-1.5 rounded-lg px-1.5 xl:px-2 2xl:px-2.5 py-1.5 text-xs font-medium transition-all duration-150 whitespace-nowrap cursor-pointer select-none active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-400 ${
+  return `relative inline-flex items-center gap-1.5 xl:gap-2 rounded-lg px-2 lg:px-2.5 2xl:px-3 py-1.5 text-xs font-medium transition-all duration-150 whitespace-nowrap cursor-pointer select-none active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-400 ${
     isActive
       ? 'bg-slate-900 text-white shadow-xs'
       : 'text-slate-600 hover:bg-slate-100/90 hover:text-slate-900'
@@ -711,7 +711,7 @@ export default function Layout({ children }: LayoutProps) {
         </div>
 
         {/* ── 💻 平板与桌面端专属全景 Header (保持原电脑端多栏工作台架构) ── */}
-        <div className="hidden md:flex mx-auto h-13 sm:h-14 max-w-[1600px] items-center gap-1.5 lg:gap-2 2xl:gap-3 px-2.5 sm:px-4 2xl:px-5">
+        <div className="hidden md:flex mx-auto h-13 sm:h-14 max-w-[1600px] items-center gap-2 lg:gap-3 2xl:gap-4 px-3 sm:px-5 2xl:px-6">
           {/* Logo & Subframe Pill */}
           <Link to="/dashboard" className="flex min-w-0 items-center gap-1.5 sm:gap-2 rounded-xl outline-none group select-none shrink-0">
             <div className="relative flex h-7 w-7 sm:h-8 sm:w-8 items-center justify-center overflow-hidden rounded-lg shadow-xs ring-1 ring-rose-200/70 transition-transform group-hover:scale-105 shrink-0">
@@ -734,7 +734,7 @@ export default function Layout({ children }: LayoutProps) {
           </Link>
 
           {/* ── 5 核心模块主导航 (Linear / Notion 极简克制呼吸感) ── */}
-          <nav className="ml-1 lg:ml-2 2xl:ml-3 mr-1 lg:mr-2 2xl:mr-4 hidden flex-1 items-center justify-center gap-1 xl:gap-1.5 2xl:gap-2 md:flex min-w-0" aria-label="主导航">
+          <nav className="ml-2 lg:ml-3 2xl:ml-4 mr-2 lg:mr-3 2xl:mr-4 hidden flex-1 items-center justify-center gap-2 lg:gap-2.5 xl:gap-3 2xl:gap-3.5 md:flex min-w-0" aria-label="主导航">
             {/* 1. 总览 */}
             <NavLink
               to="/dashboard"
@@ -906,7 +906,7 @@ export default function Layout({ children }: LayoutProps) {
           </nav>
 
           {/* ── 右侧极简工具矩阵：视觉风格、搜索 ⌘K、使用手册、算力积分与更多功能 ── */}
-          <div className="ml-auto flex items-center gap-1.5 xl:gap-2 shrink-0">
+          <div className="ml-auto flex items-center gap-2 xl:gap-2.5 shrink-0">
 
             {/* 0.1 视觉风格一键切换胶囊 (鲜艳风 / 极简风 / 护眼风 / 黑夜风) */}
             <button
