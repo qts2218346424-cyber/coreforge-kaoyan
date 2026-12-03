@@ -29,6 +29,7 @@ import {
   Award
 } from 'lucide-react'
 import MarkdownRenderer from '../MarkdownRenderer'
+import { getAuthHeaders, getStoredUser } from '../../services/auth'
 import type { FlashcardItem } from './FlashcardsTab'
 
 interface FlashcardGameModalProps {
@@ -37,6 +38,7 @@ interface FlashcardGameModalProps {
   cards: FlashcardItem[]
   initialDomain?: 'all' | 'cs_408' | 'math' | 'politics'
   initialSubject?: string
+  initialStrategy?: PoolStrategy
   onCardUpdated: (card: FlashcardItem) => void
   onRefreshCards?: () => void
 }
@@ -54,8 +56,13 @@ interface GameLifetimeStats {
   totalMastered: number
 }
 
-const STATS_STORAGE_KEY = 'coreforge_flashcard_game_stats_v1'
+const STATS_STORAGE_KEY_PREFIX = 'coreforge_flashcard_game_stats_v1'
 const SOUND_STORAGE_KEY = 'coreforge_flashcard_game_sound_v1'
+
+function getStatsStorageKey(): string {
+  const uid = getStoredUser()?.id
+  return uid ? `${STATS_STORAGE_KEY_PREFIX}_${uid}` : STATS_STORAGE_KEY_PREFIX
+}
 
 const DEFAULT_LIFETIME_STATS: GameLifetimeStats = {
   bestScore: 0,
@@ -205,6 +212,7 @@ export default function FlashcardGameModal({
   cards,
   initialDomain = 'all',
   initialSubject = 'all',
+  initialStrategy = 'priority',
   onCardUpdated,
   onRefreshCards
 }: FlashcardGameModalProps) {
@@ -220,7 +228,7 @@ export default function FlashcardGameModal({
 
   const [lifetimeStats, setLifetimeStats] = useState<GameLifetimeStats>(() => {
     try {
-      const raw = localStorage.getItem(STATS_STORAGE_KEY)
+      const raw = localStorage.getItem(getStatsStorageKey())
       return raw ? { ...DEFAULT_LIFETIME_STATS, ...JSON.parse(raw) } : DEFAULT_LIFETIME_STATS
     } catch {
       return DEFAULT_LIFETIME_STATS
@@ -288,6 +296,7 @@ export default function FlashcardGameModal({
     }
     setPhase('setup')
     setSetupDomain(initialDomain)
+    setPoolStrategy(initialStrategy)
     if (initialSubject && initialSubject !== 'all') {
       setSelectedSubjects([initialSubject])
       setChapterSubjectFilter(initialSubject)
@@ -298,7 +307,7 @@ export default function FlashcardGameModal({
       setChapterSubjectFilter('all')
     }
     setSelectedChapters([])
-  }, [open, initialDomain, initialSubject, cards, clearAutoTimer])
+  }, [open, initialDomain, initialSubject, initialStrategy, cards, clearAutoTimer])
 
   // 切换领域时同步可选科目
   const availableSubjects = useMemo(() => {
@@ -480,7 +489,7 @@ export default function FlashcardGameModal({
         totalMastered: prev.totalMastered + masteredCount
       }
       try {
-        localStorage.setItem(STATS_STORAGE_KEY, JSON.stringify(next))
+        localStorage.setItem(getStatsStorageKey(), JSON.stringify(next))
       } catch {}
       return next
     })
@@ -492,7 +501,7 @@ export default function FlashcardGameModal({
     try {
       const res = await fetch('/api/flashcards/review', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', ...getAuthHeaders() },
         body: JSON.stringify({ id: cardId, remembered, grade })
       })
       const data = await res.json()
@@ -509,7 +518,7 @@ export default function FlashcardGameModal({
     try {
       const res = await fetch('/api/flashcards/toggle-forgotten', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', ...getAuthHeaders() },
         body: JSON.stringify({ id: card.id, isForgotten: !card.isForgotten })
       })
       const data = await res.json()
@@ -794,7 +803,7 @@ export default function FlashcardGameModal({
             <div className="min-w-0">
               <div className="flex items-center gap-2">
                 <h2 className="text-sm font-bold text-warm-900 truncate">
-                  闪卡背词闯关竞技场
+                  闪卡背诵 · 闯关模式
                 </h2>
                 {phase === 'playing' && reviewRound > 1 && (
                   <span className="px-2 py-0.5 rounded-full text-2xs font-bold bg-rose-100 text-rose-700 border border-rose-200 animate-pulse shrink-0">
@@ -803,7 +812,7 @@ export default function FlashcardGameModal({
                 )}
               </div>
               <p className="text-2xs text-warm-500 truncate">
-                {phase === 'setup' && '像背单词一样抽取科目、章节或全库盲盒，高效巩固考研高频考点'}
+                {phase === 'setup' && '支持按科目 / 章节 / 全库抽卡，含速认翻卡与四选一速答，错卡自动回炉'}
                 {phase === 'playing' && (gameMode === 'recall' ? '速认闯关模式 · 1 忘了 / 2 模糊 / 3 记住 · Space 翻面' : '四选一速答模式 · 快捷键 1-4 选择 · Space 下一张')}
                 {phase === 'summary' && '本轮闪卡记忆挑战已通关结算'}
               </p>

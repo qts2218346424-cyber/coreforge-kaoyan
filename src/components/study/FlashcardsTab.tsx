@@ -24,6 +24,7 @@ import {
 } from 'lucide-react'
 import MarkdownRenderer from '../MarkdownRenderer'
 import FlashcardGameModal from './FlashcardGameModal'
+import { getAuthHeaders } from '../../services/auth'
 
 export interface FlashcardItem {
   id: string
@@ -62,6 +63,7 @@ function inferDomainBySubject(subject: string): 'cs_408' | 'math' | 'politics' {
 export default function FlashcardsTab() {
   const [cards, setCards] = useState<FlashcardItem[]>([])
   const [loading, setLoading] = useState(false)
+  const [loadError, setLoadError] = useState<string | null>(null)
   const [domainFilter, setDomainFilter] = useState<'all' | 'cs_408' | 'math' | 'politics'>('all')
   const [subjectFilter, setSubjectFilter] = useState<string>('all')
   const [onlyForgotten, setOnlyForgotten] = useState(false)
@@ -70,13 +72,8 @@ export default function FlashcardsTab() {
   // 翻转状态记录 { [cardId]: boolean }
   const [flippedMap, setFlippedMap] = useState<Record<string, boolean>>({})
 
-  // 沉浸式快速反复记忆模式 (Anki Mode)
-  const [reviewModalOpen, setReviewModalOpen] = useState(false)
+  // 统一闪卡背诵闯关弹窗
   const [gameModalOpen, setGameModalOpen] = useState(false)
-  const [reviewQueue, setReviewQueue] = useState<FlashcardItem[]>([])
-  const [currentReviewIdx, setCurrentReviewIdx] = useState(0)
-  const [isReviewFlipped, setIsReviewFlipped] = useState(false)
-  const [sessionReviewedCount, setSessionReviewedCount] = useState(0)
 
   // 新建/编辑卡片弹窗
   const [editModalOpen, setEditModalOpen] = useState(false)
@@ -91,14 +88,22 @@ export default function FlashcardsTab() {
   // 加载卡片列表
   const loadCards = useCallback(async () => {
     setLoading(true)
+    setLoadError(null)
     try {
-      const res = await fetch('/api/flashcards/list')
-      const data = await res.json()
-      if (data.cards) {
+      const res = await fetch('/api/flashcards/list', {
+        headers: getAuthHeaders(),
+      })
+      const data = await res.json().catch(() => ({}))
+      if (!res.ok) {
+        setLoadError(data?.error || `加载个人闪卡失败 (HTTP ${res.status})`)
+        return
+      }
+      if (Array.isArray(data.cards)) {
         setCards(data.cards)
       }
-    } catch (err) {
+    } catch (err: any) {
       console.error('Failed to load flashcards:', err)
+      setLoadError(err?.message || '网络连接异常，未能加载个人闪卡')
     } finally {
       setLoading(false)
     }
@@ -120,7 +125,7 @@ export default function FlashcardsTab() {
     try {
       const res = await fetch('/api/flashcards/toggle-forgotten', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', ...getAuthHeaders() },
         body: JSON.stringify({ id, isForgotten: !currentVal })
       })
       const data = await res.json()
@@ -138,7 +143,7 @@ export default function FlashcardsTab() {
     try {
       const res = await fetch('/api/flashcards/review', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', ...getAuthHeaders() },
         body: JSON.stringify({ id, remembered })
       })
       const data = await res.json()
@@ -155,10 +160,15 @@ export default function FlashcardsTab() {
     e?.stopPropagation()
     if (!window.confirm(`确定要删除卡片《${title}》吗？`)) return
     try {
-      const res = await fetch(`/api/flashcards/${id}`, { method: 'DELETE' })
+      const res = await fetch(`/api/flashcards/${id}`, {
+        method: 'DELETE',
+        headers: getAuthHeaders(),
+      })
       const data = await res.json()
       if (data.success) {
         setCards(prev => prev.filter(c => c.id !== id))
+      } else if (data.error) {
+        alert(data.error)
       }
     } catch (err) {
       console.error('Delete card error:', err)
@@ -177,25 +187,29 @@ export default function FlashcardsTab() {
         // 更新
         const res = await fetch(`/api/flashcards/${editingCard.id}`, {
           method: 'PUT',
-          headers: { 'Content-Type': 'application/json' },
+          headers: { 'Content-Type': 'application/json', ...getAuthHeaders() },
           body: JSON.stringify(editingCard)
         })
         const data = await res.json()
         if (data.success) {
           setCards(prev => prev.map(c => c.id === editingCard.id ? data.card : c))
           setEditModalOpen(false)
+        } else {
+          alert(data.error || '更新卡片失败')
         }
       } else {
         // 新建
         const res = await fetch('/api/flashcards/create', {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
+          headers: { 'Content-Type': 'application/json', ...getAuthHeaders() },
           body: JSON.stringify(editingCard)
         })
         const data = await res.json()
         if (data.success) {
           setCards(prev => [data.card, ...prev])
           setEditModalOpen(false)
+        } else {
+          alert(data.error || '创建卡片失败')
         }
       }
     } catch (err: any) {
@@ -214,7 +228,7 @@ export default function FlashcardsTab() {
     try {
       const res = await fetch('/api/flashcards/ai-generate', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', ...getAuthHeaders() },
         body: JSON.stringify({
           concept: aiConceptInput.trim(),
           subject: aiSubject,
@@ -243,104 +257,20 @@ export default function FlashcardsTab() {
   // 导出到 Obsidian
   const handleExportObsidian = async () => {
     try {
-      const res = await fetch('/api/flashcards/export-obsidian', { method: 'POST' })
+      const res = await fetch('/api/flashcards/export-obsidian', {
+        method: 'POST',
+        headers: getAuthHeaders(),
+      })
       const data = await res.json()
       if (data.success) {
         alert(data.message || '已成功导出为 Markdown 笔记至 Obsidian 知识库！')
+      } else if (data.error) {
+        alert(data.error)
       }
     } catch (err: any) {
       alert('导出异常: ' + err.message)
     }
   }
-
-  // 开启沉浸式背诵
-  const handleStartReview = (onlyForgot = true) => {
-    let queue = cards
-    if (domainFilter !== 'all') {
-      queue = queue.filter(c => c.domain === domainFilter)
-    }
-    if (subjectFilter !== 'all') {
-      queue = queue.filter(c => c.subject === subjectFilter)
-    }
-    if (onlyForgot) {
-      queue = queue.filter(c => c.isForgotten)
-    }
-    if (queue.length === 0) {
-      alert(onlyForgot ? '当前筛选范围没有标记为【容易遗忘】的卡片！' : '当前筛选条件下暂无卡片！')
-      return
-    }
-
-    // 打乱顺序提升记忆提取效果
-    const shuffled = queue.toSorted(() => Math.random() - 0.5)
-    setReviewQueue(shuffled)
-    setCurrentReviewIdx(0)
-    setIsReviewFlipped(false)
-    setSessionReviewedCount(0)
-    setReviewModalOpen(true)
-  }
-
-  // 沉浸式背诵卡片动作
-  const handleReviewStep = async (remembered: boolean) => {
-    const currentCard = reviewQueue[currentReviewIdx]
-    if (!currentCard) return
-
-    await handleReviewCard(currentCard.id, remembered)
-    setSessionReviewedCount(prev => prev + 1)
-
-    // 如果未记住，把卡片放到队列末尾再次强化记忆
-    let nextQueue = [...reviewQueue]
-    if (!remembered) {
-      nextQueue.push(currentCard)
-    }
-
-    if (currentReviewIdx + 1 < nextQueue.length) {
-      setReviewQueue(nextQueue)
-      setCurrentReviewIdx(prev => prev + 1)
-      setIsReviewFlipped(false)
-    } else {
-      // 队列全部通关
-      alert(`🎉 恭喜！本轮记忆攻坚已全部通关！共强化复习了 ${sessionReviewedCount + 1} 次知识点！`)
-      setReviewModalOpen(false)
-      loadCards()
-    }
-  }
-
-  // 极速背诵沉浸式键盘流 (Keyboard-First 体验)
-  // Space 翻转卡片，翻面后 1 代表“模糊重来”，2 代表“掌握记住”
-  useEffect(() => {
-    if (!reviewModalOpen || reviewQueue.length === 0) return
-
-    const handleKeyDown = (e: KeyboardEvent) => {
-      // 遇到系统级修饰键 (Ctrl/Cmd/Alt) 时不拦截
-      if (e.ctrlKey || e.metaKey || e.altKey) return
-
-      // 如果焦点在输入框或文本域，不劫持
-      const activeEl = document.activeElement as HTMLElement | null
-      const isInput = activeEl instanceof HTMLInputElement || 
-                      activeEl instanceof HTMLTextAreaElement || 
-                      (activeEl && activeEl.isContentEditable)
-      if (isInput) return
-
-      // Space 键：翻转卡片
-      if (e.code === 'Space' || e.key === ' ') {
-        e.preventDefault()
-        setIsReviewFlipped(prev => !prev)
-      }
-      // 翻面后支持按 1 (模糊重来) 或 2 (记住过)
-      else if (isReviewFlipped) {
-        if (e.key === '1') {
-          e.preventDefault()
-          handleReviewStep(false)
-        } else if (e.key === '2') {
-          e.preventDefault()
-          handleReviewStep(true)
-        }
-      }
-    }
-
-    window.addEventListener('keydown', handleKeyDown)
-    return () => window.removeEventListener('keydown', handleKeyDown)
-  }, [reviewModalOpen, reviewQueue, currentReviewIdx, isReviewFlipped, sessionReviewedCount])
 
   // 切换一级领域时，重置不匹配的二级学科筛选
   const handleDomainChange = (nextDomain: 'all' | 'cs_408' | 'math' | 'politics') => {
@@ -437,6 +367,21 @@ export default function FlashcardsTab() {
 
   return (
     <div className="space-y-5">
+      {loadError && (
+        <div className="bg-rose-50 border border-rose-200 text-rose-700 rounded-2xl px-4 py-3 flex items-center justify-between gap-3 text-xs">
+          <div className="flex items-center gap-2">
+            <AlertTriangle className="w-4 h-4 shrink-0" />
+            <span>{loadError}</span>
+          </div>
+          <button
+            type="button"
+            onClick={loadCards}
+            className="px-3 py-1 rounded-lg bg-rose-600 text-white font-semibold hover:bg-rose-700 transition-colors cursor-pointer shrink-0"
+          >
+            重新加载
+          </button>
+        </div>
+      )}
       {/* 0. 一级学科领域切换栏（全科 / 408 / 考研数学 / 考研政治） */}
       <div className="bg-surface border border-cream-200 rounded-2xl p-3 shadow-xs flex flex-wrap items-center justify-between gap-2.5">
         <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
@@ -556,34 +501,16 @@ export default function FlashcardsTab() {
 
       {/* 2. 行动操作区与筛选栏 */}
       <div className="bg-surface border border-cream-200 rounded-2xl p-4 shadow-xs flex flex-wrap items-center justify-between gap-3">
-        {/* 左侧：开启极速背诵与新建 */}
+        {/* 左侧：统一开始背诵入口与新建 */}
         <div className="flex items-center gap-2 flex-wrap">
-          <button
-            onClick={() => handleStartReview(true)}
-            className="flex items-center gap-1.5 px-4 py-2 rounded-xl bg-gradient-to-r from-amber-500 to-orange-500 text-white text-xs font-bold shadow-sm shadow-amber-500/20 hover:from-amber-600 hover:to-orange-600 transition-all cursor-pointer"
-            title="只背诵标记为容易遗忘的知识点"
-          >
-            <Flame className="w-4 h-4 text-amber-100" />
-            <span>开启易忘点极速背诵 ({stats.forgotten})</span>
-          </button>
-
-          <button
-            onClick={() => handleStartReview(false)}
-            className="flex items-center gap-1.5 px-3 py-2 rounded-xl border border-indigo-200 bg-indigo-50/60 text-indigo-700 text-xs font-semibold hover:bg-indigo-100 transition-all cursor-pointer"
-            title="全部卡片自由背诵"
-          >
-            <Brain className="w-4 h-4 text-indigo-500" />
-            <span>全量卡片背诵</span>
-          </button>
-
           <button
             type="button"
             onClick={() => setGameModalOpen(true)}
-            className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-gradient-to-r from-indigo-600 to-violet-600 text-white text-xs font-bold shadow-sm shadow-indigo-500/20 hover:from-indigo-500 hover:to-violet-500 transition-all cursor-pointer active:scale-[0.98]"
-            title="抽取指定科目、章节或全库随机卡片，开启背单词风格闯关游戏"
+            className="flex items-center gap-1.5 px-4 py-2 rounded-xl bg-gradient-to-r from-amber-500 to-orange-500 text-white text-xs font-bold shadow-sm shadow-amber-500/20 hover:from-amber-600 hover:to-orange-600 transition-all cursor-pointer active:scale-[0.98]"
+            title="一站式开启背诵或闯关：支持按科目、章节、易忘点与全库抽取，含速认翻卡与四选一速答"
           >
-            <Gamepad2 className="w-4 h-4 text-amber-200" />
-            <span>闪卡背词游戏</span>
+            <Gamepad2 className="w-4 h-4 text-amber-100" />
+            <span>开始背诵 · 闪卡闯关 ({onlyForgotten ? stats.forgotten : stats.due})</span>
           </button>
 
           <button
@@ -871,149 +798,7 @@ export default function FlashcardsTab() {
         </div>
       )}
 
-      {/* 4. 沉浸式极速背诵模态框 (Anki Mode) */}
-      {reviewModalOpen && reviewQueue.length > 0 && createPortal(
-        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="bg-white rounded-3xl border border-cream-300 shadow-xl w-full max-w-2xl max-h-[90vh] flex flex-col overflow-hidden animate-in fade-in zoom-in-95 duration-150">
-            {/* 顶栏进度 */}
-            <div className="p-4 border-b border-cream-200 bg-cream-50 flex items-center justify-between">
-              <div className="flex items-center gap-2">
-                <span className="p-1.5 bg-amber-100 text-amber-700 rounded-lg">
-                  <Flame className="w-4 h-4" />
-                </span>
-                <div>
-                  <h3 className="text-xs font-bold text-warm-800">
-                    易忘考点反复记忆攻坚 ({currentReviewIdx + 1} / {reviewQueue.length})
-                  </h3>
-                  <p className="text-2xs text-warm-400">空格键翻转查看，1 键模糊，2 键记住</p>
-                </div>
-              </div>
-
-              <div className="flex items-center gap-2">
-                <span className="text-xs font-bold text-indigo-600">
-                  进度 {Math.round(((currentReviewIdx + 1) / reviewQueue.length) * 100)}%
-                </span>
-                <button
-                  onClick={() => setReviewModalOpen(false)}
-                  className="p-1 rounded-lg text-warm-400 hover:text-warm-700 hover:bg-cream-200 cursor-pointer"
-                >
-                  <X className="w-4 h-4" />
-                </button>
-              </div>
-            </div>
-
-            {/* 进度条 */}
-            <div className="w-full bg-cream-200 h-1">
-              <div
-                className="bg-gradient-to-r from-amber-500 to-indigo-600 h-1 transition-all duration-300"
-                style={{ width: `${((currentReviewIdx + 1) / reviewQueue.length) * 100}%` }}
-              />
-            </div>
-
-            {/* 卡片大窗口 */}
-            <div className="p-4 sm:p-6 flex-1 overflow-y-auto overscroll-contain space-y-4" style={{ WebkitOverflowScrolling: "touch" }}>
-              {reviewQueue[currentReviewIdx] && (() => {
-                const cur = reviewQueue[currentReviewIdx]
-                return (
-                  <div className="space-y-4">
-                    <div className="flex items-center justify-between">
-                      <span className="px-2 py-0.5 rounded text-xs font-bold bg-indigo-50 text-indigo-700 border border-indigo-200">
-                        {cur.subject} · {cur.chapter || '核心考点'}
-                      </span>
-                      {cur.isForgotten && (
-                        <span className="flex items-center gap-1 text-2xs text-amber-600 font-bold bg-amber-50 px-2 py-0.5 rounded-full border border-amber-200">
-                          <Flame className="w-3 h-3" /> 易忘高频点
-                        </span>
-                      )}
-                    </div>
-
-                    <h2 className="text-lg font-bold text-warm-900 leading-snug">
-                      {cur.title}
-                    </h2>
-
-                    {/* 正面设问 */}
-                    <div className="p-4 rounded-2xl bg-cream-100/70 border border-cream-200 text-sm text-warm-800 leading-relaxed">
-                      <div className="font-bold text-xs text-amber-700 mb-2 flex items-center gap-1.5">
-                        <HelpCircle className="w-4 h-4 text-amber-600" />
-                        <span>请在脑海中回忆推导：</span>
-                      </div>
-                      <MarkdownRenderer content={cur.front} inline />
-                    </div>
-
-                    {/* 背面内容 */}
-                    {!isReviewFlipped ? (
-                      <div className="text-center py-8">
-                        <button
-                          onClick={() => setIsReviewFlipped(true)}
-                          className="px-6 py-3 rounded-2xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-xs shadow-sm shadow-indigo-500/20 transition-all cursor-pointer flex items-center gap-2 mx-auto active:scale-95"
-                          title="按空格键翻转卡片 [Space]"
-                        >
-                          <RotateCw className="w-4 h-4" />
-                          <span>翻转查看考点答案与记忆口诀</span>
-                          <kbd className="px-1.5 py-0.5 rounded bg-white/20 border border-white/30 text-2xs font-mono text-white">
-                            Space
-                          </kbd>
-                        </button>
-                      </div>
-                    ) : (
-                      <div className="space-y-4 animate-in fade-in duration-200">
-                        <div className="p-4 rounded-2xl bg-white border border-indigo-200/80 shadow-xs text-xs text-warm-800 leading-relaxed">
-                          <MarkdownRenderer content={cur.back} />
-                        </div>
-
-                        {cur.mnemonic && (
-                          <div className="p-3 rounded-xl bg-amber-50 border border-amber-200 text-amber-900 text-xs">
-                            <span className="font-bold block mb-1">💡 记忆口诀：</span>
-                            <MarkdownRenderer content={cur.mnemonic} inline />
-                          </div>
-                        )}
-
-                        {cur.pitfall && (
-                          <div className="p-3 rounded-xl bg-red-50 border border-red-200 text-red-900 text-xs">
-                            <span className="font-bold block mb-1">⚠️ 考研命题陷阱：</span>
-                            <MarkdownRenderer content={cur.pitfall} inline />
-                          </div>
-                        )}
-                      </div>
-                    )}
-                  </div>
-                )
-              })()}
-            </div>
-
-            {/* 底部评估按钮栏 */}
-            {isReviewFlipped && (
-              <div className="p-4 border-t border-cream-200 bg-cream-50/80 flex items-center justify-between gap-4">
-                <button
-                  onClick={() => handleReviewStep(false)}
-                  className="flex-1 py-3 rounded-2xl bg-rose-50 hover:bg-rose-100 text-rose-700 font-bold text-xs border border-rose-200 transition-all cursor-pointer flex items-center justify-center gap-2 shadow-xs active:scale-95"
-                  title="标记为模糊并重新记忆（快捷键 1）"
-                >
-                  <Frown className="w-4 h-4" />
-                  <span>模糊 / 重来</span>
-                  <kbd className="px-1.5 py-0.5 rounded bg-rose-100 border border-rose-300 text-2xs font-mono text-rose-800">
-                    1
-                  </kbd>
-                </button>
-
-                <button
-                  onClick={() => handleReviewStep(true)}
-                  className="flex-1 py-3 rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs shadow-sm shadow-emerald-600/20 transition-all cursor-pointer flex items-center justify-center gap-2 active:scale-95"
-                  title="标记为熟练掌握并进入下一张（快捷键 2）"
-                >
-                  <Smile className="w-4 h-4" />
-                  <span>记住 / 通过</span>
-                  <kbd className="px-1.5 py-0.5 rounded bg-white/25 border border-white/35 text-2xs font-mono text-white">
-                    2
-                  </kbd>
-                </button>
-              </div>
-            )}
-          </div>
-        </div>
-      , document.body)}
-
-      {/* 5. 新建 / 编辑卡片弹窗 */}
+      {/* 4. 新建 / 编辑卡片弹窗 */}
       {editModalOpen && editingCard && createPortal(
         <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-xs flex items-center justify-center p-4">
           <div className="bg-white rounded-3xl border border-cream-300 shadow-xl w-full max-w-lg p-5 sm:p-6 max-h-[88dvh] overflow-y-auto overscroll-contain animate-in fade-in zoom-in-95 duration-150">
@@ -1254,13 +1039,14 @@ export default function FlashcardsTab() {
         </div>
       , document.body)}
 
-      {/* 7. 背单词风格闪卡闯关小游戏 */}
+      {/* 6. 统一闪卡背诵闯关弹窗 */}
       <FlashcardGameModal
         open={gameModalOpen}
         onClose={() => setGameModalOpen(false)}
         cards={cards}
         initialDomain={domainFilter}
         initialSubject={subjectFilter}
+        initialStrategy={onlyForgotten ? 'forgotten' : 'priority'}
         onCardUpdated={updatedCard => {
           setCards(prev => prev.map(c => (c.id === updatedCard.id ? updatedCard : c)))
         }}

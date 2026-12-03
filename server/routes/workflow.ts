@@ -19,8 +19,25 @@ import { isEffectiveAdmin } from '../services/user-sandbox.js'
 
 export const workflowRouter = Router()
 
-// 安全门禁：知识库批量治理、图谱重构与定时调度工作流仅限系统管理员操作
+const WORKFLOW_ADMIN_PREFIXES = [
+  '/vault/lint',
+  '/vault/tags',
+  '/vault/duplicates',
+  '/vault/reorganize',
+  '/vault/rollback',
+  '/fold',
+  '/schedule',
+]
+
+// 安全门禁：仅针对知识库批量治理与定时调度路径鉴权，严禁越界拦截同级 /api 路由器
 workflowRouter.use((req, res, next) => {
+  const isWorkflowRoute = WORKFLOW_ADMIN_PREFIXES.some(
+    prefix => req.path === prefix || req.path.startsWith(`${prefix}/`)
+  )
+  if (!isWorkflowRoute) {
+    next()
+    return
+  }
   if (!isEffectiveAdmin(req)) {
     res.status(403).json({ error: '权限不足：知识库批量治理与定时任务仅限系统管理员操作' })
     return

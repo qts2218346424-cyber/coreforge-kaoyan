@@ -38,6 +38,10 @@ function getRequestMemoryPath(req: any): string {
 export const memoryRouter = Router()
 
 memoryRouter.use((req, res, next) => {
+  if (req.path !== '/memory' && !req.path.startsWith('/memory/')) {
+    next()
+    return
+  }
   const method = req.method.toUpperCase()
   if (['POST', 'PUT', 'PATCH', 'DELETE'].includes(method)) {
     requireAuth(req, res, next)
