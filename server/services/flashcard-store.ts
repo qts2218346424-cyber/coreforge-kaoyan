@@ -30,6 +30,10 @@ export interface FlashcardItem {
   nextReviewAt?: string
   createdAt: string
   updatedAt: string
+  sourceNotePath?: string
+  sourceLine?: number
+  sourceSyntax?: 'qa' | 'cloze'
+  inlineKey?: string
 }
 
 // 408 核心学科预置高频易忘经典闪卡

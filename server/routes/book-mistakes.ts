@@ -1,6 +1,8 @@
 import { Router } from 'express'
 import { database } from '../db/database.js'
 import { matchSyllabusNode } from '../data/syllabus.js'
+import { getRequestVaultPath } from '../services/user-sandbox.js'
+import { appendMistakeToConceptPage } from '../services/syllabus-wiki-scaffold.js'
 
 export const bookMistakesRouter = Router()
 
@@ -137,10 +139,21 @@ bookMistakesRouter.post('/book-mistakes', (req, res) => {
       note: cleanNote,
     })
 
+    // 自动将错题挂到对应考点页的「易错点」小节（不阻塞错题主流程）
+    const conceptLink = appendMistakeToConceptPage(getRequestVaultPath(req), {
+      syllabusId: resolvedSyllabusId || undefined,
+      domain: finalDomain,
+      subject: finalSubject,
+      title: `${item.bookName} ${item.chapterName} 第${item.questionNo}题`,
+      reason: cleanReason,
+      detail: cleanNote,
+    })
+
     res.json({
       success: true,
       item,
       isDuplicateBumped,
+      conceptNotePath: conceptLink?.notePath,
       message: isDuplicateBumped
         ? `已更新 ${item.bookName} ${item.chapterName} 第 ${item.questionNo} 题（累计错 ${item.wrongCount} 次，明天提醒重做）`
         : `已记录！将在 1、3、7、15 天后提醒重做 ${item.bookName} ${item.chapterName} 第 ${item.questionNo} 题`,

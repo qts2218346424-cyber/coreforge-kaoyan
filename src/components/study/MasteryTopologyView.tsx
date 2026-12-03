@@ -33,15 +33,31 @@ export interface MasteryTopologyViewProps {
   externalSearchQuery?: string
 }
 
+type MasteryDomain = 'cs_408' | 'math' | 'english' | 'politics'
+
 const CS_408_SUBJECTS = new Set(['cs_408', '数据结构', '计算机组成原理', '操作系统', '计算机网络'])
-const MATH_SUBJECTS = new Set(['math', '高等数学', '线性代数', '概率论'])
-const SPECIFIC_SUBJECT_FILTER_NAMES = new Set(['数据结构', '计算机组成原理', '操作系统', '计算机网络', '高等数学', '线性代数', '概率论'])
+const MATH_SUBJECTS = new Set(['math', '高等数学', '线性代数', '概率论', '概率论与数理统计'])
+const ENGLISH_SUBJECTS = new Set([
+  'english', '考研英语', '语言知识', '英语知识运用（完形填空）', '阅读理解 Part A',
+  '阅读理解 Part B（新题型）', '阅读理解 Part C（英译汉）', '写作',
+])
+const POLITICS_SUBJECTS = new Set([
+  'politics', '考研政治', '马克思主义基本原理', '毛泽东思想和中国特色社会主义理论体系概论',
+  '习近平新时代中国特色社会主义思想概论', '中国近现代史纲要', '思想道德与法治', '形势与政策以及当代世界经济与政治',
+])
+const SPECIFIC_SUBJECT_FILTER_NAMES = new Set([
+  '数据结构', '计算机组成原理', '操作系统', '计算机网络',
+  '高等数学', '线性代数', '概率论', '概率论与数理统计',
+  '语言知识', '英语知识运用（完形填空）', '阅读理解 Part A', '阅读理解 Part B（新题型）', '阅读理解 Part C（英译汉）', '写作',
+  '马克思主义基本原理', '毛泽东思想和中国特色社会主义理论体系概论', '习近平新时代中国特色社会主义思想概论',
+  '中国近现代史纲要', '思想道德与法治', '形势与政策以及当代世界经济与政治',
+])
 
 export default function MasteryTopologyView({
   externalSubjectFilter,
   externalSearchQuery,
 }: MasteryTopologyViewProps = {}) {
-  const [activeDomain, setActiveDomain] = useState<'cs_408' | 'math'>('cs_408')
+  const [activeDomain, setActiveDomain] = useState<MasteryDomain>('cs_408')
   const [summaries, setSummaries] = useState<DomainSummary[]>([])
   const [loading, setLoading] = useState(true)
   const [searchQuery, setSearchQuery] = useState(externalSearchQuery ?? '')
@@ -51,6 +67,10 @@ export default function MasteryTopologyView({
     if (!externalSubjectFilter) return
     if (MATH_SUBJECTS.has(externalSubjectFilter)) {
       setActiveDomain('math')
+    } else if (ENGLISH_SUBJECTS.has(externalSubjectFilter)) {
+      setActiveDomain('english')
+    } else if (POLITICS_SUBJECTS.has(externalSubjectFilter)) {
+      setActiveDomain('politics')
     } else if (CS_408_SUBJECTS.has(externalSubjectFilter)) {
       setActiveDomain('cs_408')
     }
@@ -111,7 +131,7 @@ export default function MasteryTopologyView({
 
   const filteredTree = useMemo(() => {
     if (!currentSummary) return []
-    if (!externalSubjectFilter || externalSubjectFilter === 'all' || externalSubjectFilter === 'cs_408' || externalSubjectFilter === 'math') {
+    if (!externalSubjectFilter || externalSubjectFilter === 'all' || externalSubjectFilter === 'cs_408' || externalSubjectFilter === 'math' || externalSubjectFilter === 'english' || externalSubjectFilter === 'politics') {
       return currentSummary.tree
     }
     if (SPECIFIC_SUBJECT_FILTER_NAMES.has(externalSubjectFilter)) {
@@ -269,27 +289,25 @@ export default function MasteryTopologyView({
       {/* 控制栏：领域切换 + 过滤与搜索 */}
       <div className="flex flex-wrap items-center justify-between gap-3 p-3 bg-surface border border-cream-200 rounded-2xl shadow-xs">
         {/* 学科切换 */}
-        <div className="flex items-center gap-1.5 p-1 bg-cream-200/50 rounded-xl">
-          <button
-            onClick={() => setActiveDomain('cs_408')}
-            className={`px-4 py-2 rounded-lg text-xs font-bold transition-all ${
-              activeDomain === 'cs_408'
-                ? 'bg-surface text-accent-orange shadow-xs'
-                : 'text-warm-600 hover:text-warm-900'
-            }`}
-          >
-            💻 408 计算机学科专业综合
-          </button>
-          <button
-            onClick={() => setActiveDomain('math')}
-            className={`px-4 py-2 rounded-lg text-xs font-bold transition-all ${
-              activeDomain === 'math'
-                ? 'bg-surface text-purple-600 shadow-xs'
-                : 'text-warm-600 hover:text-warm-900'
-            }`}
-          >
-            📐 全国硕士考研数学 (数一/数二/数三)
-          </button>
+        <div className="grid grid-cols-2 sm:inline-flex items-center gap-1.5 p-1 bg-cream-200/50 rounded-xl">
+          {[
+            { key: 'cs_408' as MasteryDomain, label: '💻 408 计算机', activeCls: 'bg-surface text-accent-orange shadow-xs' },
+            { key: 'math' as MasteryDomain, label: '📐 考研数学', activeCls: 'bg-surface text-purple-600 shadow-xs' },
+            { key: 'english' as MasteryDomain, label: '📘 考研英语', activeCls: 'bg-surface text-sky-600 shadow-xs' },
+            { key: 'politics' as MasteryDomain, label: '📕 考研政治', activeCls: 'bg-surface text-rose-600 shadow-xs' },
+          ].map((tab) => (
+            <button
+              key={tab.key}
+              onClick={() => setActiveDomain(tab.key)}
+              className={`px-3.5 py-2 rounded-lg text-xs font-bold transition-all ${
+                activeDomain === tab.key
+                  ? tab.activeCls
+                  : 'text-warm-600 hover:text-warm-900'
+              }`}
+            >
+              {tab.label}
+            </button>
+          ))}
         </div>
 
         {/* 状态过滤与搜索 */}

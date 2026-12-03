@@ -1698,7 +1698,7 @@ export const api = {
   getSM2DueCards: (subject?: string) =>
     fetchJSON<{ today: string; totalDue: number; cards: Array<any> }>(`/study/sm2/due${subject ? `?subject=${encodeURIComponent(subject)}` : ''}`),
 
-  getMasteryHeatmap: (domain?: 'cs_408' | 'math') =>
+  getMasteryHeatmap: (domain?: 'cs_408' | 'math' | 'english' | 'politics') =>
     fetchJSON<{ timestamp: string; summaries: Array<{ domain: string; totalPoints: number; masteredCount: number; inProgressCount: number; weakCount: number; averageScore: number; tree: any[] }> }>(`/study/mastery-heatmap${domain ? `?domain=${domain}` : ''}`),
 
   updateMasteryStatus: (params: { syllabusId: string; status: 'red' | 'yellow' | 'green'; score?: number }) =>

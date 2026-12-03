@@ -7,6 +7,7 @@ import {
   config,
   anthropic,
   getNotes,
+  getAiClientForModel,
   invalidateCache,
   markSelfWrite,
   sseClients,
@@ -38,6 +39,9 @@ import {
   isWikiSystemFile,
 } from '../services/llm-wiki-engine.js'
 import { hybridSearchNotes } from '../services/memory-consolidation.js'
+import { getInlineCardsForNote, syncInlineCardsFromNote } from '../services/inline-card-sync.js'
+import { distillInsightToConceptPage, scaffoldSyllabusVault, type CustomSubjectTrack } from '../services/syllabus-wiki-scaffold.js'
+import { safeJsonParseWithLatex } from '../utils/json-rescue.js'
 import {
   getRequestVaultPath,
   resolveSafeUserVaultPath,
@@ -153,10 +157,12 @@ vaultRouter.get('/vault/file', (req, res) => {
     const notes = getUserNotes(req.user?.id, vaultPath)
     ensureWikiIndex(vaultPath, { notes })
     const network = getNoteNetworkContext(vaultPath, note, notes)
+    const noteCards = getInlineCardsForNote(vaultPath, note.path)
     res.json({
       ...note,
       backlinks: network.backlinks,
       relatedNotes: network.relatedNotes,
+      noteCards,
     })
   } catch (err: any) {
     res.status(500).json({ error: err.message })
@@ -231,12 +237,14 @@ vaultRouter.post('/vault/file', (req, res) => {
     if (path.resolve(vaultPath) === path.resolve(config.vaultPath)) {
       markSelfWrite(filePath)
     }
+    let inlineCardSync = undefined
     if (!isWikiSystemFile(filePath)) {
+      inlineCardSync = syncInlineCardsFromNote(vaultPath, note)
       ensureWikiIndex(vaultPath, { force: true })
       appendWikiLog(vaultPath, {
         op: 'note_save',
         title: note.title,
-        detail: `新建笔记 ${filePath} (${note.wordCount} 字)`,
+        detail: `新建笔记 ${filePath} (${note.wordCount} 字${inlineCardSync.syncedCount > 0 ? `，同步 ${inlineCardSync.syncedCount} 张行内卡片` : ''})`,
         relatedPaths: [filePath],
       })
       if (path.resolve(vaultPath) === path.resolve(config.vaultPath)) {
@@ -245,7 +253,7 @@ vaultRouter.post('/vault/file', (req, res) => {
       }
     }
     invalidateCache(req.user?.id)
-    res.json(note)
+    res.json({ ...note, inlineCardSync })
   } catch (err: any) {
     res.status(400).json({ error: err.message })
   }
@@ -276,12 +284,14 @@ vaultRouter.put('/vault/file', (req, res) => {
     if (path.resolve(vaultPath) === path.resolve(config.vaultPath)) {
       markSelfWrite(filePath)
     }
+    let inlineCardSync = undefined
     if (!isWikiSystemFile(filePath)) {
+      inlineCardSync = syncInlineCardsFromNote(vaultPath, note)
       ensureWikiIndex(vaultPath, { force: true })
       appendWikiLog(vaultPath, {
         op: 'note_save',
         title: note.title,
-        detail: `保存笔记 ${filePath} (${note.wordCount} 字)`,
+        detail: `保存笔记 ${filePath} (${note.wordCount} 字${inlineCardSync.syncedCount > 0 ? `，同步 ${inlineCardSync.syncedCount} 张行内卡片` : ''})`,
         relatedPaths: [filePath],
       })
       if (path.resolve(vaultPath) === path.resolve(config.vaultPath)) {
@@ -290,7 +300,7 @@ vaultRouter.put('/vault/file', (req, res) => {
       }
     }
     invalidateCache(req.user?.id)
-    res.json(note)
+    res.json({ ...note, inlineCardSync })
   } catch (err: any) {
     res.status(400).json({ error: err.message })
   }
@@ -763,11 +773,133 @@ vaultRouter.post('/ingest/upload', upload.single('file'), async (req, res) => {
       wikilinks: organized.wikilinksCount,
       mocPath: organized.mocPath,
       questionsCount: organized.questionsCount,
+      questions: organized.questions,
+      inlineCardsCount: organized.inlineCardsCount,
       preview: organized.preview,
       method: conversionMethod
     })
   } catch (err: any) {
     console.error('Ingest upload error:', err.message)
     res.status(500).json({ error: err.message || '文档摄取处理失败' })
+  }
+})
+
+// ===== 一键按考纲生成考点页骨架 =====
+vaultRouter.post('/vault/syllabus/scaffold', (req, res) => {
+  try {
+    const { tracks, customSubjects } = req.body as {
+      tracks?: string[]
+      customSubjects?: CustomSubjectTrack[]
+    }
+    const selectedTracks = Array.isArray(tracks) && tracks.length > 0 ? tracks : ['408', 'math1', 'english1', 'politics']
+    const vaultPath = getRequestVaultPath(req)
+    const result = scaffoldSyllabusVault(vaultPath, selectedTracks, customSubjects)
+    invalidateCache(req.user?.id)
+    res.json({ success: true, ...result })
+  } catch (err: any) {
+    res.status(500).json({ error: err?.message || '生成考纲骨架失败' })
+  }
+})
+
+// ===== AI 问答一键提炼精华 + 自动生成 2 张 SM-2 卡片并存到对应考点 =====
+vaultRouter.post('/vault/distill-to-concept', async (req, res) => {
+  try {
+    const { content, question, targetPath, domain, subject } = req.body as {
+      content?: string
+      question?: string
+      targetPath?: string
+      domain?: string
+      subject?: string
+    }
+    const rawContent = String(content || '').trim()
+    if (!rawContent) {
+      res.status(400).json({ error: '缺少需要提炼的对话内容' })
+      return
+    }
+
+    const vaultPath = getRequestVaultPath(req)
+    let titleHint = String(question || '').trim().slice(0, 32)
+    let summaryPoint = rawContent
+      .split(/\r?\n/)
+      .map(l => l.trim())
+      .find(l => l.length > 10 && !l.startsWith('#') && !l.startsWith('```'))
+      ?.replace(/[*_`]/g, '')
+      .slice(0, 120) || rawContent.slice(0, 120)
+
+    let cards: Array<{ front: string; back: string }> = [
+      {
+        front: question ? `${question.replace(/\s+/g, ' ').trim().slice(0, 60)}` : `${subject || '核心考点'}的核心机制是什么？`,
+        back: summaryPoint,
+      },
+      {
+        front: `${subject || '本考点'}最容易混淆的边界或坑点是什么？`,
+        back: rawContent.replace(/\s+/g, ' ').trim().slice(0, 140),
+      },
+    ]
+
+    const aiTarget = getAiClientForModel()
+    const client = aiTarget?.client || anthropic
+    if (client) {
+      try {
+        const prompt = `请将以下考研 AI 伴学解答提炼为“考点精华 + 2张问答闪卡”，严格输出合法 JSON（不要 Markdown 代码块）：
+{
+  "titleHint": "最匹配的考纲考点名称（10字以内）",
+  "summaryPoint": "用自己的话浓缩成1句核心结论（60-100字）",
+  "cards": [
+    {"front": "第1个自测问题", "back": "精准答案（40字以内）"},
+    {"front": "第2个易错点或辨析问题", "back": "精准答案（40字以内）"}
+  ]
+}
+
+【用户提问】：${question || '无'}
+【AI解答原文】：${rawContent.slice(0, 2500)}`
+        const aiRes: any = await client.messages.create({
+          model: aiTarget?.model || config.ai?.model || 'deepseek-v4-pro',
+          max_tokens: 700,
+          system: '你是学习科学教研专家，只返回纯 JSON。',
+          messages: [{ role: 'user', content: prompt }],
+        })
+        const rawText = Array.isArray(aiRes.content)
+          ? (aiRes.content.find((b: any) => b.type === 'text')?.text || '')
+          : String(aiRes.content || '')
+        const parsed = safeJsonParseWithLatex(rawText)
+        if (parsed && typeof parsed.summaryPoint === 'string') {
+          if (parsed.titleHint) titleHint = String(parsed.titleHint).trim()
+          summaryPoint = String(parsed.summaryPoint).trim()
+          if (Array.isArray(parsed.cards) && parsed.cards.length >= 1) {
+            cards = parsed.cards
+              .filter((c: any) => c?.front && c?.back)
+              .slice(0, 2)
+              .map((c: any) => ({ front: String(c.front), back: String(c.back) }))
+          }
+        }
+      } catch (aiErr: any) {
+        console.warn('[Distill AI fallback]:', aiErr?.message)
+      }
+    }
+
+    const distilled = distillInsightToConceptPage(vaultPath, {
+      summaryPoint,
+      cards,
+      targetPath,
+      domain,
+      subject,
+      titleHint,
+    })
+
+    const savedNote = getFile(vaultPath, distilled.notePath)
+    const syncRes = savedNote ? syncInlineCardsFromNote(vaultPath, savedNote) : { addedCount: 0, cards: [] }
+    invalidateCache(req.user?.id)
+
+    res.json({
+      success: true,
+      savedPath: distilled.notePath,
+      title: distilled.title,
+      summaryPoint,
+      cardsAdded: syncRes.addedCount || cards.length,
+      cards: syncRes.cards,
+    })
+  } catch (err: any) {
+    res.status(500).json({ error: err?.message || '沉淀到考点失败' })
   }
 })

@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useMemo, useCallback } from 'react'
 import { createPortal } from 'react-dom'
+import { useNavigate } from 'react-router-dom'
 import {
   Sparkles,
   Plus,
@@ -20,7 +21,8 @@ import {
   AlertTriangle,
   Smile,
   Frown,
-  Gamepad2
+  Gamepad2,
+  FileText
 } from 'lucide-react'
 import MarkdownRenderer from '../MarkdownRenderer'
 import FlashcardGameModal from './FlashcardGameModal'
@@ -48,6 +50,9 @@ export interface FlashcardItem {
   nextReviewAt?: string
   createdAt: string
   updatedAt: string
+  sourceNotePath?: string
+  sourceLine?: number
+  sourceSyntax?: 'qa' | 'cloze'
 }
 
 const CS408_SUBJECT_OPTIONS = ['数据结构', '计算机组成原理', '操作系统', '计算机网络']
@@ -61,6 +66,7 @@ function inferDomainBySubject(subject: string): 'cs_408' | 'math' | 'politics' {
 }
 
 export default function FlashcardsTab() {
+  const navigate = useNavigate()
   const [cards, setCards] = useState<FlashcardItem[]>([])
   const [loading, setLoading] = useState(false)
   const [loadError, setLoadError] = useState<string | null>(null)
@@ -756,11 +762,25 @@ export default function FlashcardsTab() {
                   </div>
 
                   {/* 卡片底部记忆状态与自评 */}
-                  <div className="mt-4 pt-3 border-t border-cream-100 flex items-center justify-between text-2xs">
-                    <div className="flex items-center gap-2">
+                  <div className="mt-4 pt-3 border-t border-cream-100 flex flex-wrap items-center justify-between gap-2 text-2xs">
+                    <div className="flex items-center gap-2 flex-wrap">
                       <span className="text-warm-400">
                         复习 {card.reviewCount} 次
                       </span>
+                      {card.sourceNotePath && (
+                        <button
+                          type="button"
+                          onClick={e => {
+                            e.stopPropagation()
+                            navigate(`/editor?file=${encodeURIComponent(card.sourceNotePath!)}&line=${card.sourceLine || 1}&mode=write`)
+                          }}
+                          className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200/70 font-medium transition-colors cursor-pointer"
+                          title={`跳回原笔记：${card.sourceNotePath}${card.sourceLine ? ` 第 ${card.sourceLine} 行` : ''}`}
+                        >
+                          <FileText className="w-3 h-3" />
+                          <span>原笔记{card.sourceLine ? ` L${card.sourceLine}` : ''}</span>
+                        </button>
+                      )}
                       <span className={`px-1.5 py-0.5 rounded text-2xs font-bold ${
                         card.masteryLevel >= 3
                           ? 'bg-emerald-50 text-emerald-700'

@@ -177,31 +177,58 @@ function detect408SubSubject(lowerText: string): string {
 }
 
 function detectPoliticsSubSubject(lowerText: string): string {
-  if (countKeywordMatches(lowerText, ['马原', '马克思主义', '唯物辩证法', '矛盾', '实践', '认识论', '剩余价值', '商品']) > 0) {
+  if (countKeywordMatches(lowerText, ['马原', '马克思主义', '唯物辩证法', '唯物史观', '矛盾', '实践', '认识论', '剩余价值', '商品二因素']) > 0) {
     return '马克思主义基本原理'
   }
-  if (countKeywordMatches(lowerText, ['史纲', '近代史', '辛亥革命', '五四运动', '长征', '延安', '解放战争', '抗日']) > 0) {
+  if (countKeywordMatches(lowerText, ['习思想', '新时代', '中国式现代化', '高质量发展', '新质生产力', '两个结合', '两个确立', '总体国家安全观']) > 0) {
+    return '习近平新时代中国特色社会主义思想概论'
+  }
+  if (countKeywordMatches(lowerText, ['史纲', '近代史', '辛亥革命', '五四运动', '长征', '遵义会议', '抗日战争', '解放战争', '十一届三中全会']) > 0) {
     return '中国近现代史纲要'
   }
-  if (countKeywordMatches(lowerText, ['思修', '法治', '道德', '人生观', '价值观', '宪法']) > 0) {
+  if (countKeywordMatches(lowerText, ['思修', '法治', '道德', '人生观', '价值观', '核心价值观', '宪法', '依法治国']) > 0) {
     return '思想道德与法治'
   }
-  return '毛中特与新时代思想'
+  if (countKeywordMatches(lowerText, ['时政', '形势与政策', '当代世界经济与政治', '全球治理', '人类命运共同体']) > 0) {
+    return '形势与政策以及当代世界经济与政治'
+  }
+  return '毛泽东思想和中国特色社会主义理论体系概论'
+}
+
+function detectEnglishSubSubject(lowerText: string): string {
+  if (countKeywordMatches(lowerText, ['完形', '完形填空', '知识运用', '固定搭配', '原词复现']) > 0) {
+    return '英语知识运用（完形填空）'
+  }
+  if (countKeywordMatches(lowerText, ['新题型', '七选五', '段落排序', '多项对应', '小标题对应']) > 0) {
+    return '阅读理解 Part B（新题型）'
+  }
+  if (countKeywordMatches(lowerText, ['翻译', '英译汉', '划线句', '整段翻译']) > 0) {
+    return '阅读理解 Part C（英译汉）'
+  }
+  if (countKeywordMatches(lowerText, ['作文', '写作', '小作文', '大作文', '图画作文', '图表作文', '应用文', '书信']) > 0) {
+    return '写作'
+  }
+  if (countKeywordMatches(lowerText, ['5500', '词汇', '熟词生义', '词根', '长难句', '定语从句', '虚拟语气', '倒装']) > 0) {
+    return '语言知识'
+  }
+  return '阅读理解 Part A'
 }
 
 function selectRelevantSyllabusNodes(
   lowerText: string,
   domain: ResolvedExamProfile['domain'],
-  subject: string
+  subject: string,
+  examScope: ConcreteExamScopeId
 ): SyllabusNode[] {
-  if (domain !== 'cs_408' && domain !== 'math') {
+  if (domain === 'general') {
     return []
   }
 
-  const subjectNodes = CORE_SYLLABUS.filter(n => n.domain === domain && n.subject === subject)
-  const pool = subjectNodes.length > 0
-    ? subjectNodes
-    : CORE_SYLLABUS.filter(n => n.domain === domain)
+  const scopedSyllabus = CORE_SYLLABUS.filter(
+    n => n.domain === domain && (!n.examScopes || n.examScopes.includes(examScope))
+  )
+  const subjectNodes = scopedSyllabus.filter(n => n.subject === subject)
+  const pool = subjectNodes.length > 0 ? subjectNodes : scopedSyllabus
 
   const scored = pool.map(node => {
     let score = 0
@@ -322,13 +349,13 @@ export function resolveExamProfile(params: {
     } else if (domain === 'politics') {
       subject = detectPoliticsSubSubject(combinedText)
     } else {
-      subject = '阅读与词汇语法'
+      subject = detectEnglishSubSubject(combinedText)
     }
   } else if (examScope === 'math_2' && subject === '概率论与数理统计') {
     subject = '高等数学'
   }
 
-  const matchedNodes = selectRelevantSyllabusNodes(combinedText, domain, subject)
+  const matchedNodes = selectRelevantSyllabusNodes(combinedText, domain, subject, examScope)
   const allowedOutlineSummary = matchedNodes.length > 0
     ? matchedNodes
         .map(n => `- [${n.subject}] ${n.level1} > ${n.level2}：${n.level3}`)

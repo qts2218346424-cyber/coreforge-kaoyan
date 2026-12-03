@@ -443,3 +443,97 @@ describe('flashcard seed content revision refresh', () => {
     assert.equal(seededMeta.contentRevision, 1)
   })
 })
+
+describe('official postgraduate syllabus completeness and guard', () => {
+  it('CORE_SYLLABUS 覆盖四大统考域、保留全部旧ID且同章节点无路径冲突', async () => {
+    const { CORE_SYLLABUS, SYLLABUS_METADATA } = await import('../data/syllabus.js')
+
+    const domains = new Set(CORE_SYLLABUS.map(n => n.domain))
+    assert.deepEqual([...domains].sort(), ['cs_408', 'english', 'math', 'politics'])
+    assert.ok(CORE_SYLLABUS.length >= 100, `考纲节点数应 >= 100，当前为 ${CORE_SYLLABUS.length}`)
+
+    // 校验所有 id 唯一、必填字段非空、且同一 subject+level1 下 level2 唯一
+    const ids = new Set<string>()
+    const pathKeys = new Set<string>()
+    for (const node of CORE_SYLLABUS) {
+      assert.ok(node.id && !ids.has(node.id), `重复或空 id: ${node.id}`)
+      ids.add(node.id)
+      assert.ok(node.subject && node.level1 && node.level2 && node.level3)
+      const pk = `${node.domain}::${node.subject}::${node.level1}::${node.level2}`
+      assert.ok(!pathKeys.has(pk), `同章节下存在重复 level2: ${pk}`)
+      pathKeys.add(pk)
+    }
+
+    // 校验 32 个旧节点 ID 全部保留
+    const legacyIds = [
+      '408_DS_LIST_01', '408_DS_STACK_01', '408_DS_TREE_01', '408_DS_TREE_02',
+      '408_DS_GRAPH_01', '408_DS_GRAPH_02', '408_DS_SEARCH_01', '408_DS_SORT_01',
+      '408_CO_DATA_01', '408_CO_MEM_01', '408_CO_MEM_02', '408_CO_CPU_01', '408_CO_IO_01',
+      '408_OS_PROC_01', '408_OS_PROC_02', '408_OS_MEM_01', '408_OS_FILE_01',
+      '408_CN_LINK_01', '408_CN_NET_01', '408_CN_TRANS_01', '408_CN_APP_01',
+      'MATH_CALC_LIMIT_01', 'MATH_CALC_DIFF_01', 'MATH_CALC_INT_01', 'MATH_CALC_MULTI_01',
+      'MATH_CALC_SERIES_01', 'MATH_CALC_ODE_01',
+      'MATH_LA_MAT_01', 'MATH_LA_VEC_01', 'MATH_LA_EIGEN_01',
+      'MATH_PROB_EVENT_01', 'MATH_PROB_VAR_01',
+    ]
+    for (const id of legacyIds) {
+      assert.ok(ids.has(id), `缺失旧版考纲节点 ID: ${id}`)
+    }
+
+    assert.equal(SYLLABUS_METADATA.cs_408.totalScore, 150)
+    assert.equal(SYLLABUS_METADATA.politics.totalScore, 100)
+    assert.equal(SYLLABUS_METADATA.english_1.totalScore, 100)
+    assert.equal(SYLLABUS_METADATA.math_2.subjectWeights.length, 2)
+  })
+
+  it('resolveExamProfile 严格按卷种过滤考纲节点并支持英一/英二与政治', async () => {
+    const { resolveExamProfile } = await import('../data/exam-syllabus-guard.js')
+
+    const math2Profile = resolveExamProfile({
+      explicitExamScope: 'math_2',
+      title: '极限与无穷级数、概率密度综合练习',
+    })
+    assert.equal(math2Profile.examScope, 'math_2')
+    assert.ok(math2Profile.matchedNodes.length > 0)
+    for (const node of math2Profile.matchedNodes) {
+      assert.ok(!node.examScopes || node.examScopes.includes('math_2'), `math_2 不应匹配节点 ${node.id}`)
+      assert.notEqual(node.subject, '概率论与数理统计')
+    }
+
+    const polProfile = resolveExamProfile({
+      explicitExamScope: 'politics',
+      title: '中国式现代化与新质生产力',
+    })
+    assert.equal(polProfile.domain, 'politics')
+    assert.ok(polProfile.matchedNodes.some(n => n.id === 'POL_XI_02'))
+
+    const eng1Profile = resolveExamProfile({
+      explicitExamScope: 'english_1',
+      title: '图画大作文三段论',
+    })
+    assert.ok(eng1Profile.matchedNodes.some(n => n.id === 'ENG_WRITING_02'))
+    assert.ok(!eng1Profile.matchedNodes.some(n => n.id === 'ENG_WRITING_03'))
+
+    const eng2Profile = resolveExamProfile({
+      explicitExamScope: 'english_2',
+      title: '图表大作文与整段翻译',
+    })
+    assert.ok(eng2Profile.matchedNodes.some(n => n.id === 'ENG_WRITING_03' || n.id === 'ENG_TRANS_02'))
+    assert.ok(!eng2Profile.matchedNodes.some(n => n.id === 'ENG_WRITING_02'))
+  })
+
+  it('MasteryEngine.getHierarchyHeatmap 返回全部四大统考域热力树', async () => {
+    if (!process.env.KNOWLEDGE_VIZ_DATA_DIR) {
+      process.env.KNOWLEDGE_VIZ_DATA_DIR = makeTempDir('cf-mastery-')
+    }
+    const { MasteryEngine } = await import('../algorithms/mastery.js')
+    const summaries = MasteryEngine.getHierarchyHeatmap()
+    assert.equal(summaries.length, 4)
+    for (const dom of ['cs_408', 'math', 'english', 'politics']) {
+      const found = summaries.find(s => s.domain === dom)
+      assert.ok(found, `缺少域 ${dom}`)
+      assert.ok(found.totalPoints > 0, `域 ${dom} 节点数应 > 0`)
+      assert.ok(found.tree.length > 0, `域 ${dom} 树结构应非空`)
+    }
+  })
+})

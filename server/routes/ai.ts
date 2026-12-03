@@ -1478,3 +1478,67 @@ aiRouter.post('/ai/retest-interview', async (req, res) => {
     res.status(500).json({ error: err?.message || '复试模拟导师服务异常' })
   }
 })
+
+// ===== 费曼学习法：针对考生「我的理解」提出 1~2 个精准逻辑漏洞追问 =====
+aiRouter.post('/ai/feynman-probe', async (req, res) => {
+  try {
+    const { noteTitle, myUnderstanding } = req.body as {
+      noteTitle?: string
+      myUnderstanding?: string
+    }
+    const title = String(noteTitle || '当前考点').trim()
+    const understanding = String(myUnderstanding || '').trim()
+
+    if (!understanding || understanding.length < 6) {
+      res.json({
+        mode: 'fallback',
+        probes: [
+          `请先尝试用自己的话写出「${title}」的核心前提条件与适用边界，不看书你能讲清它解决什么问题吗？`,
+          `如果考试把「${title}」的一个关键限制条件去掉，原来的结论还成立吗？`,
+        ],
+      })
+      return
+    }
+
+    const aiTarget = getAiClientForModel()
+    const client = aiTarget?.client || anthropic
+    let probes: string[] = [
+      `你的理解提到了核心结论，但如果命题人修改「${title}」的边界条件，你的推导哪一步会最先失效？`,
+      `能否举出一个符合你上述描述、但在考场上容易误判的反例？`,
+    ]
+    let mode: 'ai' | 'fallback' = 'fallback'
+
+    if (client) {
+      try {
+        const prompt = `你是一位严格遵循费曼学习法的考研教研导师。考生正在用自己的话复述考点「${title}」。
+请不要夸奖、不要长篇讲课，只针对考生表述中的逻辑跳跃、遗漏的前提条件或模糊概念，精准提出 1~2 个追问问题，逼出盲区。
+严格返回 JSON（不要 Markdown 代码块）：
+{"probes": ["追问1（不超过50字）", "追问2（不超过50字）"]}
+
+【考生的理解】：
+${understanding.slice(0, 1200)}`
+        const aiRes: any = await client.messages.create({
+          model: aiTarget?.model || config.ai?.model || 'deepseek-v4-pro',
+          max_tokens: 400,
+          system: '只输出纯 JSON。',
+          messages: [{ role: 'user', content: prompt }],
+        })
+        const rawText = Array.isArray(aiRes.content)
+          ? (aiRes.content.find((b: any) => b.type === 'text')?.text || '')
+          : String(aiRes.content || '')
+        const cleaned = rawText.replace(/^```json\s*/i, '').replace(/^```\s*/i, '').replace(/\s*```$/i, '').trim()
+        const parsed = JSON.parse(cleaned)
+        if (Array.isArray(parsed?.probes) && parsed.probes.length > 0) {
+          probes = parsed.probes.map((p: any) => String(p).trim()).filter(Boolean).slice(0, 2)
+          mode = 'ai'
+        }
+      } catch (err: any) {
+        console.warn('[Feynman probe fallback]:', err?.message)
+      }
+    }
+
+    res.json({ mode, probes })
+  } catch (err: any) {
+    res.status(500).json({ error: err?.message || '费曼追问生成失败' })
+  }
+})

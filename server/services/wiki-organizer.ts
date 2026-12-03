@@ -8,6 +8,7 @@ import {
   crossUpdateRelatedNotes,
   ensureWikiIndex,
 } from './llm-wiki-engine.js'
+import { syncInlineCardsFromNote } from './inline-card-sync.js'
 
 export type WikiDomain = 'cs_408' | 'math' | 'politics' | 'english' | 'general'
 
@@ -27,6 +28,8 @@ export interface OrganizedWikiResult {
   wikilinks: string[]
   mocPath?: string
   questionsCount: number
+  questions?: QuizQuestionItem[]
+  inlineCardsCount?: number
   preview: string
   method: string
 }
@@ -120,11 +123,11 @@ export async function organizeDocumentIntoWiki(
    - title: 规范且富有概括性的笔记名称（不用加扩展名）
    - tags: 3-5 个层次化标签（如 ["408/操作系统", "核心考点", "第二大脑整理"]）
    - entities: 提炼 5-10 个关键技术实体/定理/概念（用于 Obsidian [[双链]] 织网）
-2. 深度重构规范笔记正文 (structuredNote)：
-   - 必须是一篇条理清晰的高质量 Markdown 笔记
-   - 包含：考点综述、核心原理与定理机制、图表/公式推导、典型考法避坑指南
-3. 命制 2-3 道配套考研真题或自测题 (questions 数组)：
-   - 每题包含: type ("choice" | "blank"), difficulty ("简单"|"中等"|"困难"), question (题干), options (选择题有 A,B,C,D), answer, explanation (解析), tags
+2. 深度重构为统一五段式考点笔记正文 (structuredNote)：
+   - 严禁只写干巴巴的摘要！必须包含固定五段结构：「## 一句话定义」、「## 我的理解」、「## 易错点」、「## 我的卡片」、「## 相关真题」
+   - 在「## 一句话定义」和「## 我的卡片」中，必须至少写出 3 条 RemNote 风格自测卡片（使用 "问题 :: 答案" 问答卡或 "{{关键概念}}" 挖空卡语法），让考生导入后直接进入 SM-2 记忆队列！
+3. 命制 5 道配套考研真题或即时检测题 (questions 数组，打破“收藏即学会”)：
+   - 固定输出 5 道选择题（type: "choice"），每题包含: difficulty ("简单"|"中等"|"困难"), question (题干), options ({"A":"...","B":"...","C":"...","D":"..."}), answer, explanation (解析), tags
 
 【必须严格返回合法 JSON，格式如下】：
 {
@@ -360,8 +363,9 @@ ${excerpt}`
     console.warn('[MOC hook error]:', mocErr.message)
   }
 
-  // 9. 做题题库联动沉淀（写入 custom-questions.json）
+  // 9. 做题题库联动沉淀（写入 custom-questions.json，并返回给前端立刻弹 5 题检测）
   let questionsCount = 0
+  const createdQuestions: QuizQuestionItem[] = []
   if (Array.isArray(aiData?.questions) && aiData.questions.length > 0) {
     try {
       const questionsFile = path.resolve(vaultPath, '做题记录', 'custom-questions.json')
@@ -394,6 +398,7 @@ ${excerpt}`
           tags: Array.isArray(q.tags) ? q.tags : [detectedSubject, '资料提炼']
         }
         customQuestions.push(item)
+        createdQuestions.push(item)
         questionsCount++
       }
 
@@ -405,7 +410,8 @@ ${excerpt}`
     }
   }
 
-  // 10. 多页增量融合 + 全局索引刷新 + 演进日志记录
+  // 10. 自动同步本页行内卡片进 SM-2 队列 + 多页增量融合 + 全局索引刷新 + 演进日志记录
+  const inlineSyncRes = syncInlineCardsFromNote(vaultPath, note)
   const updatedRelatedNotes = crossUpdateRelatedNotes(vaultPath, {
     title: finalTitle,
     path: note.path,
@@ -418,7 +424,7 @@ ${excerpt}`
   appendWikiLog(vaultPath, {
     op: 'ingest',
     title: finalTitle,
-    detail: `摄取文档「${originalFilename}」→ ${note.path}${options?.rawSourcePath ? `（原件归档：${options.rawSourcePath}）` : ''}，联动更新 ${updatedRelatedNotes.length} 篇旧笔记，生成 ${questionsCount} 道自测题`,
+    detail: `摄取文档「${originalFilename}」→ ${note.path}${options?.rawSourcePath ? `（原件归档：${options.rawSourcePath}）` : ''}，联动更新 ${updatedRelatedNotes.length} 篇旧笔记，同步 ${inlineSyncRes.syncedCount} 张行内卡片，生成 ${questionsCount} 道检测题`,
     relatedPaths: [note.path, ...updatedRelatedNotes],
   })
 
@@ -441,6 +447,8 @@ ${excerpt}`
     wikilinks: allWikilinks,
     mocPath: matchedMocPath || undefined,
     questionsCount,
+    questions: createdQuestions.slice(0, 5),
+    inlineCardsCount: inlineSyncRes.syncedCount,
     preview: noteBody.slice(0, 500),
     method: 'microsoft_markitdown + claude_obsidian_engine'
   }

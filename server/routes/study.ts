@@ -15,7 +15,7 @@ import { getFile, createFile, updateFile, type VaultNote } from '../vault-parser
 import { database } from '../db/database.js'
 import { calculateSM2, estimateRetentionRate } from '../algorithms/sm2.js'
 import { MasteryEngine } from '../algorithms/mastery.js'
-import { matchSyllabusNode } from '../data/syllabus.js'
+import { CORE_SYLLABUS, SYLLABUS_METADATA, matchSyllabusNode, type SyllabusDomain } from '../data/syllabus.js'
 import { VOCAB_POOL as SHARED_VOCAB_POOL } from '../../shared/data/vocabulary/index.js'
 import {
   enrichTasksWithLiveMetrics,
@@ -303,11 +303,16 @@ studyRouter.get('/study/sm2/due', (req, res) => {
   }
 })
 
-// ===== 考点掌握度热力分布 (408 & 考研数学) =====
+// ===== 考点掌握度热力分布 (408 / 数学 / 英语 / 政治) =====
+
+const VALID_SYLLABUS_DOMAINS = new Set<SyllabusDomain>(['cs_408', 'math', 'english', 'politics'])
 
 studyRouter.get('/study/mastery-heatmap', (req, res) => {
   try {
-    const domain = req.query.domain as 'cs_408' | 'math' | undefined
+    const rawDomain = typeof req.query.domain === 'string' ? req.query.domain : undefined
+    const domain = rawDomain && VALID_SYLLABUS_DOMAINS.has(rawDomain as SyllabusDomain)
+      ? (rawDomain as SyllabusDomain)
+      : undefined
     const heatmap = MasteryEngine.getHierarchyHeatmap(domain)
     res.json({
       timestamp: new Date().toISOString(),
@@ -315,6 +320,28 @@ studyRouter.get('/study/mastery-heatmap', (req, res) => {
     })
   } catch (err: any) {
     console.error('Mastery heatmap error:', err.message)
+    res.status(500).json({ error: err.message })
+  }
+})
+
+studyRouter.get('/study/syllabus-metadata', (_req, res) => {
+  try {
+    const domainCounts: Record<SyllabusDomain, number> = {
+      cs_408: 0,
+      math: 0,
+      english: 0,
+      politics: 0,
+    }
+    for (const node of CORE_SYLLABUS) {
+      domainCounts[node.domain] = (domainCounts[node.domain] || 0) + 1
+    }
+    res.json({
+      totalNodes: CORE_SYLLABUS.length,
+      domainCounts,
+      scopes: SYLLABUS_METADATA,
+    })
+  } catch (err: any) {
+    console.error('Syllabus metadata error:', err.message)
     res.status(500).json({ error: err.message })
   }
 })
@@ -1551,9 +1578,11 @@ studyRouter.get('/study/progress-overview', (req, res) => {
     let inProgressPoints = 0
     let weakPoints = 0
 
-    const domainMasteryStats: Record<'cs_408' | 'math', { total: number; green: number; yellow: number; red: number; avgScore: number }> = {
+    const domainMasteryStats: Record<SyllabusDomain, { total: number; green: number; yellow: number; red: number; avgScore: number }> = {
       cs_408: { total: 0, green: 0, yellow: 0, red: 0, avgScore: 0 },
       math: { total: 0, green: 0, yellow: 0, red: 0, avgScore: 0 },
+      english: { total: 0, green: 0, yellow: 0, red: 0, avgScore: 0 },
+      politics: { total: 0, green: 0, yellow: 0, red: 0, avgScore: 0 },
     }
 
     for (const s of masterySummaries) {
@@ -1561,8 +1590,8 @@ studyRouter.get('/study/progress-overview', (req, res) => {
       masteredPoints += s.masteredCount
       inProgressPoints += s.inProgressCount
       weakPoints += s.weakCount
-      if (s.domain === 'cs_408' || s.domain === 'math') {
-        domainMasteryStats[s.domain] = {
+      if (VALID_SYLLABUS_DOMAINS.has(s.domain as SyllabusDomain)) {
+        domainMasteryStats[s.domain as SyllabusDomain] = {
           total: s.totalPoints,
           green: s.masteredCount,
           yellow: s.inProgressCount,
@@ -1642,7 +1671,7 @@ studyRouter.get('/study/progress-overview', (req, res) => {
       const bStat = booksSummary.byDomain[def.key]
       const goalCfg = goals.subjectGoals[def.key]
       const accuracy = qStat.attempted > 0 ? Math.round((qStat.correct / qStat.attempted) * 100) : null
-      const masteryInfo = (def.key === 'cs_408' || def.key === 'math') ? domainMasteryStats[def.key] : null
+      const masteryInfo = domainMasteryStats[def.key]
 
       return {
         key: def.key,

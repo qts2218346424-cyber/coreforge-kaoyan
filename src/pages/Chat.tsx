@@ -2394,6 +2394,32 @@ export default function Chat() {
       let finalPath = `wiki/AI伴学笔记/${finalTitle}.md`
 
       try {
+        const distillRes = await fetch('/api/vault/distill-to-concept', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', ...authService.getAuthHeaders() },
+          body: JSON.stringify({
+            content: cleanedContent,
+            question: firstLine,
+            domain: activeAgent.domain,
+            subject: activeAgent.name,
+          }),
+        })
+        if (distillRes.ok) {
+          const distilled = await distillRes.json()
+          if (distilled?.savedPath) {
+            showChatToast({
+              title: `已存到考点「${distilled.title || baseTitle}」· 自动生成 ${distilled.cardsAdded || 2} 张 SM-2 卡片`,
+              subtitle: distilled.savedPath,
+              actionLabel: '打开考点页 →',
+              onAction: () => {
+                void handleNoteClick(distilled.savedPath)
+                setChatToast(null)
+              },
+            })
+            return
+          }
+        }
+
         try {
           await api.createFile(finalPath, cleanedContent, {
             title: finalTitle,

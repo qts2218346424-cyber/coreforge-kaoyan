@@ -19,6 +19,7 @@ import rehypeKatex from 'rehype-katex'
 import 'highlight.js/styles/github-dark.css'
 import 'katex/dist/katex.min.css'
 import { api, type FileDetail, type IngestStatus, type IngestResult, type AttachmentResult, type TreeNode } from '../services/api'
+import { getAuthHeaders } from '../services/auth'
 import { useVaultTree } from '../hooks/useVaultData'
 import MarkdownRenderer from '../components/MarkdownRenderer'
 import FileExplorer from '../components/FileExplorer'
@@ -414,9 +415,21 @@ export default function Editor() {
   // Import state
   const [ingestStatus, setIngestStatus] = useState<IngestStatus | null>(null)
   const [importing, setImporting] = useState(false)
-  const [, setImportResult] = useState<IngestResult | null>(null)
+  const [importResult, setImportResult] = useState<IngestResult | null>(null)
   const [importError, setImportError] = useState('')
   const fileInputRef = useRef<HTMLInputElement>(null)
+
+  // 学习科学闭环状态：斜杠菜单 / 考纲骨架 / 费曼追问 / 导入5题即时检测
+  const [slashMenuOpen, setSlashMenuOpen] = useState(false)
+  const [slashLinkMode, setSlashLinkMode] = useState(false)
+  const [scaffoldModalOpen, setScaffoldModalOpen] = useState(false)
+  const [scaffoldTracks, setScaffoldTracks] = useState<string[]>(['408', 'math1', 'english1', 'politics'])
+  const [customSubjectInput, setCustomSubjectInput] = useState('')
+  const [scaffolding, setScaffolding] = useState(false)
+  const [feynmanLoading, setFeynmanLoading] = useState(false)
+  const [feynmanProbes, setFeynmanProbes] = useState<string[]>([])
+  const [ingestQuizOpen, setIngestQuizOpen] = useState(false)
+  const [ingestQuizAnswers, setIngestQuizAnswers] = useState<Record<number, string>>({})
 
   // Drag & drop
   const [dragOver, setDragOver] = useState(false)
@@ -577,13 +590,30 @@ export default function Editor() {
     }
   }, [])
 
-  // Check URL params for file to open (from search / graph / wikilinks)
+  // Check URL params for file to open (from search / graph / wikilinks / flashcard jump)
   useEffect(() => {
     const params = new URLSearchParams(location.search)
     const filePath = params.get('path') || params.get('file')
     const mode = params.get('mode')
+    const lineParam = Number(params.get('line') || '0')
     if (filePath) {
-      loadFile(filePath)
+      void loadFile(filePath).then(() => {
+        if (lineParam > 0) {
+          setTimeout(() => {
+            const taEl = textareaRef.current
+            if (!taEl) return
+            const lines = (taEl.value || '').split('\n')
+            let offset = 0
+            for (let i = 0; i < Math.min(lineParam - 1, lines.length); i++) {
+              offset += lines[i].length + 1
+            }
+            taEl.focus()
+            taEl.setSelectionRange(offset, offset + (lines[lineParam - 1]?.length || 0))
+            const lineHeight = 24
+            taEl.scrollTop = Math.max(0, (lineParam - 4) * lineHeight)
+          }, 120)
+        }
+      })
       if (mode !== 'write') {
         setShowPreview(true)
         setShowModeNotice(true)
@@ -693,10 +723,12 @@ export default function Editor() {
     setSaving(true)
     try {
       const fm = buildFrontmatter()
-      const note = await api.updateFile(currentFile.path, content, fm)
+      const note: any = await api.updateFile(currentFile.path, content, fm)
       setCurrentFile(note)
       setOriginalContent(content)
-      setSaveMsg(`✅ 已同步保存至本地 Obsidian：${note.path}`)
+      const syncedCnt = note?.inlineCardSync?.syncedCount || 0
+      const baseMsg = `✅ 已同步保存至本地 Obsidian：${note.path}`
+      setSaveMsg(syncedCnt > 0 ? `${baseMsg} · 已自动同步 ${syncedCnt} 张行内卡片至 SM-2 复习队列` : baseMsg)
       setTimeout(() => setSaveMsg(''), 3500)
     } catch (err: any) {
       setSaveMsg(`保存失败：${err.message}`)
@@ -759,9 +791,14 @@ export default function Editor() {
     const failed = results.filter(r => r.status === 'rejected').length
 
     if (succeeded.length > 0) {
-      setImportResult(succeeded[0])
-      await loadFile(succeeded[0].markdownPath)
-      setSaveMsg(`导入完成：${succeeded.length} 个成功${failed > 0 ? `，${failed} 个失败` : ''}`)
+      const first: any = succeeded[0]
+      setImportResult(first)
+      await loadFile(first.markdownPath)
+      if (Array.isArray(first?.questions) && first.questions.length > 0) {
+        setIngestQuizAnswers({})
+        setIngestQuizOpen(true)
+      }
+      setSaveMsg(`导入完成：${succeeded.length} 个成功${failed > 0 ? `，${failed} 个失败` : ''}${first?.inlineCardsCount ? ` · 同步 ${first.inlineCardsCount} 张卡片` : ''}`)
     } else {
       setImportError('导入失败，请检查文件格式或服务状态')
     }
@@ -1192,17 +1229,26 @@ export default function Editor() {
         ${showFiles ? 'translate-x-0 lg:w-56' : '-translate-x-full lg:w-0'}
         overflow-hidden border-r border-cream-200 flex flex-col shrink-0
       `}>
-        <div className="flex items-center justify-between px-3.5 py-2.5 border-b border-cream-200 lg:hidden bg-cream-100/90 shrink-0">
+        <div className="flex items-center justify-between px-3 py-2 border-b border-cream-200 bg-cream-50/90 shrink-0">
           <span className="font-semibold text-xs text-warm-800 flex items-center gap-1.5">
             <FolderTree className="w-3.5 h-3.5 text-accent-orange" /> 笔记目录
           </span>
-          <button
-            onClick={() => setShowFiles(false)}
-            className="p-1 rounded-lg text-warm-500 hover:text-warm-800 hover:bg-cream-200"
-            title="关闭目录"
-          >
-            ✕
-          </button>
+          <div className="flex items-center gap-1">
+            <button
+              onClick={() => setScaffoldModalOpen(true)}
+              className="px-2 py-0.5 rounded-md text-[11px] font-semibold bg-indigo-50 text-indigo-700 hover:bg-indigo-100 border border-indigo-200/70 transition-colors cursor-pointer"
+              title="一键按考研考纲生成「一考点一页」骨架"
+            >
+              考纲骨架
+            </button>
+            <button
+              onClick={() => setShowFiles(false)}
+              className="p-1 rounded-lg text-warm-500 hover:text-warm-800 hover:bg-cream-200 lg:hidden"
+              title="关闭目录"
+            >
+              ✕
+            </button>
+          </div>
         </div>
         <div className="flex-1 overflow-y-auto min-h-0">
           <FileExplorer
@@ -1926,18 +1972,109 @@ export default function Editor() {
                     ))}
                   </div>
                 </div>
-                <textarea
-                  ref={textareaRef}
-                  value={content}
-                  onChange={e => setContent(e.target.value)}
-                  onKeyDown={handleKeyDown}
-                  onPaste={handlePasteEvent}
-                  onDrop={handleEditorDrop}
-                  onDragOver={(e) => { e.preventDefault() }}
-                  placeholder={currentFile || showNewDialog ? '从这里开始写作… (支持Ctrl+V粘贴截图、拖拽图片与手写插入)' : '点击上方「新建」或「打开已有笔记」开始写作…'}
-                  className="flex-1 resize-none bg-transparent px-2.5 py-2.5 sm:px-4 sm:py-4 font-sans text-[13px] sm:text-[15px] leading-relaxed sm:leading-7 text-warm-700 outline-none placeholder:text-warm-300 max-w-full"
-                  spellCheck
-                />
+                <div className="relative flex-1 flex flex-col min-w-0">
+                  <textarea
+                    ref={textareaRef}
+                    value={content}
+                    onChange={e => {
+                      const val = e.target.value
+                      setContent(val)
+                      const pos = e.target.selectionStart || 0
+                      const charBefore = val.slice(Math.max(0, pos - 1), pos)
+                      const prevChar = val.slice(Math.max(0, pos - 2), pos - 1)
+                      if (charBefore === '/' && (!prevChar || prevChar === '\n' || prevChar === ' ')) {
+                        setSlashMenuOpen(true)
+                        setSlashLinkMode(false)
+                      } else if (slashMenuOpen && charBefore !== '/') {
+                        setSlashMenuOpen(false)
+                      }
+                    }}
+                    onKeyDown={handleKeyDown}
+                    onPaste={handlePasteEvent}
+                    onDrop={handleEditorDrop}
+                    onDragOver={(e) => { e.preventDefault() }}
+                    placeholder={currentFile || showNewDialog ? '从这里开始写作… 输入 / 唤出快捷卡片/公式菜单（支持 问题 :: 答案 与 {{挖空}}）' : '点击上方「新建」或左侧「考纲骨架」开始写作…'}
+                    className="flex-1 resize-none bg-transparent px-2.5 py-2.5 sm:px-4 sm:py-4 font-sans text-[13px] sm:text-[15px] leading-relaxed sm:leading-7 text-warm-700 outline-none placeholder:text-warm-300 max-w-full"
+                    spellCheck
+                  />
+                  {slashMenuOpen && (
+                    <div className="absolute left-6 top-12 z-40 w-64 rounded-xl bg-white border border-slate-200 shadow-xl p-1.5 text-xs space-y-0.5">
+                      <div className="px-2 py-1 text-[11px] font-bold text-slate-400 flex items-center justify-between">
+                        <span>{slashLinkMode ? '选择要链接的考点' : '快捷插入（输入 / 触发）'}</span>
+                        <button type="button" onClick={() => { setSlashMenuOpen(false); setSlashLinkMode(false) }} className="text-slate-400 hover:text-slate-700">✕</button>
+                      </div>
+                      {!slashLinkMode ? (
+                        <>
+                          {[
+                            { label: '/卡片 · 问答卡', desc: '问题 :: 答案（自动进 SM-2）', insert: '问题 :: 答案' },
+                            { label: '/挖空 · 填空卡', desc: '{{关键词}}（自动进 SM-2）', insert: '{{关键考点}}' },
+                            { label: '/公式 · LaTeX', desc: '插入独立数学公式块', insert: '\n$$\n\n$$\n' },
+                          ].map(item => (
+                            <button
+                              key={item.label}
+                              type="button"
+                              onClick={() => {
+                                const el = textareaRef.current
+                                if (el) {
+                                  const pos = el.selectionStart || content.length
+                                  const beforeSlash = content.slice(0, Math.max(0, pos - 1))
+                                  const after = content.slice(pos)
+                                  setContent(`${beforeSlash}${item.insert}${after}`)
+                                }
+                                setSlashMenuOpen(false)
+                              }}
+                              className="w-full text-left px-2.5 py-1.5 rounded-lg hover:bg-slate-100 transition-colors cursor-pointer"
+                            >
+                              <div className="font-semibold text-slate-800">{item.label}</div>
+                              <div className="text-[11px] text-slate-400">{item.desc}</div>
+                            </button>
+                          ))}
+                          <button
+                            type="button"
+                            onClick={() => setSlashLinkMode(true)}
+                            className="w-full text-left px-2.5 py-1.5 rounded-lg hover:bg-indigo-50 transition-colors cursor-pointer"
+                          >
+                            <div className="font-semibold text-indigo-700">/链接考点 · [[双链]]</div>
+                            <div className="text-[11px] text-slate-400">关联已有考纲笔记</div>
+                          </button>
+                        </>
+                      ) : (
+                        <div className="max-h-48 overflow-y-auto space-y-0.5">
+                          {(() => {
+                            const titles: string[] = []
+                            const walk = (nodes: TreeNode[]) => {
+                              for (const n of nodes) {
+                                if (n.type === 'file' && n.name.endsWith('.md')) titles.push(n.name.replace(/\.md$/i, ''))
+                                if (n.children) walk(n.children)
+                              }
+                            }
+                            walk(tree)
+                            return titles.slice(0, 20).map(t => (
+                              <button
+                                key={t}
+                                type="button"
+                                onClick={() => {
+                                  const el = textareaRef.current
+                                  if (el) {
+                                    const pos = el.selectionStart || content.length
+                                    const beforeSlash = content.slice(0, Math.max(0, pos - 1))
+                                    const after = content.slice(pos)
+                                    setContent(`${beforeSlash}[[${t}]]${after}`)
+                                  }
+                                  setSlashMenuOpen(false)
+                                  setSlashLinkMode(false)
+                                }}
+                                className="w-full text-left px-2.5 py-1.5 rounded-lg hover:bg-indigo-50 text-slate-700 truncate cursor-pointer"
+                              >
+                                [[{t}]]
+                              </button>
+                            ))
+                          })()}
+                        </div>
+                      )}
+                    </div>
+                  )}
+                </div>
               </div>
             )}
           </div>
@@ -2464,6 +2601,206 @@ export default function Editor() {
         onClose={() => setShowHandwritingModal(false)}
         onInsert={handleHandwritingInsert}
       />
+
+      {/* 底部考点闭环伴学条（本页卡片数 + 费曼追问 + 刷真题） */}
+      {currentFile && (
+        <div className="border-t border-slate-200/80 bg-slate-50/90 px-3 py-2 flex flex-wrap items-center justify-between gap-2 text-xs shrink-0">
+          <div className="flex items-center gap-2 flex-wrap">
+            <span className="font-semibold text-slate-700">
+              本页行内卡片：{((currentFile as any).noteCards?.length || 0)} 张
+            </span>
+            {((currentFile as any).noteCards || []).slice(0, 3).map((c: any) => (
+              <span key={c.id} className="px-2 py-0.5 rounded-full bg-white border border-slate-200 text-[11px] text-slate-600">
+                {c.masteryLevel >= 3 ? '✅ 已掌握' : c.reviewCount > 0 ? '🔄 复习中' : '🆕 待首轮'} · L{c.sourceLine || 1}
+              </span>
+            ))}
+          </div>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              disabled={feynmanLoading}
+              onClick={async () => {
+                setFeynmanLoading(true)
+                try {
+                  const m = content.match(/##\s*我的理解\s*([\s\S]*?)(?=\n##\s+|$)/)
+                  const res = await fetch('/api/ai/feynman-probe', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json', ...getAuthHeaders() },
+                    body: JSON.stringify({ noteTitle: title || currentFile.title, myUnderstanding: m ? m[1] : content.slice(0, 600) }),
+                  })
+                  const data = await res.json()
+                  if (Array.isArray(data?.probes)) setFeynmanProbes(data.probes)
+                } finally {
+                  setFeynmanLoading(false)
+                }
+              }}
+              className="px-2.5 py-1 rounded-lg bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 font-semibold cursor-pointer"
+            >
+              {feynmanLoading ? '追问生成中...' : '💡 费曼追问'}
+            </button>
+            <button
+              type="button"
+              onClick={() => navigate('/study?tab=flashcards')}
+              className="px-2.5 py-1 rounded-lg bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 font-semibold cursor-pointer"
+            >
+              去复习卡片 →
+            </button>
+            <button
+              type="button"
+              onClick={() => navigate('/quiz')}
+              className="px-2.5 py-1 rounded-lg bg-slate-900 hover:bg-slate-800 text-white font-semibold cursor-pointer"
+            >
+              🎯 刷本考点真题
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* 费曼追问提示条 */}
+      {feynmanProbes.length > 0 && (
+        <div className="fixed bottom-14 right-4 z-50 w-96 max-w-[calc(100vw-2rem)] rounded-2xl bg-white border border-amber-200 shadow-2xl p-4 space-y-2">
+          <div className="flex items-center justify-between">
+            <span className="text-xs font-bold text-amber-900">💡 费曼法漏洞追问</span>
+            <button onClick={() => setFeynmanProbes([])} className="text-slate-400 hover:text-slate-700 text-xs">✕</button>
+          </div>
+          {feynmanProbes.map((p, i) => (
+            <div key={i} className="text-xs text-slate-700 bg-amber-50/70 rounded-lg p-2.5 border border-amber-100">
+              {i + 1}. {p}
+            </div>
+          ))}
+        </div>
+      )}
+
+      {/* 一键按考纲生成骨架弹窗 */}
+      {scaffoldModalOpen && createPortal(
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/50 backdrop-blur-xs p-4" onClick={() => setScaffoldModalOpen(false)}>
+          <div className="w-full max-w-md rounded-2xl bg-white border border-slate-200 shadow-2xl p-5 space-y-4" onClick={e => e.stopPropagation()}>
+            <div className="flex items-center justify-between">
+              <h3 className="text-base font-bold text-slate-900">一键按考纲预建「一考点一页」骨架</h3>
+              <button onClick={() => setScaffoldModalOpen(false)} className="text-slate-400 hover:text-slate-700">✕</button>
+            </div>
+            <p className="text-xs text-slate-500">仅按考纲考点名称创建空页，绝不覆盖您已有的笔记。知识图谱将自动呈考纲树形。</p>
+            <div className="grid grid-cols-2 gap-2 text-xs">
+              {[
+                { id: '408', label: '408 计算机综合' },
+                { id: 'math1', label: '考研数学一' },
+                { id: 'math2', label: '考研数学二' },
+                { id: 'math3', label: '考研数学三' },
+                { id: 'english1', label: '考研英语一/二' },
+                { id: 'politics', label: '考研政治全科' },
+              ].map(t => {
+                const checked = scaffoldTracks.includes(t.id)
+                return (
+                  <label key={t.id} className={`flex items-center gap-2 p-2.5 rounded-xl border cursor-pointer ${checked ? 'border-indigo-500 bg-indigo-50/60 text-indigo-900 font-semibold' : 'border-slate-200 text-slate-700'}`}>
+                    <input
+                      type="checkbox"
+                      checked={checked}
+                      onChange={() => setScaffoldTracks(prev => checked ? prev.filter(x => x !== t.id) : [...prev, t.id])}
+                    />
+                    <span>{t.label}</span>
+                  </label>
+                )
+              })}
+            </div>
+            <div>
+              <label className="block text-xs font-semibold text-slate-700 mb-1">自命题专业课（可选，格式：科目名）</label>
+              <input
+                value={customSubjectInput}
+                onChange={e => setCustomSubjectInput(e.target.value)}
+                placeholder="例如：信号与系统"
+                className="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs outline-none focus:border-indigo-500"
+              />
+            </div>
+            <div className="flex justify-end gap-2">
+              <button onClick={() => setScaffoldModalOpen(false)} className="px-3.5 py-2 rounded-xl border border-slate-200 text-xs font-semibold text-slate-600">取消</button>
+              <button
+                disabled={scaffolding || (scaffoldTracks.length === 0 && !customSubjectInput.trim())}
+                onClick={async () => {
+                  setScaffolding(true)
+                  try {
+                    const customSubjects = customSubjectInput.trim() ? [{ subject: customSubjectInput.trim(), chapters: ['核心考点一', '核心考点二'] }] : undefined
+                    const res = await fetch('/api/vault/syllabus/scaffold', {
+                      method: 'POST',
+                      headers: { 'Content-Type': 'application/json', ...getAuthHeaders() },
+                      body: JSON.stringify({ tracks: scaffoldTracks, customSubjects }),
+                    })
+                    const data = await res.json()
+                    if (data?.success) {
+                      await reloadTree()
+                      setSaveMsg(`✅ 已按考纲新建 ${data.createdCount} 个考点页（保留既有 ${data.skippedCount} 篇）`)
+                      setScaffoldModalOpen(false)
+                    }
+                  } finally {
+                    setScaffolding(false)
+                  }
+                }}
+                className="px-4 py-2 rounded-xl bg-slate-900 text-white text-xs font-semibold disabled:opacity-40 cursor-pointer"
+              >
+                {scaffolding ? '生成中...' : '立即生成骨架'}
+              </button>
+            </div>
+          </div>
+        </div>,
+        document.body
+      )}
+
+      {/* 导入资料后立即弹出 5 道即时检测题（打破“收藏即学会”） */}
+      {ingestQuizOpen && importResult && Array.isArray((importResult as any).questions) && (importResult as any).questions.length > 0 && createPortal(
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/50 backdrop-blur-xs p-4" onClick={() => setIngestQuizOpen(false)}>
+          <div className="w-full max-w-2xl max-h-[85vh] overflow-y-auto rounded-2xl bg-white border border-slate-200 shadow-2xl p-5 space-y-4" onClick={e => e.stopPropagation()}>
+            <div className="flex items-center justify-between">
+              <div>
+                <h3 className="text-base font-bold text-slate-900">🧠 资料已整理入库 · 立即完成 {(importResult as any).questions.length} 道即时检测</h3>
+                <p className="text-xs text-slate-500 mt-0.5">只读摘要不会产生记忆，做完这几道题才算真正学过这份资料</p>
+              </div>
+              <button onClick={() => setIngestQuizOpen(false)} className="text-slate-400 hover:text-slate-700">✕</button>
+            </div>
+            <div className="space-y-3">
+              {((importResult as any).questions as any[]).map((q, idx) => {
+                const picked = ingestQuizAnswers[idx]
+                const isDone = Boolean(picked)
+                const isRight = picked === String(q.answer || '').trim()
+                return (
+                  <div key={idx} className="p-3.5 rounded-xl bg-slate-50 border border-slate-200/80 space-y-2 text-xs">
+                    <div className="font-semibold text-slate-800">{idx + 1}. {q.question}</div>
+                    {q.options && (
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
+                        {Object.entries(q.options).map(([k, v]) => (
+                          <button
+                            key={k}
+                            type="button"
+                            onClick={() => setIngestQuizAnswers(prev => ({ ...prev, [idx]: k }))}
+                            className={`text-left px-2.5 py-1.5 rounded-lg border cursor-pointer transition-colors ${
+                              picked === k
+                                ? k === String(q.answer).trim()
+                                  ? 'border-emerald-500 bg-emerald-50 text-emerald-900 font-semibold'
+                                  : 'border-rose-400 bg-rose-50 text-rose-900 font-semibold'
+                                : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-100'
+                            }`}
+                          >
+                            {k}. {String(v)}
+                          </button>
+                        ))}
+                      </div>
+                    )}
+                    {isDone && (
+                      <div className={`p-2 rounded-lg text-[11px] ${isRight ? 'bg-emerald-50 text-emerald-800' : 'bg-rose-50 text-rose-800'}`}>
+                        {isRight ? '✅ 回答正确！' : `❌ 正确答案：${q.answer}。`}{q.explanation}
+                      </div>
+                    )}
+                  </div>
+                )
+              })}
+            </div>
+            <div className="flex justify-end">
+              <button onClick={() => setIngestQuizOpen(false)} className="px-4 py-2 rounded-xl bg-slate-900 text-white text-xs font-semibold cursor-pointer">
+                完成检测，回到笔记
+              </button>
+            </div>
+          </div>
+        </div>,
+        document.body
+      )}
 
       {/* 笔记系统专属沉浸式交互导览 */}
       <EditorTourGuide

@@ -1,4 +1,4 @@
-import { CORE_SYLLABUS, type SyllabusNode } from '../data/syllabus.js'
+import { CORE_SYLLABUS, type SyllabusDomain, type SyllabusNode } from '../data/syllabus.js'
 import { database, type DbMasteryRecord } from '../db/database.js'
 
 export interface MasteryHierarchyNode {
@@ -73,14 +73,14 @@ export class MasteryEngine {
   /**
    * 获取按科目层级组织的热力树
    */
-  static getHierarchyHeatmap(targetDomain?: 'cs_408' | 'math'): DomainMasterySummary[] {
+  static getHierarchyHeatmap(targetDomain?: SyllabusDomain): DomainMasterySummary[] {
     const dbRecords = database.getAllMasteryRecords()
     const recordMap = new Map<string, DbMasteryRecord>()
     for (const r of dbRecords) {
       recordMap.set(r.syllabusId, r)
     }
 
-    const domains: ('cs_408' | 'math')[] = targetDomain ? [targetDomain] : ['cs_408', 'math']
+    const domains: SyllabusDomain[] = targetDomain ? [targetDomain] : ['cs_408', 'math', 'english', 'politics']
     const results: DomainMasterySummary[] = []
 
     for (const dom of domains) {

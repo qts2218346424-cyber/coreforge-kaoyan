@@ -14,6 +14,7 @@ import {
   recordTemporalFact,
   type MemoryCategory,
 } from './services/memory-consolidation.js'
+import { appendMistakeToConceptPage } from './services/syllabus-wiki-scaffold.js'
 import { sanitizeFilename } from './utils/security.js'
 
 // ===== Tool Definitions =====
@@ -308,6 +309,13 @@ ${input.solution}
           statement: `错题《${input.title}》（错因：${input.errorReason || '概念不清'}）`,
           confidence: 0.9,
           sourceOp: 'create_error_note',
+        })
+        appendMistakeToConceptPage(vaultPath, {
+          domain,
+          subject: String(input.subject || '综合'),
+          title: String(input.title || '错题'),
+          reason: String(input.errorReason || '概念不清'),
+          detail: String(input.question || '').slice(0, 80),
         })
         appendWikiLog(vaultPath, {
           op: 'note_save',
