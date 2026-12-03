@@ -5,6 +5,7 @@ import {
   AlertCircle,
   ArrowLeft,
   BookOpen,
+  Boxes,
   CalendarCheck2,
   ClipboardList,
   ChevronDown,
@@ -870,7 +871,7 @@ export default function Layout({ children }: LayoutProps) {
             >
               {({ isActive }) => (
                 <>
-                  <FileEdit className={`h-3.5 w-3.5 shrink-0 ${isActive ? 'text-white' : 'text-teal-600'}`} />
+                  <FileEdit className={`h-3.5 w-3.5 shrink-0 ${isActive ? 'text-white' : 'text-slate-400'}`} />
                   <span className="whitespace-nowrap font-medium">
                     <span className="inline lg:hidden">笔记</span>
                     <span className="hidden lg:inline">笔记编辑</span>
@@ -1137,8 +1138,8 @@ export default function Layout({ children }: LayoutProps) {
                 title="更多功能与研学工具集"
                 aria-expanded={moreOpen}
               >
-                <LayoutGrid className="h-3.5 w-3.5 text-indigo-600 shrink-0" />
-                <span className="hidden xl:inline font-medium">更多功能</span>
+                <Boxes className="h-3.5 w-3.5 text-indigo-600 shrink-0" />
+                <span className="hidden xl:inline font-medium">研学百宝箱</span>
                 <ChevronDown className={`h-3 w-3 shrink-0 text-slate-400 transition-transform duration-200 ${moreOpen ? 'rotate-180' : ''}`} />
               </button>
 
@@ -1146,18 +1147,18 @@ export default function Layout({ children }: LayoutProps) {
                 <div
                   onMouseEnter={clearMoreCloseTimer}
                   onMouseLeave={scheduleMoreClose}
-                  className="absolute right-0 top-full z-50 pt-1.5 w-64"
+                  className="absolute right-0 top-full z-50 pt-1.5 w-72"
                 >
-                  <div className="rounded-2xl border border-slate-200/90 bg-white/98 p-2 shadow-[0_16px_40px_rgba(0,0,0,0.12)] backdrop-blur-xl animate-fade-in-up text-slate-800">
+                  <div className="rounded-2xl border border-slate-200/90 bg-white/98 p-2 shadow-[0_16px_40px_rgba(0,0,0,0.12)] backdrop-blur-xl animate-fade-in-up text-slate-800 max-h-[82dvh] overflow-y-auto modal-scroll-contain">
                     {/* 功能集合小标题 */}
                     <div className="px-2.5 py-1 text-2xs font-bold uppercase tracking-wider text-slate-400 flex items-center justify-between">
                       <span>研学百宝箱</span>
                       <span className="text-2xs text-indigo-600 font-medium px-1.5 py-0.2 rounded-full bg-indigo-50 border border-indigo-100">
-                        实用工具与工作流
+                        常用工具与拓展
                       </span>
                     </div>
 
-                    {/* 分组 1: 研学快捷动作 */}
+                    {/* 分组 1: 研学高频功能 */}
                     <div className="space-y-0.5 mt-1">
                       <button
                         type="button"
@@ -1186,30 +1187,26 @@ export default function Layout({ children }: LayoutProps) {
                       </button>
 
                       <Link
+                        to="/vocabulary"
+                        onClick={() => setMoreOpen(false)}
+                        className="w-full flex items-center justify-between rounded-xl px-2.5 py-1.5 text-xs text-slate-700 hover:bg-slate-100 transition-colors cursor-pointer"
+                      >
+                        <span className="flex items-center gap-2">
+                          <Headphones className="h-3.5 w-3.5 text-sky-600" />
+                          <span className="font-medium">考研背单词</span>
+                        </span>
+                        <span className="text-[10px] px-1.5 py-0.2 rounded-full bg-sky-50 text-sky-700 border border-sky-200/70 font-medium">
+                          默写巡航
+                        </span>
+                      </Link>
+
+                      <Link
                         to="/graph"
                         onClick={() => setMoreOpen(false)}
                         className="w-full flex items-center gap-2 rounded-xl px-2.5 py-1.5 text-xs text-slate-700 hover:bg-slate-100 transition-colors cursor-pointer"
                       >
                         <Network className="h-3.5 w-3.5 text-indigo-600" />
                         <span className="font-medium">知识图谱网络</span>
-                      </Link>
-
-                      <Link
-                        to="/editor"
-                        onClick={() => setMoreOpen(false)}
-                        className="w-full flex items-center gap-2 rounded-xl px-2.5 py-1.5 text-xs text-slate-700 hover:bg-slate-100 transition-colors cursor-pointer"
-                      >
-                        <FileEdit className="h-3.5 w-3.5 text-indigo-600" />
-                        <span className="font-medium">Markdown 笔记编辑器</span>
-                      </Link>
-
-                      <Link
-                        to="/workflow"
-                        onClick={() => setMoreOpen(false)}
-                        className="w-full flex items-center gap-2 rounded-xl px-2.5 py-1.5 text-xs text-slate-700 hover:bg-slate-100 transition-colors cursor-pointer"
-                      >
-                        <Workflow className="h-3.5 w-3.5 text-indigo-600" />
-                        <span className="font-medium">知识库整理工作流</span>
                       </Link>
 
                       <button
@@ -1224,6 +1221,61 @@ export default function Layout({ children }: LayoutProps) {
                         <Smartphone className="h-3.5 w-3.5 text-teal-600" />
                         <span>手机 / 平板跨端研学控制台</span>
                       </button>
+                    </div>
+
+                    {/* 分组 2: 效率与冲刺工具 */}
+                    <div className="px-2.5 pt-2 pb-1 text-2xs font-bold text-slate-400 uppercase tracking-wider border-t border-slate-100 mt-1">
+                      效率与冲刺工具
+                    </div>
+                    <div className="grid grid-cols-2 gap-1">
+                      <Link
+                        to="/plan"
+                        onClick={() => setMoreOpen(false)}
+                        className="flex items-center gap-1.5 rounded-xl px-2 py-1.5 text-xs text-slate-700 hover:bg-slate-100 transition-colors cursor-pointer"
+                      >
+                        <CalendarCheck2 className="h-3.5 w-3.5 text-emerald-600 shrink-0" />
+                        <span className="font-medium truncate">学习计划</span>
+                      </Link>
+                      <Link
+                        to="/retest"
+                        onClick={() => setMoreOpen(false)}
+                        className="flex items-center gap-1.5 rounded-xl px-2 py-1.5 text-xs text-slate-700 hover:bg-slate-100 transition-colors cursor-pointer"
+                      >
+                        <GraduationCap className="h-3.5 w-3.5 text-indigo-600 shrink-0" />
+                        <span className="font-medium truncate">复试冲刺</span>
+                      </Link>
+                      <Link
+                        to="/pomodoro"
+                        onClick={() => setMoreOpen(false)}
+                        className="flex items-center gap-1.5 rounded-xl px-2 py-1.5 text-xs text-slate-700 hover:bg-slate-100 transition-colors cursor-pointer"
+                      >
+                        <Timer className="h-3.5 w-3.5 text-orange-600 shrink-0" />
+                        <span className="font-medium truncate">番茄专注</span>
+                      </Link>
+                      <Link
+                        to="/music"
+                        onClick={() => setMoreOpen(false)}
+                        className="flex items-center gap-1.5 rounded-xl px-2 py-1.5 text-xs text-slate-700 hover:bg-slate-100 transition-colors cursor-pointer"
+                      >
+                        <Music className="h-3.5 w-3.5 text-purple-600 shrink-0" />
+                        <span className="font-medium truncate">白噪音</span>
+                      </Link>
+                      <Link
+                        to="/workflow"
+                        onClick={() => setMoreOpen(false)}
+                        className="flex items-center gap-1.5 rounded-xl px-2 py-1.5 text-xs text-slate-700 hover:bg-slate-100 transition-colors cursor-pointer"
+                      >
+                        <Workflow className="h-3.5 w-3.5 text-blue-600 shrink-0" />
+                        <span className="font-medium truncate">知识整理</span>
+                      </Link>
+                      <Link
+                        to="/settings"
+                        onClick={() => setMoreOpen(false)}
+                        className="flex items-center gap-1.5 rounded-xl px-2 py-1.5 text-xs text-slate-700 hover:bg-slate-100 transition-colors cursor-pointer"
+                      >
+                        <Settings className="h-3.5 w-3.5 text-slate-500 shrink-0" />
+                        <span className="font-medium truncate">系统设置</span>
+                      </Link>
                     </div>
 
                     {/* 分组 2: 界面与偏好 */}
@@ -1380,6 +1432,17 @@ export default function Layout({ children }: LayoutProps) {
                 )}
               </div>
             )}
+
+            {/* 全站导航与工具箱常驻触发按钮（全桌面尺寸与缩放比例下稳定展示） */}
+            <button
+              type="button"
+              onClick={() => setMobileNavOpen(true)}
+              aria-label="打开全站导航与工具箱"
+              title="打开全站导航与工具箱"
+              className="relative inline-flex h-8 w-8 items-center justify-center rounded-lg border border-slate-200/90 bg-white text-slate-700 hover:bg-slate-50 hover:border-slate-300 active:scale-95 shadow-xs cursor-pointer shrink-0 transition-all"
+            >
+              <LayoutGrid className="h-3.5 w-3.5" />
+            </button>
           </div>
         </div>
       </header>
@@ -1416,18 +1479,18 @@ export default function Layout({ children }: LayoutProps) {
         )}
       </Suspense>
 
-      {/* Mobile Full-Featured Bottom Sheet Navigation */}
+      {/* Full-Featured Site Navigation & Toolbox Panel (移动端底部抽屉 / 桌面端居中全景面板) */}
       {mobileNavOpen && (
         <div
-          className="fixed inset-0 z-50 flex flex-col justify-end md:hidden bg-slate-950/45 backdrop-blur-xs modal-backdrop-contain"
+          className="fixed inset-0 z-50 flex flex-col justify-end md:items-center md:justify-center md:p-6 bg-slate-950/45 backdrop-blur-xs modal-backdrop-contain"
           onClick={() => setMobileNavOpen(false)}
         >
           <div
             onClick={e => e.stopPropagation()}
-            className="w-full bg-white rounded-t-3xl shadow-xl border-t border-slate-200/80 max-h-[86dvh] flex flex-col animate-sheet-up overflow-hidden"
+            className="w-full md:max-w-2xl bg-white rounded-t-3xl md:rounded-3xl shadow-xl md:shadow-2xl border-t md:border border-slate-200/80 max-h-[86dvh] flex flex-col animate-sheet-up overflow-hidden"
           >
-            {/* Drag Handle */}
-            <div className="flex justify-center pt-2.5 pb-1 shrink-0">
+            {/* Drag Handle (仅移动端显示) */}
+            <div className="flex justify-center pt-2.5 pb-1 shrink-0 md:hidden">
               <div className="w-10 h-1 rounded-full bg-slate-300" />
             </div>
 

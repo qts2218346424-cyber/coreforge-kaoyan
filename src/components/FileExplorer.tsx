@@ -247,7 +247,7 @@ function TreeNodeItem({
   onDeleteFile?: (filePath: string) => void
   isSearching?: boolean
 }) {
-  const [expanded, setExpanded] = useState(depth < 1)
+  const [expanded, setExpanded] = useState(false)
 
   useEffect(() => {
     if (isSearching) {
