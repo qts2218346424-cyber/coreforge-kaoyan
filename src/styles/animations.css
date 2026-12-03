@@ -1,4 +1,4 @@
-/* CoreForge Animations & Keyframes */
+/* CoreForge Animations & Keyframes (纯 GPU 合成层 60fps 零重排) */
 
 @keyframes fadeIn {
   from { opacity: 0; }
@@ -8,20 +8,25 @@
 @keyframes fadeInUp {
   from {
     opacity: 0;
-    transform: translateY(8px) scale(0.99);
+    transform: translate3d(0, 8px, 0) scale(0.99);
   }
   to {
     opacity: 1;
-    transform: translateY(0) scale(1);
+    transform: translate3d(0, 0, 0) scale(1);
   }
+}
+
+@keyframes routeFadeIn {
+  from { opacity: 0.01; }
+  to { opacity: 1; }
 }
 
 @keyframes sheetUp {
   from {
-    transform: translateY(100%);
+    transform: translate3d(0, 100%, 0);
   }
   to {
-    transform: translateY(0);
+    transform: translate3d(0, 0, 0);
   }
 }
 
@@ -36,8 +41,27 @@
 }
 
 @keyframes luluFloat {
-  0%, 100% { transform: translateY(0px); }
-  50% { transform: translateY(-4px); }
+  0%, 100% { transform: translate3d(0, 0, 0); }
+  50% { transform: translate3d(0, -4px, 0); }
+}
+
+@keyframes shimmerSweep {
+  0% { transform: translate3d(-110%, 0, 0) skewX(-18deg); }
+  100% { transform: translate3d(230%, 0, 0) skewX(-18deg); }
+}
+
+@keyframes quizCorrectPop {
+  0% { transform: scale(1); }
+  45% { transform: scale(1.018); }
+  100% { transform: scale(1); }
+}
+
+@keyframes quizWrongShake {
+  0%, 100% { transform: translate3d(0, 0, 0); }
+  20% { transform: translate3d(-4px, 0, 0); }
+  45% { transform: translate3d(4px, 0, 0); }
+  70% { transform: translate3d(-2.5px, 0, 0); }
+  88% { transform: translate3d(1.5px, 0, 0); }
 }
 
 .animate-fade-in {
@@ -62,4 +86,126 @@
 
 .animate-lulu-float {
   animation: luluFloat 3s infinite ease-in-out;
+}
+
+/* ── P0: 路由轻淡入（仅动 opacity，严禁 transform 以保护 fixed 弹窗坐标系） ── */
+.route-fade-enter {
+  animation: routeFadeIn 0.16s ease-out;
+}
+
+/* ── P0: 卡片网格阶梯错峰入场（仅前 4 项阶梯，防止长列表拖沓） ──────────── */
+.motion-stagger > * {
+  animation: fadeInUp 0.22s cubic-bezier(0.22, 1, 0.36, 1) backwards;
+}
+.motion-stagger > *:nth-child(1) { animation-delay: 0ms; }
+.motion-stagger > *:nth-child(2) { animation-delay: 40ms; }
+.motion-stagger > *:nth-child(3) { animation-delay: 80ms; }
+.motion-stagger > *:nth-child(4) { animation-delay: 120ms; }
+.motion-stagger > *:nth-child(n+5) { animation-delay: 120ms; }
+
+/* ── P0: 全局触感微交互（按钮/标签/可点击卡片） ────────────────────────────── */
+.ui-tactile {
+  transition: transform 180ms cubic-bezier(0.22, 1, 0.36, 1), border-color 180ms ease, background-color 180ms ease;
+}
+.ui-tactile:active {
+  transform: scale(0.98);
+}
+
+/* ── P1: 进度条柔和微流光 ──────────────────────────────────────────────────── */
+.progress-shimmer {
+  position: relative;
+  overflow: hidden;
+}
+.progress-shimmer::after {
+  content: '';
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 42%;
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.38), transparent);
+  animation: shimmerSweep 2.4s ease-in-out infinite;
+  pointer-events: none;
+}
+
+/* ── P1: 刷题正误即时微反馈 ────────────────────────────────────────────────── */
+.quiz-correct-pop {
+  animation: quizCorrectPop 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.quiz-wrong-shake {
+  animation: quizWrongShake 0.28s ease-out;
+}
+
+/* ── P1: 暗夜余烬玻璃顶部 1px 暖橙微光 & AI 输入框聚焦光环 ───────────────── */
+.dark .bento-card-hover,
+.theme-dark .bento-card-hover {
+  position: relative;
+}
+.dark .bento-card-hover::before,
+.theme-dark .bento-card-hover::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 12%;
+  right: 12%;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, rgba(242, 127, 36, 0.72), transparent);
+  opacity: 0;
+  transition: opacity 220ms ease;
+  pointer-events: none;
+}
+.dark .bento-card-hover:hover::before,
+.theme-dark .bento-card-hover:hover::before {
+  opacity: 1;
+}
+
+.composer-focus-aura {
+  transition: border-color 200ms ease, box-shadow 200ms ease, transform 200ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+.dark .composer-focus-aura:focus-within,
+.theme-dark .composer-focus-aura:focus-within {
+  border-color: rgba(242, 127, 36, 0.55) !important;
+  box-shadow: 0 0 0 3px rgba(242, 127, 36, 0.14), 0 8px 24px -6px rgba(242, 127, 36, 0.18) !important;
+}
+
+/* ── P2: 骨架屏柔和斜向扫光 ────────────────────────────────────────────────── */
+.skeleton-shimmer {
+  position: relative;
+  overflow: hidden;
+  background-color: rgba(148, 163, 184, 0.16);
+}
+.skeleton-shimmer::after {
+  content: '';
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 48%;
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.55), transparent);
+  animation: shimmerSweep 1.6s linear infinite;
+  pointer-events: none;
+}
+.dark .skeleton-shimmer,
+.theme-dark .skeleton-shimmer {
+  background-color: rgba(255, 255, 255, 0.07);
+}
+.dark .skeleton-shimmer::after,
+.theme-dark .skeleton-shimmer::after {
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.12), transparent);
+}
+
+/* ── 无障碍与设置开关一键降级 ──────────────────────────────────────────────── */
+html.motion-off *,
+html.motion-off *::before,
+html.motion-off *::after {
+  animation-duration: 0.01ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.01ms !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .route-fade-enter,
+  .motion-stagger > *,
+  .progress-shimmer::after,
+  .skeleton-shimmer::after,
+  .quiz-correct-pop,
+  .quiz-wrong-shake {
+    animation: none !important;
+  }
 }

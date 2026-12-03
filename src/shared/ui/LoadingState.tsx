@@ -12,8 +12,7 @@ interface LoadingStateProps {
 }
 
 /**
- * 统一的加载占位：转圈 + 文案；超时后显示「加载较慢」与重试按钮，
- * 避免用户面对一个永远转下去的 spinner 却不知道该做什么。
+ * 统一的加载占位：轻量斜向扫光骨架屏 + 状态文案；超时后显示「加载较慢」与重试按钮。
  */
 export default function LoadingState({
   label = '正在加载…',
@@ -30,17 +29,24 @@ export default function LoadingState({
 
   return (
     <div
-      className={`flex flex-col items-center justify-center h-full gap-3 text-slate-500 dark:text-slate-400 ${className}`}
+      className={`flex flex-col items-center justify-center h-full gap-4 px-4 text-slate-500 dark:text-slate-400 ${className}`}
       role="status"
       aria-live="polite"
     >
-      <Loader2 className="w-5 h-5 animate-spin text-slate-400" />
-      <span className="text-xs font-medium">{slow ? '加载时间比平时长' : label}</span>
+      <div className="w-full max-w-sm space-y-2.5 p-4 rounded-2xl border border-slate-200/70 dark:border-white/[0.08] bg-white/60 dark:bg-[#101114]/70">
+        <div className="h-3.5 w-2/5 rounded-full skeleton-shimmer" />
+        <div className="h-3 w-full rounded-full skeleton-shimmer" />
+        <div className="h-3 w-4/5 rounded-full skeleton-shimmer" />
+      </div>
+      <div className="inline-flex items-center gap-2">
+        <Loader2 className="w-4 h-4 animate-spin text-slate-400" />
+        <span className="text-xs font-medium">{slow ? '加载时间比平时长' : label}</span>
+      </div>
       {slow && (
         <button
           type="button"
           onClick={onRetry ?? (() => window.location.reload())}
-          className="inline-flex items-center gap-1.5 min-h-9 px-3 rounded-lg border border-slate-200 dark:border-slate-700 text-xs font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors cursor-pointer"
+          className="inline-flex items-center gap-1.5 min-h-9 px-3 rounded-lg border border-slate-200 dark:border-slate-700 text-xs font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors cursor-pointer ui-tactile"
         >
           <RefreshCw className="w-3.5 h-3.5" />
           重新加载

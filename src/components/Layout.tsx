@@ -4,6 +4,7 @@ import { Link, NavLink, useLocation } from 'react-router-dom'
 import {
   AlertCircle,
   BookOpen,
+  CalendarCheck2,
   ClipboardList,
   ChevronDown,
   ChevronUp,
@@ -93,6 +94,7 @@ const primaryNavItems: NavItem[] = [
 ]
 
 const moreNavItems: NavItem[] = [
+  { to: '/plan', label: '学习计划', shortLabel: '计划', icon: CalendarCheck2, iconBg: 'bg-emerald-50', iconColor: 'text-emerald-600', badge: 'AI优化', desc: '每日任务配比与AI智能调优' },
   { to: '/workflow', label: '知识整理', shortLabel: '整理', icon: Workflow, iconBg: 'bg-blue-50', iconColor: 'text-blue-600', desc: '质检、标签治理与结构优化' },
   { to: '/pomodoro', label: '番茄专注', shortLabel: '专注', icon: Timer, iconBg: 'bg-orange-50', iconColor: 'text-orange-600', desc: '心流计时与专注统计' },
   { to: '/music', label: '白噪音', shortLabel: '白噪音', icon: Music, iconBg: 'bg-purple-50', iconColor: 'text-purple-600', desc: '双耳节拍与沉浸自习音景' },
@@ -1550,7 +1552,7 @@ export default function Layout({ children }: LayoutProps) {
             <span className="truncate max-w-[200px] sm:max-w-[240px]">{syncNotice}</span>
           </div>
         )}
-        <div className={`min-w-0 w-full max-w-full overflow-x-clip ${
+        <div className={`min-w-0 w-full max-w-full overflow-x-clip route-fade-enter ${
           isFullHeightPage
             ? 'flex-1 h-full min-h-0 p-0 sm:px-4 sm:py-2.5 overflow-hidden flex flex-col'
             : 'px-2.5 py-2.5 sm:px-6 sm:py-6 lg:px-8 lg:py-7'

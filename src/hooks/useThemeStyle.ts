@@ -187,3 +187,93 @@ export function useThemeStyle() {
     toggleThemeStyle,
   }
 }
+
+// ============================================================================
+// 全局 UI 微动效开关 (60fps 纯 CSS GPU 合成层，默认开启，支持随时降级)
+// ============================================================================
+const MOTION_STORAGE_KEY = 'coreforge_ui_motion_enabled'
+const MOTION_EVENT_KEY = 'coreforge_ui_motion_change'
+
+function getInitialMotion(): boolean {
+  if (typeof window === 'undefined') return true
+  try {
+    return localStorage.getItem(MOTION_STORAGE_KEY) !== '0'
+  } catch {
+    return true
+  }
+}
+
+function applyMotionToDOM(enabled: boolean) {
+  if (typeof document === 'undefined') return
+  try {
+    document.documentElement.classList.toggle('motion-off', !enabled)
+  } catch {}
+}
+
+let currentMotionEnabled: boolean = getInitialMotion()
+const motionListeners = new Set<() => void>()
+let globalMotionListenersBound = false
+
+function notifyMotionChange(next: boolean) {
+  if (next === currentMotionEnabled) return
+  currentMotionEnabled = next
+  applyMotionToDOM(next)
+  for (const listener of motionListeners) {
+    listener()
+  }
+}
+
+function ensureGlobalMotionListeners() {
+  if (globalMotionListenersBound || typeof window === 'undefined') return
+  globalMotionListenersBound = true
+  try {
+    applyMotionToDOM(currentMotionEnabled)
+  } catch {}
+
+  window.addEventListener(MOTION_EVENT_KEY, (e: Event) => {
+    const detail = (e as CustomEvent<boolean>).detail
+    if (typeof detail === 'boolean') {
+      notifyMotionChange(detail)
+    }
+  })
+
+  window.addEventListener('storage', (e: StorageEvent) => {
+    if (e.key === MOTION_STORAGE_KEY) {
+      notifyMotionChange(e.newValue !== '0')
+    }
+  })
+}
+
+ensureGlobalMotionListeners()
+
+function subscribeMotion(listener: () => void) {
+  ensureGlobalMotionListeners()
+  motionListeners.add(listener)
+  return () => {
+    motionListeners.delete(listener)
+  }
+}
+
+function getMotionSnapshot(): boolean {
+  return currentMotionEnabled
+}
+
+export function useUiMotion() {
+  const motionEnabled = useSyncExternalStore(subscribeMotion, getMotionSnapshot, () => true)
+
+  const setMotionEnabled = useCallback((enabled: boolean) => {
+    try {
+      localStorage.setItem(MOTION_STORAGE_KEY, enabled ? '1' : '0')
+    } catch {}
+    notifyMotionChange(enabled)
+    try {
+      window.dispatchEvent(new CustomEvent<boolean>(MOTION_EVENT_KEY, { detail: enabled }))
+    } catch {}
+  }, [])
+
+  const toggleMotion = useCallback(() => {
+    setMotionEnabled(!currentMotionEnabled)
+  }, [setMotionEnabled])
+
+  return { motionEnabled, setMotionEnabled, toggleMotion }
+}

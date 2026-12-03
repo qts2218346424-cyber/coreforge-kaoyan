@@ -32,13 +32,15 @@ import {
   Smartphone,
   QrCode,
 } from 'lucide-react'
-import { api, type FileListItem, type StudyProgressOverview } from '../services/api'
+import { api, type FileListItem, type StudyPlanResponse, type StudyProgressOverview } from '../services/api'
 import { useVaultHealth, useVaultStats } from '../hooks/useVaultData'
 import { useThemeStyle } from '../hooks/useThemeStyle'
 import { useIsMobile } from '../hooks/useIsMobile'
 import { useAuth } from '../contexts/AuthContext'
 import DangoAvatar from '../components/DangoAvatar'
 import MobileDashboardView from '../components/mobile/MobileDashboardView'
+import DailyTaskGuideCard from '../components/plan/DailyTaskGuideCard'
+import StudyPlanSummaryCard from '../components/plan/StudyPlanSummaryCard'
 import { getQuestionCounts } from '../data/questionCounts'
 import { getDailyPomodoroStats, onDailyPomodoroStatsUpdate } from '../utils/pomodoroSync'
 
@@ -47,6 +49,7 @@ import { useExamCountdown } from '../utils/examDate'
 
 // 模块级 SWR 快照缓存，确保跨路由切回首页 0ms 秒显不闪烁
 let cachedProgressOverview: StudyProgressOverview | null = null
+let cachedStudyPlan: StudyPlanResponse | null = null
 
 interface SavedQuizDraftSummary {
   title: string
@@ -193,6 +196,9 @@ export default function Dashboard() {
   const [qCounts] = useState(() => getQuestionCounts())
   const [dailyFocus, setDailyFocus] = useState(() => getDailyPomodoroStats())
   const [progressOverview, setProgressOverview] = useState<StudyProgressOverview | null>(() => cachedProgressOverview)
+  const [studyPlan, setStudyPlan] = useState<StudyPlanResponse | null>(() => cachedStudyPlan)
+  const [studyPlanLoading, setStudyPlanLoading] = useState(!cachedStudyPlan)
+  const [togglingTaskIds, setTogglingTaskIds] = useState<Record<string, boolean>>({})
   const [savedQuizDraft, setSavedQuizDraft] = useState<SavedQuizDraftSummary | null>(() => readSavedQuizDraft(user?.id))
 
   useEffect(() => {
@@ -202,6 +208,54 @@ export default function Dashboard() {
   useEffect(() => {
     return onDailyPomodoroStatsUpdate(setDailyFocus)
   }, [])
+
+  const loadStudyPlan = useCallback(() => {
+    api.getStudyPlan()
+      .then(res => {
+        cachedStudyPlan = res
+        setStudyPlan(res)
+      })
+      .catch(() => {})
+      .finally(() => setStudyPlanLoading(false))
+  }, [])
+
+  useEffect(() => {
+    loadStudyPlan()
+    const onPlanUpdated = () => loadStudyPlan()
+    window.addEventListener('study-plan-updated', onPlanUpdated)
+    return () => window.removeEventListener('study-plan-updated', onPlanUpdated)
+  }, [loadStudyPlan])
+
+  const handleTogglePlanTask = useCallback(async (taskId: string) => {
+    setTogglingTaskIds(prev => ({ ...prev, [taskId]: true }))
+    // 乐观更新
+    setStudyPlan(prev => {
+      if (!prev) return prev
+      const nextTasks = prev.plan.dailyTasks.map(t =>
+        t.id === taskId ? { ...t, done: !t.done } : t
+      )
+      const next = { ...prev, plan: { ...prev.plan, dailyTasks: nextTasks } }
+      cachedStudyPlan = next
+      return next
+    })
+    try {
+      const res = await api.toggleStudyPlanTask(taskId)
+      setStudyPlan(prev => {
+        if (!prev) return prev
+        const next = { ...prev, plan: res.plan, liveMetrics: res.liveMetrics, hasUndoSnapshot: res.hasUndoSnapshot }
+        cachedStudyPlan = next
+        return next
+      })
+    } catch {
+      loadStudyPlan()
+    } finally {
+      setTogglingTaskIds(prev => {
+        const next = { ...prev }
+        delete next[taskId]
+        return next
+      })
+    }
+  }, [loadStudyPlan])
 
   useEffect(() => {
     let cancelled = false
@@ -386,6 +440,10 @@ export default function Dashboard() {
         user={user}
         points={points}
         onOpenQuickNote={() => window.dispatchEvent(new CustomEvent('open-quick-note'))}
+        studyPlan={studyPlan}
+        studyPlanLoading={studyPlanLoading}
+        onTogglePlanTask={handleTogglePlanTask}
+        togglingTaskIds={togglingTaskIds}
       />
     )
   }
@@ -411,6 +469,20 @@ export default function Dashboard() {
           <span className="text-slate-500">
             距初试 <strong className="font-semibold text-slate-900 tabular-nums">{daysToExam}</strong> 天
           </span>
+          {studyPlan?.plan?.dailyTasks && (
+            <>
+              <span className="h-3 w-px bg-slate-200" aria-hidden="true" />
+              <Link
+                to="/plan"
+                className="inline-flex items-center gap-1 font-medium text-slate-700 hover:text-[#0066cc] transition-colors tabular-nums"
+              >
+                <span>今日计划</span>
+                <strong className="font-semibold text-slate-900">
+                  {studyPlan.plan.dailyTasks.filter(t => t.done).length}/{studyPlan.plan.dailyTasks.length}
+                </strong>
+              </Link>
+            </>
+          )}
         </div>
 
         <div className="inline-flex items-center gap-2">
@@ -608,7 +680,7 @@ export default function Dashboard() {
       </section>
 
       {/* ── Subframe Project Showcase: Dual-Core Stations ── */}
-      <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-4">
+      <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-4 motion-stagger">
         {/* 408 Computer Science Station Card */}
         <div className={`bento-card bento-card-hover rounded-xl p-5 relative overflow-hidden group flex flex-col justify-between transition-all ${
           isVibrant ? 'border-blue-200/90 bg-gradient-to-br from-blue-50/50 via-white to-indigo-50/30 hover:border-blue-300 shadow-blue-500/5' : ''
@@ -949,8 +1021,8 @@ export default function Dashboard() {
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-[1.2fr_0.8fr] items-start">
         {/* Left Column: Resume Quiz Hub + Today Action + Recent Notes */}
         <div className="space-y-4">
-          {/* 断点续练直通车 / 今日冲刺焦点舱 */}
-          {savedQuizDraft ? (
+          {/* 断点续练直通车 */}
+          {savedQuizDraft && (
             <div
               className={`bento-card bento-card-hover rounded-xl p-4 sm:p-5 relative overflow-hidden ${
                 isVibrant
@@ -975,7 +1047,7 @@ export default function Dashboard() {
                   <div className="flex items-center gap-3 pt-0.5">
                     <div className="flex-1 max-w-[220px] h-1.5 rounded-full bg-slate-200/80 overflow-hidden">
                       <div
-                        className="h-full rounded-full bg-indigo-600 transition-all duration-500"
+                        className="h-full rounded-full bg-indigo-600 transition-all duration-500 progress-shimmer"
                         style={{
                           width: `${Math.max(
                             6,
@@ -1013,40 +1085,16 @@ export default function Dashboard() {
                 </div>
               </div>
             </div>
-          ) : (
-            <div className="bento-card rounded-xl p-4 sm:px-5 sm:py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-              <div className="flex items-center gap-3 min-w-0">
-                <div className="w-9 h-9 rounded-xl bg-amber-50 border border-amber-200/70 text-amber-600 flex items-center justify-center shrink-0">
-                  <Target className="w-4 h-4" />
-                </div>
-                <div className="min-w-0">
-                  <div className="text-xs sm:text-sm font-bold text-slate-900 truncate">
-                    {progressOverview?.todayActions?.[0]?.title || '今日高效冲刺闭环：真题演练 + 错题归因 + 闪卡复盘'}
-                  </div>
-                  <div className="text-2xs text-slate-500 truncate mt-0.5">
-                    {progressOverview?.todayActions?.[0]?.description || '随时按下 Ctrl+K 呼出全局命令中心，秒搜笔记、讲义与动态仿真课件'}
-                  </div>
-                </div>
-              </div>
-              <div className="flex items-center gap-2 shrink-0">
-                <button
-                  type="button"
-                  onClick={openQuickNote}
-                  className="subframe-btn-secondary h-8 px-3 text-xs whitespace-nowrap cursor-pointer"
-                >
-                  <PenLine className="w-3.5 h-3.5" />
-                  <span>极速随手记</span>
-                </button>
-                <Link
-                  to={progressOverview?.todayActions?.[0]?.targetType === 'route' ? progressOverview.todayActions[0].target : '/quiz'}
-                  className="subframe-btn-black h-8 px-3.5 text-xs whitespace-nowrap"
-                >
-                  <span>{progressOverview?.todayActions?.[0]?.actionLabel || '开启今日真题'}</span>
-                  <ArrowRight className="w-3 h-3" />
-                </Link>
-              </div>
-            </div>
           )}
+
+          {/* 网页端今日任务引导工作台 */}
+          <DailyTaskGuideCard
+            plan={studyPlan?.plan || null}
+            loading={studyPlanLoading}
+            onToggleTask={handleTogglePlanTask}
+            togglingIds={togglingTaskIds}
+            variant="desktop"
+          />
 
           {/* Recent Notes Table/List */}
           <div className="bento-card rounded-xl p-5 space-y-3">
@@ -1115,8 +1163,11 @@ export default function Dashboard() {
           </div>
         </div>
 
-        {/* Right Column: Practice Heatmap + Quick Tools + Vault Health */}
+        {/* Right Column: Study Plan Summary + Practice Heatmap + Quick Tools + Vault Health */}
         <div className="space-y-4">
+          {/* 今日学习计划配比概览卡 */}
+          <StudyPlanSummaryCard data={studyPlan} loading={studyPlanLoading} />
+
           {/* 练题热力图 & 专注学习统计 (Practice Heatmap & Focus Statistics) */}
           <div className="bento-card rounded-xl p-5 space-y-4">
             <div className="flex items-center justify-between">

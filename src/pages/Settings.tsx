@@ -6,7 +6,7 @@ import LuluAvatar, { PET_PERSONA_LIST, useActivePetPersona, usePetEnabled, PetCh
 import SystemDoctorCard from '../components/SystemDoctorCard'
 import AutoDiscoveryCard from '../components/AutoDiscoveryCard'
 import MobileStudyGuideCard from '../components/MobileStudyGuideCard'
-import { useThemeStyle } from '../hooks/useThemeStyle'
+import { useThemeStyle, useUiMotion } from '../hooks/useThemeStyle'
 import { getSecuritySettings, updateSecuritySettings } from '../services/auth'
 import { api, type AppSettings, type CloudEndpoint } from '../services/api'
 import {
@@ -126,6 +126,7 @@ export default function Settings() {
     }
   })
   const { themeStyle, isVibrant, isMinimal, isEyecare, isDark, setThemeStyle } = useThemeStyle()
+  const { motionEnabled, setMotionEnabled } = useUiMotion()
 
   // 考生账号安全与密码找回（密保与救援码）状态
   const [securityInfo, setSecurityInfo] = useState<{
@@ -1264,6 +1265,48 @@ export default function Settings() {
                 <div className={`text-[11px] leading-relaxed ${themeStyle === 'dark' ? 'text-slate-300' : 'text-slate-500'}`}>
                   纯净深空夜色搭配柔和温润白字，消除刺眼强光，夜战沉浸专注。
                 </div>
+              </button>
+            </div>
+
+            {/* 界面微动效开关（60fps 纯 CSS GPU 合成层，零访问速度影响） */}
+            <div className="mt-3 pt-3 border-t border-slate-200/80 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div className="space-y-0.5 min-w-0 flex-1">
+                <div className="text-xs font-bold text-slate-800 flex items-center gap-2">
+                  <span>✨ 界面微动效与触感反馈</span>
+                  <span className={`text-[10px] font-semibold px-1.5 py-0.2 rounded-full ${
+                    motionEnabled ? 'bg-indigo-100 text-indigo-700' : 'bg-slate-200 text-slate-600'
+                  }`}>
+                    {motionEnabled ? '60fps 纯 CSS 已开启' : '极致精简模式'}
+                  </span>
+                </div>
+                <p className="text-2xs text-slate-500 leading-relaxed">
+                  包含卡片错峰渐入、暗夜余烬边缘微光、进度条流光、AI 输入框聚焦光环与骨架屏扫光；仅使用 GPU 合成层，可随时关闭对比体验。
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  const next = !motionEnabled
+                  setMotionEnabled(next)
+                  setMessage({
+                    type: 'success',
+                    text: next ? '已开启 60fps 界面微动效！' : '已切换为极致精简无动效模式。',
+                  })
+                  setTimeout(() => setMessage(null), 2500)
+                }}
+                className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none ${
+                  motionEnabled ? 'bg-indigo-600' : 'bg-slate-300'
+                }`}
+                role="switch"
+                aria-checked={motionEnabled}
+                aria-label="开启或关闭界面微动效"
+              >
+                <span
+                  aria-hidden="true"
+                  className={`pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow ring-0 transition duration-200 ease-in-out ${
+                    motionEnabled ? 'translate-x-5' : 'translate-x-0'
+                  }`}
+                />
               </button>
             </div>
           </section>
