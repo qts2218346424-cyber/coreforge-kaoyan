@@ -586,6 +586,75 @@ export default function Chat() {
     } catch {}
   }, [])
 
+  // 靶向考情自动注入开关偏好（支持在底栏与系统设置中随时启闭）
+  const [enableTargetedContext, setEnableTargetedContext] = useState<boolean>(() => {
+    try {
+      return localStorage.getItem('coreforge_enable_targeted_context') !== 'false'
+    } catch {
+      return true
+    }
+  })
+
+  // 回复底部「顺着思路继续深挖」建议开关偏好
+  const [showInlineFollowups, setShowInlineFollowups] = useState<boolean>(() => {
+    try {
+      return localStorage.getItem('coreforge_show_inline_followups') !== 'false'
+    } catch {
+      return true
+    }
+  })
+
+  useEffect(() => {
+    const handleTargetedContextChange = (e: Event) => {
+      const customEvent = e as CustomEvent<boolean>
+      if (typeof customEvent.detail === 'boolean') {
+        setEnableTargetedContext(customEvent.detail)
+      }
+    }
+    const handleInlineFollowupsChange = (e: Event) => {
+      const customEvent = e as CustomEvent<boolean>
+      if (typeof customEvent.detail === 'boolean') {
+        setShowInlineFollowups(customEvent.detail)
+      }
+    }
+    window.addEventListener('coreforge_targeted_context_change', handleTargetedContextChange)
+    window.addEventListener('coreforge_inline_followups_change', handleInlineFollowupsChange)
+    return () => {
+      window.removeEventListener('coreforge_targeted_context_change', handleTargetedContextChange)
+      window.removeEventListener('coreforge_inline_followups_change', handleInlineFollowupsChange)
+    }
+  }, [])
+
+  const handleToggleTargetedContext = useCallback(() => {
+    setEnableTargetedContext(prev => {
+      const next = !prev
+      try {
+        localStorage.setItem('coreforge_enable_targeted_context', String(next))
+        window.dispatchEvent(new CustomEvent('coreforge_targeted_context_change', { detail: next }))
+      } catch {}
+      return next
+    })
+  }, [])
+
+  const handleToggleInlineFollowups = useCallback(() => {
+    setShowInlineFollowups(prev => {
+      const next = !prev
+      try {
+        localStorage.setItem('coreforge_show_inline_followups', String(next))
+        window.dispatchEvent(new CustomEvent('coreforge_inline_followups_change', { detail: next }))
+      } catch {}
+      return next
+    })
+  }, [])
+
+  const handleCloseInlineFollowups = useCallback(() => {
+    setShowInlineFollowups(false)
+    try {
+      localStorage.setItem('coreforge_show_inline_followups', 'false')
+      window.dispatchEvent(new CustomEvent('coreforge_inline_followups_change', { detail: false }))
+    } catch {}
+  }, [])
+
   const messagesEndRef = useRef<HTMLDivElement>(null)
   const messagesContainerRef = useRef<HTMLDivElement>(null)
   const isAtBottomRef = useRef(true)
@@ -1581,6 +1650,7 @@ export default function Chat() {
             isFollowUp: studyTone === 'followup',
             deepThink,
             thinkingEffort: deepThink ? 'high' : 'medium',
+            enableTargetedContext,
             skillPrompt,
             agentPrompt: `${tgtAgent.systemPrompt}\n${toneInstruction}`,
             projectName: activeProject?.name || '考研 408 & 数学研学工作台',
@@ -2936,7 +3006,8 @@ export default function Chat() {
                     msg={msg}
                     isDeferred={isDeferred}
                     isLastAssistant={msg.id === lastAssistantMsgId}
-                    inlineFollowups={promptsList}
+                    inlineFollowups={showInlineFollowups ? promptsList : undefined}
+                    onCloseInlineFollowups={handleCloseInlineFollowups}
                     activeAgent={activeAgent}
                     provider={provider}
                     selectedModel={selectedModel}
@@ -3074,6 +3145,10 @@ export default function Chat() {
             hideQuickPrompts={isWelcomeState}
             showQuickPrompts={showQuickPrompts}
             onCloseQuickPrompts={handleCloseQuickPrompts}
+            enableTargetedContext={enableTargetedContext}
+            onToggleTargetedContext={handleToggleTargetedContext}
+            showInlineFollowups={showInlineFollowups}
+            onToggleInlineFollowups={handleToggleInlineFollowups}
             messageWidthClass={messageWidthClass}
           />
         </div>

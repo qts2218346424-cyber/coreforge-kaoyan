@@ -22,6 +22,7 @@ import {
   Brain,
   Sparkles,
   Quote,
+  X,
 } from 'lucide-react'
 import MarkdownRenderer from '../MarkdownRenderer'
 import ToolCallCard from '../ToolCallCard'
@@ -35,6 +36,7 @@ interface ChatMessageItemProps {
   isDeferred: boolean
   isLastAssistant?: boolean
   inlineFollowups?: string[]
+  onCloseInlineFollowups?: () => void
   activeAgent: StudyAgent
   provider: string
   selectedModel: string
@@ -115,6 +117,7 @@ export const ChatMessageItem = memo(
     isDeferred,
     isLastAssistant = false,
     inlineFollowups,
+    onCloseInlineFollowups,
     activeAgent,
     provider,
     selectedModel,
@@ -910,9 +913,23 @@ export const ChatMessageItem = memo(
             inlineFollowups.length > 0 &&
             onSelectFollowup && (
               <div className="mt-2.5 pt-2 border-t border-slate-200/60 w-full space-y-1.5 animate-fade-in">
-                <div className="text-[11px] font-semibold text-slate-400 flex items-center gap-1 px-0.5">
-                  <Sparkles className="w-3 h-3 text-indigo-500" />
-                  <span>顺着思路继续深挖（点击即问）：</span>
+                <div className="text-[11px] font-semibold text-slate-400 flex items-center justify-between gap-2 px-0.5">
+                  <div className="flex items-center gap-1">
+                    <Sparkles className="w-3 h-3 text-indigo-500" />
+                    <span>顺着思路继续深挖（点击即问）：</span>
+                  </div>
+                  {onCloseInlineFollowups && (
+                    <button
+                      type="button"
+                      onClick={onCloseInlineFollowups}
+                      className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-md text-[10.5px] text-slate-400 hover:text-slate-600 hover:bg-slate-100 transition-colors cursor-pointer"
+                      title="关闭「顺着思路继续深挖」（可在底部工具栏或系统设置中随时重新开启）"
+                      aria-label="关闭顺着思路继续深挖"
+                    >
+                      <X className="w-3 h-3" />
+                      <span>隐藏</span>
+                    </button>
+                  )}
                 </div>
                 <div className="flex flex-wrap gap-1.5">
                   {inlineFollowups.slice(0, 3).map((q, qIdx) => (

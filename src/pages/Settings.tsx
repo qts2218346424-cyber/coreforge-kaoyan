@@ -125,6 +125,20 @@ export default function Settings() {
       return true
     }
   })
+  const [enableTargetedContext, setEnableTargetedContext] = useState<boolean>(() => {
+    try {
+      return localStorage.getItem('coreforge_enable_targeted_context') !== 'false'
+    } catch {
+      return true
+    }
+  })
+  const [showInlineFollowups, setShowInlineFollowups] = useState<boolean>(() => {
+    try {
+      return localStorage.getItem('coreforge_show_inline_followups') !== 'false'
+    } catch {
+      return true
+    }
+  })
   const { themeStyle, isVibrant, isMinimal, isEyecare, isDark, setThemeStyle } = useThemeStyle()
   const { motionEnabled, setMotionEnabled } = useUiMotion()
 
@@ -508,6 +522,10 @@ export default function Settings() {
       localStorage.setItem('coreforge_pref_editor_mode', defaultEditorMode)
       localStorage.setItem('coreforge_show_quick_prompts', String(showQuickPrompts))
       window.dispatchEvent(new CustomEvent('coreforge_quick_prompts_change', { detail: showQuickPrompts }))
+      localStorage.setItem('coreforge_enable_targeted_context', String(enableTargetedContext))
+      window.dispatchEvent(new CustomEvent('coreforge_targeted_context_change', { detail: enableTargetedContext }))
+      localStorage.setItem('coreforge_show_inline_followups', String(showInlineFollowups))
+      window.dispatchEvent(new CustomEvent('coreforge_inline_followups_change', { detail: showInlineFollowups }))
       setMessage({ type: 'success', text: '研学与备考偏好已保存！' })
       setTimeout(() => setMessage(null), 3000)
     } catch {
@@ -971,6 +989,94 @@ export default function Settings() {
                     aria-hidden="true"
                     className={`pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow ring-0 transition duration-200 ease-in-out ${
                       showQuickPrompts ? 'translate-x-5' : 'translate-x-0'
+                    }`}
+                  />
+                </button>
+              </div>
+            </div>
+
+            {/* 开关：启用 AI 伴学靶向考情自动注入 */}
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-3.5 rounded-xl bg-slate-50 border border-slate-200/80">
+              <div className="space-y-1 min-w-0 flex-1">
+                <div className="text-xs font-bold text-slate-800 flex items-center gap-2">
+                  <span>启用 AI 伴学靶向考情自动注入</span>
+                  {enableTargetedContext && (
+                    <span className="text-[10px] bg-indigo-100 text-indigo-700 font-semibold px-1.5 py-0.5 rounded-full">
+                      精准联动
+                    </span>
+                  )}
+                </div>
+                <p className="text-2xs text-slate-500 leading-relaxed">
+                  开启后，AI 伴学提问时会自动关联您的薄弱考点、同类未攻克错题与个人笔记；若希望进行纯净无干扰对话，可关闭此项（也可在聊天框底栏随时切换）。
+                </p>
+              </div>
+
+              <div className="flex items-center gap-2 shrink-0">
+                <button
+                  type="button"
+                  onClick={() => {
+                    const next = !enableTargetedContext
+                    setEnableTargetedContext(next)
+                    try {
+                      localStorage.setItem('coreforge_enable_targeted_context', String(next))
+                      window.dispatchEvent(new CustomEvent('coreforge_targeted_context_change', { detail: next }))
+                    } catch {}
+                  }}
+                  className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none ${
+                    enableTargetedContext ? 'bg-indigo-600' : 'bg-slate-300'
+                  }`}
+                  role="switch"
+                  aria-checked={enableTargetedContext}
+                  title={enableTargetedContext ? '点击关闭靶向考情自动注入' : '点击开启靶向考情自动注入'}
+                >
+                  <span
+                    aria-hidden="true"
+                    className={`pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow ring-0 transition duration-200 ease-in-out ${
+                      enableTargetedContext ? 'translate-x-5' : 'translate-x-0'
+                    }`}
+                  />
+                </button>
+              </div>
+            </div>
+
+            {/* 开关：显示回复底部「顺着思路继续深挖」建议 */}
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-3.5 rounded-xl bg-slate-50 border border-slate-200/80">
+              <div className="space-y-1 min-w-0 flex-1">
+                <div className="text-xs font-bold text-slate-800 flex items-center gap-2">
+                  <span>显示回复底部「顺着思路继续深挖」建议</span>
+                  {showInlineFollowups && (
+                    <span className="text-[10px] bg-violet-100 text-violet-700 font-semibold px-1.5 py-0.5 rounded-full">
+                      追问气泡
+                    </span>
+                  )}
+                </div>
+                <p className="text-2xs text-slate-500 leading-relaxed">
+                  开启后，最新一条 AI 回复底部会展示可点击的深挖追问胶囊；若觉得遮挡阅读画面，可关闭此项（也可在气泡右上角或聊天底栏一键隐藏/恢复）。
+                </p>
+              </div>
+
+              <div className="flex items-center gap-2 shrink-0">
+                <button
+                  type="button"
+                  onClick={() => {
+                    const next = !showInlineFollowups
+                    setShowInlineFollowups(next)
+                    try {
+                      localStorage.setItem('coreforge_show_inline_followups', String(next))
+                      window.dispatchEvent(new CustomEvent('coreforge_inline_followups_change', { detail: next }))
+                    } catch {}
+                  }}
+                  className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none ${
+                    showInlineFollowups ? 'bg-indigo-600' : 'bg-slate-300'
+                  }`}
+                  role="switch"
+                  aria-checked={showInlineFollowups}
+                  title={showInlineFollowups ? '点击隐藏回复底部深挖建议' : '点击显示回复底部深挖建议'}
+                >
+                  <span
+                    aria-hidden="true"
+                    className={`pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow ring-0 transition duration-200 ease-in-out ${
+                      showInlineFollowups ? 'translate-x-5' : 'translate-x-0'
                     }`}
                   />
                 </button>

@@ -21,8 +21,52 @@ export const localAgentsRouter = Router()
 const STOP_WORDS = new Set([
   '什么', '怎么', '如何', '为什么', '请问', '讲解', '分析', '一下', '这个', '那个',
   '帮我', '详细', '通俗', '举例', '意思', '区别', '联系', '过程', '原理', '请结合',
-  '伴读', '笔记', '核心', '考点', '命题', '陷阱', '用户', '提问', 'the', 'and', 'for', 'with',
+  '伴读', '笔记', '核心', '考点', '命题', '陷阱', '用户', '提问', '哪些', '对比',
+  '总结', '梳理', '解析', '理解', '掌握', '复习', '考研', '真题', '例题', '大题',
+  '小题', '如果', '因为', '所以', '可以', '需要', '应该', '问题', '题目', '答案',
+  '选项', '思路', '方法', '条件', '结论', '证明', '计算', '求解', '已知', '那么',
+  '或者', '以及', '不是', '没有', '就是', '这种', '那种', '我们', '你的', '这里',
+  '那里', '一个', '两个', '以下', '如下', '相关', '概念', '定义', '性质', '特点',
+  '结构', '系统', '操作', '数据', '时间', '空间',
+  'the', 'and', 'for', 'with', 'in', 'on', 'at', 'to', 'of', 'is', 'are', 'be',
+  'or', 'as', 'by', 'an', 'it', 'this', 'that', 'from', 'can', 'how', 'why',
+  'what', 'not', 'but', 'use', 'get', 'set',
 ])
+
+const TWO_LETTER_TECH_TERMS = new Set([
+  'os', 'ip', 'pv', 'io', 'ai', 'ml', 'dl', 'db', 'ui', 'ux', 'dp', 'lr', 'll',
+])
+
+/**
+ * 精准关键词匹配：纯 ASCII 词元采用词边界匹配，避免子串误报（如 ip 误命中 script）
+ */
+function matchKeywordInText(textLower: string, kw: string): boolean {
+  if (/^[a-z0-9_+-]+$/.test(kw)) {
+    const escaped = kw.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+    return new RegExp(`(?:^|[^a-z0-9_])${escaped}(?:$|[^a-z0-9_])`).test(textLower)
+  }
+  return textLower.includes(kw)
+}
+
+/**
+ * 根据页面上下文/智能体定位或题目标签推断所属学科，防止跨学科误匹配
+ */
+function inferSubjectDomain(hint: string): '408' | 'math' | 'english' | 'politics' | null {
+  const s = (hint || '').toLowerCase()
+  if (!s) return null
+  const is408 = /408|计算机|数据结构|计组|操作系统|计网|研小核/.test(s)
+  const isMath = /数学|高数|线代|线性代数|概率/.test(s)
+  const isEnglish = /英语|外刊|阅读|翻译/.test(s)
+  const isPolitics = /政治|马原|毛中特|史纲|思修|肖四|肖八/.test(s)
+
+  const matchedCount = [is408, isMath, isEnglish, isPolitics].filter(Boolean).length
+  if (matchedCount !== 1) return null
+  if (is408) return '408'
+  if (isMath) return 'math'
+  if (isEnglish) return 'english'
+  if (isPolitics) return 'politics'
+  return null
+}
 
 /**
  * 从用户提问中提取高区分度的中英文核心检索词元，用于轻量级本地笔记 RAG 与错题关联匹配
@@ -35,22 +79,31 @@ function extractQueryKeywords(rawPrompt: string): string[] {
     .toLowerCase()
 
   const tokens = new Set<string>()
-  // 1. 提取英文技术术语与缩写 (如 avl, kmp, tcp, cache, tlb, inode, lru)
+  // 1. 提取英文技术术语与缩写 (长度 >= 3 或属于 2 字母专业白名单)
   const enMatches = clean.match(/[a-z][a-z0-9_+-]{1,18}/g) || []
   for (const w of enMatches) {
-    if (!STOP_WORDS.has(w)) tokens.add(w)
+    if (STOP_WORDS.has(w)) continue
+    if (w.length >= 3 || TWO_LETTER_TECH_TERMS.has(w)) {
+      tokens.add(w)
+    }
   }
 
-  // 2. 提取连续中文学术短语及 2~4 字切分词元
+  // 2. 提取连续中文学术短语 (2~8 字) 及 2~3 字有效切分词元
   const zhChunks = clean.match(/[\u4e00-\u9fa5]{2,12}/g) || []
   for (const chunk of zhChunks) {
-    if (!STOP_WORDS.has(chunk) && chunk.length <= 6) {
+    if (!STOP_WORDS.has(chunk) && chunk.length <= 8) {
       tokens.add(chunk)
     }
     if (chunk.length >= 4) {
       for (let i = 0; i <= chunk.length - 2; i += 2) {
-        const sub = chunk.slice(i, i + 2)
-        if (!STOP_WORDS.has(sub)) tokens.add(sub)
+        const sub2 = chunk.slice(i, i + 2)
+        if (!STOP_WORDS.has(sub2)) tokens.add(sub2)
+      }
+      if (chunk.length >= 5) {
+        for (let i = 0; i <= chunk.length - 3; i += 2) {
+          const sub3 = chunk.slice(i, i + 3)
+          if (!STOP_WORDS.has(sub3)) tokens.add(sub3)
+        }
       }
     }
   }
@@ -66,6 +119,8 @@ function buildPersonalizedStudyContext(params: {
   userVaultPath: string
   userPromptText: string
   isPsychology?: boolean
+  enabled?: boolean
+  subjectHint?: string
 }): {
   promptBlock: string
   citedNotes: { title: string; path: string; excerpt: string; tags: string[] }[]
@@ -74,8 +129,8 @@ function buildPersonalizedStudyContext(params: {
   targetExam?: string
   profileApplied: boolean
 } {
-  const { userId, userVaultPath, userPromptText, isPsychology } = params
-  if (isPsychology || userPromptText.includes('【用户指令：请继续往下写】')) {
+  const { userId, userVaultPath, userPromptText, isPsychology, enabled = true, subjectHint = '' } = params
+  if (!enabled || isPsychology || userPromptText.includes('【用户指令：请继续往下写】')) {
     return {
       promptBlock: '',
       citedNotes: [],
@@ -86,6 +141,7 @@ function buildPersonalizedStudyContext(params: {
   }
 
   const keywords = extractQueryKeywords(userPromptText)
+  const domain = inferSubjectDomain(subjectHint)
   const blocks: string[] = []
   let targetExam: string | undefined
   const matchedWeakPoints: string[] = []
@@ -111,7 +167,7 @@ function buildPersonalizedStudyContext(params: {
       if (Array.isArray(up.weakPoints) && up.weakPoints.length > 0) {
         for (const wp of up.weakPoints) {
           const wpLower = wp.toLowerCase()
-          if (keywords.some(kw => kw.length >= 2 && wpLower.includes(kw))) {
+          if (keywords.some(kw => kw.length >= 2 && !STOP_WORDS.has(kw) && matchKeywordInText(wpLower, kw))) {
             matchedWeakPoints.push(wp)
           }
         }
@@ -141,16 +197,22 @@ function buildPersonalizedStudyContext(params: {
       })
       const scoredErrors = activeErrors
         .map(err => {
+          const errDomain = inferSubjectDomain(err.subject || '')
+          if (domain && errDomain && errDomain !== domain) {
+            return { err, score: 0, hitCount: 0 }
+          }
           const qText = `${err.subject || ''} ${err.chapter || ''} ${err.question || ''}`.toLowerCase()
           let score = 0
+          let hitCount = 0
           for (const kw of keywords) {
-            if (kw.length >= 2 && qText.includes(kw)) {
-              score += kw.length >= 3 ? 3 : 1
+            if (kw.length >= 2 && matchKeywordInText(qText, kw)) {
+              hitCount += 1
+              score += kw.length >= 3 || /^[a-z0-9_+-]+$/.test(kw) ? 3 : 1.5
             }
           }
-          return { err, score }
+          return { err, score, hitCount }
         })
-        .filter(item => item.score >= 2)
+        .filter(item => item.score >= 4 && (item.hitCount >= 2 || item.score >= 4.5))
         .sort((a, b) => b.score - a.score)
         .slice(0, 2)
 
@@ -179,15 +241,31 @@ function buildPersonalizedStudyContext(params: {
           const tagsLower = (note.tags || []).map(t => t.toLowerCase())
           const contentSample = (note.content || '').slice(0, 3000).toLowerCase()
           let score = 0
+          let titleOrTagHit = false
+          let bodyHitCount = 0
           for (const kw of keywords) {
             if (kw.length < 2) continue
-            if (titleLower.includes(kw)) score += 6
-            if (tagsLower.some(t => t.includes(kw))) score += 4
-            if (contentSample.includes(kw)) score += 1.5
+            if (matchKeywordInText(titleLower, kw)) {
+              score += 6
+              titleOrTagHit = true
+            }
+            if (tagsLower.some(t => matchKeywordInText(t, kw))) {
+              score += 4
+              titleOrTagHit = true
+            }
+            if (matchKeywordInText(contentSample, kw)) {
+              score += 1.5
+              bodyHitCount += 1
+            }
           }
-          return { note, score }
+          return { note, score, titleOrTagHit, bodyHitCount }
         })
-        .filter(x => x.score >= 4 && (x.note.content || '').trim().length >= 30)
+        .filter(
+          x =>
+            x.score >= 6 &&
+            (x.titleOrTagHit || x.bodyHitCount >= 2) &&
+            (x.note.content || '').trim().length >= 30
+        )
         .sort((a, b) => b.score - a.score)
         .slice(0, 3)
 
@@ -401,6 +479,7 @@ localAgentsRouter.post('/local-agents/chat', async (req, res) => {
       isFollowUp?: boolean
       deepThink?: boolean
       thinkingEffort?: 'low' | 'medium' | 'high'
+      enableTargetedContext?: boolean
     }
     const hasText = Boolean(body.prompt?.trim())
     const hasImages = Boolean(Array.isArray(body.images) && body.images.length > 0)
@@ -429,6 +508,8 @@ localAgentsRouter.post('/local-agents/chat', async (req, res) => {
       userVaultPath,
       userPromptText,
       isPsychology: isPsychologyAgent,
+      enabled: body.enableTargetedContext !== false,
+      subjectHint: `${body.pageContext || ''} ${body.agentPrompt || ''}`,
     })
 
     // 格式化多轮历史摘要（用于本地 CLI 引擎或跨模型无缝继承）

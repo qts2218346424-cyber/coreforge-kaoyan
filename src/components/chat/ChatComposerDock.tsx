@@ -16,6 +16,7 @@ import {
   Minimize2,
   Quote,
   Brain,
+  Target,
 } from 'lucide-react'
 import type { StudyAgent } from '../../data/studyAgents'
 import type { StudySkill } from '../../data/studySkills'
@@ -60,6 +61,10 @@ interface ChatComposerDockProps {
   hideQuickPrompts?: boolean
   showQuickPrompts?: boolean
   onCloseQuickPrompts?: () => void
+  enableTargetedContext?: boolean
+  onToggleTargetedContext?: () => void
+  showInlineFollowups?: boolean
+  onToggleInlineFollowups?: () => void
   messageWidthClass?: string
 }
 
@@ -107,6 +112,10 @@ export const ChatComposerDock = memo(function ChatComposerDock({
   hideQuickPrompts = false,
   showQuickPrompts = true,
   onCloseQuickPrompts,
+  enableTargetedContext = true,
+  onToggleTargetedContext,
+  showInlineFollowups = true,
+  onToggleInlineFollowups,
   messageWidthClass = 'max-w-5xl',
 }: ChatComposerDockProps) {
   const textareaRef = useRef<HTMLTextAreaElement>(null)
@@ -553,6 +562,58 @@ export const ChatComposerDock = memo(function ChatComposerDock({
                     }`}
                   />
                   <span>{deepThink ? '深度思考·高' : '深度思考'}</span>
+                </button>
+              )}
+
+              {onToggleTargetedContext && (
+                <button
+                  type="button"
+                  onClick={onToggleTargetedContext}
+                  className={`inline-flex items-center gap-0.5 sm:gap-1 px-1.5 sm:px-2 py-0.5 sm:py-1.5 rounded-md sm:rounded-xl text-2xs sm:text-xs font-medium transition-all cursor-pointer shrink-0 ${
+                    enableTargetedContext
+                      ? 'bg-indigo-50 text-indigo-700 border border-indigo-200/80 font-semibold'
+                      : 'text-slate-400 hover:text-slate-600 hover:bg-slate-100 border border-transparent'
+                  }`}
+                  title={
+                    enableTargetedContext
+                      ? '已开启「靶向考情」自动注入（自动关联薄弱项、同类错题与个人笔记）；点击关闭'
+                      : '已关闭「靶向考情」自动注入（纯对话不挂载个人档案/错题/笔记）；点击开启'
+                  }
+                >
+                  <Target
+                    className={`w-3 h-3 sm:w-3.5 sm:h-3.5 ${
+                      enableTargetedContext ? 'text-indigo-600' : 'text-slate-400'
+                    }`}
+                  />
+                  <span className="hidden md:inline">
+                    {enableTargetedContext ? '靶向考情' : '靶向·关'}
+                  </span>
+                </button>
+              )}
+
+              {onToggleInlineFollowups && (
+                <button
+                  type="button"
+                  onClick={onToggleInlineFollowups}
+                  className={`inline-flex items-center gap-0.5 sm:gap-1 px-1.5 sm:px-2 py-0.5 sm:py-1.5 rounded-md sm:rounded-xl text-2xs sm:text-xs font-medium transition-all cursor-pointer shrink-0 ${
+                    showInlineFollowups
+                      ? 'bg-violet-50 text-violet-700 border border-violet-200/80 font-semibold'
+                      : 'text-slate-400 hover:text-slate-600 hover:bg-slate-100 border border-transparent'
+                  }`}
+                  title={
+                    showInlineFollowups
+                      ? '已开启回复底部「顺着思路继续深挖」建议；点击隐藏（释放阅读视野）'
+                      : '已隐藏回复底部「顺着思路继续深挖」建议；点击恢复显示'
+                  }
+                >
+                  <Sparkles
+                    className={`w-3 h-3 sm:w-3.5 sm:h-3.5 ${
+                      showInlineFollowups ? 'text-violet-600' : 'text-slate-400'
+                    }`}
+                  />
+                  <span className="hidden md:inline">
+                    {showInlineFollowups ? '深挖追问' : '深挖·关'}
+                  </span>
                 </button>
               )}
 
