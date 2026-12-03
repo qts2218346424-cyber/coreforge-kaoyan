@@ -1,3 +1,5 @@
+import { getEssayMaxScore, getEssayTierForScore, type EssayExamType } from '../../shared/data/englishEssays'
+
 /**
  * 考研英语智能作文批改引擎
  * 融合考研官方大纲阅卷评分标准、离线多维度规则诊断与 AI 深度润色
@@ -6,7 +8,8 @@
 export interface EssayGradingResult {
   overallScore: number // 折算为满分制 (小作文10分，大作文20分)
   maxScore: number
-  tierLevel: '第一档(优秀)' | '第二档(良好)' | '第三档(及格)' | '第四档(较差)' | '第五档(极差)'
+  /** 官方档次（第五档最高），附分数区间，如“第四档（13~16分）” */
+  tierLevel: string
   tierFeedback: string
   statistics: {
     wordCount: number
@@ -105,7 +108,8 @@ const ADVANCED_ACADEMIC_WORDS = new Set([
  */
 export function gradeEssayLocally(
   essayText: string,
-  essayType: 'small_essay' | 'big_essay' = 'big_essay'
+  essayType: 'small_essay' | 'big_essay' = 'big_essay',
+  examType: EssayExamType | 'both' = 'english_1'
 ): EssayGradingResult {
   const cleanText = essayText.trim()
   const words = cleanText.match(/[a-zA-Z]+(?:'[a-zA-Z]+)?/g) || []
@@ -175,9 +179,11 @@ export function gradeEssayLocally(
   })
 
   // 满分基准与标准分判定
-  const maxScore = essayType === 'small_essay' ? 10 : 20
-  const idealWordMin = essayType === 'small_essay' ? 80 : 160
-  const idealWordMax = essayType === 'small_essay' ? 130 : 220
+  // 官方大纲：小作文约100词；大作文英一160~200词、英二约150词
+  const maxScore = getEssayMaxScore(examType, essayType)
+  const isEng2Big = essayType === 'big_essay' && examType === 'english_2'
+  const idealWordMin = essayType === 'small_essay' ? 80 : isEng2Big ? 130 : 160
+  const idealWordMax = essayType === 'small_essay' ? 130 : isEng2Big ? 180 : 220
 
   // 维度计算
   // 1. 内容与篇幅 (Length & Completeness)
@@ -211,26 +217,18 @@ export function gradeEssayLocally(
   const weightedTotal = lenScore * 0.25 + vocabScore * 0.3 + syntaxScore * 0.3 + structScore * 0.15
   const overallScore = Math.round((weightedTotal / 100) * maxScore * 10) / 10
 
-  let tierLevel: EssayGradingResult['tierLevel'] = '第三档(及格)'
-  let tierFeedback = ''
-
-  const ratio = overallScore / maxScore
-  if (ratio >= 0.85) {
-    tierLevel = '第一档(优秀)'
-    tierFeedback = '结构严谨典雅，词汇极具思辨深度，长短句相得益彰，充分契合考研阅卷组对一档高分作文的所有期待！'
-  } else if (ratio >= 0.7) {
-    tierLevel = '第二档(良好)'
-    tierFeedback = '表达流畅，主旨明确，具备较好的语法句式驾驭力；若能在关键词汇替换与倒装/强调句等亮点句型上更进一步，极易突破进入第一档！'
-  } else if (ratio >= 0.5) {
-    tierLevel = '第三档(及格)'
-    tierFeedback = '基本完成了题目要求，但词汇稍显平庸单调，复合句层次较浅，偶有碎片句或用词不当，建议背诵并熟练套用核心万能金句。'
-  } else if (ratio >= 0.35) {
-    tierLevel = '第四档(较差)'
-    tierFeedback = '篇幅或分段不合规范，存在较多语言拼写与基础语法漏洞，未能有效展开逻辑论述，需加强模版段落训练。'
-  } else {
-    tierLevel = '第五档(极差)'
-    tierFeedback = '词不达意，字数明显不足或严重跑题，建议从精读真题范文和基础大纲核心词复盘开始扎实筑基。'
+  // 按官方大纲档次定档：第五档最高，零档最低
+  const officialTier = getEssayTierForScore(overallScore, examType, essayType)
+  const tierLevel = `${officialTier.tier}（${officialTier.range}分）`
+  const TIER_FEEDBACK: Record<string, string> = {
+    第五档: '接近大纲第五档描述：要点齐全且阐述充分，语法结构和词汇丰富准确，衔接自然。保持即可，注意检查拼写与标点。',
+    第四档: '接近大纲第四档：要点基本齐全，语言基本准确。想进第五档，重点把每个要点展开说透，并减少复杂句里的个别错误。',
+    第三档: '接近大纲第三档：多数要点已覆盖，但有遗漏或阐述不足，存在一些语法和词汇错误。先逐条对照题目要求补全要点，再提升句式多样性。',
+    第二档: '接近大纲第二档：有要点遗漏或无关内容，语法结构单调，错误较多影响理解。建议先按题目要求列提纲，保证每个要点都写到。',
+    第一档: '接近大纲第一档：明显遗漏主要内容，语言错误多、缺少分段。建议从真题范文精读和基础句型训练开始。',
+    零档: '信息或语言太少，无法评价，或内容与题目无关。请先完整作答再提交批改。',
   }
+  const tierFeedback = TIER_FEEDBACK[officialTier.tier] || ''
 
   // 模拟生成 AI 精准润色范文
   const polishedVersion = cleanText

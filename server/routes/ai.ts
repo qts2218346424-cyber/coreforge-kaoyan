@@ -22,6 +22,7 @@ import {
   isEffectiveAdmin,
 } from '../services/user-sandbox.js'
 import { requireAuth } from '../middleware/auth.js'
+import { getEssayMaxScore, getEssayTierForScore, formatRubricForPrompt } from '../../shared/data/englishEssays.js'
 import {
   assertSafeExternalUrlWithDns,
   maskSecret,
@@ -1174,9 +1175,10 @@ aiRouter.delete('/ai/conversations/:id', requireAuth, (req, res) => {
 // ===== 考研英语大小作文 AI 智能多维精批与范文升华接口 =====
 aiRouter.post('/english/grade-essay', async (req, res) => {
   try {
-    const { essayText, essayType = 'big_essay', questionPrompt, image } = req.body as {
+    const { essayText, essayType = 'big_essay', examType = 'english_1', questionPrompt, image } = req.body as {
       essayText?: string
       essayType?: 'big_essay' | 'small_essay'
+      examType?: 'english_1' | 'english_2'
       questionPrompt?: string
       image?: string
     }
@@ -1232,7 +1234,11 @@ aiRouter.post('/english/grade-essay', async (req, res) => {
     }
 
     const isBig = essayType === 'big_essay'
-    const maxScore = isBig ? 20 : 10
+    const examKey = examType === 'english_2' ? 'english_2' : 'english_1'
+    // 官方大纲：小作文 10 分；大作文英一 20 分、英二 15 分
+    const maxScore = getEssayMaxScore(examKey, essayType)
+    const defaultScore = Math.round(maxScore * 0.8)
+    const defaultTier = getEssayTierForScore(defaultScore, examKey, essayType)
     const words = rawText.match(/\b[A-Za-z'-]+\b/g) || []
     const sentences = rawText.split(/[.?!]+/).filter(s => s.trim().length > 0)
     const wordCount = words.length
@@ -1242,9 +1248,9 @@ aiRouter.post('/english/grade-essay', async (req, res) => {
     // 默认高规格离线评估结构，确保无论何种网络状况下都有高可用反馈
     let evaluation = {
       extractedText: rawText,
-      totalScore: isBig ? 16 : 8,
+      totalScore: defaultScore,
       maxScore,
-      tier: isBig ? '第五档 (17~20分)' : '第五档 (9~10分)',
+      tier: `${defaultTier.tier} (${defaultTier.range}分)`,
       wordCount,
       avgWordsPerSentence,
       dimensions: [
@@ -1285,9 +1291,12 @@ aiRouter.post('/english/grade-essay', async (req, res) => {
     if (anthropic) {
       try {
         const prompt = `你是一位拥有二十年考研英语一与英语二全国统考阅卷经验的官方阅卷组大组长。
-请依照教育部考试中心考研英语官方写作评分五档细则，对考生的作文草稿进行客观、专业、极具提分价值的多维精批。
+请严格依照下方《考试大纲》写作评分标准原文，先根据内容和语言确定档次，再在档内给分，对考生的作文草稿进行客观、专业的多维精批。
 
-【作文类型】：${isBig ? '考研大作文 (图画/图表作文，满分 20 分)' : '考研小作文 (应用图书信/告示，满分 10 分)'}
+【作文类型】：${examKey === 'english_2' ? '英语二' : '英语一'}${isBig ? `大作文（满分 ${maxScore} 分）` : '小作文（应用文，满分 10 分）'}
+
+【官方写作评分标准】：
+${formatRubricForPrompt(examKey, essayType)}
 ${questionPrompt ? `【真题题目与要求提示】：\n"""\n${questionPrompt}\n"""\n` : ''}
 
 【考生提交的作文全文】：
@@ -1298,9 +1307,9 @@ ${rawText}
 【阅卷踩分标准与输出规范】：
 请输出且仅输出纯 JSON 格式对象，严禁包含任何前缀或后缀：
 {
-  "totalScore": 17.5,
+  "totalScore": ${isBig ? (examKey === 'english_2' ? 11 : 14) : 7},
   "maxScore": ${maxScore},
-  "tier": "第五档 (17~20分)",
+  "tier": "第X档 (a~b分)，第五档最高",
   "wordCount": ${wordCount},
   "avgWordsPerSentence": ${avgWordsPerSentence},
   "dimensions": [
