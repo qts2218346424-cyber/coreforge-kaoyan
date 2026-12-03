@@ -61,7 +61,7 @@
 </table>
 
 [🌐 线上体验官网](https://claudexxb.online) •
-[✨ 实机视觉画廊](#-全新极简实机视觉画廊) •
+[🖥️ 实机工作台画廊](#-开源单机实机工作台画面) •
 [🔥 痛点破局对比](#-为什么考研人需要-coreforge-研核) •
 [🎮 五大免登录实验室](#-零门槛在线试玩五大动态交互实验室) •
 [📐 考研四核矩阵](#-四核驱动考研全科深度工具链) •
@@ -115,12 +115,75 @@
 
 ---
 
-`v1.5.0` 重构了全站视觉秩序：以纯净白瓷 `#FBFBFD`、浅钛灰 `#F5F5F7` 与深空黑 `#000000` 构筑呼吸留白，将十大核心学习空间与记忆陪伴能力熔铸为一触即达的无框 Bento 矩阵：
+## 🖥️ 开源单机实机工作台画面
+
+以下全部为 **CoreForge 研核 · 开源桌面单机版** 本地启动后的真机工作台实拍（**免登录直达 · 无商业积分限制 · 顶栏支持局域网/公网手机互联**）：
+
+<img src="docs/screenshots/app_01_dashboard.png" width="100%" alt="开源单机工作台首页：今日任务自动核销、学习计划配比、四核学科研习室与手机互联" />
+<p align="center"><sub><strong>开源单机工作台首页（<code>/dashboard</code>）</strong>：启动免登直达，首屏集成今日任务自动核销、学习计划配比、408/数学优先四核研习室、顶栏「手机互联」与奶龙伴学</sub></p>
+
+<img src="docs/screenshots/app_10_dark_dashboard.png" width="100%" alt="开源单机工作台深邃夜间暗黑模式实拍" />
+<p align="center"><sub><strong>深邃夜间暗黑模式（Dark Mode）</strong>：低眩光暗夜高对比主控台，深夜自习护目不刺眼</sub></p>
+
+<table>
+  <tr>
+    <td width="50%" valign="top">
+      <img src="docs/screenshots/app_02_study_plan.png" width="100%" alt="动态学习计划中心：四科时间配比与任务自动核销" />
+      <h4 align="center">📅 动态学习计划中心 (<code>/plan</code>)</h4>
+      <p>内置「考前冲刺 / 均衡稳步 / 在职高效」节奏预设与四科时长调节，自动核销本地真实刷题与背词进度，支持 AI / 本地规则双引擎优化。</p>
+    </td>
+    <td width="50%" valign="top">
+      <img src="docs/screenshots/app_03_flashcards.png" width="100%" alt="本地 111 张独立记忆闪卡库与多学科筛选" />
+      <h4 align="center">🃏 本地全科记忆闪卡库 (<code>/study?tab=flashcards</code>)</h4>
+      <p>默认内置 111 张 408 / 考研数学 / 考研政治高频闪卡，支持易忘标星、AI 智能提炼制卡与一键无损导出至本地 Obsidian Vault。</p>
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top">
+      <img src="docs/screenshots/app_04_flashcard_game.png" width="100%" alt="背单词式闪卡闯关小游戏实拍画面" />
+      <h4 align="center">🎮 闪卡背诵 · 闯关小游戏</h4>
+      <p>支持按科目/章节/易忘点抽卡，提供「速认翻卡」与「四选一速答」双玩法、偷看口诀提示、连击计时与错卡自动回炉重练。</p>
+    </td>
+    <td width="50%" valign="top">
+      <img src="docs/screenshots/app_05_quiz_center.png" width="100%" alt="1987-2026 历年统考真题整卷与题型专项刷题中心" />
+      <h4 align="center">📝 真题整卷与专项刷题舱 (<code>/quiz</code>)</h4>
+      <p>收录 1987–2026 考研数学与 408 统考全真套卷、题型专项与自由组卷，内置 180 分钟模考计时、演草白板与智能错题本。</p>
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top">
+      <img src="docs/screenshots/app_06_knowledge_graph.png" width="100%" alt="考研考点掌握度热力图与红黄绿提分急救舱" />
+      <h4 align="center">🕸️ 考点掌握度热力图 (<code>/graph</code>)</h4>
+      <p>将 Obsidian 双链笔记与做题数据融合为红黄绿掌握热力星图，快速定位薄弱红点并联动 25+ 动态仿真课件与靶向刷题。</p>
+    </td>
+    <td width="50%" valign="top">
+      <img src="docs/screenshots/app_07_politics_map.png" width="100%" alt="1839-2026 考研政治史纲全景时空地图" />
+      <h4 align="center">🗺️ 1839–2026 史纲全景地图 (<code>/politics</code>)</h4>
+      <p>高精度矢量中国地图串联近代史重大节点与时政热点，支持同城多史实循环切换、“史上第一次”定性汇总与命题陷阱排雷。</p>
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top">
+      <img src="docs/screenshots/app_08_english_vocab.png" width="100%" alt="考研英语核心词汇斩词中枢与真题原声语境" />
+      <h4 align="center">📚 考研英语斩词中枢 (<code>/vocabulary</code>)</h4>
+      <p>支持历年真题原声语境背词、隐藏词义自测、听音辨义、拼写默写与耳机随身自动巡航连播，通勤排队即可刷词。</p>
+    </td>
+    <td width="50%" valign="top">
+      <img src="docs/screenshots/app_09_ai_chat_pet.png" width="100%" alt="分科 AI 伴学导师（开源无限模式）" />
+      <h4 align="center">🤖 分科 AI 伴学 · 开源无限 (<code>/chat</code>)</h4>
+      <p>底部明确标识「开源无限」，零积分扣减，支持研小核/数小通/政小原/英小研多导师切换、本地模型与 Claude/Codex CLI 桥接。</p>
+    </td>
+  </tr>
+</table>
+
+<details>
+<summary><strong>✨ 点击展开：门户概念导览与互动展厅视觉预览图</strong></summary>
+<br />
 
 <a href="https://claudexxb.online/#hub">
   <img src="docs/screenshots/06_apple_hub_bento.png" width="100%" alt="CoreForge 全景工作台十座专业舱室导览墙" />
 </a>
-<p align="center"><sub><strong>全景工作台导览（<code>#hub</code>）</strong>：非对称 7:5 黑白双旗舰大卡（左：DeepSeek 零缓冲推理链同台会诊 · 右：11 级考点光谱与 PDF 讲义抽卡）搭配八座无框专业舱室</sub></p>
+<p align="center"><sub><strong>全景工作台导览（<code>#hub</code>）</strong>：非对称 7:5 黑白双旗舰大卡搭配八座无框专业舱室</sub></p>
 
 <table>
   <tr>
@@ -129,17 +192,19 @@
         <img src="docs/screenshots/07_pro_dark_theater.png" width="100%" alt="深空黑交互剧场：SM-2 翻转闪卡、双宠语音伴学与掌握度拓扑实景" />
       </a>
       <h4 align="center">🌑 深空黑交互剧场 · 记忆科学与双宠陪伴</h4>
-      <p>纯黑沉浸视窗内集成可亲手翻转的 <strong>SM-2 艾宾浩斯真题闪卡</strong>、<strong>大肥鱼 × 奶龙</strong> 真人语音试听舞台，以及 100% 还原工作台实景的三维掌握度拓扑预览。</p>
+      <p>纯黑沉浸视窗内集成可亲手翻转的 <strong>SM-2 艾宾浩斯真题闪卡</strong>、<strong>大肥鱼 × 奶龙</strong> 真人语音试听舞台，以及掌握度拓扑预览。</p>
     </td>
     <td width="50%" valign="top">
       <a href="https://claudexxb.online">
         <img src="docs/screenshots/08_visual_guide_modal.png" width="100%" alt="1 分钟左文右景微缩舞台视觉使用手册" />
       </a>
       <h4 align="center">🧭 1 分钟视觉巡礼手册 · 备考意图秒速直达</h4>
-      <p>首创<strong>「左文分步解读 + 右景微缩舞台」</strong>三视图使用手册，内置 6 大高频备考意图罗盘、19 项功能百科检索与 5 站 / 11 站双轨聚光灯实景指路。</p>
+      <p>首创<strong>「左文分步解读 + 右景微缩舞台」</strong>三视图使用手册，内置 6 大高频备考意图罗盘、功能百科检索与双轨聚光灯指路。</p>
     </td>
   </tr>
 </table>
+
+</details>
 
 ---
 
@@ -445,11 +510,24 @@ CoreForge 研核支持以你的电脑为“私有研学服务器”，手机随�
 
 ## 🆕 近期更新亮点
 
+- **动态学习计划中心 (`/plan`) & 本地学情 AI/规则双引擎调优**：
+  - **节奏预设与四科时间配比**：新增 `/plan` 学习计划页面及移动端学习计划入口，支持「考前冲刺 / 均衡稳步 / 在职高效 / 自定义」预设方案与 408 / 数学 / 英语 / 政治每日时长规划，自动核销本地真实刷题数与背词量进度。
+  - **离线规则兜底 + AI Diff 优化**：支持基于本地错题与薄弱节点生成可勾选的 Diff 调整建议并一键撤销回滚，无外网/无 API Key 时亦可通过本地规则引擎稳定生成优化方案。
+- **背单词式闪卡闯关游戏 & 本地闪卡存储架构重构**：
+  - **闪卡闯关抽卡模式**：新增 `FlashcardGameModal` 闯关小游戏，支持按科目、章节、易忘卡优先与随机抽卡，配合错卡回炉重练，强化高频考点记忆。
+  - **独立本地存储与路由边界**：将闪卡持久化抽离至 `server/services/flashcard-store.ts`，默认自动播种 111 张全科经典闪卡并修复 `workflowRouter` / `memoryRouter` 路由越界拦截 `/api/flashcards/*` 问题。
+- **奶龙 × 大肥鱼双宠沉浸伴学 & 健康护眼系统**：
+  - **Flow 透明动图与安静待机节奏**：重制原画裁切大头照头像并接入 Google Flow 透明 WebP 待机 / 投喂 / 跳舞 / 散步多态动图；平时保持安静乖巧，按间隔与悬停触发软萌动作。
+  - **健康护眼与作息提醒**：上线伴学护眼与久坐作息提醒系统，结合可开关桌宠陪伴高效复习。
+- **全站体验与视觉细节精修**：
+  - **治愈系团子全端图标**：全站（Windows 多尺寸 `.ico`、标签页图标与 PWA）升级治愈系经典团子品牌视觉。
+  - **首页信息主次重排**：将任务引导与学习计划前置、四核学科研习室（优先展示 408 与数学）上移、系统统计概览沉底；修复夜间模式首页主控台居中对齐。
+  - **60fps 纯 CSS 微动效 & 移动端适配**：落地 60fps 纯 CSS 微动效、骨架屏扫光与设置开关；手机端精读顶部栏单行化高密度排版；优化顶部主导航栏间距并修复 AI 伴学名称过长覆盖问题；修复知识图谱画布底部裁切与 `fitView` 非对称居中适配。
 - **全端体验丝滑度与系统稳定性升级**：
   - **请求层抗抖动与错误隔离**：统一 API 请求超时控制、`502/503/504` 自动退避重试与并发 `GET` 去重；SSE 支持前后台切换节能与断网自动恢复；新增顶部网络微提示条、页面级错误隔离与切页自动回顶。
   - **首屏防白屏与交互优化**：`<head>` 同步预涂主题类消除暗夜冷启动闪烁；`useThemeStyle` 重构为模块级单例；空闲期预热高频路由；AI 流式输出 65ms 节流刷新；知识图谱悬停零掉帧与暗夜描边对比度优化。
   - **服务端高并发防阻塞**：AI 请求支持 `AbortSignal` 全链路中断；本地模型/Agent 扫描增加 60s TTL 缓存与 `stderr` 并发排空；Electron 主进程外链白名单与单实例/资源释放加固。
-- **服务端安全加固与测试门禁**：补全 `typecheck:server` 门禁与 `server/__tests__/security-and-core.test.ts`（9 项核心安全、SM-2/SQLite 隔离与稳定性单元测试）。
+- **服务端安全加固与测试门禁**：补全 `typecheck:server` 门禁与 `server/__tests__/security-and-core.test.ts`（11 项核心安全、SM-2/SQLite、学习计划规则与稳定性单元测试）。
 - **AI 伴学随堂三题考纲防超纲护栏**：新增考纲对齐与超纲拦截引擎，支持智能识别及手动切换 408 / 考研数学（一/二/三）/ 政治 / 英语考纲范围，自动过滤超纲内容。
 - **单题「超纲？换一题」与解析「AI 追问」**：随堂测验支持单题原地替换，并在解析区新增带快捷追问胶囊的多轮 AI 解析追问面板（支持 KaTeX 公式渲染）。
 - **伴学对话体验优化**：支持深度思考强度调节与最新模型显示适配。

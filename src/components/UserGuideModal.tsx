@@ -98,9 +98,9 @@ const TOUR_SCENES: TourScene[] = [
     description:
       '过去资料堆在网盘、刷题在手机软件、笔记散落在文档，复习越到后期越乱。研核将历年统考真题、双链公式笔记、动态仿真课件、艾宾浩斯闪卡与分科 AI 导师融为一体，形成高效提分飞轮。',
     highlights: [
-      '首屏直观掌控初试倒计时、今日待背闪卡与四核统考直达舱',
-      '100% 兼容本地 Obsidian 纯文本 .md 格式，资产主权永不锁死',
-      '电脑深度学习与手机 PWA 随身刷卡实时云同步，排队睡前无缝接力',
+      '首屏直观掌控今日学习任务自动核销、智能计划配比与四核研习直达舱',
+      '各账号独立沙箱闪卡与笔记，100% 兼容本地 Obsidian 纯文本 .md 格式',
+      '电脑深度学习与手机 PWA 高密度随身刷卡实时云同步，排队睡前无缝接力',
     ],
     route: '/dashboard',
     routeText: '前往首页总览工作台',
@@ -159,11 +159,11 @@ const TOUR_SCENES: TourScene[] = [
     colorBg: 'bg-teal-50',
     colorBorder: 'border-teal-200/90',
     description:
-      '无论是 408 红黑树旋转与页面置换，还是考研英语拼写默写、20分制四维作文精批，抑或是串联中国历史地图与“十五五”时政热点的 1839–2026 史纲全景大本营，全都可交互推演！',
+      '无论是 408 红黑树旋转与页面置换，还是考研英语拼写默写、20分制四维作文精批，抑或是串联中国历史地图与“十五五”时政热点的 1839–2026 史纲全景大本营，以及个人独立闪卡闯关，全都可交互推演！',
     highlights: [
       '仿真课件支持单步回放与自定义输入测试数据，同步高亮底层代码指针',
-      '全新背词支持「拼写默写 + 耳机随身巡航连播 + 5阶词根色谱」',
-      '史纲地图支持同城多史实循环联动、“史上第一次”汇总与千题遮罩自测',
+      '个人独立闪卡库互不冲突，一站式「开始背诵 · 闪卡闯关」支持速认/四选一与错卡回炉',
+      '全新背词支持「拼写默写 + 耳机随身巡航连播」，史纲地图支持同城多史实联动',
     ],
     route: '/study',
     routeText: '探索研学与仿真实验室',
@@ -201,11 +201,11 @@ const TOUR_SCENES: TourScene[] = [
     colorBg: 'bg-purple-50',
     colorBorder: 'border-purple-200/90',
     description:
-      '随时按 Ctrl+Shift+A 召唤研小核、数小通、英小研、政小思！支持透视大模型深度思考链、划词追问细节与 6 款护眼聊天壁纸；右下角更有奶龙与大肥鱼陪你开 Lofi 电台沉浸冲刺！',
+      '随时按 Ctrl+Shift+A 召唤研小核、数小通、英小研、政小思！支持展开深度思考链、考纲防超纲随堂三题测验、划词追问与 6 款护眼背景；右下角更有奶龙与大肥鱼透明动图及护眼作息提醒陪你冲刺！',
     highlights: [
-      '支持双师同台会诊与本机 Claude Code / Codex CLI 智能体安全桥接',
-      '右下角自由切换「奶龙🍗」与「大肥鱼🍚」，随身聊窗口支持拖拽与八向缩放',
-      '白噪音混音台与番茄专注跨页面不断流，全站极简/鲜艳/护眼/暗黑四主题护航',
+      '支持随堂三题考纲防超纲护栏、单题换题、解析内 AI 追问与本机 CLI 桥接',
+      '右下角自由切换「奶龙🍗」与「大肥鱼🍚」，投喂跳舞散步动图与八向缩放随身聊',
+      '伴学护眼作息定时提醒、Lofi 电台不断流，支持 60fps 微动效开关与暗夜模式',
     ],
     route: '/chat',
     routeText: '体验分科 AI 伴学工作台',
@@ -409,6 +409,7 @@ export default function UserGuideModal({
       case 'ClipboardList': return <ClipboardList className={className} aria-hidden="true" />
       case 'LayoutGrid': return <LayoutGrid className={className} aria-hidden="true" />
       case 'Languages': return <Languages className={className} aria-hidden="true" />
+      case 'CalendarRange': return <CalendarRange className={className} aria-hidden="true" />
       default: return <Sparkles className={className} aria-hidden="true" />
     }
   }
@@ -465,8 +466,8 @@ export default function UserGuideModal({
               ))}
             </div>
             <div className="px-3 py-2 rounded-xl bg-emerald-500/15 border border-emerald-400/25 flex items-center justify-between text-[11px] text-emerald-200">
-              <span>今日待复习 SM-2 闪卡：18 张</span>
-              <span className="font-bold text-white">一键清零 →</span>
+              <span>今日学习任务自动核销 · 个人独立闪卡</span>
+              <span className="font-bold text-white">去计划与闪卡 →</span>
             </div>
           </div>
         )
@@ -590,18 +591,18 @@ export default function UserGuideModal({
             </div>
             <div className="p-2.5 rounded-xl bg-white/[0.06] border border-white/10 space-y-1.5">
               <div className="flex items-center justify-between text-[10px] text-slate-300">
-                <span className="font-bold text-white">🧬 SM-2 记忆闪卡智能排期</span>
-                <span className="text-emerald-300">点击诚实自评</span>
+                <span className="font-bold text-white">🎮 独立个人闪卡 · 一站式闯关背诵</span>
+                <span className="text-emerald-300">速认 / 四选一</span>
               </div>
               <div className="grid grid-cols-3 gap-1.5 text-center text-[10px] font-bold">
                 <div className="py-1 rounded-lg bg-rose-500/25 border border-rose-400/30 text-rose-200">
-                  生疏 · 10m
+                  1 忘了 · 回炉
                 </div>
                 <div className="py-1 rounded-lg bg-amber-500/25 border border-amber-400/30 text-amber-200">
-                  模糊 · 1d
+                  2 模糊 · 1d
                 </div>
                 <div className="py-1 rounded-lg bg-emerald-500/25 border border-emerald-400/30 text-emerald-200">
-                  掌握 · 4d
+                  3 记住 · 4d
                 </div>
               </div>
             </div>
