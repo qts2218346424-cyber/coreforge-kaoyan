@@ -1315,7 +1315,7 @@ export default function Editor() {
 
       {/* File Explorer Sidebar: 移动端为侧滑抽屉，桌面端保持经典侧边栏 */}
       <div data-tour="editor-file-tree" className={`
-        fixed inset-y-0 left-0 z-50 w-72 bg-[#fbfbfc] shadow-xl transition-transform duration-200
+        fixed inset-y-0 left-0 z-50 w-72 bg-surface shadow-xl transition-transform duration-200
         lg:static lg:z-auto lg:shadow-none lg:transition-all
         ${showFiles ? 'translate-x-0 lg:w-56' : '-translate-x-full lg:w-0'}
         overflow-hidden border-r border-cream-200 flex flex-col shrink-0
@@ -1760,17 +1760,17 @@ export default function Editor() {
         </div>
         )}
 
-        {/* 📱 移动端更多笔记管理与研学操作抽屉 (Bottom Sheet 精致紧凑化) */}
-        {mobileActionsOpen && (
+        {/* 📱 移动端与平板端更多笔记管理与研学操作抽屉 (手机底部滑出 / 平板居中弹窗) */}
+        {mobileActionsOpen && typeof document !== 'undefined' && createPortal(
           <div
-            className="md:hidden fixed inset-0 z-50 flex flex-col justify-end bg-slate-950/45 backdrop-blur-xs modal-backdrop-contain"
+            className="lg:hidden fixed inset-0 z-50 flex flex-col justify-end md:items-center md:justify-center md:p-6 bg-slate-950/45 backdrop-blur-xs modal-backdrop-contain"
             onClick={() => setMobileActionsOpen(false)}
           >
             <div
               onClick={e => e.stopPropagation()}
-              className="bg-white rounded-t-2xl sm:rounded-t-3xl p-3.5 pb-[max(1rem,env(safe-area-inset-bottom))] shadow-xl border-t border-slate-200 space-y-2.5 animate-sheet-up"
+              className="w-full md:max-w-lg bg-white rounded-t-2xl sm:rounded-t-3xl md:rounded-3xl p-3.5 sm:p-4 pb-[max(1rem,env(safe-area-inset-bottom))] md:pb-4 shadow-xl md:shadow-2xl border-t md:border border-slate-200 space-y-2.5 animate-sheet-up"
             >
-              <div className="flex justify-center pb-0.5">
+              <div className="flex justify-center pb-0.5 md:hidden">
                 <div className="w-9 h-1 rounded-full bg-slate-300" />
               </div>
               <div className="flex items-center justify-between pb-1.5 border-b border-slate-100">
@@ -1882,7 +1882,8 @@ export default function Editor() {
                 )}
               </div>
             </div>
-          </div>
+          </div>,
+          document.body
         )}
 
         {/* Import status bar */}
