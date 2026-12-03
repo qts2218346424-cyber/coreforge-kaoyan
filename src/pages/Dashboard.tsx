@@ -719,6 +719,356 @@ export default function Dashboard() {
             variant="desktop"
           />
 
+        </div>
+
+        {/* Right Column: Study Plan Summary + Practice Heatmap + Quick Tools + Vault Health */}
+        <div className="space-y-4">
+          {/* 今日学习计划配比概览卡 */}
+          <StudyPlanSummaryCard data={studyPlan} loading={studyPlanLoading} />
+        </div>
+      </div>
+
+      {/* ── 四核学科专项研习室（紧接今日学习任务下方，刷 408 / 刷数学优先） ── */}
+      <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-4 motion-stagger">
+        {/* 408 Computer Science Station Card */}
+        <div className={`bento-card bento-card-hover rounded-xl p-5 relative overflow-hidden group flex flex-col justify-between transition-all ${
+          isVibrant ? 'border-blue-200/90 bg-gradient-to-br from-blue-50/50 via-white to-indigo-50/30 hover:border-blue-300 shadow-blue-500/5' : ''
+        }`}>
+          {/* Top Canvas Cover */}
+          <div className={`rounded-lg p-4 border mb-4 transition-colors ${
+            isVibrant
+              ? 'bg-blue-50/80 border-blue-200/70 group-hover:bg-blue-100/70'
+              : 'bg-slate-100/70 border-slate-200/60 group-hover:bg-slate-100'
+          }`}>
+            <div className="flex items-center justify-between mb-3">
+              <div className="flex items-center gap-2">
+                <div className={`w-8 h-8 rounded-lg flex items-center justify-center transition-all ${
+                  isVibrant
+                    ? 'bg-blue-600 text-white shadow-sm shadow-blue-500/25'
+                    : 'bg-white border border-slate-200/80 text-slate-800 shadow-xs'
+                }`}>
+                  <Cpu className="h-4 w-4" />
+                </div>
+                <div>
+                  <h3 className={`text-sm font-semibold ${isVibrant ? 'text-blue-950 font-bold' : 'text-slate-900'}`}>
+                    408 计算机学科专业基础
+                  </h3>
+                  <p className={`text-2xs ${isVibrant ? 'text-blue-600/80' : 'text-slate-400'}`}>
+                    全国统考核心大纲
+                  </p>
+                </div>
+              </div>
+              <span className={isVibrant ? 'text-2xs font-bold px-2 py-0.5 rounded-full bg-blue-100 text-blue-700 border border-blue-200' : 'subframe-pill text-2xs'}>
+                {qCounts.cs} 道真题
+              </span>
+            </div>
+
+            {/* Micro Pillars Grid */}
+            <div className="grid grid-cols-4 gap-2 text-center">
+              <div className={`rounded-md py-2 px-1 border transition-colors ${
+                isVibrant ? 'bg-white/95 border-blue-100 shadow-xs' : 'bg-white/90 border-slate-200/50'
+              }`}>
+                <div className={`text-2xs font-medium ${isVibrant ? 'text-blue-500' : 'text-slate-400'}`}>数据结构</div>
+                <div className={`text-xs font-semibold mt-0.5 ${isVibrant ? 'text-blue-900' : 'text-slate-800'}`}>树/图/排序</div>
+              </div>
+              <div className={`rounded-md py-2 px-1 border transition-colors ${
+                isVibrant ? 'bg-white/95 border-blue-100 shadow-xs' : 'bg-white/90 border-slate-200/50'
+              }`}>
+                <div className={`text-2xs font-medium ${isVibrant ? 'text-blue-500' : 'text-slate-400'}`}>组成原理</div>
+                <div className={`text-xs font-semibold mt-0.5 ${isVibrant ? 'text-blue-900' : 'text-slate-800'}`}>指令/流水线</div>
+              </div>
+              <div className={`rounded-md py-2 px-1 border transition-colors ${
+                isVibrant ? 'bg-white/95 border-blue-100 shadow-xs' : 'bg-white/90 border-slate-200/50'
+              }`}>
+                <div className={`text-2xs font-medium ${isVibrant ? 'text-blue-500' : 'text-slate-400'}`}>操作系统</div>
+                <div className={`text-xs font-semibold mt-0.5 ${isVibrant ? 'text-blue-900' : 'text-slate-800'}`}>内存/进程</div>
+              </div>
+              <div className={`rounded-md py-2 px-1 border transition-colors ${
+                isVibrant ? 'bg-white/95 border-blue-100 shadow-xs' : 'bg-white/90 border-slate-200/50'
+              }`}>
+                <div className={`text-2xs font-medium ${isVibrant ? 'text-blue-500' : 'text-slate-400'}`}>计算机网络</div>
+                <div className={`text-xs font-semibold mt-0.5 ${isVibrant ? 'text-blue-900' : 'text-slate-800'}`}>TCP/IP协议</div>
+              </div>
+            </div>
+          </div>
+
+          {/* Bottom Card Footer - 优化排版防挤压换行 */}
+          <div className="pt-3 border-t border-slate-150/70 flex flex-col gap-2.5 mt-auto">
+            <div className={`text-xs truncate ${isVibrant ? 'text-blue-800/80 font-medium' : 'text-slate-500'}`} title="包含代码追踪、算法推演与错题归因">
+              包含代码追踪、算法推演与错题归因
+            </div>
+            <div className="flex items-center gap-2">
+              <Link
+                to="/study"
+                className="subframe-btn-secondary h-8 px-3 text-xs whitespace-nowrap shrink-0"
+              >
+                看讲义
+              </Link>
+              <Link
+                to="/quiz?domain=cs_408"
+                className={`h-8 flex-1 justify-center px-3 text-xs whitespace-nowrap font-semibold rounded-xl inline-flex items-center gap-1 transition-all active:scale-[0.98] ${
+                  isVibrant
+                    ? 'bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 text-white shadow-sm shadow-blue-500/25'
+                    : 'subframe-btn-black'
+                }`}
+              >
+                <span>刷 408</span>
+                <span className="font-sans">→</span>
+              </Link>
+            </div>
+          </div>
+        </div>
+
+        {/* Math Station Card */}
+        <div className={`bento-card bento-card-hover rounded-xl p-5 relative overflow-hidden group flex flex-col justify-between transition-all ${
+          isVibrant ? 'border-purple-200/90 bg-gradient-to-br from-purple-50/50 via-white to-violet-50/30 hover:border-purple-300 shadow-purple-500/5' : ''
+        }`}>
+          {/* Top Canvas Cover */}
+          <div className={`rounded-lg p-4 border mb-4 transition-colors ${
+            isVibrant
+              ? 'bg-purple-50/80 border-purple-200/70 group-hover:bg-purple-100/70'
+              : 'bg-slate-100/70 border-slate-200/60 group-hover:bg-slate-100'
+          }`}>
+            <div className="flex items-center justify-between mb-3">
+              <div className="flex items-center gap-2">
+                <div className={`w-8 h-8 rounded-lg flex items-center justify-center transition-all ${
+                  isVibrant
+                    ? 'bg-purple-600 text-white shadow-sm shadow-purple-500/25'
+                    : 'bg-white border border-slate-200/80 text-slate-800 shadow-xs'
+                }`}>
+                  <Sigma className="h-4 w-4" />
+                </div>
+                <div>
+                  <h3 className={`text-sm font-semibold ${isVibrant ? 'text-purple-950 font-bold' : 'text-slate-900'}`}>
+                    考研数学 专项研习室
+                  </h3>
+                  <p className={`text-2xs ${isVibrant ? 'text-purple-600/80' : 'text-slate-400'}`}>
+                    数一 · 数二 · 数三
+                  </p>
+                </div>
+              </div>
+              <span className={isVibrant ? 'text-2xs font-bold px-2 py-0.5 rounded-full bg-purple-100 text-purple-700 border border-purple-200' : 'subframe-pill text-2xs'}>
+                {qCounts.math} 道真题
+              </span>
+            </div>
+
+            {/* Micro Pillars Grid */}
+            <div className="grid grid-cols-3 gap-2 text-center">
+              <div className={`rounded-md py-2 px-1 border transition-colors ${
+                isVibrant ? 'bg-white/95 border-purple-100 shadow-xs' : 'bg-white/90 border-slate-200/50'
+              }`}>
+                <div className={`text-2xs font-medium ${isVibrant ? 'text-purple-500' : 'text-slate-400'}`}>高等数学 / 微积分</div>
+                <div className={`text-xs font-semibold mt-0.5 ${isVibrant ? 'text-purple-900' : 'text-slate-800'}`}>极限·导数·积分</div>
+              </div>
+              <div className={`rounded-md py-2 px-1 border transition-colors ${
+                isVibrant ? 'bg-white/95 border-purple-100 shadow-xs' : 'bg-white/90 border-slate-200/50'
+              }`}>
+                <div className={`text-2xs font-medium ${isVibrant ? 'text-purple-500' : 'text-slate-400'}`}>线性代数</div>
+                <div className={`text-xs font-semibold mt-0.5 ${isVibrant ? 'text-purple-900' : 'text-slate-800'}`}>矩阵·秩·特征值</div>
+              </div>
+              <div className={`rounded-md py-2 px-1 border transition-colors ${
+                isVibrant ? 'bg-white/95 border-purple-100 shadow-xs' : 'bg-white/90 border-slate-200/50'
+              }`}>
+                <div className={`text-2xs font-medium ${isVibrant ? 'text-purple-500' : 'text-slate-400'}`}>概率论与数理统计</div>
+                <div className={`text-xs font-semibold mt-0.5 ${isVibrant ? 'text-purple-900' : 'text-slate-800'}`}>大数定律·参数估计</div>
+              </div>
+            </div>
+          </div>
+
+          {/* Bottom Card Footer - 优化排版防挤压换行 */}
+          <div className="pt-3 border-t border-slate-150/70 flex flex-col gap-2.5 mt-auto">
+            <div className={`text-xs truncate ${isVibrant ? 'text-purple-800/80 font-medium' : 'text-slate-500'}`} title="全量 KaTeX 公式排版与严谨步骤推导">
+              全量 KaTeX 公式排版与严谨步骤推导
+            </div>
+            <div className="flex items-center gap-2">
+              <Link
+                to="/chat"
+                className="subframe-btn-secondary h-8 px-3 text-xs whitespace-nowrap shrink-0"
+              >
+                公式答疑
+              </Link>
+              <Link
+                to="/quiz?domain=math"
+                className={`h-8 flex-1 justify-center px-3 text-xs whitespace-nowrap font-semibold rounded-xl inline-flex items-center gap-1 transition-all active:scale-[0.98] ${
+                  isVibrant
+                    ? 'bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-700 hover:to-indigo-700 text-white shadow-sm shadow-purple-500/25'
+                    : 'subframe-btn-black'
+                }`}
+              >
+                <span>刷数学</span>
+                <span className="font-sans">→</span>
+              </Link>
+            </div>
+          </div>
+        </div>
+
+        {/* Politics Station Card */}
+        <div className={`bento-card bento-card-hover rounded-xl p-5 relative overflow-hidden group flex flex-col justify-between transition-all ${
+          isVibrant ? 'border-rose-200/90 bg-gradient-to-br from-rose-50/50 via-white to-amber-50/30 hover:border-rose-300 shadow-rose-500/5' : ''
+        }`}>
+          <div className={`rounded-lg p-4 border mb-4 transition-colors ${
+            isVibrant
+              ? 'bg-rose-50/80 border-rose-200/70 group-hover:bg-rose-100/70'
+              : 'bg-slate-100/70 border-slate-200/60 group-hover:bg-slate-100'
+          }`}>
+            <div className="flex items-center justify-between mb-3">
+              <div className="flex items-center gap-2">
+                <div className={`w-8 h-8 rounded-lg flex items-center justify-center transition-all ${
+                  isVibrant
+                    ? 'bg-rose-600 text-white shadow-sm shadow-rose-500/25'
+                    : 'bg-white border border-slate-200/80 text-slate-800 shadow-xs'
+                }`}>
+                  <Landmark className="h-4 w-4" />
+                </div>
+                <div>
+                  <h3 className={`text-sm font-semibold ${isVibrant ? 'text-rose-950 font-bold' : 'text-slate-900'}`}>
+                    考研政治 专项研习室
+                  </h3>
+                  <p className={`text-2xs ${isVibrant ? 'text-rose-600/80' : 'text-slate-400'}`}>
+                    1839–2026 史纲全景地图 · 十五五时政
+                  </p>
+                </div>
+              </div>
+              <span className={isVibrant ? 'text-2xs font-bold px-2 py-0.5 rounded-full bg-rose-100 text-rose-700 border border-rose-200' : 'subframe-pill text-2xs'}>
+                {qCounts.politics} 道真题精选
+              </span>
+            </div>
+
+            <div className="grid grid-cols-3 gap-2 text-center">
+              <div className={`rounded-md py-2 px-1 border transition-colors ${
+                isVibrant ? 'bg-white/95 border-rose-100 shadow-xs' : 'bg-white/90 border-slate-200/50'
+              }`}>
+                <div className={`text-2xs font-medium ${isVibrant ? 'text-rose-500' : 'text-slate-400'}`}>1839–2026地图</div>
+                <div className={`text-xs font-semibold mt-0.5 ${isVibrant ? 'text-rose-900' : 'text-slate-800'}`}>同城史实联动</div>
+              </div>
+              <div className={`rounded-md py-2 px-1 border transition-colors ${
+                isVibrant ? 'bg-white/95 border-rose-100 shadow-xs' : 'bg-white/90 border-slate-200/50'
+              }`}>
+                <div className={`text-2xs font-medium ${isVibrant ? 'text-rose-500' : 'text-slate-400'}`}>十五五与千题</div>
+                <div className={`text-xs font-semibold mt-0.5 ${isVibrant ? 'text-rose-900' : 'text-slate-800'}`}>单选/多选排雷</div>
+              </div>
+              <div className={`rounded-md py-2 px-1 border transition-colors ${
+                isVibrant ? 'bg-white/95 border-rose-100 shadow-xs' : 'bg-white/90 border-slate-200/50'
+              }`}>
+                <div className={`text-2xs font-medium ${isVibrant ? 'text-rose-500' : 'text-slate-400'}`}>史上第一次</div>
+                <div className={`text-xs font-semibold mt-0.5 ${isVibrant ? 'text-rose-900' : 'text-slate-800'}`}>遮罩背诵自测</div>
+              </div>
+            </div>
+          </div>
+
+          {/* Bottom Card Footer - 优化排版防挤压换行 */}
+          <div className="pt-3 border-t border-slate-150/70 flex flex-col gap-2.5 mt-auto">
+            <div className={`text-xs truncate ${isVibrant ? 'text-rose-800/80 font-medium' : 'text-slate-500'}`} title="1839–2026 全景中国地图 · 同城多史实对比">
+              1839–2026 全景中国地图 · 同城多史实对比
+            </div>
+            <div className="flex items-center gap-2">
+              <Link
+                to="/politics"
+                className="subframe-btn-secondary h-8 px-3 text-xs whitespace-nowrap shrink-0"
+              >
+                看时空轴
+              </Link>
+              <Link
+                to="/politics"
+                className={`h-8 flex-1 justify-center px-3 text-xs whitespace-nowrap font-semibold rounded-xl inline-flex items-center gap-1 transition-all active:scale-[0.98] ${
+                  isVibrant
+                    ? 'bg-gradient-to-r from-rose-600 to-amber-600 hover:from-rose-700 hover:to-amber-700 text-white shadow-sm shadow-rose-500/25'
+                    : 'subframe-btn-black'
+                }`}
+              >
+                <span>刷政治真题</span>
+                <span className="font-sans">→</span>
+              </Link>
+            </div>
+          </div>
+        </div>
+
+        {/* English Station Card */}
+        <div className={`bento-card bento-card-hover rounded-xl p-5 relative overflow-hidden group flex flex-col justify-between transition-all ${
+          isVibrant ? 'border-emerald-200/90 bg-gradient-to-br from-emerald-50/50 via-white to-teal-50/30 hover:border-emerald-300 shadow-emerald-500/5' : ''
+        }`}>
+          <div className={`rounded-lg p-4 border mb-4 transition-colors ${
+            isVibrant
+              ? 'bg-emerald-50/80 border-emerald-200/70 group-hover:bg-emerald-100/70'
+              : 'bg-slate-100/70 border-slate-200/60 group-hover:bg-slate-100'
+          }`}>
+            <div className="flex items-center justify-between mb-3">
+              <div className="flex items-center gap-2">
+                <div className={`w-8 h-8 rounded-lg flex items-center justify-center transition-all ${
+                  isVibrant
+                    ? 'bg-emerald-600 text-white shadow-sm shadow-emerald-500/25'
+                    : 'bg-white border border-slate-200/80 text-slate-800 shadow-xs'
+                }`}>
+                  <BookOpen className="h-4 w-4" />
+                </div>
+                <div>
+                  <h3 className={`text-sm font-semibold ${isVibrant ? 'text-emerald-950 font-bold' : 'text-slate-900'}`}>
+                    考研英语 专项研习室
+                  </h3>
+                  <p className={`text-2xs ${isVibrant ? 'text-emerald-600/80' : 'text-slate-400'}`}>
+                    全题型点词 · 默写巡航 · 20分制精批
+                  </p>
+                </div>
+              </div>
+              <span className={isVibrant ? 'text-2xs font-bold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-700 border border-emerald-200' : 'subframe-pill text-2xs'}>
+                整卷+词库全通
+              </span>
+            </div>
+
+            <div className="grid grid-cols-3 gap-2 text-center">
+              <div className={`rounded-md py-2 px-1 border transition-colors ${
+                isVibrant ? 'bg-white/95 border-emerald-100 shadow-xs' : 'bg-white/90 border-slate-200/50'
+              }`}>
+                <div className={`text-2xs font-medium ${isVibrant ? 'text-emerald-500' : 'text-slate-400'}`}>整卷点词即查</div>
+                <div className={`text-xs font-semibold mt-0.5 ${isVibrant ? 'text-emerald-900' : 'text-slate-800'}`}>完形·阅读·外刊</div>
+              </div>
+              <div className={`rounded-md py-2 px-1 border transition-colors ${
+                isVibrant ? 'bg-white/95 border-emerald-100 shadow-xs' : 'bg-white/90 border-slate-200/50'
+              }`}>
+                <div className={`text-2xs font-medium ${isVibrant ? 'text-emerald-500' : 'text-slate-400'}`}>20分制精批</div>
+                <div className={`text-xs font-semibold mt-0.5 ${isVibrant ? 'text-emerald-900' : 'text-slate-800'}`}>四维打分·升格</div>
+              </div>
+              <div className={`rounded-md py-2 px-1 border transition-colors ${
+                isVibrant ? 'bg-white/95 border-emerald-100 shadow-xs' : 'bg-white/90 border-slate-200/50'
+              }`}>
+                <div className={`text-2xs font-medium ${isVibrant ? 'text-emerald-500' : 'text-slate-400'}`}>全新背词系统</div>
+                <div className={`text-xs font-semibold mt-0.5 ${isVibrant ? 'text-emerald-900' : 'text-slate-800'}`}>默写·随身巡航</div>
+              </div>
+            </div>
+          </div>
+
+          {/* Bottom Card Footer - 优化排版防挤压换行 */}
+          <div className="pt-3 border-t border-slate-150/70 flex flex-col gap-2.5 mt-auto">
+            <div className={`text-xs truncate ${isVibrant ? 'text-emerald-800/80 font-medium' : 'text-slate-500'}`} title="整卷点词精读 · 20分制四维批改 · 默写巡航">
+              整卷点词精读 · 20分制四维批改 · 默写巡航
+            </div>
+            <div className="flex items-center gap-2">
+              <Link
+                to="/vocabulary"
+                className="subframe-btn-secondary h-8 px-3 text-xs whitespace-nowrap shrink-0"
+              >
+                去背词
+              </Link>
+              <Link
+                to="/english"
+                className={`h-8 flex-1 justify-center px-3 text-xs whitespace-nowrap font-semibold rounded-xl inline-flex items-center gap-1 transition-all active:scale-[0.98] ${
+                  isVibrant
+                    ? 'bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700 text-white shadow-sm shadow-emerald-500/25'
+                    : 'subframe-btn-black'
+                }`}
+              >
+                <span>去研习</span>
+                <span className="font-sans">→</span>
+              </Link>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      {/* ── 日常沉淀与快捷工具双栏 ── */}
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-[1.2fr_0.8fr] items-start">
+        {/* Left Column: Recent Notes + Practice Heatmap */}
+        <div className="space-y-4">
           {/* Recent Notes Table/List */}
           <div className="bento-card rounded-xl p-5 space-y-3">
             <div className="flex items-center justify-between gap-3 flex-wrap">
@@ -784,12 +1134,6 @@ export default function Dashboard() {
               )}
             </div>
           </div>
-        </div>
-
-        {/* Right Column: Study Plan Summary + Practice Heatmap + Quick Tools + Vault Health */}
-        <div className="space-y-4">
-          {/* 今日学习计划配比概览卡 */}
-          <StudyPlanSummaryCard data={studyPlan} loading={studyPlanLoading} />
 
           {/* 练题热力图 & 专注学习统计 (Practice Heatmap & Focus Statistics) */}
           <div className="bento-card rounded-xl p-5 space-y-4">
@@ -875,6 +1219,10 @@ export default function Dashboard() {
               </Link>
             </div>
           </div>
+        </div>
+
+        {/* Right Column: Quick Tools + Vault Health */}
+        <div className="space-y-4">
           {/* Apple Bento 风格纯净高频导航矩阵 */}
           <div className="bento-card rounded-2xl p-5">
             <div className="flex items-center justify-between mb-3.5">
@@ -1054,344 +1402,6 @@ export default function Dashboard() {
             </Link>
           </div>
         </div>
-      </div>
-
-      {/* ── Subframe Project Showcase: Dual-Core Stations ── */}
-      <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-4 motion-stagger">
-        {/* 408 Computer Science Station Card */}
-        <div className={`bento-card bento-card-hover rounded-xl p-5 relative overflow-hidden group flex flex-col justify-between transition-all ${
-          isVibrant ? 'border-blue-200/90 bg-gradient-to-br from-blue-50/50 via-white to-indigo-50/30 hover:border-blue-300 shadow-blue-500/5' : ''
-        }`}>
-          {/* Top Canvas Cover */}
-          <div className={`rounded-lg p-4 border mb-4 transition-colors ${
-            isVibrant
-              ? 'bg-blue-50/80 border-blue-200/70 group-hover:bg-blue-100/70'
-              : 'bg-slate-100/70 border-slate-200/60 group-hover:bg-slate-100'
-          }`}>
-            <div className="flex items-center justify-between mb-3">
-              <div className="flex items-center gap-2">
-                <div className={`w-8 h-8 rounded-lg flex items-center justify-center transition-all ${
-                  isVibrant
-                    ? 'bg-blue-600 text-white shadow-sm shadow-blue-500/25'
-                    : 'bg-white border border-slate-200/80 text-slate-800 shadow-xs'
-                }`}>
-                  <Cpu className="h-4 w-4" />
-                </div>
-                <div>
-                  <h3 className={`text-sm font-semibold ${isVibrant ? 'text-blue-950 font-bold' : 'text-slate-900'}`}>
-                    408 计算机学科专业基础
-                  </h3>
-                  <p className={`text-2xs ${isVibrant ? 'text-blue-600/80' : 'text-slate-400'}`}>
-                    全国统考核心大纲
-                  </p>
-                </div>
-              </div>
-              <span className={isVibrant ? 'text-2xs font-bold px-2 py-0.5 rounded-full bg-blue-100 text-blue-700 border border-blue-200' : 'subframe-pill text-2xs'}>
-                {qCounts.cs} 道真题
-              </span>
-            </div>
-
-            {/* Micro Pillars Grid */}
-            <div className="grid grid-cols-4 gap-2 text-center">
-              <div className={`rounded-md py-2 px-1 border transition-colors ${
-                isVibrant ? 'bg-white/95 border-blue-100 shadow-xs' : 'bg-white/90 border-slate-200/50'
-              }`}>
-                <div className={`text-2xs font-medium ${isVibrant ? 'text-blue-500' : 'text-slate-400'}`}>数据结构</div>
-                <div className={`text-xs font-semibold mt-0.5 ${isVibrant ? 'text-blue-900' : 'text-slate-800'}`}>树/图/排序</div>
-              </div>
-              <div className={`rounded-md py-2 px-1 border transition-colors ${
-                isVibrant ? 'bg-white/95 border-blue-100 shadow-xs' : 'bg-white/90 border-slate-200/50'
-              }`}>
-                <div className={`text-2xs font-medium ${isVibrant ? 'text-blue-500' : 'text-slate-400'}`}>组成原理</div>
-                <div className={`text-xs font-semibold mt-0.5 ${isVibrant ? 'text-blue-900' : 'text-slate-800'}`}>指令/流水线</div>
-              </div>
-              <div className={`rounded-md py-2 px-1 border transition-colors ${
-                isVibrant ? 'bg-white/95 border-blue-100 shadow-xs' : 'bg-white/90 border-slate-200/50'
-              }`}>
-                <div className={`text-2xs font-medium ${isVibrant ? 'text-blue-500' : 'text-slate-400'}`}>操作系统</div>
-                <div className={`text-xs font-semibold mt-0.5 ${isVibrant ? 'text-blue-900' : 'text-slate-800'}`}>内存/进程</div>
-              </div>
-              <div className={`rounded-md py-2 px-1 border transition-colors ${
-                isVibrant ? 'bg-white/95 border-blue-100 shadow-xs' : 'bg-white/90 border-slate-200/50'
-              }`}>
-                <div className={`text-2xs font-medium ${isVibrant ? 'text-blue-500' : 'text-slate-400'}`}>计算机网络</div>
-                <div className={`text-xs font-semibold mt-0.5 ${isVibrant ? 'text-blue-900' : 'text-slate-800'}`}>TCP/IP协议</div>
-              </div>
-            </div>
-          </div>
-
-          {/* Bottom Card Footer - 优化排版防挤压换行 */}
-          <div className="pt-3 border-t border-slate-150/70 flex flex-col gap-2.5 mt-auto">
-            <div className={`text-xs truncate ${isVibrant ? 'text-blue-800/80 font-medium' : 'text-slate-500'}`} title="包含代码追踪、算法推演与错题归因">
-              包含代码追踪、算法推演与错题归因
-            </div>
-            <div className="flex items-center gap-2">
-              <Link
-                to="/study"
-                className="subframe-btn-secondary h-8 px-3 text-xs whitespace-nowrap shrink-0"
-              >
-                看讲义
-              </Link>
-              <Link
-                to="/quiz?domain=cs_408"
-                className={`h-8 flex-1 justify-center px-3 text-xs whitespace-nowrap font-semibold rounded-xl inline-flex items-center gap-1 transition-all active:scale-[0.98] ${
-                  isVibrant
-                    ? 'bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 text-white shadow-sm shadow-blue-500/25'
-                    : 'subframe-btn-black'
-                }`}
-              >
-                <span>刷 408</span>
-                <span className="font-sans">→</span>
-              </Link>
-            </div>
-          </div>
-        </div>
-
-        {/* Politics Station Card */}
-        <div className={`bento-card bento-card-hover rounded-xl p-5 relative overflow-hidden group flex flex-col justify-between transition-all ${
-          isVibrant ? 'border-rose-200/90 bg-gradient-to-br from-rose-50/50 via-white to-amber-50/30 hover:border-rose-300 shadow-rose-500/5' : ''
-        }`}>
-          <div className={`rounded-lg p-4 border mb-4 transition-colors ${
-            isVibrant
-              ? 'bg-rose-50/80 border-rose-200/70 group-hover:bg-rose-100/70'
-              : 'bg-slate-100/70 border-slate-200/60 group-hover:bg-slate-100'
-          }`}>
-            <div className="flex items-center justify-between mb-3">
-              <div className="flex items-center gap-2">
-                <div className={`w-8 h-8 rounded-lg flex items-center justify-center transition-all ${
-                  isVibrant
-                    ? 'bg-rose-600 text-white shadow-sm shadow-rose-500/25'
-                    : 'bg-white border border-slate-200/80 text-slate-800 shadow-xs'
-                }`}>
-                  <Landmark className="h-4 w-4" />
-                </div>
-                <div>
-                  <h3 className={`text-sm font-semibold ${isVibrant ? 'text-rose-950 font-bold' : 'text-slate-900'}`}>
-                    考研政治 专项研习室
-                  </h3>
-                  <p className={`text-2xs ${isVibrant ? 'text-rose-600/80' : 'text-slate-400'}`}>
-                    1839–2026 史纲全景地图 · 十五五时政
-                  </p>
-                </div>
-              </div>
-              <span className={isVibrant ? 'text-2xs font-bold px-2 py-0.5 rounded-full bg-rose-100 text-rose-700 border border-rose-200' : 'subframe-pill text-2xs'}>
-                {qCounts.politics} 道真题精选
-              </span>
-            </div>
-
-            <div className="grid grid-cols-3 gap-2 text-center">
-              <div className={`rounded-md py-2 px-1 border transition-colors ${
-                isVibrant ? 'bg-white/95 border-rose-100 shadow-xs' : 'bg-white/90 border-slate-200/50'
-              }`}>
-                <div className={`text-2xs font-medium ${isVibrant ? 'text-rose-500' : 'text-slate-400'}`}>1839–2026地图</div>
-                <div className={`text-xs font-semibold mt-0.5 ${isVibrant ? 'text-rose-900' : 'text-slate-800'}`}>同城史实联动</div>
-              </div>
-              <div className={`rounded-md py-2 px-1 border transition-colors ${
-                isVibrant ? 'bg-white/95 border-rose-100 shadow-xs' : 'bg-white/90 border-slate-200/50'
-              }`}>
-                <div className={`text-2xs font-medium ${isVibrant ? 'text-rose-500' : 'text-slate-400'}`}>十五五与千题</div>
-                <div className={`text-xs font-semibold mt-0.5 ${isVibrant ? 'text-rose-900' : 'text-slate-800'}`}>单选/多选排雷</div>
-              </div>
-              <div className={`rounded-md py-2 px-1 border transition-colors ${
-                isVibrant ? 'bg-white/95 border-rose-100 shadow-xs' : 'bg-white/90 border-slate-200/50'
-              }`}>
-                <div className={`text-2xs font-medium ${isVibrant ? 'text-rose-500' : 'text-slate-400'}`}>史上第一次</div>
-                <div className={`text-xs font-semibold mt-0.5 ${isVibrant ? 'text-rose-900' : 'text-slate-800'}`}>遮罩背诵自测</div>
-              </div>
-            </div>
-          </div>
-
-          {/* Bottom Card Footer - 优化排版防挤压换行 */}
-          <div className="pt-3 border-t border-slate-150/70 flex flex-col gap-2.5 mt-auto">
-            <div className={`text-xs truncate ${isVibrant ? 'text-rose-800/80 font-medium' : 'text-slate-500'}`} title="1839–2026 全景中国地图 · 同城多史实对比">
-              1839–2026 全景中国地图 · 同城多史实对比
-            </div>
-            <div className="flex items-center gap-2">
-              <Link
-                to="/politics"
-                className="subframe-btn-secondary h-8 px-3 text-xs whitespace-nowrap shrink-0"
-              >
-                看时空轴
-              </Link>
-              <Link
-                to="/politics"
-                className={`h-8 flex-1 justify-center px-3 text-xs whitespace-nowrap font-semibold rounded-xl inline-flex items-center gap-1 transition-all active:scale-[0.98] ${
-                  isVibrant
-                    ? 'bg-gradient-to-r from-rose-600 to-amber-600 hover:from-rose-700 hover:to-amber-700 text-white shadow-sm shadow-rose-500/25'
-                    : 'subframe-btn-black'
-                }`}
-              >
-                <span>刷政治真题</span>
-                <span className="font-sans">→</span>
-              </Link>
-            </div>
-          </div>
-        </div>
-
-        {/* Math Station Card */}
-        <div className={`bento-card bento-card-hover rounded-xl p-5 relative overflow-hidden group flex flex-col justify-between transition-all ${
-          isVibrant ? 'border-purple-200/90 bg-gradient-to-br from-purple-50/50 via-white to-violet-50/30 hover:border-purple-300 shadow-purple-500/5' : ''
-        }`}>
-          {/* Top Canvas Cover */}
-          <div className={`rounded-lg p-4 border mb-4 transition-colors ${
-            isVibrant
-              ? 'bg-purple-50/80 border-purple-200/70 group-hover:bg-purple-100/70'
-              : 'bg-slate-100/70 border-slate-200/60 group-hover:bg-slate-100'
-          }`}>
-            <div className="flex items-center justify-between mb-3">
-              <div className="flex items-center gap-2">
-                <div className={`w-8 h-8 rounded-lg flex items-center justify-center transition-all ${
-                  isVibrant
-                    ? 'bg-purple-600 text-white shadow-sm shadow-purple-500/25'
-                    : 'bg-white border border-slate-200/80 text-slate-800 shadow-xs'
-                }`}>
-                  <Sigma className="h-4 w-4" />
-                </div>
-                <div>
-                  <h3 className={`text-sm font-semibold ${isVibrant ? 'text-purple-950 font-bold' : 'text-slate-900'}`}>
-                    考研数学 专项研习室
-                  </h3>
-                  <p className={`text-2xs ${isVibrant ? 'text-purple-600/80' : 'text-slate-400'}`}>
-                    数一 · 数二 · 数三
-                  </p>
-                </div>
-              </div>
-              <span className={isVibrant ? 'text-2xs font-bold px-2 py-0.5 rounded-full bg-purple-100 text-purple-700 border border-purple-200' : 'subframe-pill text-2xs'}>
-                {qCounts.math} 道真题
-              </span>
-            </div>
-
-            {/* Micro Pillars Grid */}
-            <div className="grid grid-cols-3 gap-2 text-center">
-              <div className={`rounded-md py-2 px-1 border transition-colors ${
-                isVibrant ? 'bg-white/95 border-purple-100 shadow-xs' : 'bg-white/90 border-slate-200/50'
-              }`}>
-                <div className={`text-2xs font-medium ${isVibrant ? 'text-purple-500' : 'text-slate-400'}`}>高等数学 / 微积分</div>
-                <div className={`text-xs font-semibold mt-0.5 ${isVibrant ? 'text-purple-900' : 'text-slate-800'}`}>极限·导数·积分</div>
-              </div>
-              <div className={`rounded-md py-2 px-1 border transition-colors ${
-                isVibrant ? 'bg-white/95 border-purple-100 shadow-xs' : 'bg-white/90 border-slate-200/50'
-              }`}>
-                <div className={`text-2xs font-medium ${isVibrant ? 'text-purple-500' : 'text-slate-400'}`}>线性代数</div>
-                <div className={`text-xs font-semibold mt-0.5 ${isVibrant ? 'text-purple-900' : 'text-slate-800'}`}>矩阵·秩·特征值</div>
-              </div>
-              <div className={`rounded-md py-2 px-1 border transition-colors ${
-                isVibrant ? 'bg-white/95 border-purple-100 shadow-xs' : 'bg-white/90 border-slate-200/50'
-              }`}>
-                <div className={`text-2xs font-medium ${isVibrant ? 'text-purple-500' : 'text-slate-400'}`}>概率论与数理统计</div>
-                <div className={`text-xs font-semibold mt-0.5 ${isVibrant ? 'text-purple-900' : 'text-slate-800'}`}>大数定律·参数估计</div>
-              </div>
-            </div>
-          </div>
-
-          {/* Bottom Card Footer - 优化排版防挤压换行 */}
-          <div className="pt-3 border-t border-slate-150/70 flex flex-col gap-2.5 mt-auto">
-            <div className={`text-xs truncate ${isVibrant ? 'text-purple-800/80 font-medium' : 'text-slate-500'}`} title="全量 KaTeX 公式排版与严谨步骤推导">
-              全量 KaTeX 公式排版与严谨步骤推导
-            </div>
-            <div className="flex items-center gap-2">
-              <Link
-                to="/chat"
-                className="subframe-btn-secondary h-8 px-3 text-xs whitespace-nowrap shrink-0"
-              >
-                公式答疑
-              </Link>
-              <Link
-                to="/quiz?domain=math"
-                className={`h-8 flex-1 justify-center px-3 text-xs whitespace-nowrap font-semibold rounded-xl inline-flex items-center gap-1 transition-all active:scale-[0.98] ${
-                  isVibrant
-                    ? 'bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-700 hover:to-indigo-700 text-white shadow-sm shadow-purple-500/25'
-                    : 'subframe-btn-black'
-                }`}
-              >
-                <span>刷数学</span>
-                <span className="font-sans">→</span>
-              </Link>
-            </div>
-          </div>
-        </div>
-
-        {/* English Station Card */}
-        <div className={`bento-card bento-card-hover rounded-xl p-5 relative overflow-hidden group flex flex-col justify-between transition-all ${
-          isVibrant ? 'border-emerald-200/90 bg-gradient-to-br from-emerald-50/50 via-white to-teal-50/30 hover:border-emerald-300 shadow-emerald-500/5' : ''
-        }`}>
-          <div className={`rounded-lg p-4 border mb-4 transition-colors ${
-            isVibrant
-              ? 'bg-emerald-50/80 border-emerald-200/70 group-hover:bg-emerald-100/70'
-              : 'bg-slate-100/70 border-slate-200/60 group-hover:bg-slate-100'
-          }`}>
-            <div className="flex items-center justify-between mb-3">
-              <div className="flex items-center gap-2">
-                <div className={`w-8 h-8 rounded-lg flex items-center justify-center transition-all ${
-                  isVibrant
-                    ? 'bg-emerald-600 text-white shadow-sm shadow-emerald-500/25'
-                    : 'bg-white border border-slate-200/80 text-slate-800 shadow-xs'
-                }`}>
-                  <BookOpen className="h-4 w-4" />
-                </div>
-                <div>
-                  <h3 className={`text-sm font-semibold ${isVibrant ? 'text-emerald-950 font-bold' : 'text-slate-900'}`}>
-                    考研英语 专项研习室
-                  </h3>
-                  <p className={`text-2xs ${isVibrant ? 'text-emerald-600/80' : 'text-slate-400'}`}>
-                    全题型点词 · 默写巡航 · 20分制精批
-                  </p>
-                </div>
-              </div>
-              <span className={isVibrant ? 'text-2xs font-bold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-700 border border-emerald-200' : 'subframe-pill text-2xs'}>
-                整卷+词库全通
-              </span>
-            </div>
-
-            <div className="grid grid-cols-3 gap-2 text-center">
-              <div className={`rounded-md py-2 px-1 border transition-colors ${
-                isVibrant ? 'bg-white/95 border-emerald-100 shadow-xs' : 'bg-white/90 border-slate-200/50'
-              }`}>
-                <div className={`text-2xs font-medium ${isVibrant ? 'text-emerald-500' : 'text-slate-400'}`}>整卷点词即查</div>
-                <div className={`text-xs font-semibold mt-0.5 ${isVibrant ? 'text-emerald-900' : 'text-slate-800'}`}>完形·阅读·外刊</div>
-              </div>
-              <div className={`rounded-md py-2 px-1 border transition-colors ${
-                isVibrant ? 'bg-white/95 border-emerald-100 shadow-xs' : 'bg-white/90 border-slate-200/50'
-              }`}>
-                <div className={`text-2xs font-medium ${isVibrant ? 'text-emerald-500' : 'text-slate-400'}`}>20分制精批</div>
-                <div className={`text-xs font-semibold mt-0.5 ${isVibrant ? 'text-emerald-900' : 'text-slate-800'}`}>四维打分·升格</div>
-              </div>
-              <div className={`rounded-md py-2 px-1 border transition-colors ${
-                isVibrant ? 'bg-white/95 border-emerald-100 shadow-xs' : 'bg-white/90 border-slate-200/50'
-              }`}>
-                <div className={`text-2xs font-medium ${isVibrant ? 'text-emerald-500' : 'text-slate-400'}`}>全新背词系统</div>
-                <div className={`text-xs font-semibold mt-0.5 ${isVibrant ? 'text-emerald-900' : 'text-slate-800'}`}>默写·随身巡航</div>
-              </div>
-            </div>
-          </div>
-
-          {/* Bottom Card Footer - 优化排版防挤压换行 */}
-          <div className="pt-3 border-t border-slate-150/70 flex flex-col gap-2.5 mt-auto">
-            <div className={`text-xs truncate ${isVibrant ? 'text-emerald-800/80 font-medium' : 'text-slate-500'}`} title="整卷点词精读 · 20分制四维批改 · 默写巡航">
-              整卷点词精读 · 20分制四维批改 · 默写巡航
-            </div>
-            <div className="flex items-center gap-2">
-              <Link
-                to="/vocabulary"
-                className="subframe-btn-secondary h-8 px-3 text-xs whitespace-nowrap shrink-0"
-              >
-                去背词
-              </Link>
-              <Link
-                to="/english"
-                className={`h-8 flex-1 justify-center px-3 text-xs whitespace-nowrap font-semibold rounded-xl inline-flex items-center gap-1 transition-all active:scale-[0.98] ${
-                  isVibrant
-                    ? 'bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700 text-white shadow-sm shadow-emerald-500/25'
-                    : 'subframe-btn-black'
-                }`}
-              >
-                <span>去研习</span>
-                <span className="font-sans">→</span>
-              </Link>
-            </div>
-          </div>
-        </div>
-
       </div>
 
       {/* ── 系统与知识库概览（次要统计沉底，不抢占首屏任务焦点） ── */}
