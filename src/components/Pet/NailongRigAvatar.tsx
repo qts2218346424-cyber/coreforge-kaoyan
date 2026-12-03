@@ -1,4 +1,4 @@
-import React, { useState, memo } from 'react'
+import React, { useState, useEffect, useRef, memo } from 'react'
 
 /**
  * Q 版奶龙真实原画大头特写头像组件（直接裁切自正版 3D 奶龙原画，100% 还原神态）
@@ -308,6 +308,80 @@ export const NailongRigAvatar = memo(function NailongRigAvatar({
   onZoneTrigger,
 }: NailongRigProps) {
   const [failedSrcs, setFailedSrcs] = useState<Record<string, boolean>>({})
+  const [cuteBurstActive, setCuteBurstActive] = useState(false)
+  const lastCuteBurstRef = useRef<number>(0)
+  const cuteHoldTimerRef = useRef<number | null>(null)
+
+  const isPureIdle =
+    !isDragging &&
+    !holdingDrumstick &&
+    !headPatting &&
+    !bellyJiggle &&
+    !isSpeaking &&
+    mood !== 'walking' &&
+    mood !== 'dancing' &&
+    mood !== 'eating' &&
+    mood !== 'happy' &&
+    mood !== 'derp' &&
+    mood !== 'busy' &&
+    mood !== 'dizzy' &&
+    mood !== 'focus' &&
+    mood !== 'thinking' &&
+    mood !== 'sleepy' &&
+    mood !== 'begging'
+
+  const triggerCuteBurst = (respectCooldown = true) => {
+    if (!isPureIdle) return
+    const now = Date.now()
+    if (respectCooldown && now - lastCuteBurstRef.current < 10000) return
+    lastCuteBurstRef.current = now
+    setCuteBurstActive(true)
+    if (cuteHoldTimerRef.current !== null) {
+      window.clearTimeout(cuteHoldTimerRef.current)
+    }
+    cuteHoldTimerRef.current = window.setTimeout(() => {
+      setCuteBurstActive(false)
+      cuteHoldTimerRef.current = null
+    }, 3200)
+  }
+
+  useEffect(() => {
+    if (!isPureIdle) {
+      setCuteBurstActive(false)
+      if (cuteHoldTimerRef.current !== null) {
+        window.clearTimeout(cuteHoldTimerRef.current)
+        cuteHoldTimerRef.current = null
+      }
+      return
+    }
+
+    let cancelled = false
+    let nextTimer: number | null = null
+
+    const scheduleNext = () => {
+      const delay = 20000 + Math.random() * 12000
+      nextTimer = window.setTimeout(() => {
+        if (cancelled) return
+        if (document.visibilityState === 'visible') {
+          triggerCuteBurst(true)
+        }
+        scheduleNext()
+      }, delay)
+    }
+
+    scheduleNext()
+
+    return () => {
+      cancelled = true
+      if (nextTimer !== null) {
+        window.clearTimeout(nextTimer)
+      }
+      if (cuteHoldTimerRef.current !== null) {
+        window.clearTimeout(cuteHoldTimerRef.current)
+        cuteHoldTimerRef.current = null
+      }
+    }
+  }, [isPureIdle])
 
   const pickAnim = (animUrl: string, fallbackUrl: string) =>
     failedSrcs[animUrl] ? fallbackUrl : animUrl
@@ -329,7 +403,9 @@ export const NailongRigAvatar = memo(function NailongRigAvatar({
     ? '/pets/nailong_focus.webp'
     : mood === 'sleepy' || mood === 'begging'
     ? '/pets/nailong_sleepy.webp'
-    : pickAnim('/pets/nailong_idle_anim.webp?v=4', '/pets/nailong.webp')
+    : cuteBurstActive
+    ? pickAnim('/pets/nailong_cute_anim.webp?v=6', '/pets/nailong_happy.webp')
+    : '/pets/nailong.webp'
 
   const isPlayingEatingAnim = imageSrc.includes('nailong_eating_anim')
 
@@ -373,6 +449,7 @@ export const NailongRigAvatar = memo(function NailongRigAvatar({
   return (
     <div
       style={containerStyle}
+      onMouseEnter={() => triggerCuteBurst(true)}
       className={`relative flex items-center justify-center select-none ${className}`}
     >
       {/* 1. 底部柔和立体呼吸投影（纯 GPU 缩放，无布局重排） */}
