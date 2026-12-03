@@ -1,6 +1,7 @@
 import { useEffect, useRef, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { X } from 'lucide-react'
+import { useBodyScrollLock } from '../../hooks/useBodyScrollLock'
 
 export interface DrawerProps {
   isOpen: boolean
@@ -29,6 +30,8 @@ export function Drawer({
 }: DrawerProps) {
   const drawerRef = useRef<HTMLDivElement>(null)
 
+  useBodyScrollLock(isOpen)
+
   useEffect(() => {
     if (!isOpen) return
     const handleKeyDown = (e: KeyboardEvent) => {
@@ -46,14 +49,14 @@ export function Drawer({
   const positionClasses = {
     right: 'top-0 right-0 h-full w-full sm:' + width + ' border-l animate-fade-in-up',
     left: 'top-0 left-0 h-full w-full sm:' + width + ' border-r animate-fade-in-up',
-    bottom: 'bottom-0 left-0 w-full rounded-t-3xl border-t max-h-[85vh] animate-sheet-up',
+    bottom: 'bottom-0 left-0 w-full rounded-t-3xl border-t max-h-[80dvh] animate-sheet-up',
   }
 
   return createPortal(
     <div
       role="dialog"
       aria-modal="true"
-      className="fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-xs animate-fade-in"
+      className="fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-xs animate-fade-in modal-backdrop-contain"
       onMouseDown={(e) => {
         if (e.target === e.currentTarget) onClose()
       }}
@@ -78,7 +81,7 @@ export function Drawer({
             </button>
           </div>
         )}
-        <div className={`flex-1 overflow-y-auto p-5 ${contentClassName}`}>{children}</div>
+        <div className={`flex-1 min-h-0 overflow-y-auto modal-scroll-contain p-4 sm:p-5 ${contentClassName}`}>{children}</div>
         {footer && (
           <div className="px-5 py-3.5 bg-slate-50/80 dark:bg-slate-950/50 border-t border-slate-100 dark:border-slate-800 shrink-0 flex items-center justify-end gap-2">
             {footer}

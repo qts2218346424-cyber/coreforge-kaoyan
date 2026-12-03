@@ -1,4 +1,5 @@
 import { createPortal } from 'react-dom'
+import { useNavigate } from 'react-router-dom'
 import * as authService from '../services/auth'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import {
@@ -6,6 +7,7 @@ import {
   Check,
   ChevronDown,
   Cpu,
+  ExternalLink,
   FolderPlus,
   Loader2,
   MessageSquare,
@@ -92,6 +94,7 @@ const defaultContext = {
 }
 
 export default function AIAssistantModal({ isOpen, onClose, pagePath, initialContextPrompt, initialDefaultInput, initialTriggerKey }: AIAssistantModalProps) {
+  const navigate = useNavigate()
   const { backdropId } = useChatBackdrop()
   const context = (pagePath ? pageContext[pagePath] : undefined) || defaultContext
   const [workspace, setWorkspace] = useState<AIWorkspaceState>(() => loadWorkspace())
@@ -639,8 +642,21 @@ export default function AIAssistantModal({ isOpen, onClose, pagePath, initialCon
                 伴学抽屉 ⌘J
               </span>
             </div>
-            <p className="mt-0.5 truncate text-xs text-warm-400">{activeSession.title} · {activeProject.description || '本地 AI 工作区'}</p>
+            <p className="mt-0.5 truncate text-xs text-warm-400">{activeSession.title} · 随身上下文追问浮窗（深度长对话建议切至全屏 AI 导师）</p>
           </div>
+          <button
+            type="button"
+            onClick={() => {
+              const draft = input.trim() || pendingContext?.trim() || ''
+              onClose()
+              navigate(draft ? `/chat?prompt=${encodeURIComponent(draft)}` : '/chat')
+            }}
+            className="hidden sm:inline-flex items-center gap-1 rounded-xl border border-indigo-200/80 bg-indigo-50/90 hover:bg-indigo-100 px-2.5 py-1.5 text-xs font-semibold text-indigo-700 transition-colors cursor-pointer shrink-0"
+            title="前往全屏 AI 伴学主页（完整多智能体推理与历史工作区）"
+          >
+            <ExternalLink className="h-3.5 w-3.5" />
+            <span>全屏 AI 导师</span>
+          </button>
           <button onClick={() => setMobilePanel(mobilePanel === 'projects' ? null : 'projects')} className="rounded-full p-2 text-warm-400 hover:bg-slate-100 md:hidden" aria-label="打开项目与会话">
             <MessageSquare className="h-4 w-4" />
           </button>

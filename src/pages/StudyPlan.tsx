@@ -67,7 +67,7 @@ const ROUTE_PRESETS = [
   { label: '真题刷题舱', route: '/quiz', actionLabel: '去刷题' },
   { label: '错题本重练', route: '/quiz?tab=errors', actionLabel: '清错题' },
   { label: 'SM-2 闪卡', route: '/study?tab=flashcards', actionLabel: '去复盘' },
-  { label: '考研背词', route: '/vocabulary', actionLabel: '去背词' },
+  { label: '考研背词', route: '/english?tab=vocab', actionLabel: '去背词' },
   { label: '政治史纲千题', route: '/politics', actionLabel: '刷政治' },
   { label: '笔记整理', route: '/editor', actionLabel: '记笔记' },
   { label: 'AI 导师伴学', route: '/chat', actionLabel: 'AI伴学' },

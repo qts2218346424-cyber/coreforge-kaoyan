@@ -22,6 +22,7 @@ import {
   AlertCircle
 } from 'lucide-react'
 import MarkdownRenderer from '../MarkdownRenderer'
+import { useBodyScrollLock } from '../../hooks/useBodyScrollLock'
 import {
   api,
   type BookItem,
@@ -112,6 +113,8 @@ export const BookExtractModal: React.FC<BookExtractModalProps> = ({
       pollTimerRef.current = null
     }
   }
+
+  useBodyScrollLock(true)
 
   useEffect(() => {
     return () => {
@@ -471,8 +474,14 @@ export const BookExtractModal: React.FC<BookExtractModalProps> = ({
     : 0
 
   const modalContent = (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-3 md:p-6 bg-black/60 backdrop-blur-sm animate-fadeIn">
-      <div className="bg-surface border border-cream-200 w-full max-w-4xl rounded-2xl shadow-xl flex flex-col max-h-[92vh] overflow-hidden">
+    <div
+      onClick={onClose}
+      className="fixed inset-0 z-50 flex items-center justify-center p-3 md:p-6 bg-black/60 backdrop-blur-sm animate-fadeIn modal-backdrop-contain"
+    >
+      <div
+        onClick={(e) => e.stopPropagation()}
+        className="bg-surface border border-cream-200 w-[92vw] sm:w-full max-w-3xl rounded-2xl shadow-xl flex flex-col max-h-[82dvh] overflow-hidden"
+      >
         {/* 顶部标题栏 */}
         <div className="px-6 py-4 border-b border-cream-200 flex items-center justify-between bg-cream-50/70">
           <div className="flex items-center gap-3 min-w-0">
@@ -528,7 +537,7 @@ export const BookExtractModal: React.FC<BookExtractModalProps> = ({
         </div>
 
         {/* 主体交互区域 */}
-        <div className="flex-1 overflow-y-auto p-6 space-y-5">
+        <div className="flex-1 min-h-0 overflow-y-auto modal-scroll-contain p-4 sm:p-6 space-y-5">
           {!deepResult ? (
             <>
               {/* 1. 解析模式选择 */}

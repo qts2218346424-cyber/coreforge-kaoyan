@@ -560,11 +560,11 @@ function CodeBlock({
 
   return (
 
-    <div className="my-2 rounded-xl overflow-hidden border border-slate-800 bg-[#0d1117] text-slate-100 shadow-sm text-xs font-mono group">
+    <div className="my-1.5 sm:my-2 rounded-lg sm:rounded-xl overflow-hidden border border-slate-800 bg-[#0d1117] text-slate-100 shadow-sm text-[11px] sm:text-xs font-mono group">
 
       {/* 顶部控制栏 */}
 
-      <div className="flex items-center justify-between px-3.5 py-1.5 bg-[#161b22] border-b border-slate-800/80 select-none">
+      <div className="flex items-center justify-between px-2.5 py-1 sm:px-3.5 sm:py-1.5 bg-[#161b22] border-b border-slate-800/80 select-none">
 
         <div className="flex items-center gap-2">
 
@@ -682,7 +682,7 @@ function CodeBlock({
 
       ) : (
 
-        <div className="p-3.5 overflow-x-auto leading-relaxed max-h-[520px] overflow-y-auto">
+        <div className="p-2 sm:p-3.5 overflow-x-auto leading-[1.45] sm:leading-relaxed max-h-[420px] sm:max-h-[520px] overflow-y-auto">
 
           <pre className="m-0 p-0 bg-transparent text-slate-200">
 
@@ -750,7 +750,7 @@ function ThinkingAccordion({
 
   return (
 
-    <div className="my-2.5 rounded-xl border border-cream-300/80 bg-cream-100/50 dark:border-slate-800 dark:bg-slate-900/60 overflow-hidden text-xs shadow-xs transition-all">
+    <div className="my-1.5 sm:my-2.5 rounded-lg sm:rounded-xl border border-cream-300/80 bg-cream-100/50 dark:border-slate-800 dark:bg-slate-900/60 overflow-hidden text-[11px] sm:text-xs shadow-xs transition-all">
 
       <button
 
@@ -758,7 +758,7 @@ function ThinkingAccordion({
 
         onClick={() => setIsOpen(!isOpen)}
 
-        className="w-full flex items-center justify-between px-3.5 py-2 bg-cream-200/40 hover:bg-cream-200/70 dark:bg-slate-800/40 dark:hover:bg-slate-800/70 transition-colors text-warm-600 dark:text-slate-400 select-none cursor-pointer"
+        className="w-full flex items-center justify-between px-2.5 py-1.5 sm:px-3.5 sm:py-2 bg-cream-200/40 hover:bg-cream-200/70 dark:bg-slate-800/40 dark:hover:bg-slate-800/70 transition-colors text-warm-600 dark:text-slate-400 select-none cursor-pointer"
 
       >
 

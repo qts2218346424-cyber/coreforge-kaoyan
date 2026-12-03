@@ -1,7 +1,7 @@
 import fs from 'fs'
 import path from 'path'
 import matter from 'gray-matter'
-import { CORE_SYLLABUS, matchSyllabusNode, type SyllabusNode } from '../data/syllabus.js'
+import { CORE_SYLLABUS, matchSyllabusNode, type SyllabusExamScope, type SyllabusNode } from '../data/syllabus.js'
 import { createFile, scanVault, updateFile, type VaultNote } from '../vault-parser.js'
 import { resolvePathInsideRoot, sanitizeFilename, writeFileAtomic } from '../utils/security.js'
 import { appendWikiLog, ensureWikiIndex } from './llm-wiki-engine.js'
@@ -27,27 +27,6 @@ export interface ScaffoldResult {
   tracks: string[]
   indexPath: string
 }
-
-const ENGLISH_CONCEPT_NODES: ConceptNodeSeed[] = [
-  { id: 'ENG_CLOZE_01', domain: 'english', subject: '考研英语', chapter: '完形填空', conceptName: '逻辑衔接与词义辨析', keywords: ['完形填空', '逻辑关系', '转折', '因果', '固定搭配'] },
-  { id: 'ENG_READ_01', domain: 'english', subject: '考研英语', chapter: '阅读理解', conceptName: '细节定位与同义替换', keywords: ['阅读理解', '细节题', '同义替换', '定位', '干扰项'] },
-  { id: 'ENG_READ_02', domain: 'english', subject: '考研英语', chapter: '阅读理解', conceptName: '主旨大意与作者态度', keywords: ['主旨题', '中心思想', '态度题', '情感色彩'] },
-  { id: 'ENG_NEW_01', domain: 'english', subject: '考研英语', chapter: '新题型', conceptName: '七选五与段落排序衔接', keywords: ['新题型', '七选五', '段落排序', '小标题', '指代衔接'] },
-  { id: 'ENG_TRANS_01', domain: 'english', subject: '考研英语', chapter: '英译汉翻译', conceptName: '长难句拆分与语序重组', keywords: ['翻译', '长难句', '定语从句', '状语从句', '被动语态'] },
-  { id: 'ENG_WRITING_01', domain: 'english', subject: '考研英语', chapter: '英语写作', conceptName: '应用文小作文格式与功能句', keywords: ['小作文', '书信', '通知', '建议信', '邀请信'] },
-  { id: 'ENG_WRITING_02', domain: 'english', subject: '考研英语', chapter: '英语写作', conceptName: '图画与图表大作文三段论', keywords: ['大作文', '图画作文', '图表作文', '模板', '升格表达'] },
-]
-
-const POLITICS_CONCEPT_NODES: ConceptNodeSeed[] = [
-  { id: 'POL_MY_01', domain: 'politics', subject: '马克思主义基本原理', chapter: '唯物论与辩证法', conceptName: '物质意识辩证关系与对立统一规律', keywords: ['马原', '唯物论', '辩证法', '矛盾', '对立统一', '量变质变'] },
-  { id: 'POL_MY_02', domain: 'politics', subject: '马克思主义基本原理', chapter: '认识论与唯物史观', conceptName: '实践与认识的辩证运动规律', keywords: ['认识论', '实践', '真理', '价值', '社会基本矛盾'] },
-  { id: 'POL_MY_03', domain: 'politics', subject: '马克思主义基本原理', chapter: '政治经济学', conceptName: '劳动价值论与剩余价值规律', keywords: ['商品二因素', '剩余价值', '资本有机构成', '经济危机'] },
-  { id: 'POL_SG_01', domain: 'politics', subject: '中国近现代史纲要', chapter: '旧民主主义革命', conceptName: '近代屈辱史与早期救亡探索', keywords: ['史纲', '鸦片战争', '洋务运动', '戊戌变法', '辛亥革命'] },
-  { id: 'POL_SG_02', domain: 'politics', subject: '中国近现代史纲要', chapter: '新民主主义革命', conceptName: '建党伟业与农村包围城市道路', keywords: ['五四运动', '遵义会议', '抗日战争', '解放战争', '土地革命'] },
-  { id: 'POL_MZT_01', domain: 'politics', subject: '毛泽东思想和中国特色社会主义理论体系概论', chapter: '社会主义改造与建设', conceptName: '新民主主义理论与三大改造', keywords: ['毛中特', '三大改造', '实事求是', '群众路线', '独立自主'] },
-  { id: 'POL_XI_01', domain: 'politics', subject: '习近平新时代中国特色社会主义思想概论', chapter: '中国式现代化', conceptName: '新发展理念与新质生产力', keywords: ['习思想', '中国式现代化', '高质量发展', '新质生产力', '两个确立'] },
-  { id: 'POL_SX_01', domain: 'politics', subject: '思想道德与法治', chapter: '道德与法治基础', conceptName: '社会主义核心价值观与全面依法治国', keywords: ['思修', '人生观', '核心价值观', '宪法', '依法治国'] },
-]
 
 function syllabusNodeToConceptSeed(node: SyllabusNode): ConceptNodeSeed {
   return {
@@ -149,24 +128,34 @@ export function scaffoldSyllabusVault(
   }
 
   if (normalizedTracks.includes('math1') || normalizedTracks.includes('math2') || normalizedTracks.includes('math3') || normalizedTracks.includes('math')) {
-    const isMath2 = normalizedTracks.includes('math2') && !normalizedTracks.includes('math1') && !normalizedTracks.includes('math3')
+    const selectedMathScopes = new Set<SyllabusExamScope>()
+    if (normalizedTracks.includes('math1') || normalizedTracks.includes('math')) selectedMathScopes.add('math_1')
+    if (normalizedTracks.includes('math2')) selectedMathScopes.add('math_2')
+    if (normalizedTracks.includes('math3')) selectedMathScopes.add('math_3')
+
     const mathNodes = CORE_SYLLABUS.filter(n => {
       if (n.domain !== 'math') return false
-      if (isMath2) {
-        if (n.subject === '概率论与数理统计') return false
-        if (/无穷级数|曲线曲面积分|向量代数|空间解析几何/.test(`${n.level1} ${n.level2} ${n.level3}`)) return false
-      }
-      return true
+      if (!n.examScopes || n.examScopes.length === 0) return true
+      return n.examScopes.some(scope => selectedMathScopes.has(scope))
     })
     seeds.push(...mathNodes.map(syllabusNodeToConceptSeed))
   }
 
   if (normalizedTracks.includes('english1') || normalizedTracks.includes('english2') || normalizedTracks.includes('english')) {
-    seeds.push(...ENGLISH_CONCEPT_NODES)
+    const selectedEnglishScopes = new Set<SyllabusExamScope>()
+    if (normalizedTracks.includes('english1') || normalizedTracks.includes('english')) selectedEnglishScopes.add('english_1')
+    if (normalizedTracks.includes('english2') || normalizedTracks.includes('english')) selectedEnglishScopes.add('english_2')
+
+    const englishNodes = CORE_SYLLABUS.filter(n => {
+      if (n.domain !== 'english') return false
+      if (!n.examScopes || n.examScopes.length === 0) return true
+      return n.examScopes.some(scope => selectedEnglishScopes.has(scope))
+    })
+    seeds.push(...englishNodes.map(syllabusNodeToConceptSeed))
   }
 
   if (normalizedTracks.includes('politics')) {
-    seeds.push(...POLITICS_CONCEPT_NODES)
+    seeds.push(...CORE_SYLLABUS.filter(n => n.domain === 'politics').map(syllabusNodeToConceptSeed))
   }
 
   if (Array.isArray(customSubjects)) {

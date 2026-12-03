@@ -8,6 +8,7 @@ import {
 import { api, type VaultStats } from '../services/api'
 import { useAuth } from '../contexts/AuthContext'
 import { useThemeStyle } from '../hooks/useThemeStyle'
+import { useBodyScrollLock } from '../hooks/useBodyScrollLock'
 
 interface ObsidianSyncModalProps {
   isOpen: boolean
@@ -49,6 +50,8 @@ export default function ObsidianSyncModal({
       setLoading(false)
     }
   }
+
+  useBodyScrollLock(isOpen)
 
   useEffect(() => {
     if (isOpen) {
@@ -136,13 +139,17 @@ export default function ObsidianSyncModal({
   }
 
   return createPortal(
-    <div className="fixed inset-0 z-[100] flex items-center justify-center p-3 sm:p-4 bg-black/55 backdrop-blur-xs animate-in fade-in duration-200">
+    <div
+      onClick={onClose}
+      className="fixed inset-0 z-[100] flex items-center justify-center p-3 sm:p-4 bg-black/55 backdrop-blur-xs animate-in fade-in duration-200 modal-backdrop-contain"
+    >
       <div
+        onClick={(e) => e.stopPropagation()}
         className={`${
           isDark
             ? 'dark bg-[#121622] border-white/15 text-slate-100'
             : 'bg-white border-slate-200/90 text-slate-900'
-        } border rounded-3xl w-full max-w-xl max-h-[88dvh] shadow-xl overflow-hidden flex flex-col`}
+        } border rounded-2xl sm:rounded-3xl w-[92vw] sm:w-full max-w-lg max-h-[80dvh] shadow-xl overflow-hidden flex flex-col`}
       >
         {/* Header */}
         <div className="px-5 sm:px-6 py-3.5 sm:py-4 border-b border-slate-200/80 dark:border-white/10 flex items-center justify-between bg-slate-50/80 dark:bg-white/[0.02] shrink-0">
@@ -176,7 +183,7 @@ export default function ObsidianSyncModal({
         </div>
 
         {/* Content */}
-        <div className="p-4 sm:p-6 space-y-4 sm:space-y-5 flex-1 overflow-y-auto overscroll-contain" style={{ WebkitOverflowScrolling: 'touch' }}>
+        <div className="p-4 sm:p-5 space-y-4 flex-1 min-h-0 overflow-y-auto modal-scroll-contain">
           {/* Path Card */}
           <div className="p-4 rounded-2xl bg-slate-50 dark:bg-slate-900/90 border border-slate-200/90 dark:border-slate-800 space-y-2">
             <div className="flex items-center justify-between">

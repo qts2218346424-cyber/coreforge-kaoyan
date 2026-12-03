@@ -42,6 +42,7 @@ import {
 import { useVaultStats, useApiHealth } from '../hooks/useVaultData'
 import { useThemeStyle } from '../hooks/useThemeStyle'
 import { useIsMobile } from '../hooks/useIsMobile'
+import { useBodyScrollLock } from '../hooks/useBodyScrollLock'
 import { useExamCountdown } from '../utils/examDate'
 import { useVaultEvents } from '../hooks/useVaultEvents'
 import DesktopPet from './Pet/DesktopPet'
@@ -236,12 +237,15 @@ export default function Layout({ children }: LayoutProps) {
   const { stats, reload: reloadStats } = useVaultStats()
   const [searchOpen, setSearchOpen] = useState(false)
   const [mobileNavOpen, setMobileNavOpen] = useState(false)
+  useBodyScrollLock(mobileNavOpen)
   const [mobileSubjectOpen, setMobileSubjectOpen] = useState(false)
   const [subjectMenuOpen, setSubjectMenuOpen] = useState(false)
   const [moreOpen, setMoreOpen] = useState(false)
+  const [themeMenuOpen, setThemeMenuOpen] = useState(false)
   const subjectMenuRef = useRef<HTMLDivElement | null>(null)
   const moreMenuRef = useRef<HTMLDivElement | null>(null)
   const userMenuRef = useRef<HTMLDivElement | null>(null)
+  const themeMenuRef = useRef<HTMLDivElement | null>(null)
   const subjectCloseTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
   const moreCloseTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
   const userCloseTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
@@ -561,6 +565,7 @@ export default function Layout({ children }: LayoutProps) {
     setMoreOpen(false)
     setUserMenuOpen(false)
     setMobileUserMenuOpen(false)
+    setThemeMenuOpen(false)
 
     // 核心研学空间后台闲时预取 (Idle Route Prefetching) + 弱网/省流自适应保护
     const conn = (navigator as any)?.connection
@@ -587,7 +592,7 @@ export default function Layout({ children }: LayoutProps) {
 
   // 桌面端顶栏下拉菜单：点击外部任意区域或按下 Escape 立即无阻断收回（不使用全屏遮罩拦截指针与悬停事件）
   useEffect(() => {
-    if (!subjectMenuOpen && !moreOpen && !userMenuOpen) return
+    if (!subjectMenuOpen && !moreOpen && !userMenuOpen && !themeMenuOpen) return
 
     const handleOutsidePointerDown = (e: PointerEvent) => {
       const target = e.target as Node | null
@@ -601,6 +606,9 @@ export default function Layout({ children }: LayoutProps) {
       if (userMenuOpen && userMenuRef.current && !userMenuRef.current.contains(target)) {
         setUserMenuOpen(false)
       }
+      if (themeMenuOpen && themeMenuRef.current && !themeMenuRef.current.contains(target)) {
+        setThemeMenuOpen(false)
+      }
     }
 
     const handleKeyDown = (e: KeyboardEvent) => {
@@ -608,6 +616,7 @@ export default function Layout({ children }: LayoutProps) {
         setSubjectMenuOpen(false)
         setMoreOpen(false)
         setUserMenuOpen(false)
+        setThemeMenuOpen(false)
       }
     }
 
@@ -617,7 +626,7 @@ export default function Layout({ children }: LayoutProps) {
       document.removeEventListener('pointerdown', handleOutsidePointerDown)
       document.removeEventListener('keydown', handleKeyDown)
     }
-  }, [subjectMenuOpen, moreOpen, userMenuOpen])
+  }, [subjectMenuOpen, moreOpen, userMenuOpen, themeMenuOpen])
 
   useEffect(() => {
     return () => {
@@ -1143,33 +1152,73 @@ export default function Layout({ children }: LayoutProps) {
           {/* ── 右侧极简工具矩阵：视觉风格、搜索 ⌘K、使用手册、算力积分与更多功能 ── */}
           <div className="ml-auto flex items-center gap-2 xl:gap-2.5 shrink-0">
 
-            {/* 0.1 视觉风格一键切换胶囊 (鲜艳风 / 极简风 / 护眼风 / 黑夜风) */}
-            <button
-              type="button"
-              data-tour="btn-theme"
-              onClick={toggleThemeStyle}
-              className={`inline-flex items-center gap-1.5 h-8 px-2 xl:px-2.5 rounded-xl border text-xs font-bold shadow-xs transition-all cursor-pointer active:scale-95 shrink-0 ${
-                isDark
-                  ? 'border-sky-500/40 bg-slate-900/90 text-sky-400 hover:border-sky-400 shadow-sky-500/20'
-                  : isEyecare
-                  ? 'border-emerald-300 bg-gradient-to-r from-emerald-50 via-teal-50 to-green-50 text-emerald-800 hover:border-emerald-400 shadow-emerald-500/10'
-                  : isVibrant
-                  ? 'border-indigo-200 bg-gradient-to-r from-indigo-50 via-purple-50 to-pink-50 text-indigo-700 hover:border-indigo-300 shadow-indigo-500/10'
-                  : 'border-slate-200 bg-slate-50 hover:bg-white text-slate-600 hover:text-slate-900'
-              }`}
-              title={`当前风格：${currentThemeMeta.name}（点击循环切换为下一模式）`}
-            >
-              {isDark ? (
-                <Moon className="h-3.5 w-3.5 text-sky-400 animate-pulse" />
-              ) : isEyecare ? (
-                <Leaf className="h-3.5 w-3.5 text-emerald-600 animate-pulse" />
-              ) : isVibrant ? (
-                <Palette className="h-3.5 w-3.5 text-indigo-600 animate-pulse" />
-              ) : (
-                <Palette className="h-3.5 w-3.5 text-slate-400" />
+            {/* 0. 极简单一主题切换按钮（点击弹出 4 选 1 浮动风格菜单） */}
+            <div ref={themeMenuRef} className="relative shrink-0">
+              <button
+                type="button"
+                data-tour="btn-theme"
+                onClick={() => setThemeMenuOpen(v => !v)}
+                aria-expanded={themeMenuOpen}
+                aria-label="切换视觉主题"
+                className={`inline-flex items-center gap-1.5 h-8 px-2 xl:px-2.5 rounded-xl border text-xs font-bold shadow-xs transition-all cursor-pointer active:scale-95 shrink-0 ${
+                  isDark
+                    ? 'border-white/[0.1] bg-[#101114] text-[#f4f4f5] hover:border-[#f27f24]/45'
+                    : isEyecare
+                    ? 'border-emerald-300 bg-gradient-to-r from-emerald-50 via-teal-50 to-green-50 text-emerald-800 hover:border-emerald-400 shadow-emerald-500/10'
+                    : isVibrant
+                    ? 'border-indigo-200 bg-gradient-to-r from-indigo-50 via-purple-50 to-pink-50 text-indigo-700 hover:border-indigo-300 shadow-indigo-500/10'
+                    : 'border-slate-200 bg-slate-50 hover:bg-white text-slate-600 hover:text-slate-900'
+                }`}
+                title={`当前风格：${currentThemeMeta.name}（点击选择 4 种研学主题）`}
+              >
+                {isDark ? (
+                  <Moon className="h-3.5 w-3.5 text-[#f27f24]" />
+                ) : isEyecare ? (
+                  <Leaf className="h-3.5 w-3.5 text-emerald-600" />
+                ) : isVibrant ? (
+                  <Palette className="h-3.5 w-3.5 text-indigo-600" />
+                ) : (
+                  <Palette className="h-3.5 w-3.5 text-slate-400" />
+                )}
+                <span className="hidden xl:inline">{currentThemeMeta.shortName}</span>
+                <ChevronDown className={`h-3 w-3 opacity-60 transition-transform ${themeMenuOpen ? 'rotate-180' : ''}`} />
+              </button>
+
+              {themeMenuOpen && (
+                <div className="absolute right-0 top-full mt-1.5 w-48 rounded-2xl border border-slate-200/80 bg-white/95 p-1.5 shadow-[0_12px_32px_rgba(0,0,0,0.1)] backdrop-blur-xl z-50 animate-fade-in-up">
+                  <div className="px-2 py-1 text-[10px] font-bold text-slate-400 uppercase tracking-wider">
+                    选择研学视觉风格
+                  </div>
+                  <div className="space-y-0.5 mt-0.5">
+                    {(['vibrant', 'minimal', 'eyecare', 'dark'] as const).map(styleKey => {
+                      const meta = themeConfigs[styleKey]
+                      const active = themeStyle === styleKey
+                      return (
+                        <button
+                          key={styleKey}
+                          type="button"
+                          onClick={() => {
+                            setThemeStyle(styleKey)
+                            setThemeMenuOpen(false)
+                          }}
+                          className={`w-full flex items-center justify-between rounded-xl px-2.5 py-1.5 text-xs transition-colors cursor-pointer ${
+                            active
+                              ? 'bg-indigo-50 text-indigo-700 font-bold'
+                              : 'text-slate-700 hover:bg-slate-100/90 font-medium'
+                          }`}
+                        >
+                          <span className="flex items-center gap-2">
+                            <span>{meta.icon}</span>
+                            <span>{meta.name}</span>
+                          </span>
+                          {active && <span className="w-1.5 h-1.5 rounded-full bg-indigo-600" />}
+                        </button>
+                      )
+                    })}
+                  </div>
+                </div>
               )}
-              <span className="hidden xl:inline">{currentThemeMeta.shortName}</span>
-            </button>
+            </div>
 
             {/* 1. 全局快捷搜索框 ⌘K */}
             <button
@@ -1904,7 +1953,7 @@ export default function Layout({ children }: LayoutProps) {
                         : isMinimal
                         ? 'bg-zinc-900 text-white shadow-xs scale-105'
                         : isDark
-                        ? 'bg-sky-600 text-white shadow-xs scale-105'
+                        ? 'bg-[#f27f24] text-[#07080a] shadow-xs scale-105'
                         : isVibrant
                         ? 'bg-gradient-to-r from-indigo-600 to-purple-600 text-white shadow-xs scale-105'
                         : 'bg-slate-900 text-white shadow-xs scale-105'
@@ -1915,7 +1964,7 @@ export default function Layout({ children }: LayoutProps) {
                 </div>
                 <span
                   className={`text-2xs tracking-tight mt-0.5 transition-colors flex items-center gap-0.5 ${
-                    active ? (isEyecare ? 'text-emerald-900 font-extrabold' : isDark ? 'text-sky-300 font-extrabold' : 'text-slate-900 font-extrabold') : 'text-slate-500 font-medium'
+                    active ? (isEyecare ? 'text-emerald-900 font-extrabold' : isDark ? 'text-[#f9ae65] font-extrabold' : 'text-slate-900 font-extrabold') : 'text-slate-500 font-medium'
                   }`}
                 >
                   <span>{tab.label}</span>
@@ -1945,24 +1994,24 @@ export default function Layout({ children }: LayoutProps) {
                             : isMinimal
                             ? 'bg-zinc-900 text-white ring-2 ring-zinc-400 scale-105'
                             : isDark
-                            ? 'bg-gradient-to-tr from-sky-600 via-indigo-700 to-sky-600 text-white ring-2 ring-sky-400 scale-105'
+                            ? 'bg-gradient-to-tr from-[#f27f24] via-[#f97316] to-[#f9ae65] text-[#07080a] ring-2 ring-[#f9ae65]/60 scale-105'
                             : 'bg-gradient-to-tr from-indigo-600 via-indigo-700 to-purple-600 text-white ring-2 ring-indigo-400 scale-105'
                           : isEyecare
                           ? 'bg-gradient-to-tr from-[#1b4332] to-[#2d6a4f] text-emerald-200 border border-emerald-500/40 group-active:scale-95'
                           : isMinimal
                           ? 'bg-zinc-900 text-zinc-200 border border-zinc-700 group-active:scale-95'
                           : isDark
-                          ? 'bg-gradient-to-tr from-[#0b0f19] to-slate-900 text-sky-300 border border-sky-800/40 group-active:scale-95'
+                          ? 'bg-gradient-to-tr from-[#07080a] to-[#141519] text-[#f9ae65] border border-[#f27f24]/35 group-active:scale-95'
                           : 'bg-gradient-to-tr from-slate-900 to-indigo-950 text-amber-300 border border-indigo-400/40 group-active:scale-95'
                       }`}
                     >
                       <tab.icon className="h-4 w-4" />
                       <span className="absolute -top-0.5 -right-0.5 flex h-2 w-2">
                         <span className={`animate-ping absolute inline-flex h-full w-full rounded-full opacity-75 ${
-                          isEyecare ? 'bg-emerald-400' : isMinimal ? 'bg-zinc-300' : isDark ? 'bg-sky-400' : 'bg-amber-400'
+                          isEyecare ? 'bg-emerald-400' : isMinimal ? 'bg-zinc-300' : isDark ? 'bg-[#f27f24]' : 'bg-amber-400'
                         }`} />
                         <span className={`relative inline-flex rounded-full h-2 w-2 ${
-                          isEyecare ? 'bg-emerald-400' : isMinimal ? 'bg-zinc-300' : isDark ? 'bg-sky-400' : 'bg-amber-400'
+                          isEyecare ? 'bg-emerald-400' : isMinimal ? 'bg-zinc-300' : isDark ? 'bg-[#f27f24]' : 'bg-amber-400'
                         }`} />
                       </span>
                     </div>
@@ -1974,14 +2023,14 @@ export default function Layout({ children }: LayoutProps) {
                             : isMinimal
                             ? 'text-zinc-900'
                             : isDark
-                            ? 'text-sky-400'
+                            ? 'text-[#f9ae65]'
                             : 'text-indigo-600'
                           : isEyecare
                           ? 'text-[#243329]'
                           : isMinimal
                           ? 'text-zinc-800'
                           : isDark
-                          ? 'text-slate-300'
+                          ? 'text-zinc-300'
                           : 'text-slate-800'
                       }`}
                     >
@@ -2020,7 +2069,7 @@ export default function Layout({ children }: LayoutProps) {
                           : isMinimal
                           ? 'bg-zinc-900 text-white shadow-xs scale-105'
                           : isDark
-                          ? 'bg-sky-600 text-white shadow-xs scale-105'
+                          ? 'ember-btn-primary shadow-xs scale-105'
                           : 'bg-slate-900 text-white shadow-xs scale-105'
                         : 'text-slate-500 group-active:scale-95'
                     }`}
@@ -2033,7 +2082,7 @@ export default function Layout({ children }: LayoutProps) {
                         ? isEyecare
                           ? 'text-emerald-900 font-extrabold'
                           : isDark
-                          ? 'text-sky-300 font-extrabold'
+                          ? 'text-[#f9ae65] font-extrabold'
                           : 'text-slate-900 font-extrabold'
                         : 'text-slate-500 font-medium'
                     }`}
@@ -2101,14 +2150,14 @@ export default function Layout({ children }: LayoutProps) {
                     className={`flex items-center gap-3 p-2.5 sm:p-3 rounded-xl sm:rounded-2xl border transition-all active:scale-[0.98] cursor-pointer ${
                       isSubActive
                         ? isDark
-                          ? 'bg-sky-950/50 border-sky-500/50 text-sky-200 shadow-sm shadow-sky-500/10'
+                          ? 'bg-[#101114] border-[#f27f24]/45 text-[#f9ae65] shadow-sm'
                           : isEyecare
                           ? 'bg-emerald-100/70 border-emerald-300 text-emerald-950 shadow-sm shadow-emerald-500/10'
                           : isVibrant
                           ? 'bg-gradient-to-r from-indigo-50 via-purple-50 to-pink-50 border-indigo-300 shadow-sm shadow-indigo-500/10'
                           : 'bg-indigo-50/80 border-indigo-200/90 text-indigo-950 font-bold'
                         : isDark
-                          ? 'bg-slate-900/90 hover:bg-slate-800 border-slate-800 text-slate-200'
+                          ? 'bg-[#101114] hover:bg-[#16181d] border-white/[0.08] text-zinc-200'
                           : isEyecare
                           ? 'bg-[#fafbf8] hover:bg-[#ebf1e8] border-[#e2e9df] text-[#243329]'
                           : 'bg-white hover:bg-slate-50 border-slate-200/80'

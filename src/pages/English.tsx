@@ -17,6 +17,7 @@ import {
   CheckCircle2,
   RefreshCw,
   Flame,
+  ChevronLeft,
   ChevronRight,
   BarChart2,
   Camera,
@@ -54,6 +55,8 @@ import { getEssayMaxScore, formatRubricForPrompt } from '../../shared/data/engli
 import VocabTab from '../components/study/VocabTab'
 import WordBrowser from '../components/vocab/WordBrowser'
 import VocabStats from '../components/vocab/VocabStats'
+import VocabMasteryPalette from '../components/vocab/VocabMasteryPalette'
+import ImportPanel from '../components/vocab/ImportPanel'
 import DailyReadingTab from '../components/english/DailyReadingTab'
 import EnglishPracticeView from '../components/english/EnglishPracticeView'
 import EnglishFullPaperView from '../components/english/EnglishFullPaperView'
@@ -103,6 +106,17 @@ export default function English() {
       tab === 'materials'
     ) {
       setActiveTab(tab)
+    }
+    const subtab = searchParams.get('subtab')
+    if (
+      subtab === 'review' ||
+      subtab === 'palette' ||
+      subtab === 'browse' ||
+      subtab === 'stats' ||
+      subtab === 'relations' ||
+      subtab === 'import'
+    ) {
+      setVocabSubTab(subtab)
     }
   }, [searchParams])
 
@@ -212,9 +226,9 @@ export default function English() {
   // -------------------------------------------------------------
   // 1. 词汇子选项卡
   // -------------------------------------------------------------
-  const [vocabSubTab, setVocabSubTab] = useState<'review' | 'browse' | 'stats' | 'relations'>(
-    'review'
-  )
+  const [vocabSubTab, setVocabSubTab] = useState<
+    'review' | 'palette' | 'browse' | 'stats' | 'relations' | 'import'
+  >('review')
 
   // -------------------------------------------------------------
   // 2. 作文模板与万能金句状态
@@ -242,10 +256,63 @@ export default function English() {
 
   const [selectedPromptId, setSelectedPromptId] = useState<string>(PAST_ESSAY_PROMPTS[0].id)
   const [promptExamFilter, setPromptExamFilter] = useState<'english_1' | 'english_2'>('english_1')
-  const filteredPrompts = useMemo(
+  const [promptYearFilter, setPromptYearFilter] = useState<number | 'all'>('all')
+  const [promptViewExpanded, setPromptViewExpanded] = useState(false)
+  const promptRailRef = useRef<HTMLDivElement>(null)
+  const [canScrollPromptsLeft, setCanScrollPromptsLeft] = useState(false)
+  const [canScrollPromptsRight, setCanScrollPromptsRight] = useState(false)
+
+  const examScopedPrompts = useMemo(
     () => PAST_ESSAY_PROMPTS.filter((p) => p.examType === promptExamFilter || p.examType === 'both'),
     [promptExamFilter]
   )
+  const promptYears = useMemo(
+    () => Array.from(new Set(examScopedPrompts.map((p) => p.year))).sort((a, b) => b - a),
+    [examScopedPrompts]
+  )
+  const filteredPrompts = useMemo(() => {
+    if (promptYearFilter === 'all') return examScopedPrompts
+    return examScopedPrompts.filter((p) => p.year === promptYearFilter)
+  }, [examScopedPrompts, promptYearFilter])
+
+  const updatePromptScrollButtons = useCallback(() => {
+    const el = promptRailRef.current
+    if (!el) {
+      setCanScrollPromptsLeft(false)
+      setCanScrollPromptsRight(false)
+      return
+    }
+    setCanScrollPromptsLeft(el.scrollLeft > 4)
+    setCanScrollPromptsRight(el.scrollLeft + el.clientWidth < el.scrollWidth - 4)
+  }, [])
+
+  useEffect(() => {
+    updatePromptScrollButtons()
+    window.addEventListener('resize', updatePromptScrollButtons)
+    return () => window.removeEventListener('resize', updatePromptScrollButtons)
+  }, [updatePromptScrollButtons, filteredPrompts, promptViewExpanded, activeTab])
+
+  useEffect(() => {
+    const el = promptRailRef.current
+    if (!el || promptViewExpanded) return
+    const onWheel = (e: WheelEvent) => {
+      if (el.scrollWidth <= el.clientWidth) return
+      if (Math.abs(e.deltaY) > Math.abs(e.deltaX)) {
+        e.preventDefault()
+        el.scrollLeft += e.deltaY
+      }
+    }
+    el.addEventListener('wheel', onWheel, { passive: false })
+    return () => el.removeEventListener('wheel', onWheel)
+  }, [promptViewExpanded, activeTab, filteredPrompts])
+
+  const scrollPromptRail = (direction: 'left' | 'right') => {
+    const el = promptRailRef.current
+    if (!el) return
+    const delta = Math.max(240, Math.round(el.clientWidth * 0.65))
+    el.scrollBy({ left: direction === 'left' ? -delta : delta, behavior: 'smooth' })
+  }
+
   const activePrompt = useMemo(() => {
     return PAST_ESSAY_PROMPTS.find((p) => p.id === selectedPromptId) || PAST_ESSAY_PROMPTS[0]
   }, [selectedPromptId])
@@ -1141,26 +1208,85 @@ ${essayInput.trim()}
               </span>
             </div>
 
-            <div className="flex items-center gap-1 text-xs">
-              {(['english_1', 'english_2'] as const).map((exam) => (
-                <button
-                  key={exam}
-                  type="button"
-                  onClick={() => setPromptExamFilter(exam)}
-                  className={`px-2.5 py-1 rounded-lg font-bold transition-all cursor-pointer ${
-                    promptExamFilter === exam
-                      ? 'bg-indigo-600 text-white'
-                      : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300'
-                  }`}
-                >
-                  {exam === 'english_1' ? '英语一' : '英语二'}
-                </button>
-              ))}
-              <span className="text-2xs text-slate-400 ml-1">2017–2026 真题 · 每年大小作文各 1 题</span>
+            <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+              <div className="flex flex-wrap items-center gap-1.5">
+                {(['english_1', 'english_2'] as const).map((exam) => (
+                  <button
+                    key={exam}
+                    type="button"
+                    onClick={() => {
+                      setPromptExamFilter(exam)
+                      const nextScoped = PAST_ESSAY_PROMPTS.filter(
+                        (p) => p.examType === exam || p.examType === 'both'
+                      )
+                      const nextList =
+                        promptYearFilter === 'all'
+                          ? nextScoped
+                          : nextScoped.filter((p) => p.year === promptYearFilter)
+                      if (nextList.length > 0 && !nextList.some((p) => p.id === selectedPromptId)) {
+                        handleSelectPrompt(nextList[0])
+                      }
+                    }}
+                    className={`px-2.5 py-1 rounded-lg font-bold transition-all cursor-pointer ${
+                      promptExamFilter === exam
+                        ? 'bg-indigo-600 text-white'
+                        : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200/70 dark:hover:bg-slate-700'
+                    }`}
+                  >
+                    {exam === 'english_1' ? '英语一' : '英语二'}
+                  </button>
+                ))}
+                <span className="text-2xs text-slate-400 ml-1 hidden md:inline">
+                  2017–2026 真题 · 支持年份筛选、左右箭头或滚轮滑动
+                </span>
+              </div>
+
+              <button
+                type="button"
+                onClick={() => setPromptViewExpanded((prev) => !prev)}
+                className="text-2xs font-semibold px-2.5 py-1 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700 transition-colors cursor-pointer shrink-0"
+              >
+                {promptViewExpanded ? '收起为横向轨道' : `展开全部 (${filteredPrompts.length} 题)`}
+              </button>
             </div>
 
-            <div className="flex items-center gap-2 overflow-x-auto no-scrollbar pb-1">
-              {filteredPrompts.map((prompt) => (
+            {/* 按年份快速筛选栏 */}
+            <div className="flex flex-wrap items-center gap-1.5">
+              <button
+                type="button"
+                onClick={() => setPromptYearFilter('all')}
+                className={`px-2.5 py-1 rounded-lg text-2xs font-bold transition-all cursor-pointer ${
+                  promptYearFilter === 'all'
+                    ? 'bg-slate-900 text-white dark:bg-indigo-500 dark:text-white'
+                    : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200/70 dark:hover:bg-slate-700'
+                }`}
+              >
+                全部年份
+              </button>
+              {promptYears.map((yr) => (
+                <button
+                  key={yr}
+                  type="button"
+                  onClick={() => {
+                    setPromptYearFilter(yr)
+                    const nextList = examScopedPrompts.filter((p) => p.year === yr)
+                    if (nextList.length > 0 && !nextList.some((p) => p.id === selectedPromptId)) {
+                      handleSelectPrompt(nextList[0])
+                    }
+                  }}
+                  className={`px-2.5 py-1 rounded-lg text-2xs font-mono font-bold transition-all cursor-pointer ${
+                    promptYearFilter === yr
+                      ? 'bg-slate-900 text-white dark:bg-indigo-500 dark:text-white'
+                      : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200/70 dark:hover:bg-slate-700'
+                  }`}
+                >
+                  {yr}
+                </button>
+              ))}
+            </div>
+
+            {(() => {
+              const promptChips = filteredPrompts.map((prompt) => (
                 <button
                   key={prompt.id}
                   type="button"
@@ -1181,8 +1307,54 @@ ${essayInput.trim()}
                   </span>
                   <span>{prompt.subType}</span>
                 </button>
-              ))}
-            </div>
+              ))
+
+              if (promptViewExpanded) {
+                return <div className="flex flex-wrap items-center gap-2 pt-0.5">{promptChips}</div>
+              }
+
+              return (
+                <div className="relative flex items-center gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => scrollPromptRail('left')}
+                    disabled={!canScrollPromptsLeft}
+                    aria-label="向左滑动真题列表"
+                    title="向左查看更多真题"
+                    className={`shrink-0 h-8 w-8 rounded-full border flex items-center justify-center transition-all ${
+                      canScrollPromptsLeft
+                        ? 'border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-700 shadow-xs cursor-pointer'
+                        : 'border-slate-100 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-900/40 text-slate-300 dark:text-slate-600 cursor-not-allowed'
+                    }`}
+                  >
+                    <ChevronLeft className="w-4 h-4" />
+                  </button>
+
+                  <div
+                    ref={promptRailRef}
+                    onScroll={updatePromptScrollButtons}
+                    className="flex-1 min-w-0 flex items-center gap-2 overflow-x-auto no-scrollbar pb-1 scroll-smooth"
+                  >
+                    {promptChips}
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={() => scrollPromptRail('right')}
+                    disabled={!canScrollPromptsRight}
+                    aria-label="向右滑动真题列表"
+                    title="向右查看更多真题"
+                    className={`shrink-0 h-8 w-8 rounded-full border flex items-center justify-center transition-all ${
+                      canScrollPromptsRight
+                        ? 'border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-700 shadow-xs cursor-pointer'
+                        : 'border-slate-100 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-900/40 text-slate-300 dark:text-slate-600 cursor-not-allowed'
+                    }`}
+                  >
+                    <ChevronRight className="w-4 h-4" />
+                  </button>
+                </div>
+              )
+            })()}
 
             <div className="rounded-2xl border border-indigo-100/80 dark:border-indigo-800/60 bg-indigo-50/35 dark:bg-indigo-950/30 p-4 space-y-2">
               <div className="flex flex-wrap items-center justify-between gap-2">
@@ -2113,9 +2285,11 @@ ${essayInput.trim()}
           <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-1">
             {[
               { key: 'review', label: '艾宾浩斯真题刷词' },
+              { key: 'palette', label: '五阶词根色谱' },
               { key: 'browse', label: '2000+大纲词库' },
               { key: 'stats', label: '记忆掌握度统计' },
               { key: 'relations', label: '词根词缀图谱' },
+              { key: 'import', label: '词表批量导入' },
             ].map((st) => (
               <button
                 key={st.key}
@@ -2138,6 +2312,7 @@ ${essayInput.trim()}
             }`}
           >
             {vocabSubTab === 'review' && <VocabTab />}
+            {vocabSubTab === 'palette' && <VocabMasteryPalette />}
             {vocabSubTab === 'browse' && <WordBrowser />}
             {vocabSubTab === 'stats' && <VocabStats />}
             {vocabSubTab === 'relations' && (
@@ -2149,6 +2324,7 @@ ${essayInput.trim()}
                 </Suspense>
               </ChunkErrorBoundary>
             )}
+            {vocabSubTab === 'import' && <ImportPanel />}
           </div>
         </div>
       )}

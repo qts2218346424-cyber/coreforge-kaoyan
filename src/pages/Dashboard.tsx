@@ -25,6 +25,7 @@ import {
   Code2,
   Palette,
   Moon,
+  Sun,
   Leaf,
   Play,
   Target,
@@ -182,7 +183,7 @@ function MetricCard({ label, value, subtext, icon: Icon, to, colorTheme = 'amber
 export default function Dashboard() {
   const { isMobile } = useIsMobile()
   const { user, points } = useAuth()
-  const { themeStyle, isVibrant, isMinimal, isEyecare, isDark, currentThemeMeta, toggleThemeStyle } = useThemeStyle()
+  const { themeStyle, isVibrant, isMinimal, isEyecare, isDark, currentThemeMeta, toggleThemeStyle, toggleDarkMode } = useThemeStyle()
   const { stats, loading: statsLoading, reload: reloadStats } = useVaultStats()
   const { report, loading: healthLoading, reload: reloadHealth } = useVaultHealth()
   const [recentFiles, setRecentFiles] = useState<FileListItem[]>([])
@@ -398,7 +399,7 @@ export default function Dashboard() {
       ),
       actionPrimary: '/english',
       actionPrimaryLabel: '进入英语实战舱',
-      actionSecondary: '/vocabulary',
+      actionSecondary: '/english?tab=vocab',
       actionSecondaryLabel: '开启背词默写/巡航',
     },
     ai: {
@@ -445,13 +446,13 @@ export default function Dashboard() {
       {/* ── 单机版顶栏快捷胶囊（去掉重复倒计时与重复计划数） ── */}
       <div className="w-full flex items-center justify-end gap-3 flex-wrap">
         <div className="inline-flex items-center gap-2">
-          {/* 视觉主题循环切换胶囊 */}
+          {/* 视觉主题循环切换 + 一键暗夜余烬切换胶囊 */}
           <button
             type="button"
             onClick={toggleThemeStyle}
             className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full border text-xs font-medium transition-colors cursor-pointer ${
               isDark
-                ? 'border-slate-700 text-sky-400 bg-slate-900 hover:border-slate-600'
+                ? 'border-white/[0.12] text-[#f9ae65] bg-[#101114] hover:border-[#f27f24]/40'
                 : isEyecare
                 ? 'border-emerald-200/90 text-emerald-800 bg-emerald-50/70 hover:bg-emerald-50'
                 : 'border-black/[0.06] text-slate-700 bg-white hover:bg-slate-50'
@@ -459,13 +460,27 @@ export default function Dashboard() {
             title={`当前风格：${currentThemeMeta.name}（点击切换下一主题）`}
           >
             {isDark ? (
-              <Moon className="w-3.5 h-3.5 text-sky-400" />
+              <Moon className="w-3.5 h-3.5 text-[#f27f24]" />
             ) : isEyecare ? (
               <Leaf className="w-3.5 h-3.5 text-emerald-600" />
             ) : (
               <Palette className="w-3.5 h-3.5 text-slate-500" />
             )}
             <span>{currentThemeMeta.shortName}</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={toggleDarkMode}
+            className={`inline-flex items-center justify-center w-8 h-8 rounded-full border transition-colors cursor-pointer ${
+              isDark
+                ? 'border-white/[0.12] text-[#f9ae65] bg-[#101114] hover:border-[#f27f24]/40'
+                : 'border-black/[0.06] text-slate-600 bg-white hover:bg-slate-50'
+            }`}
+            title={isDark ? '恢复亮色主题' : '一键进入暗夜余烬模式'}
+            aria-label={isDark ? '恢复亮色主题' : '一键进入暗夜余烬模式'}
+          >
+            {isDark ? <Sun className="w-3.5 h-3.5" /> : <Moon className="w-3.5 h-3.5" />}
           </button>
 
           {/* 产品导览 + AI 中枢 + 头像 */}
@@ -514,112 +529,174 @@ export default function Dashboard() {
         </div>
       </div>
 
-      {/* ── Apple Studio 纯净主控导航台 ── */}
-      <section
-        className={`relative overflow-hidden rounded-[28px] py-10 sm:py-14 px-4 sm:px-8 text-center flex flex-col items-center justify-center border transition-colors ${
-          isDark
-            ? 'bg-slate-900/90 border-slate-800'
-            : isEyecare
-            ? 'bg-[#f1f5ef] border-emerald-200/60'
-            : 'bg-white border-black/[0.04] shadow-[0_4px_24px_rgba(0,0,0,0.025)]'
-        }`}
-      >
-        {/* 分段切换胶囊（跟随护眼/暗黑/极简/默认主题） */}
-        <div
-          role="group"
-          aria-label="切换工作台学科焦点"
-          className={`inline-flex items-center gap-1 p-1 rounded-full max-w-full overflow-x-auto no-scrollbar mb-7 select-none ${
-            isDark ? 'bg-slate-800/90' : isEyecare ? 'bg-[#e3ece0]' : 'bg-[#f5f5f7]'
+      {/* ── 主控导航台：夜间模式下切换为暗夜余烬玻璃驾驶舱 ── */}
+      {isDark ? (
+        <section className="relative overflow-hidden rounded-[28px] border border-white/[0.08] bg-[#101114] px-6 py-8 sm:px-10 sm:py-10 shadow-[0_24px_48px_-18px_rgba(0,0,0,0.75),inset_0_1px_0_rgba(255,255,255,0.06)]">
+          <div className="max-w-4xl mx-auto flex flex-col items-center">
+            {/* 克制炭黑工作台与双色梯度排版 */}
+            <div className="w-full flex flex-col items-center text-center">
+              {/* 五核学科切换分段胶囊 */}
+              <div
+                role="group"
+                aria-label="切换工作台学科焦点"
+                className="inline-flex items-center gap-1 p-1 rounded-full max-w-full overflow-x-auto no-scrollbar mb-6 bg-white/[0.04] border border-white/[0.08] select-none"
+              >
+                {[
+                  { id: 'cs' as const, label: '408 计算机' },
+                  { id: 'math' as const, label: '考研数学' },
+                  { id: 'politics' as const, label: '考研政治' },
+                  { id: 'english' as const, label: '考研英语' },
+                  { id: 'ai' as const, label: 'AI 伴学' },
+                ].map((tab) => {
+                  const active = activeMode === tab.id
+                  return (
+                    <button
+                      key={tab.id}
+                      type="button"
+                      aria-pressed={active}
+                      onClick={() => setActiveMode(tab.id)}
+                      className={`min-h-9 px-4 py-1.5 rounded-full text-xs sm:text-[13px] whitespace-nowrap transition-all cursor-pointer ${
+                        active
+                          ? 'ember-btn-primary font-semibold shadow-xs'
+                          : 'text-[#8e939d] hover:text-[#f4f4f5] font-medium'
+                      }`}
+                    >
+                      {tab.label}
+                    </button>
+                  )
+                })}
+              </div>
+
+              <h1 className="text-2xl sm:text-3xl md:text-[38px] font-semibold tracking-[-0.028em] leading-[1.16] mb-3">
+                <span className="ember-grad-muted">今日聚焦 · </span>
+                <span className="ember-grad-strong">{currentModeData.headline}</span>
+              </h1>
+
+              <p className="text-sm sm:text-[15px] font-normal text-[#8e939d] max-w-[600px] mb-5 leading-relaxed">
+                {currentModeData.subheadline}
+              </p>
+
+              <div className="mb-7 inline-flex items-center gap-2.5 px-3.5 py-1.5 rounded-full bg-white/[0.03] border border-white/[0.07] text-xs text-[#a1a1aa]">
+                <span className="w-1.5 h-1.5 rounded-full bg-[#f27f24] shrink-0" />
+                <span>{currentModeData.badge}</span>
+              </div>
+
+              <div className="flex flex-wrap items-center justify-center gap-3">
+                <Link
+                  to={currentModeData.actionPrimary}
+                  className="ember-btn-primary min-h-10 px-6 py-2.5 rounded-full text-xs sm:text-sm font-semibold inline-flex items-center gap-1.5 active:scale-[0.98]"
+                >
+                  <span>{currentModeData.actionPrimaryLabel}</span>
+                  <ArrowRight className="h-3.5 w-3.5" />
+                </Link>
+
+                <Link
+                  to={currentModeData.actionSecondary}
+                  className="min-h-10 px-6 py-2.5 rounded-full border border-white/[0.12] bg-white/[0.04] hover:bg-white/[0.08] text-[#e4e4e7] text-xs sm:text-sm font-medium transition-colors inline-flex items-center gap-1.5"
+                >
+                  <span>{currentModeData.actionSecondaryLabel}</span>
+                </Link>
+              </div>
+            </div>
+          </div>
+        </section>
+      ) : (
+        <section
+          className={`relative overflow-hidden rounded-[28px] py-10 sm:py-14 px-4 sm:px-8 text-center flex flex-col items-center justify-center border transition-colors ${
+            isEyecare
+              ? 'bg-[#f1f5ef] border-emerald-200/60'
+              : 'bg-white border-black/[0.04] shadow-[0_4px_24px_rgba(0,0,0,0.025)]'
           }`}
         >
-          {[
-            { id: 'cs' as const, label: '408 计算机' },
-            { id: 'math' as const, label: '考研数学' },
-            { id: 'politics' as const, label: '考研政治' },
-            { id: 'english' as const, label: '考研英语' },
-            { id: 'ai' as const, label: 'AI 伴学' },
-          ].map((tab) => {
-            const active = activeMode === tab.id
-            return (
-              <button
-                key={tab.id}
-                type="button"
-                aria-pressed={active}
-                onClick={() => setActiveMode(tab.id)}
-                className={`min-h-9 px-4 sm:px-5 py-1.5 rounded-full text-xs sm:text-[13px] whitespace-nowrap transition-all cursor-pointer ${
-                  active
-                    ? isDark
-                      ? 'bg-[#f27f24] text-[#07080a] font-semibold shadow-xs'
+          {/* 分段切换胶囊（跟随护眼/极简/默认主题配色） */}
+          <div
+            role="group"
+            aria-label="切换工作台学科焦点"
+            className={`inline-flex items-center gap-1 p-1 rounded-full max-w-full overflow-x-auto no-scrollbar mb-7 select-none ${
+              isEyecare ? 'bg-[#e3ece0]' : 'bg-[#f5f5f7]'
+            }`}
+          >
+            {[
+              { id: 'cs' as const, label: '408 计算机' },
+              { id: 'math' as const, label: '考研数学' },
+              { id: 'politics' as const, label: '考研政治' },
+              { id: 'english' as const, label: '考研英语' },
+              { id: 'ai' as const, label: 'AI 伴学' },
+            ].map((tab) => {
+              const active = activeMode === tab.id
+              return (
+                <button
+                  key={tab.id}
+                  type="button"
+                  aria-pressed={active}
+                  onClick={() => setActiveMode(tab.id)}
+                  className={`min-h-9 px-4 sm:px-5 py-1.5 rounded-full text-xs sm:text-[13px] whitespace-nowrap transition-all cursor-pointer ${
+                    active
+                      ? isEyecare
+                        ? 'bg-[#fafbf8] text-[#1b4332] font-semibold shadow-xs'
+                        : 'bg-white text-[#1d1d1f] font-semibold shadow-[0_2px_8px_rgba(0,0,0,0.08)]'
                       : isEyecare
-                      ? 'bg-[#fafbf8] text-[#1b4332] font-semibold shadow-xs'
-                      : 'bg-white text-[#1d1d1f] font-semibold shadow-[0_2px_8px_rgba(0,0,0,0.08)]'
-                    : isDark
-                    ? 'text-slate-400 hover:text-white font-medium'
-                    : isEyecare
-                    ? 'text-[#4a5d50] hover:text-[#1b4332] font-medium'
-                    : 'text-[#515154] hover:text-[#1d1d1f] font-medium'
-                }`}
-              >
-                {tab.label}
-              </button>
-            )
-          })}
-        </div>
+                      ? 'text-[#4a5d50] hover:text-[#1b4332] font-medium'
+                      : 'text-[#515154] hover:text-[#1d1d1f] font-medium'
+                  }`}
+                >
+                  {tab.label}
+                </button>
+              )
+            })}
+          </div>
 
-        {/* 主标题与清透副标题 */}
-        <h1 className={`text-2xl sm:text-4xl md:text-[44px] font-semibold tracking-[-0.032em] leading-[1.12] mb-3 ${
-          isDark ? 'text-white' : isEyecare ? 'text-[#1b4332]' : 'text-slate-900'
-        }`}>
-          {currentModeData.headline}
-        </h1>
+          {/* 主标题与清透副标题 */}
+          <h1 className={`text-2xl sm:text-4xl md:text-[44px] font-semibold tracking-[-0.032em] leading-[1.12] mb-3 ${
+            isEyecare ? 'text-[#1b4332]' : 'text-slate-900'
+          }`}>
+            {currentModeData.headline}
+          </h1>
 
-        <p className={`text-sm sm:text-base md:text-[17px] font-normal tracking-[-0.01em] max-w-[640px] mb-6 ${
-          isDark ? 'text-slate-300' : isEyecare ? 'text-[#4a5d50]' : 'text-slate-500'
-        }`}>
-          {currentModeData.subheadline}
-        </p>
+          <p className={`text-sm sm:text-base md:text-[17px] font-normal tracking-[-0.01em] max-w-[640px] mb-6 ${
+            isEyecare ? 'text-[#4a5d50]' : 'text-slate-500'
+          }`}>
+            {currentModeData.subheadline}
+          </p>
 
-        {/* 克制状态说明行 */}
-        <div className={`mb-7 inline-flex items-center gap-2 text-xs ${
-          isDark ? 'text-slate-400' : isEyecare ? 'text-[#4a5d50]' : 'text-slate-500'
-        }`}>
-          {currentModeData.badge}
-        </div>
+          {/* 克制状态说明行 */}
+          <div className={`mb-7 inline-flex items-center gap-2 text-xs ${
+            isEyecare ? 'text-[#4a5d50]' : 'text-slate-500'
+          }`}>
+            {currentModeData.badge}
+          </div>
 
-        {/* 主题协调双圆角胶囊按钮组 */}
-        <div className="flex flex-wrap items-center justify-center gap-3">
-          <Link
-            to={currentModeData.actionPrimary}
-            className={`min-h-10 px-6 py-2.5 rounded-full text-xs sm:text-sm font-medium transition-colors inline-flex items-center gap-1.5 ${
-              isDark
-                ? 'bg-[#f27f24] hover:bg-[#ea580c] text-[#07080a]'
-                : isEyecare
-                ? 'bg-[#2D6A4F] hover:bg-[#23543e] text-white'
-                : isMinimal
-                ? 'bg-zinc-900 hover:bg-black text-white'
-                : 'bg-slate-900 hover:bg-slate-800 text-white'
-            }`}
-          >
-            <span>{currentModeData.actionPrimaryLabel}</span>
-            <ArrowRight className="h-3.5 w-3.5" />
-          </Link>
+          {/* 主题协调双圆角胶囊按钮组 */}
+          <div className="flex flex-wrap items-center justify-center gap-3">
+            <Link
+              to={currentModeData.actionPrimary}
+              className={`min-h-10 px-6 py-2.5 rounded-full text-white text-xs sm:text-sm font-medium transition-colors inline-flex items-center gap-1.5 ${
+                isEyecare
+                  ? 'bg-[#2D6A4F] hover:bg-[#23543e]'
+                  : isMinimal
+                  ? 'bg-zinc-900 hover:bg-black'
+                  : 'bg-slate-900 hover:bg-slate-800'
+              }`}
+            >
+              <span>{currentModeData.actionPrimaryLabel}</span>
+              <ArrowRight className="h-3.5 w-3.5" />
+            </Link>
 
-          <Link
-            to={currentModeData.actionSecondary}
-            className={`min-h-10 px-6 py-2.5 rounded-full border text-xs sm:text-sm font-medium transition-colors inline-flex items-center gap-1.5 ${
-              isDark
-                ? 'border-slate-700 text-slate-200 hover:bg-slate-800'
-                : isEyecare
-                ? 'border-[#2D6A4F]/60 text-[#2D6A4F] hover:bg-[#2D6A4F] hover:text-white'
-                : isMinimal
-                ? 'border-zinc-300 text-zinc-800 hover:bg-zinc-900 hover:text-white'
-                : 'border-slate-300 text-slate-700 hover:bg-slate-900 hover:text-white'
-            }`}
-          >
-            <span>{currentModeData.actionSecondaryLabel}</span>
-          </Link>
-        </div>
-      </section>
+            <Link
+              to={currentModeData.actionSecondary}
+              className={`min-h-10 px-6 py-2.5 rounded-full border text-xs sm:text-sm font-medium transition-colors inline-flex items-center gap-1.5 ${
+                isEyecare
+                  ? 'border-[#2D6A4F]/60 text-[#2D6A4F] hover:bg-[#2D6A4F] hover:text-white'
+                  : isMinimal
+                  ? 'border-zinc-300 text-zinc-800 hover:bg-zinc-900 hover:text-white'
+                  : 'border-slate-300 text-slate-700 hover:bg-slate-900 hover:text-white'
+              }`}
+            >
+              <span>{currentModeData.actionSecondaryLabel}</span>
+            </Link>
+          </div>
+        </section>
+      )}
 
       {/* ── Subframe Symmetric Bento Workspace Split (首屏核心任务与计划/笔记双栏等高齐平) ── */}
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-[1.2fr_0.8fr] lg:items-stretch">
@@ -1304,7 +1381,7 @@ export default function Dashboard() {
                   sub: '5 题靶向急救',
                 },
                 {
-                  to: '/vocabulary',
+                  to: '/english?tab=vocab',
                   icon: Headphones,
                   title: '背词与巡航',
                   sub: '默写检验 · 连播',

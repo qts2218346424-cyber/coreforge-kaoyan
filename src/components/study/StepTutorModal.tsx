@@ -5,6 +5,7 @@ import {
   Copy, Check, RefreshCw
 } from 'lucide-react'
 import MarkdownRenderer from '../MarkdownRenderer'
+import { useBodyScrollLock } from '../../hooks/useBodyScrollLock'
 import { api } from '../../services/api'
 
 interface StepTutorModalProps {
@@ -42,6 +43,8 @@ export default function StepTutorModal({
       setQuestionText(initialQuestion)
     }
   }, [initialQuestion])
+
+  useBodyScrollLock(isOpen)
 
   if (!isOpen) return null
 
@@ -81,8 +84,14 @@ export default function StepTutorModal({
   }
 
   const modalContent = (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-fade-in">
-      <div className="relative w-full max-w-3xl bg-surface border border-cream-200 rounded-2xl shadow-xl overflow-hidden flex flex-col max-h-[90vh]">
+    <div
+      onClick={onClose}
+      className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/60 backdrop-blur-sm animate-fade-in modal-backdrop-contain"
+    >
+      <div
+        onClick={(e) => e.stopPropagation()}
+        className="relative w-[92vw] sm:w-full max-w-2xl bg-surface border border-cream-200 rounded-2xl shadow-xl overflow-hidden flex flex-col max-h-[82dvh]"
+      >
         {/* Header */}
         <div className="flex items-center justify-between px-6 py-4 border-b border-cream-200 bg-cream-50/70">
           <div className="flex items-center gap-2.5">
@@ -193,7 +202,7 @@ export default function StepTutorModal({
         </div>
 
         {/* Content Body */}
-        <div className="p-6 overflow-y-auto space-y-4 flex-1">
+        <div className="p-4 sm:p-6 min-h-0 overflow-y-auto modal-scroll-contain space-y-4 flex-1">
           {/* Question Text */}
           <div className="space-y-1.5">
             <label className="text-xs font-semibold text-warm-700 flex items-center justify-between">

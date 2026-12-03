@@ -67,7 +67,7 @@ const DOMAIN_THEME: Record<'cs_408' | 'math' | 'english' | 'politics', {
     primaryBtnLabel: '英语作战舱',
     primaryRoute: '/english',
     secondaryBtnLabel: '考研背词',
-    secondaryAction: { type: 'route', target: '/vocabulary' },
+    secondaryAction: { type: 'route', target: '/english?tab=vocab' },
   },
   politics: {
     badge: 'bg-rose-50 text-rose-700 border-rose-200',
@@ -525,7 +525,7 @@ export default function ProgressDashboardTab({ onSwitchTab }: ProgressDashboardT
             </button>
             <button
               type="button"
-              onClick={() => navigate('/vocabulary')}
+              onClick={() => navigate('/english?tab=vocab')}
               className="text-[11px] font-semibold text-indigo-600 hover:underline cursor-pointer"
             >
               去背单词 →

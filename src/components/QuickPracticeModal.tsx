@@ -20,6 +20,7 @@ import {
   Trash2,
 } from 'lucide-react'
 import MarkdownRenderer from './MarkdownRenderer'
+import { useBodyScrollLock } from '../hooks/useBodyScrollLock'
 import { api, type ExamScopeId, type QuizFollowUpMessage } from '../services/api'
 
 interface QuickPracticeModalProps {
@@ -220,6 +221,8 @@ export default function QuickPracticeModal({
     }
   }, [currentFollowups.length, followupLoadingIndex])
 
+  useBodyScrollLock(isOpen)
+
   if (!isOpen) return null
 
   const currentQ = questions[currentIndex]
@@ -419,8 +422,14 @@ export default function QuickPracticeModal({
   ]
 
   const modalContent = (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 md:p-4 backdrop-blur-xs animate-in fade-in duration-200">
-      <div className="bg-white dark:bg-slate-900 border-0 md:border md:border-cream-200 md:dark:border-slate-800 rounded-none md:rounded-3xl shadow-xl w-full h-[100dvh] md:h-auto md:max-w-2xl md:max-h-[88vh] flex flex-col overflow-hidden">
+    <div
+      onClick={onClose}
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-3 md:p-4 backdrop-blur-xs animate-in fade-in duration-200 modal-backdrop-contain"
+    >
+      <div
+        onClick={(e) => e.stopPropagation()}
+        className="bg-white dark:bg-slate-900 border border-cream-200 dark:border-slate-800 rounded-2xl md:rounded-3xl shadow-xl w-[92vw] md:w-full md:max-w-2xl max-h-[82dvh] flex flex-col overflow-hidden"
+      >
         {/* Android M3 Top App Bar */}
         <div className="flex flex-col border-b border-cream-200/90 dark:border-slate-800/90 bg-white/95 dark:bg-slate-900/95 pt-[env(safe-area-inset-top,0px)] shrink-0">
           <div className="flex items-center justify-between px-3 md:px-5 py-2.5 md:py-3.5 gap-2">
@@ -508,7 +517,7 @@ export default function QuickPracticeModal({
         </div>
 
         {/* Content Area */}
-        <div className="flex-1 overflow-y-auto px-4 py-4 md:p-6 overscroll-contain">
+        <div className="flex-1 min-h-0 overflow-y-auto px-4 py-4 md:p-6 modal-scroll-contain">
           {inlineNotice && (
             <div
               className={`mb-4 px-3.5 py-2.5 rounded-xl border text-xs flex items-center justify-between gap-2 animate-in fade-in ${

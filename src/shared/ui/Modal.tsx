@@ -1,6 +1,7 @@
 import { useEffect, useRef, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { X } from 'lucide-react'
+import { useBodyScrollLock } from '../../hooks/useBodyScrollLock'
 
 export interface ModalProps {
   isOpen: boolean
@@ -39,6 +40,8 @@ export function Modal({
 }: ModalProps) {
   const dialogRef = useRef<HTMLDivElement>(null)
 
+  useBodyScrollLock(isOpen)
+
   useEffect(() => {
     if (!isOpen) return
     const handleKeyDown = (e: KeyboardEvent) => {
@@ -57,7 +60,7 @@ export function Modal({
     <div
       role="dialog"
       aria-modal="true"
-      className={`fixed inset-0 z-50 flex bg-slate-950/60 backdrop-blur-xs animate-fade-in ${
+      className={`fixed inset-0 z-50 flex bg-slate-950/60 backdrop-blur-xs animate-fade-in modal-backdrop-contain ${
         mobileSheet
           ? 'items-end sm:items-center justify-center p-0 sm:p-4'
           : 'items-center justify-center p-3 sm:p-4'
@@ -70,10 +73,10 @@ export function Modal({
     >
       <div
         ref={dialogRef}
-        className={`relative flex flex-col w-full ${SIZE_CLASSES[size]} bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-xl overflow-hidden ${
+        className={`relative flex flex-col ${mobileSheet ? 'w-full' : 'w-[92vw] sm:w-full'} ${SIZE_CLASSES[size]} bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-xl overflow-hidden ${
           mobileSheet
-            ? 'rounded-t-3xl sm:rounded-2xl max-h-[90dvh] animate-sheet-up sm:animate-fade-in-up'
-            : 'rounded-2xl max-h-[90dvh] animate-fade-in-up'
+            ? 'rounded-t-3xl sm:rounded-2xl max-h-[82dvh] animate-sheet-up sm:animate-fade-in-up'
+            : 'rounded-2xl max-h-[82dvh] animate-fade-in-up'
         } ${className}`}
       >
         {(title || subtitle) && (
@@ -92,7 +95,7 @@ export function Modal({
             </button>
           </div>
         )}
-        <div className={`flex-1 overflow-y-auto p-5 ${contentClassName}`}>{children}</div>
+        <div className={`flex-1 min-h-0 overflow-y-auto modal-scroll-contain p-4 sm:p-5 ${contentClassName}`}>{children}</div>
         {footer && (
           <div className="px-5 py-3.5 bg-slate-50/80 dark:bg-slate-950/50 border-t border-slate-100 dark:border-slate-800 shrink-0 flex items-center justify-end gap-2">
             {footer}

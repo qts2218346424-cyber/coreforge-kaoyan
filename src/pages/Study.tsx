@@ -6,6 +6,7 @@ import { createPortal } from 'react-dom'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { BookOpen, Code2, XCircle, Plus, Search, RefreshCw, Loader2, Sparkles, Edit3, Network, Flame, Layers, FileText, Target } from 'lucide-react'
 import { api, type BookItem, type BookScope } from '../services/api'
+import { useBodyScrollLock } from '../hooks/useBodyScrollLock'
 import { getAuthHeaders } from '../services/auth'
 import { useAuth } from '../contexts/AuthContext'
 import { CURATED_HANDOUTS, type HandoutItem } from '../data/handoutsData'
@@ -48,7 +49,8 @@ let cachedBooksList: BookItem[] | null = null
 
 
 
-type Tab = 'handouts' | 'flashcards' | 'coursewares' | 'pdfs' | 'topology' | 'mastery' | 'progress' | 'graph'
+type Tab = 'handouts' | 'flashcards' | 'materials' | 'graph' | 'progress'
+type LegacyOrTab = Tab | 'coursewares' | 'pdfs' | 'topology' | 'mastery'
 
 
 
@@ -68,38 +70,44 @@ export default function Study() {
 
   const [searchParams, setSearchParams] = useSearchParams()
 
-  const initialTab = (searchParams.get('tab') as Tab) || 'handouts'
+  const resolveTabGroup = (rawTab: string | null): Tab => {
+    if (rawTab === 'coursewares' || rawTab === 'pdfs' || rawTab === 'materials') return 'materials'
+    if (rawTab === 'topology' || rawTab === 'graph') return 'graph'
+    if (rawTab === 'mastery' || rawTab === 'progress') return 'progress'
+    if (rawTab === 'flashcards') return 'flashcards'
+    return 'handouts'
+  }
 
-  const [tab, setTab] = useState<Tab>(
+  const initialRawTab = searchParams.get('tab')
 
-    ['handouts', 'flashcards', 'coursewares', 'pdfs', 'topology', 'mastery', 'progress', 'graph'].includes(initialTab)
-
-      ? initialTab
-
-      : 'handouts'
-
+  const [tab, setTab] = useState<Tab>(() => resolveTabGroup(initialRawTab))
+  const [materialsSubTab, setMaterialsSubTab] = useState<'coursewares' | 'pdfs'>(() =>
+    initialRawTab === 'pdfs' ? 'pdfs' : 'coursewares'
+  )
+  const [graphSubTab, setGraphSubTab] = useState<'graph' | 'topology'>(() =>
+    initialRawTab === 'topology' ? 'topology' : 'graph'
+  )
+  const [progressSubTab, setProgressSubTab] = useState<'overview' | 'mastery'>(() =>
+    initialRawTab === 'mastery' ? 'mastery' : 'overview'
   )
 
-
-
-  const handleTabChange = useCallback((newTab: Tab) => {
-
-    setTab(newTab)
+  const handleTabChange = useCallback((newTab: LegacyOrTab) => {
+    const resolved = resolveTabGroup(newTab)
+    setTab(resolved)
+    if (newTab === 'pdfs') setMaterialsSubTab('pdfs')
+    else if (newTab === 'coursewares') setMaterialsSubTab('coursewares')
+    if (newTab === 'topology') setGraphSubTab('topology')
+    else if (newTab === 'graph') setGraphSubTab('graph')
+    if (newTab === 'mastery') setProgressSubTab('mastery')
+    else if (newTab === 'progress') setProgressSubTab('overview')
 
     const newParams = new URLSearchParams(searchParams)
-
-    newParams.set('tab', newTab)
-
-    if (newTab !== 'coursewares') {
-
+    newParams.set('tab', resolved)
+    if (resolved !== 'materials') {
       newParams.delete('cw')
-
       newParams.delete('courseware')
-
     }
-
     setSearchParams(newParams, { replace: true })
-
   }, [searchParams, setSearchParams])
 
 
@@ -282,6 +290,8 @@ export default function Study() {
 
   const [renamingBook, setRenamingBook] = useState<BookItem | null>(null)
 
+  useBodyScrollLock(Boolean(renamingBook))
+
   const [newBookName, setNewBookName] = useState<string>('')
 
   const [isRenaming, setIsRenaming] = useState(false)
@@ -438,15 +448,27 @@ export default function Study() {
 
 
 
-  // 支持通过 URL searchParams 直达指定 Tab 与指定仿真课件 (例如 /study?tab=coursewares&cw=cw-history-timeline)
+  // 支持通过 URL searchParams 直达指定 Tab 与指定仿真课件 (例如 /study?tab=materials&cw=cw-history-timeline)
 
   useEffect(() => {
 
-    const tabParam = searchParams.get('tab') as Tab
+    const tabParam = searchParams.get('tab')
 
-    if (tabParam && ['graph', 'topology', 'mastery', 'flashcards', 'handouts', 'pdfs', 'coursewares', 'progress'].includes(tabParam)) {
+    if (tabParam) {
 
-      setTab(tabParam)
+      setTab(resolveTabGroup(tabParam))
+
+      if (tabParam === 'pdfs') setMaterialsSubTab('pdfs')
+
+      else if (tabParam === 'coursewares') setMaterialsSubTab('coursewares')
+
+      if (tabParam === 'topology') setGraphSubTab('topology')
+
+      else if (tabParam === 'graph') setGraphSubTab('graph')
+
+      if (tabParam === 'mastery') setProgressSubTab('mastery')
+
+      else if (tabParam === 'progress') setProgressSubTab('overview')
 
     }
 
@@ -457,6 +479,10 @@ export default function Study() {
       const targetCw = INTERACTIVE_COURSEWARES.find(c => c.id === cwParam)
 
       if (targetCw) {
+
+        setTab('materials')
+
+        setMaterialsSubTab('coursewares')
 
         setActiveCourseware(targetCw)
 
@@ -755,7 +781,7 @@ export default function Study() {
   const handleOpenCourseware = (item: InteractiveCoursewareItem) => {
     setActiveCourseware(item)
     const newParams = new URLSearchParams(searchParams)
-    newParams.set('tab', 'coursewares')
+    newParams.set('tab', 'materials')
     newParams.set('cw', item.id)
     setSearchParams(newParams, { replace: true })
   }
@@ -843,61 +869,6 @@ export default function Study() {
 
 
         <div className="flex items-center gap-1.5 sm:gap-2 shrink-0 self-auto justify-end">
-
-          {/* 桌面端专属切换条 */}
-
-          <div className="hidden md:inline-flex items-center rounded-xl bg-slate-100 p-1 border border-slate-200/80 shadow-xs">
-
-            <button
-
-              type="button"
-
-              onClick={() => handleTabChange('handouts')}
-
-              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap transition-all cursor-pointer ${
-
-                tab !== 'graph'
-
-                  ? 'bg-white text-slate-900 shadow-xs'
-
-                  : 'text-slate-500 hover:text-slate-900'
-
-              }`}
-
-            >
-
-              <BookOpen className="w-3.5 h-3.5 shrink-0" />
-              <span>讲义列表</span>
-
-            </button>
-
-            <button
-
-              type="button"
-
-              onClick={() => handleTabChange('graph')}
-
-              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap transition-all cursor-pointer ${
-
-                tab === 'graph'
-
-                  ? 'bg-slate-900 text-white shadow-xs'
-
-                  : 'text-slate-500 hover:text-slate-900'
-
-              }`}
-
-            >
-
-              <Network className="w-3.5 h-3.5 shrink-0" />
-              <span>全景图谱</span>
-
-            </button>
-
-          </div>
-
-
-
           <button
 
             type="button"
@@ -962,31 +933,14 @@ export default function Study() {
 
       <div className="bento-card rounded-xl px-3 py-2 sm:px-4 sm:py-2.5 flex flex-col xl:flex-row items-stretch xl:items-center justify-between gap-2 sm:gap-3 shrink-0">
 
-        {/* Navigation tabs - 按考研日常使用频率排序：高频研学输入 → 中频盲区诊断 → 低频进度与全景总览 */}
-
+        {/* Navigation tabs - 精简 5 大核心模块 */}
         <div className="flex items-center gap-1 overflow-x-auto no-scrollbar py-0.5 scroll-smooth shrink-0">
-
           {[
-
-            /* 1. 每日高频研学核心区（精读 → 刷卡 → 课件推演 → 查阅教材） */
             { key: 'handouts' as Tab, icon: BookOpen, label: '核心讲义', shortLabel: '讲义', count: filteredHandouts.length, tip: '高频必读 · 各科精编核心讲义与公式体系' },
-
             { key: 'flashcards' as Tab, icon: Sparkles, label: '记忆闪卡', shortLabel: '闪卡', count: null, tip: '每日必刷 · 艾宾浩斯间隔记忆抽认卡' },
-
-            { key: 'coursewares' as Tab, icon: Code2, label: '仿真课件', shortLabel: '课件', count: INTERACTIVE_COURSEWARES.length, tip: '难点突破 · 算法与高数交互单步动画演示' },
-
-            { key: 'pdfs' as Tab, icon: FileText, label: '真题教材', shortLabel: '教材', count: filteredPdfs.length, dividerAfter: true, tip: '资料查阅 · 原版教材与历年真题 PDF 批注' },
-
-            /* 2. 阶段诊断与查漏补缺区（红黄绿盲区急救 → 11级模块攻坚） */
-            { key: 'topology' as Tab, icon: Flame, label: '掌握热力', shortLabel: '热力', count: null, tip: '盲区诊断 · 红黄绿掌握度热力图与急救舱' },
-
-            { key: 'mastery' as Tab, icon: Layers, label: '考点色谱', shortLabel: '色谱', count: 22, dividerAfter: true, tip: '进阶规划 · 11 级灰阶/紫阶核心专题梯队' },
-
-            /* 3. 全局统计与宏观俯瞰区（低频复盘） */
-            { key: 'progress' as Tab, icon: Target, label: '研学进度', shortLabel: '进度', count: null, tip: '复盘看板 · 整体学习进度与打卡统计' },
-
-            { key: 'graph' as Tab, icon: Network, label: '全景图谱', shortLabel: '图谱', count: null, tip: '全局脉络 · 知识库双链关系网络图谱' },
-
+            { key: 'materials' as Tab, icon: Code2, label: '仿真课件 & 资料', shortLabel: '课件资料', count: INTERACTIVE_COURSEWARES.length + filteredPdfs.length, dividerAfter: true, tip: '交互单步仿真演示与真题 PDF 教材书架' },
+            { key: 'graph' as Tab, icon: Network, label: '全景图谱', shortLabel: '图谱', count: null, tip: '全局脉络 · 双链网络图谱、掌握热力与红黄绿急救舱' },
+            { key: 'progress' as Tab, icon: Target, label: '研学进度', shortLabel: '进度', count: null, tip: '复盘诊断 · 学习进度统计与 11 阶考点色谱' },
           ].map(t => {
             const TabIcon = t.icon
             return (
@@ -1111,7 +1065,7 @@ export default function Study() {
 
 
 
-      {batchResultMsg && tab !== 'pdfs' && (
+      {batchResultMsg && !(tab === 'materials' && materialsSubTab === 'pdfs') && (
         <div className="px-4 py-2.5 rounded-xl bg-amber-50 border border-amber-200 text-amber-900 text-xs flex items-center justify-between gap-2 shrink-0">
           <span className="truncate">{batchResultMsg}</span>
           <button
@@ -1130,141 +1084,181 @@ export default function Study() {
 
         <Suspense fallback={<div className="py-12 flex justify-center text-xs text-slate-400"><Loader2 className="w-4 h-4 animate-spin mr-2 text-indigo-500" />正在按需渲染视图...</div>}>
 
-          {/* TAB 0: 考点知识拓扑与掌握度热力分布 */}
-
+          {/* TAB: 全景图谱与掌握热力急救 */}
           {tab === 'graph' && (
-
-            <div className="flex-1 w-full bg-white rounded-2xl border border-slate-200/90 overflow-hidden shadow-xs relative min-h-[620px] h-[calc(100dvh-168px)] flex flex-col animate-fade-in">
-
-              <div className="px-4 py-2 bg-slate-50/90 border-b border-slate-200/80 flex items-center justify-between text-xs text-slate-600 shrink-0">
-
-                <div className="flex items-center gap-2">
-
-                  <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
-
-                  <span className="font-semibold text-slate-800">全景考研知识双链网络图谱 (D3 物理力导向拓扑)</span>
-
-                  <span className="hidden sm:inline text-slate-400">· 支持拖拽节点、缩放探索与点击打开关联讲义</span>
-
+            <div className="space-y-3 animate-fade-in">
+              <div className="flex flex-wrap items-center justify-between gap-2 bg-white dark:bg-slate-900 rounded-xl border border-slate-200/80 dark:border-slate-800 px-3 py-2 shadow-2xs">
+                <div className="inline-flex items-center gap-1 p-1 rounded-lg bg-slate-100 dark:bg-slate-800 border border-slate-200/60 dark:border-slate-700">
+                  <button
+                    type="button"
+                    onClick={() => setGraphSubTab('graph')}
+                    className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-md text-xs font-semibold transition-all cursor-pointer ${
+                      graphSubTab === 'graph'
+                        ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-2xs'
+                        : 'text-slate-600 dark:text-slate-300 hover:text-slate-900'
+                    }`}
+                  >
+                    <Network className="w-3.5 h-3.5 text-indigo-600" />
+                    <span>全景图谱 & 热力分布</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setGraphSubTab('topology')}
+                    className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-md text-xs font-semibold transition-all cursor-pointer ${
+                      graphSubTab === 'topology'
+                        ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-2xs'
+                        : 'text-slate-600 dark:text-slate-300 hover:text-slate-900'
+                    }`}
+                  >
+                    <Flame className="w-3.5 h-3.5 text-rose-500" />
+                    <span>红黄绿考点急救舱</span>
+                  </button>
                 </div>
 
-                <div className="flex items-center gap-2">
-
+                <div className="flex items-center gap-2 text-xs">
                   <button
-
                     type="button"
-
                     onClick={() => window.dispatchEvent(new CustomEvent('open-quick-note'))}
-
-                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-indigo-50 text-indigo-700 border border-indigo-200 hover:bg-indigo-100 font-medium transition-colors"
-
+                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-indigo-50 text-indigo-700 border border-indigo-200 hover:bg-indigo-100 font-medium transition-colors cursor-pointer"
                   >
-
                     <Edit3 className="w-3 h-3" />
-
-                    <span>针对此考点批注</span>
-
+                    <span>针对考点批注</span>
                   </button>
-
                   <button
-
                     type="button"
-
                     onClick={() => handleTabChange('handouts')}
-
-                    className="px-2.5 py-1 rounded-lg bg-white border border-slate-200 hover:bg-slate-100 text-slate-700 font-medium transition-colors"
-
+                    className="px-2.5 py-1 rounded-lg bg-white border border-slate-200 hover:bg-slate-100 text-slate-700 font-medium transition-colors cursor-pointer"
                   >
-
-                    返回讲义精读 →
-
+                    返回讲义 →
                   </button>
-
                 </div>
-
               </div>
 
-              <div className="flex-1 min-h-0 flex flex-col relative w-full overflow-hidden p-2 sm:p-3">
-
-                <ChunkErrorBoundary title="知识图谱加载失败" className="h-full w-full">
-                  <Suspense fallback={<SuspenseTimeoutFallback label="正在装载考研知识双链拓扑..." className="h-full" />}>
-                    <KnowledgeGraph
-                      embedded
-                      externalSubjectFilter={subjectFilter}
-                      externalSearchQuery={searchQuery}
-                      onClearExternalFilters={() => {
-                        setSubjectFilter('all')
-                        setSearchQuery('')
-                      }}
-                    />
-                  </Suspense>
-                </ChunkErrorBoundary>
-
-              </div>
-
+              {graphSubTab === 'graph' ? (
+                <div className="flex-1 w-full bg-white rounded-2xl border border-slate-200/90 overflow-hidden shadow-xs relative min-h-[600px] h-[calc(100dvh-215px)] flex flex-col">
+                  <div className="flex-1 min-h-0 flex flex-col relative w-full overflow-hidden p-2 sm:p-3">
+                    <ChunkErrorBoundary title="知识图谱加载失败" className="h-full w-full">
+                      <Suspense fallback={<SuspenseTimeoutFallback label="正在装载考研知识双链拓扑..." className="h-full" />}>
+                        <KnowledgeGraph
+                          embedded
+                          externalSubjectFilter={subjectFilter}
+                          externalSearchQuery={searchQuery}
+                          onClearExternalFilters={() => {
+                            setSubjectFilter('all')
+                            setSearchQuery('')
+                          }}
+                        />
+                      </Suspense>
+                    </ChunkErrorBoundary>
+                  </div>
+                </div>
+              ) : (
+                <MasteryTopologyView
+                  externalSubjectFilter={subjectFilter}
+                  externalSearchQuery={searchQuery}
+                />
+              )}
             </div>
-
           )}
 
-
-
-          {tab === 'topology' && (
-            <MasteryTopologyView
-              externalSubjectFilter={subjectFilter}
-              externalSearchQuery={searchQuery}
-            />
-          )}
-
-
-
-          {/* TAB 0.2: Subframe Screen 4 考点掌握度状态色谱 */}
-
-          {tab === 'mastery' && <MasteryPaletteSection onSelectTopic={(topic) => { navigate(`/chat?prompt=${encodeURIComponent('请深度剖析考点：' + topic)}`) }} />}
-
-
-
-          {/* TAB 0.5: 408 易忘考点记忆闪卡与极速背诵 */}
-
+          {/* TAB: 408 / 全科易忘考点记忆闪卡 */}
           {tab === 'flashcards' && <FlashcardsTab />}
 
         </Suspense>
 
-
-
-        {/* TAB 1: 核心讲义精读 */}
-
+        {/* TAB: 核心讲义精读 */}
         {tab === 'handouts' && (
           <HandoutsTab filteredHandouts={filteredHandouts} onResetFilters={handleResetHandoutFilters} handleOpenHandout={handleOpenHandout} handlePracticeHandout={handlePracticeHandout} />
         )}
 
+        {/* TAB: 仿真课件 & 真题教材资料合集 */}
+        {tab === 'materials' && (
+          <div className="space-y-3 animate-fade-in">
+            <div className="flex flex-wrap items-center justify-between gap-2 bg-white dark:bg-slate-900 rounded-xl border border-slate-200/80 dark:border-slate-800 px-3 py-2 shadow-2xs">
+              <div className="inline-flex items-center gap-1 p-1 rounded-lg bg-slate-100 dark:bg-slate-800 border border-slate-200/60 dark:border-slate-700">
+                <button
+                  type="button"
+                  onClick={() => setMaterialsSubTab('coursewares')}
+                  className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-md text-xs font-semibold transition-all cursor-pointer ${
+                    materialsSubTab === 'coursewares'
+                      ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-2xs'
+                      : 'text-slate-600 dark:text-slate-300 hover:text-slate-900'
+                  }`}
+                >
+                  <Code2 className="w-3.5 h-3.5 text-indigo-600" />
+                  <span>交互仿真课件 ({filteredCoursewares.length})</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setMaterialsSubTab('pdfs')}
+                  className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-md text-xs font-semibold transition-all cursor-pointer ${
+                    materialsSubTab === 'pdfs'
+                      ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-2xs'
+                      : 'text-slate-600 dark:text-slate-300 hover:text-slate-900'
+                  }`}
+                >
+                  <FileText className="w-3.5 h-3.5 text-amber-600" />
+                  <span>真题教材 PDF ({filteredPdfs.length})</span>
+                </button>
+              </div>
+              <span className="text-2xs text-slate-400">
+                {materialsSubTab === 'coursewares' ? '数据结构算法与高数单步演示动画' : '原版电子教材与历年真题批注书架'}
+              </span>
+            </div>
 
-
-        {/* TAB 2: PDF 核心教材专架 */}
-
-        {tab === 'pdfs' && (
-          <PdfShelfTab books={books} filteredPdfs={filteredPdfs} batchExtracting={batchExtracting} batchResultMsg={batchResultMsg} handleBatchExtractAll={handleBatchExtractAll} handleDeleteBook={handleDeleteBook} handleOpenRename={handleOpenRename} setActivePdf={setActivePdf} setBatchResultMsg={setBatchResultMsg} setExtractingBook={setExtractingBook} setImportModalOpen={setImportModalOpen} />
+            {materialsSubTab === 'coursewares' ? (
+              <CoursewaresTab filteredCoursewares={filteredCoursewares} onOpenCourseware={handleOpenCourseware} />
+            ) : (
+              <PdfShelfTab books={books} filteredPdfs={filteredPdfs} batchExtracting={batchExtracting} batchResultMsg={batchResultMsg} handleBatchExtractAll={handleBatchExtractAll} handleDeleteBook={handleDeleteBook} handleOpenRename={handleOpenRename} setActivePdf={setActivePdf} setBatchResultMsg={setBatchResultMsg} setExtractingBook={setExtractingBook} setImportModalOpen={setImportModalOpen} />
+            )}
+          </div>
         )}
 
-
-
-        {/* TAB 3: HTML 交互仿真课件 */}
-
-        {tab === 'coursewares' && (
-          <CoursewaresTab filteredCoursewares={filteredCoursewares} onOpenCourseware={handleOpenCourseware} />
-        )}
-
-
-
-        {/* TAB 4: 科目研学进度 */}
-
+        {/* TAB: 科目研学进度与考点色谱 */}
         {tab === 'progress' && (
+          <div className="space-y-3 animate-fade-in">
+            <div className="flex flex-wrap items-center justify-between gap-2 bg-white dark:bg-slate-900 rounded-xl border border-slate-200/80 dark:border-slate-800 px-3 py-2 shadow-2xs">
+              <div className="inline-flex items-center gap-1 p-1 rounded-lg bg-slate-100 dark:bg-slate-800 border border-slate-200/60 dark:border-slate-700">
+                <button
+                  type="button"
+                  onClick={() => setProgressSubTab('overview')}
+                  className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-md text-xs font-semibold transition-all cursor-pointer ${
+                    progressSubTab === 'overview'
+                      ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-2xs'
+                      : 'text-slate-600 dark:text-slate-300 hover:text-slate-900'
+                  }`}
+                >
+                  <Target className="w-3.5 h-3.5 text-emerald-600" />
+                  <span>研学进度诊断看板</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setProgressSubTab('mastery')}
+                  className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-md text-xs font-semibold transition-all cursor-pointer ${
+                    progressSubTab === 'mastery'
+                      ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-2xs'
+                      : 'text-slate-600 dark:text-slate-300 hover:text-slate-900'
+                  }`}
+                >
+                  <Layers className="w-3.5 h-3.5 text-purple-600" />
+                  <span>11 阶考点色谱 (22)</span>
+                </button>
+              </div>
+              <span className="text-2xs text-slate-400">
+                {progressSubTab === 'overview' ? '各科复习阶段追踪、待复盘与每日学习目标' : '11 级灰阶/紫阶核心专题梯度追踪'}
+              </span>
+            </div>
 
-          <Suspense fallback={<div className="py-12 flex justify-center text-xs text-slate-400"><Loader2 className="w-4 h-4 animate-spin mr-2 text-neutral-700" />正在装载研学进度诊断中心...</div>}>
-
-            <ProgressDashboardTab onSwitchTab={handleTabChange} />
-
-          </Suspense>
-
+            {progressSubTab === 'overview' ? (
+              <Suspense fallback={<div className="py-12 flex justify-center text-xs text-slate-400"><Loader2 className="w-4 h-4 animate-spin mr-2 text-neutral-700" />正在装载研学进度诊断中心...</div>}>
+                <ProgressDashboardTab onSwitchTab={handleTabChange} />
+              </Suspense>
+            ) : (
+              <Suspense fallback={<div className="py-12 flex justify-center text-xs text-slate-400"><Loader2 className="w-4 h-4 animate-spin mr-2 text-neutral-700" />正在装载 11 阶考点色谱...</div>}>
+                <MasteryPaletteSection onSelectTopic={(topic) => { navigate(`/chat?prompt=${encodeURIComponent('请深度剖析考点：' + topic)}`) }} />
+              </Suspense>
+            )}
+          </div>
         )}
 
       </div>
@@ -1437,7 +1431,7 @@ export default function Study() {
 
           onClick={() => setRenamingBook(null)}
 
-          className="fixed inset-0 z-50 bg-black/40 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4 animate-fade-in"
+          className="fixed inset-0 z-50 bg-black/40 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4 animate-fade-in modal-backdrop-contain"
 
         >
 
@@ -1445,9 +1439,7 @@ export default function Study() {
 
             onClick={e => e.stopPropagation()}
 
-            className="bg-white rounded-2xl border border-cream-300 shadow-xl w-full max-w-md max-h-[88dvh] overflow-y-auto overscroll-contain p-5 sm:p-6 animate-scale-up"
-
-            style={{ WebkitOverflowScrolling: 'touch' }}
+            className="bg-white rounded-2xl border border-cream-300 shadow-xl w-[90vw] sm:w-full max-w-sm max-h-[78dvh] overflow-y-auto modal-scroll-contain p-4 sm:p-5 animate-scale-up"
 
           >
 

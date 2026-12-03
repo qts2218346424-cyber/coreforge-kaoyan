@@ -29,6 +29,7 @@ import {
   Award
 } from 'lucide-react'
 import MarkdownRenderer from '../MarkdownRenderer'
+import { useBodyScrollLock } from '../../hooks/useBodyScrollLock'
 import { getAuthHeaders, getStoredUser } from '../../services/auth'
 import type { FlashcardItem } from './FlashcardsTab'
 
@@ -760,6 +761,8 @@ export default function FlashcardGameModal({
     onClose
   ])
 
+  useBodyScrollLock(open)
+
   if (!open) return null
 
   const currentCard = queue[currentIdx]
@@ -779,8 +782,14 @@ export default function FlashcardGameModal({
   }
 
   return createPortal(
-    <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-3 sm:p-5">
-      <div className="bg-surface rounded-3xl border border-cream-300 shadow-2xl w-full max-w-3xl max-h-[92dvh] flex flex-col overflow-hidden animate-in fade-in zoom-in-95 duration-150">
+    <div
+      onClick={onClose}
+      className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-3 sm:p-5 modal-backdrop-contain"
+    >
+      <div
+        onClick={(e) => e.stopPropagation()}
+        className="bg-surface rounded-2xl sm:rounded-3xl border border-cream-300 shadow-2xl w-[92vw] sm:w-full max-w-2xl max-h-[82dvh] flex flex-col overflow-hidden animate-in fade-in zoom-in-95 duration-150"
+      >
         {/* 顶部通用标题栏 */}
         <div className="px-4 sm:px-6 py-3.5 border-b border-cream-200 bg-cream-50/90 flex items-center justify-between gap-3 shrink-0">
           <div className="flex items-center gap-2.5 min-w-0">
@@ -861,7 +870,7 @@ export default function FlashcardGameModal({
 
         {/* ===== 阶段一：抽卡配置大厅 ===== */}
         {phase === 'setup' && (
-          <div className="flex-1 overflow-y-auto overscroll-contain p-4 sm:p-6 space-y-5">
+          <div className="flex-1 min-h-0 overflow-y-auto modal-scroll-contain p-4 sm:p-6 space-y-5">
             {/* 历史战绩条 */}
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
               <div className="p-3 rounded-2xl bg-cream-50 border border-cream-200/80">
@@ -1263,7 +1272,7 @@ export default function FlashcardGameModal({
             </div>
 
             {/* 题目主体滚动区 */}
-            <div className="flex-1 overflow-y-auto overscroll-contain p-4 sm:p-6 space-y-4">
+            <div className="flex-1 min-h-0 overflow-y-auto modal-scroll-contain p-4 sm:p-6 space-y-4">
               {/* 卡片元信息行 */}
               <div className="flex items-center justify-between gap-2">
                 <div className="flex flex-wrap items-center gap-1.5">
@@ -1565,7 +1574,7 @@ export default function FlashcardGameModal({
 
         {/* ===== 阶段三：通关结算战报 ===== */}
         {phase === 'summary' && (
-          <div className="flex-1 overflow-y-auto overscroll-contain p-5 sm:p-6 space-y-5">
+          <div className="flex-1 min-h-0 overflow-y-auto modal-scroll-contain p-4 sm:p-6 space-y-5">
             <div className="p-5 rounded-3xl bg-gradient-to-br from-amber-50/90 via-white to-indigo-50/80 border border-cream-200 text-center space-y-2">
               <div className="w-16 h-16 rounded-2xl bg-gradient-to-br from-amber-500 to-orange-500 text-white font-black text-3xl flex items-center justify-center mx-auto shadow-md shadow-amber-500/20">
                 {rankBadge}

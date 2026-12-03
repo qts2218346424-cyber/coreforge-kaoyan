@@ -38,17 +38,18 @@ export const THEME_CONFIGS: Record<ThemeStyle, ThemeMeta> = {
   },
   dark: {
     id: 'dark',
-    name: '深邃夜间暗黑',
-    shortName: '黑夜风',
+    name: '暗夜余烬玻璃',
+    shortName: '暗夜风',
     icon: '🌙',
-    description: '纯净深空夜色与微光对比，夜间研学不刺眼，沉浸专注夜战首选',
-    accentColor: '#38bdf8',
+    description: '纯黑炭影、四重玻璃高光与暖橙余烬微光，告别廉价蓝紫，深夜研学沉浸专注',
+    accentColor: '#f27f24',
   },
 }
 
 export const THEME_CYCLE_ORDER: ThemeStyle[] = ['vibrant', 'minimal', 'eyecare', 'dark']
 
 const STORAGE_KEY = 'coreforge_ui_style'
+const LAST_LIGHT_STORAGE_KEY = 'coreforge_last_light_style'
 const EVENT_KEY = 'coreforge_ui_style_change'
 
 function getInitialStyle(): ThemeStyle {
@@ -98,7 +99,7 @@ function applyStyleToDOM(style: ThemeStyle) {
       vibrant: '#ffffff',
       minimal: '#f8fafc',
       eyecare: '#f5f6f2',
-      dark: '#0b0f19',
+      dark: '#07080a',
     }
     metaThemeColor.setAttribute('content', colorMap[style] || '#ffffff')
   } catch {}
@@ -108,6 +109,7 @@ function isValidThemeStyle(value: unknown): value is ThemeStyle {
   return value === 'vibrant' || value === 'minimal' || value === 'eyecare' || value === 'dark'
 }
 
+// 模块级单例状态与订阅集合，避免多组件挂载产生重复监听器与重复 DOM 写入
 let currentStyle: ThemeStyle = getInitialStyle()
 const styleListeners = new Set<() => void>()
 let globalListenersBound = false
@@ -160,6 +162,11 @@ export function useThemeStyle() {
   const themeStyle = useSyncExternalStore(subscribeThemeStyle, getThemeSnapshot, () => 'vibrant' as ThemeStyle)
 
   const setThemeStyle = useCallback((newStyle: ThemeStyle) => {
+    if (newStyle !== 'dark') {
+      try {
+        localStorage.setItem(LAST_LIGHT_STORAGE_KEY, newStyle)
+      } catch {}
+    }
     try {
       localStorage.setItem(STORAGE_KEY, newStyle)
     } catch {}
@@ -175,6 +182,24 @@ export function useThemeStyle() {
     setThemeStyle(THEME_CYCLE_ORDER[nextIndex])
   }, [setThemeStyle])
 
+  const toggleDarkMode = useCallback(() => {
+    if (currentStyle === 'dark') {
+      let fallbackLight: ThemeStyle = 'vibrant'
+      try {
+        const lastLight = localStorage.getItem(LAST_LIGHT_STORAGE_KEY)
+        if (lastLight === 'vibrant' || lastLight === 'minimal' || lastLight === 'eyecare') {
+          fallbackLight = lastLight
+        }
+      } catch {}
+      setThemeStyle(fallbackLight)
+    } else {
+      try {
+        localStorage.setItem(LAST_LIGHT_STORAGE_KEY, currentStyle)
+      } catch {}
+      setThemeStyle('dark')
+    }
+  }, [setThemeStyle])
+
   return {
     themeStyle,
     isVibrant: themeStyle === 'vibrant',
@@ -185,6 +210,7 @@ export function useThemeStyle() {
     themeConfigs: THEME_CONFIGS,
     setThemeStyle,
     toggleThemeStyle,
+    toggleDarkMode,
   }
 }
 

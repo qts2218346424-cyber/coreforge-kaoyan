@@ -1,5 +1,6 @@
 import { createPortal } from 'react-dom'
 import { Sparkles, ShieldAlert, ArrowRight, Play, X, Flame, Layers } from 'lucide-react'
+import { useBodyScrollLock } from '../hooks/useBodyScrollLock'
 import { INTERACTIVE_COURSEWARES } from '../data/interactiveCourseware'
 import { getCoursewareShortTitle, matchCoursewareForNode, type MasteryPoint } from '../data/masteryData'
 
@@ -21,6 +22,8 @@ export default function MasteryRescueModal({
   onOpenCoursewareLibrary,
   onPractice,
 }: MasteryRescueModalProps) {
+  useBodyScrollLock(isOpen && Boolean(point))
+
   if (!isOpen || !point) return null
 
   const resolvedCourseware = (() => {
@@ -69,8 +72,14 @@ export default function MasteryRescueModal({
     : 'from-emerald-500/10 via-emerald-50/50 to-teal-50/40 border-emerald-200'
 
   const modalContent = (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-slate-950/60 backdrop-blur-sm animate-in fade-in duration-200">
-      <div className={`relative w-full max-w-xl rounded-2xl bg-white border ${themeGradient} shadow-xl overflow-hidden flex flex-col max-h-[88dvh]`}>
+    <div
+      onClick={onClose}
+      className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-slate-950/60 backdrop-blur-sm animate-in fade-in duration-200 modal-backdrop-contain"
+    >
+      <div
+        onClick={(e) => e.stopPropagation()}
+        className={`relative w-[92vw] sm:w-full max-w-lg rounded-2xl bg-white border ${themeGradient} shadow-xl overflow-hidden flex flex-col max-h-[80dvh]`}
+      >
         {/* 顶部 Banner 状态条 */}
         <div className={`px-5 py-4 border-b flex items-center justify-between ${
           isCritical ? 'bg-gradient-to-r from-rose-50 via-white to-rose-50/30 border-rose-100' :
@@ -112,7 +121,7 @@ export default function MasteryRescueModal({
         </div>
 
         {/* 诊断内容滚动区 */}
-        <div className="p-4 sm:p-5 overflow-y-auto space-y-4 overscroll-contain" style={{ WebkitOverflowScrolling: 'touch' }}>
+        <div className="p-4 sm:p-5 flex-1 min-h-0 overflow-y-auto space-y-4 modal-scroll-contain">
           {/* 掌握度仪表盘卡片 */}
           <div className="p-4 rounded-xl bg-slate-50 border border-slate-200/80 flex items-center justify-between">
             <div>
