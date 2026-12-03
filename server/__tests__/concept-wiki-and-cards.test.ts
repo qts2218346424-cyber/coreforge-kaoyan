@@ -160,7 +160,7 @@ describe('一考点一页 × 行内写卡 SM-2 × 三入口沉淀', () => {
     assert.equal(fs.existsSync(path.join(vault, WIKI_MEMORY_MD_REL_PATH)), true)
   })
 
-  it('ensureUserSandboxSync: 新用户预设四大无空壳分区、开箱写卡示例与通用初始记忆', () => {
+  it('ensureUserSandboxSync: 新用户预设分科多级子目录、开箱写卡示例与删后不复活策略', () => {
     const testUserId = `test_sandbox_${Date.now()}`
     const userSpace = getUserSpaceDir(testUserId)
     tempDirs.push(userSpace)
@@ -168,11 +168,26 @@ describe('一考点一页 × 行内写卡 SM-2 × 三入口沉淀', () => {
     ensureUserSandboxSync(testUserId, '新考研同学')
     const userVault = getUserVaultDir(testUserId)
 
-    // 1. 校验四大规范分区与初始有效文件存在
+    // 1. 校验四大规范分区、多级学科子目录与初始有效文件存在
     assert.equal(fs.existsSync(path.join(userVault, '00-新手指南', '01-CoreForge 研核完全使用手册.md')), true)
     assert.equal(fs.existsSync(path.join(userVault, '00-新手指南', '02-快速上手 · 一考点一页与行内写卡示例.md')), true)
+    assert.equal(fs.existsSync(path.join(userVault, 'wiki', '01-考研数学', '高等数学')), true)
+    assert.equal(fs.existsSync(path.join(userVault, 'wiki', '01-考研数学', '线性代数')), true)
+    assert.equal(fs.existsSync(path.join(userVault, 'wiki', '01-考研数学', '概率论与数理统计')), true)
+    assert.equal(fs.existsSync(path.join(userVault, 'wiki', '02-408计算机', '数据结构')), true)
+    assert.equal(fs.existsSync(path.join(userVault, 'wiki', '02-408计算机', '计算机组成原理')), true)
+    assert.equal(fs.existsSync(path.join(userVault, 'wiki', '02-408计算机', '操作系统')), true)
+    assert.equal(fs.existsSync(path.join(userVault, 'wiki', '02-408计算机', '计算机网络')), true)
+    assert.equal(fs.existsSync(path.join(userVault, 'wiki', '03-考研英语', '核心词汇与长难句')), true)
+    assert.equal(fs.existsSync(path.join(userVault, 'wiki', '04-考研政治', '马克思主义基本原理')), true)
+    assert.equal(fs.existsSync(path.join(userVault, 'wiki', '05-AI问答沉淀', '操作系统')), true)
+    assert.equal(fs.existsSync(path.join(userVault, 'wiki', '06-自命题专业课', '核心专题梳理')), true)
+    assert.equal(fs.existsSync(path.join(userVault, 'wiki', '07-真题与错题', '408错题本')), true)
+    assert.equal(fs.existsSync(path.join(userVault, 'wiki', '07-真题与错题', '每日错题集')), true)
     assert.equal(fs.existsSync(path.join(userVault, '随手记', '00-随手记收件箱说明.md')), true)
+    assert.equal(fs.existsSync(path.join(userVault, '随手记', '公式与定理草稿')), true)
     assert.equal(fs.existsSync(path.join(userVault, 'raw-sources', '00-原始资料归档说明.md')), true)
+    assert.equal(fs.existsSync(path.join(userVault, 'raw-sources', '408计算机', '经典教材')), true)
     assert.equal(fs.existsSync(path.join(userVault, 'raw-sources', '已摄取资料')), true)
     assert.equal(fs.existsSync(path.join(userVault, WIKI_INDEX_REL_PATH)), true)
     assert.equal(fs.existsSync(path.join(userVault, WIKI_LOG_REL_PATH)), true)
@@ -182,13 +197,19 @@ describe('一考点一页 × 行内写卡 SM-2 × 三入口沉淀', () => {
     assert.equal(fs.existsSync(path.join(userVault, '02-考研数学公式推导')), false)
     assert.equal(fs.existsSync(path.join(userVault, '03-真题错题归因')), false)
 
-    // 3. 快速上手示例内置行内卡片可直接同步入 SM-2 队列
+    // 3. 尊重用户自由删除：若用户主动删掉不需要的子目录，再次调用不应强行复活
+    const deletedDir = path.join(userVault, 'wiki', '02-408计算机', '计算机网络')
+    fs.rmSync(deletedDir, { recursive: true, force: true })
+    ensureUserSandboxSync(testUserId, '新考研同学')
+    assert.equal(fs.existsSync(deletedDir), false)
+
+    // 4. 快速上手示例内置行内卡片可直接同步入 SM-2 队列
     const quickStartNote = getFile(userVault, '00-新手指南/02-快速上手 · 一考点一页与行内写卡示例.md')!
     assert.ok(quickStartNote)
     const cards = parseInlineCardsFromMarkdown(quickStartNote.content, quickStartNote.path)
     assert.ok(cards.length >= 2)
 
-    // 4. 初始 agent.md 不应写死虚假 408 薄弱项
+    // 5. 初始 agent.md 不应写死虚假 408 薄弱项
     const agentRaw = fs.readFileSync(getUserAgentMemoryPath(testUserId), 'utf-8')
     assert.doesNotMatch(agentRaw, /CPU流水线冒险冲突与 Forwarding/)
     assert.match(agentRaw, /wiki\/07-真题与错题/)

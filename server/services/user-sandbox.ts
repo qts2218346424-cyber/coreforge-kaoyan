@@ -230,6 +230,8 @@ export function resolveSafeUserVaultPath(
 export function ensureUserSandboxSync(userId: string, username: string): void {
   const userVault = getUserVaultDir(userId)
   const userMemory = getUserMemoryDir(userId)
+  const isBrandNewVault = !fs.existsSync(userVault) || fs.readdirSync(userVault).length === 0
+  const scaffoldMarkerPath = path.join(userMemory, '.dir-scaffold-v2.done')
 
   if (!fs.existsSync(userVault)) {
     fs.mkdirSync(userVault, { recursive: true })
@@ -240,16 +242,83 @@ export function ensureUserSandboxSync(userId: string, username: string): void {
 
   const today = new Date().toISOString().split('T')[0]
 
-  // 1. 注入清晰、无空壳、零编号冲突的四大核心顶层目录
-  const subDirs = [
-    '00-新手指南',
-    'wiki',
-    '随手记',
-    'raw-sources/已摄取资料',
-  ]
-  for (const sub of subDirs) {
-    const dir = path.join(userVault, sub)
-    if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true })
+  // 1. 仅在新用户首次建库时注入全套分层子目录（并写入哨兵标记，之后完全尊重用户自由增删目录）
+  if (!fs.existsSync(scaffoldMarkerPath)) {
+    if (isBrandNewVault) {
+      const subDirs = [
+        // 00. 新手指引与试玩沉淀
+        '00-新手指南',
+
+        // 01. 考研数学（按统考三科划分）
+        'wiki/01-考研数学/高等数学',
+        'wiki/01-考研数学/线性代数',
+        'wiki/01-考研数学/概率论与数理统计',
+
+        // 02. 408 计算机学科综合（按统考四科划分）
+        'wiki/02-408计算机/数据结构',
+        'wiki/02-408计算机/计算机组成原理',
+        'wiki/02-408计算机/操作系统',
+        'wiki/02-408计算机/计算机网络',
+
+        // 03. 考研英语（按核心题型与词汇专项划分）
+        'wiki/03-考研英语/核心词汇与长难句',
+        'wiki/03-考研英语/英语知识运用（完形）',
+        'wiki/03-考研英语/阅读理解 Part A（传统阅读）',
+        'wiki/03-考研英语/阅读理解 Part B（新题型）',
+        'wiki/03-考研英语/写作 Part A（小作文）',
+
+        // 04. 考研政治（按新大纲学科模块划分）
+        'wiki/04-考研政治/马克思主义基本原理',
+        'wiki/04-考研政治/中国近现代史纲要',
+        'wiki/04-考研政治/毛泽东思想和中国特色社会主义理论体系概论',
+        'wiki/04-考研政治/习近平新时代中国特色社会主义思想概论',
+        'wiki/04-考研政治/思想道德与法治',
+        'wiki/04-考研政治/形势与政策以及当代世界经济与政治',
+
+        // 05. AI 问答精华沉淀（按核心科目分流）
+        'wiki/05-AI问答沉淀/数据结构',
+        'wiki/05-AI问答沉淀/计算机组成原理',
+        'wiki/05-AI问答沉淀/操作系统',
+        'wiki/05-AI问答沉淀/计算机网络',
+        'wiki/05-AI问答沉淀/高等数学',
+        'wiki/05-AI问答沉淀/线性代数',
+        'wiki/05-AI问答沉淀/概率论与数理统计',
+        'wiki/05-AI问答沉淀/考研英语',
+        'wiki/05-AI问答沉淀/考研政治',
+
+        // 06. 自命题专业课
+        'wiki/06-自命题专业课/核心专题梳理',
+
+        // 07. 真题与错题归因（全科分科错题本 + 每日错题集）
+        'wiki/07-真题与错题/408错题本',
+        'wiki/07-真题与错题/数学错题本',
+        'wiki/07-真题与错题/英语错题本',
+        'wiki/07-真题与错题/政治错题本',
+        'wiki/07-真题与错题/专业课错题本',
+        'wiki/07-真题与错题/每日错题集',
+
+        // 随手记（按常见速记场景分层）
+        '随手记/公式与定理草稿',
+        '随手记/英语词句灵感',
+        '随手记/考前待办清单',
+
+        // raw-sources（按学科归档原始 PDF / 讲义 / 真题原件）
+        'raw-sources/408计算机/经典教材',
+        'raw-sources/408计算机/真题',
+        'raw-sources/考研数学/经典教材',
+        'raw-sources/考研数学/考研题集',
+        'raw-sources/考研英语/背诵手册',
+        'raw-sources/考研政治/背诵手册',
+        'raw-sources/已摄取资料',
+      ]
+      for (const sub of subDirs) {
+        const dir = path.join(userVault, sub)
+        if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true })
+      }
+    }
+    try {
+      fs.writeFileSync(scaffoldMarkerPath, `${today}\n`, 'utf-8')
+    } catch {}
   }
 
   // 2. 注入专属官方指引手册（存放在 00-新手指南/ 下，避免根目录散落；同时兼容旧库根目录副本）
@@ -333,9 +402,10 @@ updated: ${today}
     fs.writeFileSync(quickStartPath, quickStartContent, 'utf-8')
   }
 
-  // 2.2 为 随手记/ 与 raw-sources/ 注入轻量说明页，消除空文件夹困扰
-  const quickInboxReadmePath = path.join(userVault, '随手记', '00-随手记收件箱说明.md')
-  if (!fs.existsSync(quickInboxReadmePath)) {
+  // 2.2 为 随手记/ 与 raw-sources/ 注入轻量说明页（仅在对应目录仍存在时补充，不强行复活已删目录）
+  const quickInboxDir = path.join(userVault, '随手记')
+  const quickInboxReadmePath = path.join(quickInboxDir, '00-随手记收件箱说明.md')
+  if (fs.existsSync(quickInboxDir) && !fs.existsSync(quickInboxReadmePath)) {
     fs.writeFileSync(
       quickInboxReadmePath,
       `---
@@ -350,14 +420,16 @@ updated: ${today}
 
 无论你在桌面端做题、还是在手机端通勤背单词，点击顶栏或首页的「**随手记**」按钮记下的公式草稿、错题灵感与词汇升格句，都会自动保存进本目录，不影响 \`wiki/\` 主干考点结构。
 
+- 已为你预设 \`公式与定理草稿/\`、\`英语词句灵感/\`、\`考前待办清单/\` 三个分类子目录，也可自由新建或删减。
 - 日后复盘时，可将高价值随手记中的核心结论直接复制到对应 \`wiki/\` 考点页的「我的理解」或「我的卡片」中完成沉淀。
 `,
       'utf-8',
     )
   }
 
-  const rawSourceReadmePath = path.join(userVault, 'raw-sources', '00-原始资料归档说明.md')
-  if (!fs.existsSync(rawSourceReadmePath)) {
+  const rawSourceDir = path.join(userVault, 'raw-sources')
+  const rawSourceReadmePath = path.join(rawSourceDir, '00-原始资料归档说明.md')
+  if (fs.existsSync(rawSourceDir) && !fs.existsSync(rawSourceReadmePath)) {
     fs.writeFileSync(
       rawSourceReadmePath,
       `---
@@ -372,8 +444,9 @@ updated: ${today}
 # 🗄️ 原始资料不可变档案馆 (raw-sources)
 
 当你在「知识库导入」或「文献/讲义上传」页面上传 PDF 讲义、Word 笔记或历年真题压缩文本时：
-1. 系统会自动把**原件不可变备份**留档在 \`raw-sources/已摄取资料/YYYY-MM/\`；
-2. 同时把提炼后的五段式考点笔记拆解归类至 \`wiki/\` 对应科目目录下，并自动弹出 5 道即时检测题检验吸收效果。
+1. 系统会自动把**原件不可变备份**留档在 \`raw-sources/已摄取资料/YYYY-MM/\` 或对应学科资料库；
+2. 已预建 \`408计算机/\`、\`考研数学/\`、\`考研英语/\`、\`考研政治/\` 等分科资料子目录，方便你上传归档参考书与真题；
+3. 同时把提炼后的五段式考点笔记拆解归类至 \`wiki/\` 对应科目目录下，并自动弹出 5 道即时检测题检验吸收效果。
 `,
       'utf-8',
     )
