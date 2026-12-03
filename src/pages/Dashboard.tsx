@@ -621,10 +621,10 @@ export default function Dashboard() {
         </div>
       </section>
 
-      {/* ── Subframe Symmetric Bento Workspace Split (修复双栏栅格错位并融合断点续做真题舱) ── */}
-      <div className="grid grid-cols-1 gap-4 lg:grid-cols-[1.2fr_0.8fr] items-start">
-        {/* Left Column: Resume Quiz Hub + Today Action + Recent Notes */}
-        <div className="space-y-4">
+      {/* ── Subframe Symmetric Bento Workspace Split (首屏核心任务与计划/笔记双栏等高齐平) ── */}
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-[1.2fr_0.8fr] lg:items-stretch">
+        {/* Left Column: Resume Quiz Hub + Today Action */}
+        <div className="flex flex-col gap-4 min-w-0">
           {/* 断点续练直通车 */}
           {savedQuizDraft && (
             <div
@@ -700,10 +700,90 @@ export default function Dashboard() {
 
         </div>
 
-        {/* Right Column: Study Plan Summary + Practice Heatmap + Quick Tools + Vault Health */}
-        <div className="space-y-4">
+        {/* Right Column: Study Plan Summary + Recent Notes (填补右侧留白并提升最近笔记首屏可见度) */}
+        <div className="flex flex-col gap-4 min-w-0">
           {/* 今日学习计划配比概览卡 */}
           <StudyPlanSummaryCard data={studyPlan} loading={studyPlanLoading} />
+
+          {/* Recent Notes Table/List */}
+          <div className="bento-card rounded-xl p-5 flex-1 flex flex-col justify-between gap-3">
+            <div className="space-y-3">
+              <div className="flex items-center justify-between gap-2 flex-wrap">
+                <div className="flex items-center gap-2">
+                  <Clock className="h-4 w-4 text-slate-600" />
+                  <h2 className="text-sm font-semibold text-slate-900">最近更新笔记</h2>
+                </div>
+                <div className="flex items-center gap-2">
+                  {/* Inline Filter Input */}
+                  <div className="relative">
+                    <Search className="h-3 w-3 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2" />
+                    <input
+                      type="text"
+                      placeholder="过滤笔记..."
+                      value={searchFilter}
+                      onChange={e => setSearchFilter(e.target.value)}
+                      className="h-7 pl-7 pr-2.5 text-xs bg-slate-100 hover:bg-slate-200/60 focus:bg-white border border-transparent focus:border-slate-300 rounded-md transition-all outline-none text-slate-800 w-24 sm:w-32"
+                    />
+                  </div>
+                  <Link
+                    to="/editor"
+                    className="text-xs font-medium text-slate-500 hover:text-slate-900 flex items-center gap-0.5 shrink-0"
+                  >
+                    <span>全部</span>
+                    <ChevronRight className="h-3.5 w-3.5" />
+                  </Link>
+                </div>
+              </div>
+
+              <div className="divide-y divide-slate-100">
+                {filesLoading ? (
+                  <div className="py-8 text-center text-xs text-slate-400">正在加载最近笔记…</div>
+                ) : filteredRecentFiles.length > 0 ? (
+                  filteredRecentFiles.map(file => (
+                    <Link
+                      key={file.path}
+                      to={`/editor?path=${encodeURIComponent(file.path)}`}
+                      className="flex items-center gap-3 py-2.5 rounded-lg px-2 transition-colors hover:bg-slate-50 group"
+                    >
+                      <div className="w-7 h-7 rounded-md bg-slate-100 border border-slate-200/60 flex items-center justify-center text-slate-500 group-hover:text-slate-900 transition-colors shrink-0">
+                        <FileText className="h-3.5 w-3.5" />
+                      </div>
+                      <div className="min-w-0 flex-1">
+                        <div className="text-xs font-semibold text-slate-800 truncate group-hover:text-slate-900">
+                          {file.title || file.path.split('/').pop()}
+                        </div>
+                        <div className="text-2xs text-slate-400 truncate mt-0.5 font-mono">{file.path}</div>
+                      </div>
+                      <div className="flex items-center gap-1 text-2xs font-mono text-slate-400 shrink-0">
+                        <span>{formatModifiedDate(file.modified)}</span>
+                        <ChevronRight className="h-3.5 w-3.5 text-slate-300 group-hover:text-slate-600" />
+                      </div>
+                    </Link>
+                  ))
+                ) : (
+                  <div className="py-8 text-center space-y-2">
+                    <div className="text-xs text-slate-400">暂无匹配笔记</div>
+                    <Link to="/editor" className="inline-flex items-center gap-1 text-xs font-medium text-slate-900 underline underline-offset-2">
+                      <FilePlus2 className="h-3.5 w-3.5" />
+                      <span>新建笔记</span>
+                    </Link>
+                  </div>
+                )}
+              </div>
+            </div>
+
+            <div className="pt-2.5 border-t border-slate-100 flex items-center justify-between text-2xs">
+              <span className="text-slate-400">支持双链语法、LaTeX 与行内闪卡</span>
+              <Link
+                to="/editor"
+                className="inline-flex items-center gap-1 font-semibold text-slate-700 hover:text-slate-950"
+              >
+                <FilePlus2 className="h-3 w-3" />
+                <span>进入笔记工作台</span>
+                <ChevronRight className="h-3 w-3" />
+              </Link>
+            </div>
+          </div>
         </div>
       </div>
 
@@ -1044,76 +1124,10 @@ export default function Dashboard() {
         </div>
       </div>
 
-      {/* ── 日常沉淀与快捷工具双栏 ── */}
-      <div className="grid grid-cols-1 gap-4 lg:grid-cols-[1.2fr_0.8fr] items-start">
-        {/* Left Column: Recent Notes + Practice Heatmap */}
-        <div className="space-y-4">
-          {/* Recent Notes Table/List */}
-          <div className="bento-card rounded-xl p-5 space-y-3">
-            <div className="flex items-center justify-between gap-3 flex-wrap">
-              <div className="flex items-center gap-2">
-                <Clock className="h-4 w-4 text-slate-600" />
-                <h2 className="text-sm font-semibold text-slate-900">最近更新笔记</h2>
-              </div>
-              <div className="flex items-center gap-2">
-                {/* Inline Filter Input */}
-                <div className="relative">
-                  <Search className="h-3 w-3 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2" />
-                  <input
-                    type="text"
-                    placeholder="过滤笔记..."
-                    value={searchFilter}
-                    onChange={e => setSearchFilter(e.target.value)}
-                    className="h-7 pl-7 pr-2.5 text-xs bg-slate-100 hover:bg-slate-200/60 focus:bg-white border border-transparent focus:border-slate-300 rounded-md transition-all outline-none text-slate-800 w-28 sm:w-36"
-                  />
-                </div>
-                <Link
-                  to="/editor"
-                  className="text-xs font-medium text-slate-500 hover:text-slate-900 flex items-center gap-0.5"
-                >
-                  <span>全部</span>
-                  <ChevronRight className="h-3.5 w-3.5" />
-                </Link>
-              </div>
-            </div>
-
-            <div className="divide-y divide-slate-100">
-              {filesLoading ? (
-                <div className="py-8 text-center text-xs text-slate-400">正在加载最近笔记…</div>
-              ) : filteredRecentFiles.length > 0 ? (
-                filteredRecentFiles.map(file => (
-                  <Link
-                    key={file.path}
-                    to={`/editor?path=${encodeURIComponent(file.path)}`}
-                    className="flex items-center gap-3 py-2.5 rounded-lg px-2 transition-colors hover:bg-slate-50 group"
-                  >
-                    <div className="w-7 h-7 rounded-md bg-slate-100 border border-slate-200/60 flex items-center justify-center text-slate-500 group-hover:text-slate-900 transition-colors shrink-0">
-                      <FileText className="h-3.5 w-3.5" />
-                    </div>
-                    <div className="min-w-0 flex-1">
-                      <div className="text-xs font-semibold text-slate-800 truncate group-hover:text-slate-900">
-                        {file.title || file.path.split('/').pop()}
-                      </div>
-                      <div className="text-2xs text-slate-400 truncate mt-0.5 font-mono">{file.path}</div>
-                    </div>
-                    <div className="flex items-center gap-1 text-2xs font-mono text-slate-400 shrink-0">
-                      <span>{formatModifiedDate(file.modified)}</span>
-                      <ChevronRight className="h-3.5 w-3.5 text-slate-300 group-hover:text-slate-600" />
-                    </div>
-                  </Link>
-                ))
-              ) : (
-                <div className="py-8 text-center space-y-2">
-                  <div className="text-xs text-slate-400">暂无匹配笔记</div>
-                  <Link to="/editor" className="inline-flex items-center gap-1 text-xs font-medium text-slate-900 underline underline-offset-2">
-                    <FilePlus2 className="h-3.5 w-3.5" />
-                    <span>新建笔记</span>
-                  </Link>
-                </div>
-              )}
-            </div>
-          </div>
-
+      {/* ── 数据复盘与快捷工具双栏（左右等高对齐） ── */}
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-[1.2fr_0.8fr] lg:items-stretch">
+        {/* Left Column: Practice Heatmap + Vault Health */}
+        <div className="flex flex-col gap-4 min-w-0">
           {/* 练题热力图 & 专注学习统计 (Practice Heatmap & Focus Statistics) */}
           <div className="bento-card rounded-xl p-5 space-y-4">
             <div className="flex items-center justify-between">
@@ -1143,7 +1157,7 @@ export default function Dashboard() {
                   <span>多</span>
                 </span>
               </div>
-              <div className="grid grid-flow-col grid-rows-7 gap-1 overflow-x-auto py-1 no-scrollbar">
+              <div className="grid grid-flow-col grid-rows-7 justify-between gap-1 overflow-x-auto py-1 no-scrollbar">
                 {Array.from({ length: 112 }).map((_, i) => {
                   // 最近 7 天优先叠加后端真实做题活跃度
                   const recentOffset = 111 - i
@@ -1198,10 +1212,70 @@ export default function Dashboard() {
               </Link>
             </div>
           </div>
+
+          {/* Vault Health Overview (置于左侧与右侧双卡等高对齐) */}
+          <div className="bento-card rounded-xl p-5 flex-1 flex flex-col justify-between">
+            <div>
+              <div className="flex items-center justify-between mb-2.5">
+                <div>
+                  <h2 className="text-sm font-semibold text-slate-900 flex items-center gap-2">
+                    <HeartPulse className="h-4 w-4 text-slate-600" />
+                    <span>知识体系健康度</span>
+                  </h2>
+                  <p className="text-2xs text-slate-400 mt-0.5">双链完整率与孤立节点诊断</p>
+                </div>
+                {healthLoading || !report ? (
+                  <div className="h-6 w-12 rounded bg-slate-200/80 animate-pulse" aria-label="健康度加载中" />
+                ) : (
+                  <span className="text-lg font-bold font-mono text-slate-900 tabular-nums">
+                    {`${healthScore}%`}
+                  </span>
+                )}
+              </div>
+
+              <div className="h-1.5 w-full rounded-full bg-slate-100 overflow-hidden">
+                {healthLoading || !report ? (
+                  <div className="h-full w-1/2 rounded-full bg-slate-200 animate-pulse" />
+                ) : (
+                  <div
+                    className="h-full rounded-full bg-slate-900 transition-all duration-500"
+                    style={{ width: `${Math.max(5, Math.min(100, healthScore))}%` }}
+                  />
+                )}
+              </div>
+
+              <div className="grid grid-cols-2 gap-2 mt-3 text-center">
+                <div className="p-2 rounded-lg bg-slate-50 border border-slate-200/60">
+                  <div className="text-2xs text-slate-400">孤立笔记</div>
+                  {statsLoading || !stats ? (
+                    <div className="h-4 w-10 mx-auto rounded bg-slate-200/80 animate-pulse mt-1" />
+                  ) : (
+                    <div className="text-xs font-bold font-mono text-slate-800 mt-0.5">{stats.orphanNotes ?? 0} 篇</div>
+                  )}
+                </div>
+                <div className="p-2 rounded-lg bg-slate-50 border border-slate-200/60">
+                  <div className="text-2xs text-slate-400">悬空双链</div>
+                  {statsLoading || !stats ? (
+                    <div className="h-4 w-10 mx-auto rounded bg-slate-200/80 animate-pulse mt-1" />
+                  ) : (
+                    <div className="text-xs font-bold font-mono text-slate-800 mt-0.5">{stats.danglingLinks ?? 0} 条</div>
+                  )}
+                </div>
+              </div>
+            </div>
+
+            <Link
+              to="/workflow"
+              className="mt-3 inline-flex items-center gap-1 text-xs font-medium text-slate-700 hover:text-slate-900"
+            >
+              <span>进入知识库整理工作流</span>
+              <ArrowRight className="h-3 w-3" />
+            </Link>
+          </div>
         </div>
 
-        {/* Right Column: Quick Tools + Vault Health */}
-        <div className="space-y-4">
+        {/* Right Column: Quick Tools + Cross-device */}
+        <div className="flex flex-col gap-4 min-w-0">
           {/* Apple Bento 风格纯净高频导航矩阵 */}
           <div className="bento-card rounded-2xl p-5">
             <div className="flex items-center justify-between mb-3.5">
@@ -1287,24 +1361,26 @@ export default function Dashboard() {
           </div>
 
           {/* 📱 手机 / 平板随时随地跨端研学卡片 */}
-          <div className="bento-card rounded-2xl p-4 sm:p-5 border border-teal-200/80 bg-gradient-to-br from-teal-50/70 via-white to-emerald-50/40 relative overflow-hidden shadow-xs">
-            <div className="flex items-center justify-between gap-3 mb-2">
-              <div className="flex items-center gap-2">
-                <div className="w-8 h-8 rounded-xl bg-teal-600 text-white flex items-center justify-center shrink-0 shadow-xs">
-                  <Smartphone className="w-4 h-4" />
-                </div>
-                <div>
-                  <h3 className="text-xs sm:text-sm font-bold text-slate-900 flex items-center gap-1.5">
-                    <span>手机 / 平板随时随地刷题</span>
-                    <span className="text-[10px] bg-teal-100 text-teal-800 font-bold px-1.5 py-0.2 rounded border border-teal-200">免云服务器</span>
-                  </h3>
-                  <p className="text-2xs text-slate-500">电脑做微服务器 · 自习室/寝室扫码秒连</p>
+          <div className="bento-card rounded-2xl p-4 sm:p-5 border border-teal-200/80 bg-gradient-to-br from-teal-50/70 via-white to-emerald-50/40 relative overflow-hidden shadow-xs flex-1 flex flex-col justify-between">
+            <div>
+              <div className="flex items-center justify-between gap-3 mb-2">
+                <div className="flex items-center gap-2">
+                  <div className="w-8 h-8 rounded-xl bg-teal-600 text-white flex items-center justify-center shrink-0 shadow-xs">
+                    <Smartphone className="w-4 h-4" />
+                  </div>
+                  <div>
+                    <h3 className="text-xs sm:text-sm font-bold text-slate-900 flex items-center gap-1.5">
+                      <span>手机 / 平板随时随地刷题</span>
+                      <span className="text-[10px] bg-teal-100 text-teal-800 font-bold px-1.5 py-0.2 rounded border border-teal-200">免云服务器</span>
+                    </h3>
+                    <p className="text-2xs text-slate-500">电脑做微服务器 · 自习室/寝室扫码秒连</p>
+                  </div>
                 </div>
               </div>
+              <p className="text-2xs text-slate-600 leading-relaxed mb-3">
+                支持局域网同 Wi-Fi 直连与免费外网安全隧道穿透，手机添加到主屏幕即享全屏沉浸 PWA，真题错题实时同步。
+              </p>
             </div>
-            <p className="text-2xs text-slate-600 leading-relaxed mb-3">
-              支持局域网同 Wi-Fi 直连与免费外网安全隧道穿透，手机添加到主屏幕即享全屏沉浸 PWA，真题错题实时同步。
-            </p>
             <div className="flex items-center gap-2">
               <button
                 type="button"
@@ -1321,64 +1397,6 @@ export default function Dashboard() {
                 <span>跨端指南</span>
               </Link>
             </div>
-          </div>
-
-          {/* Vault Health Overview */}
-          <div className="bento-card rounded-xl p-5">
-            <div className="flex items-center justify-between mb-2.5">
-              <div>
-                <h2 className="text-sm font-semibold text-slate-900 flex items-center gap-2">
-                  <HeartPulse className="h-4 w-4 text-slate-600" />
-                  <span>知识体系健康度</span>
-                </h2>
-                <p className="text-2xs text-slate-400 mt-0.5">双链完整率与孤立节点诊断</p>
-              </div>
-              {healthLoading || !report ? (
-                <div className="h-6 w-12 rounded bg-slate-200/80 animate-pulse" aria-label="健康度加载中" />
-              ) : (
-                <span className="text-lg font-bold font-mono text-slate-900">
-                  {`${healthScore}%`}
-                </span>
-              )}
-            </div>
-
-            <div className="h-1.5 w-full rounded-full bg-slate-100 overflow-hidden">
-              {healthLoading || !report ? (
-                <div className="h-full w-1/2 rounded-full bg-slate-200 animate-pulse" />
-              ) : (
-                <div
-                  className="h-full rounded-full bg-slate-900 transition-all duration-500"
-                  style={{ width: `${Math.max(5, Math.min(100, healthScore))}%` }}
-                />
-              )}
-            </div>
-
-            <div className="grid grid-cols-2 gap-2 mt-3 text-center">
-              <div className="p-2 rounded-lg bg-slate-50 border border-slate-200/60">
-                <div className="text-2xs text-slate-400">孤立笔记</div>
-                {statsLoading || !stats ? (
-                  <div className="h-4 w-10 mx-auto rounded bg-slate-200/80 animate-pulse mt-1" />
-                ) : (
-                  <div className="text-xs font-bold font-mono text-slate-800 mt-0.5">{stats.orphanNotes ?? 0} 篇</div>
-                )}
-              </div>
-              <div className="p-2 rounded-lg bg-slate-50 border border-slate-200/60">
-                <div className="text-2xs text-slate-400">悬空双链</div>
-                {statsLoading || !stats ? (
-                  <div className="h-4 w-10 mx-auto rounded bg-slate-200/80 animate-pulse mt-1" />
-                ) : (
-                  <div className="text-xs font-bold font-mono text-slate-800 mt-0.5">{stats.danglingLinks ?? 0} 条</div>
-                )}
-              </div>
-            </div>
-
-            <Link
-              to="/workflow"
-              className="mt-3 inline-flex items-center gap-1 text-xs font-medium text-slate-700 hover:text-slate-900"
-            >
-              <span>进入知识库整理工作流</span>
-              <ArrowRight className="h-3 w-3" />
-            </Link>
           </div>
         </div>
       </div>
