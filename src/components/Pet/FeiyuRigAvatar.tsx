@@ -300,9 +300,12 @@ export const FeiyuRigAvatar = memo(function FeiyuRigAvatar({
   className = '',
   onZoneTrigger,
 }: FeiyuRigProps) {
-  const [animFailed, setAnimFailed] = useState(false)
+  const [failedSrcs, setFailedSrcs] = useState<Record<string, boolean>>({})
 
-  // 12 姿态全图鉴映射：待机使用 Flow 生成的透明 Animated WebP，其余动作使用对应情绪贴图
+  const pickAnim = (animUrl: string, fallbackUrl: string) =>
+    failedSrcs[animUrl] ? fallbackUrl : animUrl
+
+  // 12 姿态全图鉴映射：待机/吃饭/跳舞/散步使用 Flow 生成透明 Animated WebP，其余动作使用对应情绪贴图
   const imageSrc = isDragging
     ? '/pets/feiyu_drag.webp?v=3'
     : mood === 'dizzy'
@@ -312,11 +315,11 @@ export const FeiyuRigAvatar = memo(function FeiyuRigAvatar({
     : mood === 'begging'
     ? '/pets/feiyu_beg.webp?v=3'
     : mood === 'dancing'
-    ? '/pets/feiyu_dance.webp?v=3'
+    ? pickAnim('/pets/feiyu_dance_anim.webp?v=5', '/pets/feiyu_dance.webp?v=3')
     : mood === 'walking'
-    ? '/pets/feiyu_walk.webp?v=3'
+    ? pickAnim('/pets/feiyu_walk_anim.webp?v=5', '/pets/feiyu_walk.webp?v=3')
     : mood === 'eating' || holdingRiceBowl
-    ? '/pets/feiyu_eating.webp?v=3'
+    ? pickAnim('/pets/feiyu_eating_anim.webp?v=5', '/pets/feiyu_eating.webp?v=3')
     : mood === 'focus' || mood === 'thinking'
     ? '/pets/feiyu_focus.webp?v=3'
     : headPatting || mood === 'happy'
@@ -325,9 +328,7 @@ export const FeiyuRigAvatar = memo(function FeiyuRigAvatar({
     ? '/pets/feiyu_derp.webp?v=3'
     : mood === 'sleepy'
     ? '/pets/feiyu_sleepy.webp?v=3'
-    : animFailed
-    ? '/pets/feiyu_idle.webp?v=3'
-    : '/pets/feiyu_idle_anim.webp?v=4'
+    : pickAnim('/pets/feiyu_idle_anim.webp?v=4', '/pets/feiyu_idle.webp?v=3')
 
   const lookTransform = eyeOffset
     ? `translate3d(${eyeOffset.x * 4}px, ${eyeOffset.y * 2.5}px, 0) rotate(${headPatting ? -4.5 : eyeOffset.x * 5}deg)`
@@ -396,7 +397,9 @@ export const FeiyuRigAvatar = memo(function FeiyuRigAvatar({
           draggable={false}
           decoding="async"
           onError={() => {
-            if (imageSrc.includes('feiyu_idle_anim')) setAnimFailed(true)
+            if (imageSrc.includes('_anim.webp')) {
+              setFailedSrcs(prev => (prev[imageSrc] ? prev : { ...prev, [imageSrc]: true }))
+            }
           }}
           style={{ transform: flipX === -1 ? 'scaleX(-1)' : undefined }}
           className="w-full h-full object-contain pointer-events-none select-none will-change-transform drop-shadow-[0_8px_16px_rgba(37,99,235,0.26)]"

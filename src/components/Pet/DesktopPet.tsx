@@ -19,7 +19,7 @@ import {
   Sparkles,
   Power,
 } from 'lucide-react'
-import LuluAvatar, { useActivePetPersona, PetChibiHead, setSavedPetEnabled } from './LuluAvatar'
+import LuluAvatar, { useActivePetPersona, PetChibiHead, setSavedPetEnabled, usePetReminderConfig } from './LuluAvatar'
 import { useExamCountdown } from '../../utils/examDate'
 import {
   playPetSynthSound,
@@ -253,7 +253,12 @@ export default function DesktopPet({ onOpenQuickPractice }: DesktopPetProps) {
   const [bubbleText, setBubbleText] = useState<string | null>(null)
   const [bubbleSubtext, setBubbleSubtext] = useState<string | null>(null)
   const [currentAudioUrl, setCurrentAudioUrl] = useState<string | null>(null)
-  const [bubbleAction, setBubbleAction] = useState<{ label: string; onClick: () => void } | null>(null)
+  const [bubbleAction, setBubbleAction] = useState<{
+    label: string
+    onClick: () => void
+    secondaryLabel?: string
+    onSecondaryClick?: () => void
+  } | null>(null)
   const [minimized, setMinimized] = useState(false)
 
   const petBoxWidth = minimized ? (isMobile ? 124 : 138) : petSize
@@ -304,12 +309,15 @@ export default function DesktopPet({ onOpenQuickPractice }: DesktopPetProps) {
   const lastLineIdxRef = useRef<number>(-1)
   const bubbleTimerRef = useRef<number | null>(null)
 
-  // ===== 长时间用眼与护眼健康机制 (Eye Care System) =====
+  // ===== 长时间用眼、久坐喝水与熬夜健康提醒系统 (Study Health Reminder System) =====
+  const [reminderConfig] = usePetReminderConfig()
   const [eyeCareActive, setEyeCareActive] = useState(false)
   const [eyeCareSecondsLeft, setEyeCareSecondsLeft] = useState(20)
   const [continuousStudySeconds, setContinuousStudySeconds] = useState(0)
   const lastInteractionTimeRef = useRef<number>(Date.now())
   const lastEyeReminderTimeRef = useRef<number>(0)
+  const eyeSnoozeUntilRef = useRef<number>(0)
+  const lastHydrateReminderTimeRef = useRef<number>(0)
   const eyeCareCountdownTimerRef = useRef<number | null>(null)
 
   // 当从其他页面（如设置页或抽屉）切换宠物时，停止上一个宠物的残留音频
@@ -563,15 +571,50 @@ export default function DesktopPet({ onOpenQuickPractice }: DesktopPetProps) {
       setBubbleAction({
         label: `👀 陪${persona.name}闭眼远眺 20 秒`,
         onClick: () => startEyeCareBreak(),
+        secondaryLabel: '⏳ 稍后 10 分钟再提醒',
+        onSecondaryClick: () => {
+          eyeSnoozeUntilRef.current = Date.now() + 10 * 60 * 1000
+          setMood(focusActive ? 'focus' : 'idle')
+          showBubbleWithVoice(`好哒~ ${persona.name} 10 分钟后再喊你歇眼睛，先专心把这道题看完吧！`, undefined, 3200)
+        },
       })
-      showBubbleWithVoice(line.text, chosenAudio, 8000, force, line.subtext)
+      showBubbleWithVoice(line.text, chosenAudio, 10000, force, line.subtext)
     },
-    [voiceMuted, showBubbleWithVoice, startEyeCareBreak, activeDialogues, persona.name, isFeiyu]
+    [voiceMuted, showBubbleWithVoice, startEyeCareBreak, activeDialogues, persona.name, isFeiyu, focusActive]
   )
 
+  const triggerHydrateReminder = useCallback(() => {
+    setMood('happy')
+    playPetSynthSound('pat', voiceMuted)
+    const msg = isFeiyu
+      ? '🥤 主人连续学习满 1 小时啦！快站起来喝口温水、伸个懒腰，大肥鱼给你摇尾巴加油~ 🐟💙'
+      : '🥤 哇！连续冲刺 1 小时超厉害！快站起来喝口水、扭扭脖子，奶龙陪你充能！🐲✨'
+    setBubbleAction({
+      label: '🥤 我去喝口水伸个懒腰',
+      onClick: () => {
+        lastHydrateReminderTimeRef.current = Date.now()
+        setMood('happy')
+        playPetSynthSound('cheer', voiceMuted)
+        showBubbleWithVoice('补充水分完成！大脑清醒 100%，继续冲刺高分！💪', undefined, 3500)
+        setTimeout(() => setMood(focusActive ? 'focus' : 'idle'), 2000)
+      },
+    })
+    showBubbleWithVoice(msg, undefined, 9000, false, '久坐健康提醒 · 喝水拉伸 1 分钟 💧')
+  }, [voiceMuted, isFeiyu, showBubbleWithVoice, focusActive])
+
+  const triggerLateNightReminder = useCallback(() => {
+    setMood('sleepy')
+    playPetSynthSound('pat', voiceMuted)
+    const msg = isFeiyu
+      ? '🌙 夜深啦主人，已经这么晚了，早点收工睡觉比熬夜硬撑更有效率哟~ 🐟💤'
+      : '🌙 夜深啦！熬夜会掉头发和记不住公式的，早点洗漱睡觉，明天奶龙继续陪你战！🐲💤'
+    showBubbleWithVoice(msg, undefined, 9000, false, '深夜作息守护 · 劳逸结合才能稳稳上岸 ✨')
+  }, [voiceMuted, isFeiyu, showBubbleWithVoice])
+
   useEffect(() => {
-    if (typeof window === 'undefined') return
+    if (typeof window === 'undefined' || !reminderConfig.enabled) return
     const interval = window.setInterval(() => {
+      if (document.hidden) return
       const now = Date.now()
       const idleTime = now - lastInteractionTimeRef.current
       if (idleTime > 8 * 60 * 1000) {
@@ -581,22 +624,66 @@ export default function DesktopPet({ onOpenQuickPractice }: DesktopPetProps) {
 
       setContinuousStudySeconds(prev => {
         const next = prev + 10
-        const EYE_REMINDER_THRESHOLD = 30 * 60
-        const MIN_INTERVAL_BETWEEN_REMINDERS = 20 * 60 * 1000
+        const eyeThresholdSec = reminderConfig.eyeCareIntervalMin * 60
+        const minEyeGapMs = Math.max(10, reminderConfig.eyeCareIntervalMin - 5) * 60 * 1000
+
+        // 1. 科学护眼远眺提醒
         if (
-          next >= EYE_REMINDER_THRESHOLD &&
+          next >= eyeThresholdSec &&
           !eyeCareActive &&
-          now - lastEyeReminderTimeRef.current > MIN_INTERVAL_BETWEEN_REMINDERS
+          now >= eyeSnoozeUntilRef.current &&
+          now - lastEyeReminderTimeRef.current > minEyeGapMs
         ) {
           lastEyeReminderTimeRef.current = now
           triggerEyeCareReminder()
+          return next
         }
+
+        // 2. 久坐喝水 / 拉伸提醒（每满 60 分钟）
+        if (
+          reminderConfig.hydrateEnabled &&
+          next >= 60 * 60 &&
+          !eyeCareActive &&
+          now - lastHydrateReminderTimeRef.current > 55 * 60 * 1000
+        ) {
+          lastHydrateReminderTimeRef.current = now
+          triggerHydrateReminder()
+          return next
+        }
+
+        // 3. 深夜熬夜护肝提醒（23:30~05:00 且连续活跃 ≥ 20 分钟，每晚最多 1 次）
+        if (reminderConfig.lateNightEnabled && next >= 20 * 60 && !eyeCareActive) {
+          const d = new Date()
+          const minsOfDay = d.getHours() * 60 + d.getMinutes()
+          const isLateNight = minsOfDay >= 23 * 60 + 30 || minsOfDay < 5 * 60
+          if (isLateNight) {
+            const nightKey = `coreforge_late_night_${d.toISOString().split('T')[0]}`
+            try {
+              if (sessionStorage.getItem(nightKey) !== '1') {
+                sessionStorage.setItem(nightKey, '1')
+                triggerLateNightReminder()
+              }
+            } catch {
+              // ignore
+            }
+          }
+        }
+
         return next
       })
     }, 10000)
 
     return () => window.clearInterval(interval)
-  }, [eyeCareActive, triggerEyeCareReminder])
+  }, [
+    reminderConfig.enabled,
+    reminderConfig.eyeCareIntervalMin,
+    reminderConfig.hydrateEnabled,
+    reminderConfig.lateNightEnabled,
+    eyeCareActive,
+    triggerEyeCareReminder,
+    triggerHydrateReminder,
+    triggerLateNightReminder,
+  ])
 
   // Token 统计
   const [dailyTokens, setDailyTokens] = useState<number>(() => {
@@ -1402,22 +1489,36 @@ export default function DesktopPet({ onOpenQuickPractice }: DesktopPetProps) {
               )}
             </div>
             {bubbleAction && (
-              <button
-                type="button"
-                onClick={e => {
-                  e.stopPropagation()
-                  bubbleAction.onClick()
-                  setBubbleText(null)
-                  setBubbleSubtext(null)
-                }}
-                className={`mt-2 w-full py-1.5 text-2xs font-semibold text-white rounded-xl transition-all shadow-sm cursor-pointer ${
-                  isFeiyu
-                    ? 'bg-gradient-to-r from-blue-600 to-cyan-500 hover:from-blue-700 hover:to-cyan-600'
-                    : 'bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-600 hover:to-orange-600'
-                }`}
-              >
-                {bubbleAction.label}
-              </button>
+              <div className="mt-2 flex flex-col gap-1.5">
+                <button
+                  type="button"
+                  onClick={e => {
+                    e.stopPropagation()
+                    bubbleAction.onClick()
+                    setBubbleText(null)
+                    setBubbleSubtext(null)
+                  }}
+                  className={`w-full py-1.5 text-2xs font-semibold text-white rounded-xl transition-all shadow-sm cursor-pointer ${
+                    isFeiyu
+                      ? 'bg-gradient-to-r from-blue-600 to-cyan-500 hover:from-blue-700 hover:to-cyan-600'
+                      : 'bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-600 hover:to-orange-600'
+                  }`}
+                >
+                  {bubbleAction.label}
+                </button>
+                {bubbleAction.secondaryLabel && bubbleAction.onSecondaryClick && (
+                  <button
+                    type="button"
+                    onClick={e => {
+                      e.stopPropagation()
+                      bubbleAction.onSecondaryClick?.()
+                    }}
+                    className="w-full py-1 text-[11px] font-medium text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200 bg-slate-100/80 hover:bg-slate-200/80 dark:bg-slate-800/80 rounded-lg transition-colors cursor-pointer"
+                  >
+                    {bubbleAction.secondaryLabel}
+                  </button>
+                )}
+              </div>
             )}
             <div
               className={`absolute ${
@@ -1634,7 +1735,13 @@ export default function DesktopPet({ onOpenQuickPractice }: DesktopPetProps) {
                 }
               >
                 <Eye className="w-3.5 h-3.5 shrink-0" />
-                <span>{eyeCareActive ? `护眼中 ${eyeCareSecondsLeft}s` : '护眼助手'}</span>
+                <span>
+                  {eyeCareActive
+                    ? `护眼中 ${eyeCareSecondsLeft}s`
+                    : continuousStudySeconds >= 60
+                    ? `护眼 · 已学${Math.floor(continuousStudySeconds / 60)}m`
+                    : '护眼助手'}
+                </span>
               </button>
 
               {/* 番茄钟开关 */}

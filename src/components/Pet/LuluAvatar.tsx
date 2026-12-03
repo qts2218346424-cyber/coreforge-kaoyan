@@ -67,6 +67,88 @@ const PET_STORAGE_KEY = 'coreforge_pet_persona'
 const PET_CHANGE_EVENT = 'coreforge-pet-change'
 const PET_ENABLED_STORAGE_KEY = 'coreforge_pet_enabled'
 const PET_ENABLED_CHANGE_EVENT = 'coreforge-pet-enabled-change'
+const PET_REMINDER_STORAGE_KEY = 'coreforge_pet_reminders_v1'
+const PET_REMINDER_CHANGE_EVENT = 'coreforge-pet-reminders-change'
+
+export interface PetReminderConfig {
+  enabled: boolean
+  eyeCareIntervalMin: 20 | 30 | 45 | 60
+  hydrateEnabled: boolean
+  lateNightEnabled: boolean
+}
+
+export const DEFAULT_PET_REMINDER_CONFIG: PetReminderConfig = {
+  enabled: true,
+  eyeCareIntervalMin: 30,
+  hydrateEnabled: true,
+  lateNightEnabled: true,
+}
+
+export function getSavedPetReminderConfig(): PetReminderConfig {
+  if (typeof window === 'undefined') return DEFAULT_PET_REMINDER_CONFIG
+  try {
+    const raw = localStorage.getItem(PET_REMINDER_STORAGE_KEY)
+    if (!raw) return DEFAULT_PET_REMINDER_CONFIG
+    const parsed = JSON.parse(raw) as Partial<PetReminderConfig>
+    const validMin = [20, 30, 45, 60].includes(Number(parsed.eyeCareIntervalMin))
+      ? (Number(parsed.eyeCareIntervalMin) as 20 | 30 | 45 | 60)
+      : 30
+    return {
+      enabled: typeof parsed.enabled === 'boolean' ? parsed.enabled : true,
+      eyeCareIntervalMin: validMin,
+      hydrateEnabled: typeof parsed.hydrateEnabled === 'boolean' ? parsed.hydrateEnabled : true,
+      lateNightEnabled: typeof parsed.lateNightEnabled === 'boolean' ? parsed.lateNightEnabled : true,
+    }
+  } catch {
+    return DEFAULT_PET_REMINDER_CONFIG
+  }
+}
+
+export function setSavedPetReminderConfig(next: PetReminderConfig): void {
+  if (typeof window === 'undefined') return
+  try {
+    localStorage.setItem(PET_REMINDER_STORAGE_KEY, JSON.stringify(next))
+  } catch {
+    // 忽略存储写入受限
+  }
+  window.dispatchEvent(new CustomEvent<PetReminderConfig>(PET_REMINDER_CHANGE_EVENT, { detail: next }))
+}
+
+export function usePetReminderConfig(): [PetReminderConfig, (updater: PetReminderConfig | ((prev: PetReminderConfig) => PetReminderConfig)) => void] {
+  const [config, setConfig] = useState<PetReminderConfig>(() => getSavedPetReminderConfig())
+
+  useEffect(() => {
+    const handleChange = (e: Event) => {
+      const detail = (e as CustomEvent<PetReminderConfig>).detail
+      if (detail && typeof detail.enabled === 'boolean') {
+        setConfig(detail)
+      } else {
+        setConfig(getSavedPetReminderConfig())
+      }
+    }
+    const handleStorage = (e: StorageEvent) => {
+      if (e.key === PET_REMINDER_STORAGE_KEY) {
+        setConfig(getSavedPetReminderConfig())
+      }
+    }
+    window.addEventListener(PET_REMINDER_CHANGE_EVENT, handleChange)
+    window.addEventListener('storage', handleStorage)
+    return () => {
+      window.removeEventListener(PET_REMINDER_CHANGE_EVENT, handleChange)
+      window.removeEventListener('storage', handleStorage)
+    }
+  }, [])
+
+  const updateConfig = useCallback((updater: PetReminderConfig | ((prev: PetReminderConfig) => PetReminderConfig)) => {
+    setConfig(prev => {
+      const next = typeof updater === 'function' ? updater(prev) : updater
+      setSavedPetReminderConfig(next)
+      return next
+    })
+  }, [])
+
+  return [config, updateConfig]
+}
 
 export function getSavedPetEnabled(): boolean {
   if (typeof window === 'undefined') return true

@@ -2,7 +2,7 @@ import { useState, useEffect, useCallback } from 'react'
 import { createPortal } from 'react-dom'
 import { useAuth } from '../contexts/AuthContext'
 import DangoAvatar, { DangoColorPicker } from '../components/DangoAvatar'
-import LuluAvatar, { PET_PERSONA_LIST, useActivePetPersona, usePetEnabled, PetChibiHead } from '../components/Pet/LuluAvatar'
+import LuluAvatar, { PET_PERSONA_LIST, useActivePetPersona, usePetEnabled, PetChibiHead, usePetReminderConfig } from '../components/Pet/LuluAvatar'
 import SystemDoctorCard from '../components/SystemDoctorCard'
 import AutoDiscoveryCard from '../components/AutoDiscoveryCard'
 import MobileStudyGuideCard from '../components/MobileStudyGuideCard'
@@ -29,6 +29,7 @@ export default function Settings() {
   const { user, logout, isAdmin: authIsAdmin } = useAuth()
   const [activePetPersona, setActivePetPersona] = useActivePetPersona()
   const [petEnabled, setPetEnabled] = usePetEnabled()
+  const [petReminders, setPetReminders] = usePetReminderConfig()
 
   // 判别「开源桌面端/本地单机」与「线上多租户云端站」
   const isElectron = typeof window !== 'undefined' && Boolean((window as any).electronAPI || (window as any).electron)
@@ -1078,6 +1079,87 @@ export default function Settings() {
                     </button>
                   )
                 })}
+              </div>
+
+              {/* 伴学健康与护眼提醒配置 */}
+              <div className="pt-3 border-t border-slate-200/80 space-y-2.5">
+                <div className="flex items-center justify-between gap-2">
+                  <div>
+                    <div className="text-xs font-bold text-slate-800 flex items-center gap-1.5">
+                      <span>👀 伴学健康与护眼提醒</span>
+                      <span className={`text-[10px] font-semibold px-1.5 py-0.2 rounded-full ${
+                        petReminders.enabled ? 'bg-emerald-100 text-emerald-700' : 'bg-slate-200 text-slate-600'
+                      }`}>
+                        {petReminders.enabled ? '已开启守护' : '已暂停'}
+                      </span>
+                    </div>
+                    <p className="text-2xs text-slate-500 mt-0.5">
+                      连续专注用眼达到设定时长时，宠物将弹出闭目远眺 20 秒、喝水拉伸及深夜作息提醒：
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setPetReminders(prev => ({ ...prev, enabled: !prev.enabled }))}
+                    className={`relative inline-flex h-5 w-9 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none ${
+                      petReminders.enabled ? 'bg-emerald-600' : 'bg-slate-300'
+                    }`}
+                    role="switch"
+                    aria-checked={petReminders.enabled}
+                    aria-label="开启伴学健康与护眼提醒"
+                  >
+                    <span
+                      aria-hidden="true"
+                      className={`pointer-events-none inline-block h-4 w-4 transform rounded-full bg-white shadow ring-0 transition duration-200 ease-in-out ${
+                        petReminders.enabled ? 'translate-x-4' : 'translate-x-0'
+                      }`}
+                    />
+                  </button>
+                </div>
+
+                {petReminders.enabled && (
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-1 text-2xs">
+                    <div className="p-2.5 rounded-xl bg-white border border-slate-200/80 flex items-center justify-between gap-2">
+                      <span className="font-semibold text-slate-700 shrink-0">护眼远眺间隔</span>
+                      <div className="flex items-center gap-1">
+                        {([20, 30, 45, 60] as const).map(mins => (
+                          <button
+                            key={mins}
+                            type="button"
+                            onClick={() => setPetReminders(prev => ({ ...prev, eyeCareIntervalMin: mins }))}
+                            className={`px-2 py-1 rounded-lg font-bold transition-all cursor-pointer ${
+                              petReminders.eyeCareIntervalMin === mins
+                                ? 'bg-indigo-600 text-white shadow-2xs'
+                                : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+                            }`}
+                          >
+                            {mins}m
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+
+                    <div className="p-2.5 rounded-xl bg-white border border-slate-200/80 flex items-center justify-between gap-3">
+                      <label className="inline-flex items-center gap-1.5 font-semibold text-slate-700 cursor-pointer">
+                        <input
+                          type="checkbox"
+                          checked={petReminders.hydrateEnabled}
+                          onChange={e => setPetReminders(prev => ({ ...prev, hydrateEnabled: e.target.checked }))}
+                          className="rounded border-slate-300 text-indigo-600 focus:ring-indigo-500"
+                        />
+                        <span>💧 60m 喝水拉伸</span>
+                      </label>
+                      <label className="inline-flex items-center gap-1.5 font-semibold text-slate-700 cursor-pointer">
+                        <input
+                          type="checkbox"
+                          checked={petReminders.lateNightEnabled}
+                          onChange={e => setPetReminders(prev => ({ ...prev, lateNightEnabled: e.target.checked }))}
+                          className="rounded border-slate-300 text-indigo-600 focus:ring-indigo-500"
+                        />
+                        <span>🌙 深夜护肝提醒</span>
+                      </label>
+                    </div>
+                  </div>
+                )}
               </div>
             </div>
           </section>

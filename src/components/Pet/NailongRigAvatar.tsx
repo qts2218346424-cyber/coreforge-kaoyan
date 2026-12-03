@@ -307,14 +307,21 @@ export const NailongRigAvatar = memo(function NailongRigAvatar({
   className = '',
   onZoneTrigger,
 }: NailongRigProps) {
-  const [animFailed, setAnimFailed] = useState(false)
+  const [failedSrcs, setFailedSrcs] = useState<Record<string, boolean>>({})
+
+  const pickAnim = (animUrl: string, fallbackUrl: string) =>
+    failedSrcs[animUrl] ? fallbackUrl : animUrl
 
   // 根据情绪状态选择对应的正版 3D 高清免抠贴图 / Flow 生成透明动图
   const imageSrc = isDragging
     ? '/pets/nailong_drag.webp'
     : mood === 'walking'
-    ? '/pets/nailong_wave.webp'
-    : mood === 'dancing' || headPatting || mood === 'happy'
+    ? pickAnim('/pets/nailong_walk_anim.webp?v=5', '/pets/nailong_wave.webp')
+    : mood === 'dancing'
+    ? pickAnim('/pets/nailong_dance_anim.webp?v=5', '/pets/nailong_happy.webp')
+    : mood === 'eating' || holdingDrumstick
+    ? pickAnim('/pets/nailong_eating_anim.webp?v=5', '/pets/nailong_happy.webp')
+    : headPatting || mood === 'happy'
     ? '/pets/nailong_happy.webp'
     : bellyJiggle || mood === 'derp' || mood === 'busy' || mood === 'dizzy'
     ? '/pets/nailong_derp.webp'
@@ -322,11 +329,9 @@ export const NailongRigAvatar = memo(function NailongRigAvatar({
     ? '/pets/nailong_focus.webp'
     : mood === 'sleepy' || mood === 'begging'
     ? '/pets/nailong_sleepy.webp'
-    : mood === 'eating' || holdingDrumstick
-    ? '/pets/nailong_happy.webp'
-    : animFailed
-    ? '/pets/nailong.webp'
-    : '/pets/nailong_idle_anim.webp?v=4'
+    : pickAnim('/pets/nailong_idle_anim.webp?v=4', '/pets/nailong.webp')
+
+  const isPlayingEatingAnim = imageSrc.includes('nailong_eating_anim')
 
   // 视差微倾斜与旋转（优先使用外部传入，未传则直接读取宿主注入的 CSS 变量，实现零重渲染跟随）
   const lookTransform = eyeOffset
@@ -393,7 +398,9 @@ export const NailongRigAvatar = memo(function NailongRigAvatar({
           draggable={false}
           decoding="async"
           onError={() => {
-            if (imageSrc.includes('nailong_idle_anim')) setAnimFailed(true)
+            if (imageSrc.includes('_anim.webp')) {
+              setFailedSrcs(prev => (prev[imageSrc] ? prev : { ...prev, [imageSrc]: true }))
+            }
           }}
           style={{ transform: flipX === -1 ? 'scaleX(-1)' : undefined }}
           className="w-full h-full object-contain pointer-events-none select-none will-change-transform drop-shadow-[0_8px_16px_rgba(245,158,11,0.28)]"
@@ -420,8 +427,8 @@ export const NailongRigAvatar = memo(function NailongRigAvatar({
           </div>
         )}
 
-        {/* 4. 黄金烤鸡腿道具图层 */}
-        {(holdingDrumstick || mood === 'eating') && (
+        {/* 4. 黄金烤鸡腿道具图层（仅在 Flow 吃鸡腿动图未就绪回退时叠加显示） */}
+        {(holdingDrumstick || mood === 'eating') && !isPlayingEatingAnim && (
           <div className="absolute bottom-[22%] right-[-4%] w-[38%] pointer-events-none z-10 animate-bounce">
             <svg viewBox="0 0 50 40" className="w-full h-full drop-shadow-md">
               <g transform="rotate(-18 25 20)">
