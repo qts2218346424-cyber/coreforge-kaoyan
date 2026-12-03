@@ -39,8 +39,8 @@ flowchart TD
 
 ### 第一步：克隆与一键初始化
 ```bash
-git clone https://github.com/qts2218346424-cyber/obsidian-knowledge-viz.git
-cd obsidian-knowledge-viz
+git clone https://github.com/qts2218346424-cyber/coreforge-kaoyan.git
+cd coreforge-kaoyan
 npm install
 npm run setup
 ```

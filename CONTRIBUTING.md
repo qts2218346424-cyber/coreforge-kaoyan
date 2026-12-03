@@ -20,8 +20,8 @@
 
 1. **克隆代码库**
    ```bash
-   git clone https://github.com/qts2218346424-cyber/obsidian-knowledge-viz.git
-   cd obsidian-knowledge-viz
+   git clone https://github.com/qts2218346424-cyber/coreforge-kaoyan.git
+   cd coreforge-kaoyan
    ```
 
 2. **安装依赖**

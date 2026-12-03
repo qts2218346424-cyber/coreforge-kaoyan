@@ -1,10 +1,12 @@
 const fs = require('fs');
+const path = require('path');
+const rootDir = path.resolve(__dirname, '..');
 
 // 提取 MarkdownRenderer 里面的处理函数
-const mrSrc = fs.readFileSync('./src/components/MarkdownRenderer.tsx', 'utf8');
+const mrSrc = fs.readFileSync(path.join(rootDir, 'src/components/MarkdownRenderer.tsx'), 'utf8');
 
 // 提取 fc-math-prob-sampling-dist 的 back
-const cardSrc = fs.readFileSync('./server/data/mathFlashcards.ts', 'utf8');
+const cardSrc = fs.readFileSync(path.join(rootDir, 'server/data/mathFlashcards.ts'), 'utf8');
 const m = cardSrc.match(/id:\s*['"]fc-math-prob-sampling-dist['"][\s\S]*?back:\s*`([\s\S]*?)`/);
 if (!m) {
   console.log('Not found card');

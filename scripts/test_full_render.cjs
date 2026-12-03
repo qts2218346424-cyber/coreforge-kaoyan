@@ -1,11 +1,13 @@
 const fs = require('fs');
-const katex = require('./node_modules/katex');
+const path = require('path');
+const rootDir = path.resolve(__dirname, '..');
+const katex = require(path.join(rootDir, 'node_modules/katex'));
 
 // 读 mathFlashcards.ts
-const code = fs.readFileSync('./server/data/mathFlashcards.ts', 'utf8');
+const code = fs.readFileSync(path.join(rootDir, 'server/data/mathFlashcards.ts'), 'utf8');
 
 // 读 MarkdownRenderer.tsx
-const mrSrc = fs.readFileSync('./src/components/MarkdownRenderer.tsx', 'utf8');
+const mrSrc = fs.readFileSync(path.join(rootDir, 'src/components/MarkdownRenderer.tsx'), 'utf8');
 
 // 提取两个卡片
 const c1 = code.match(/id:\s*['"]fc-math-prob-04['"][\s\S]*?back:\s*`([\s\S]*?)`/)[1];
