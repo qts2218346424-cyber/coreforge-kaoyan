@@ -475,7 +475,6 @@ export default function Layout({ children }: LayoutProps) {
     }
     window.addEventListener('keydown', handler)
     return () => {
-      if (onboardingTimer) clearTimeout(onboardingTimer)
       window.removeEventListener('keydown', handler)
       window.removeEventListener('open-quick-note', onOpenQuickNote)
       window.removeEventListener('open-user-guide', onOpenGuide)
@@ -487,6 +486,55 @@ export default function Layout({ children }: LayoutProps) {
       window.removeEventListener('vault-stats-updated', onNotesUpdated)
     }
   }, [openModal, closeModal, reloadStats])
+
+  // 新用户首次注册或首次在全新终端登录时，自动弹出「实景导览」新手引导教程
+  const onboardingCheckedRef = useRef(false)
+  const onboardingTimerRef = useRef<number | null>(null)
+  useEffect(() => {
+    return () => {
+      if (onboardingTimerRef.current !== null) {
+        window.clearTimeout(onboardingTimerRef.current)
+      }
+    }
+  }, [])
+
+  const tourUserKey = user?.id
+    ? String(user.id)
+    : user?.username || (isLocalMode ? 'local' : 'default')
+
+  useEffect(() => {
+    if (onboardingCheckedRef.current) return
+    if (!user && !isLocalMode) return
+    try {
+      const justRegRaw = localStorage.getItem('coreforge_just_registered_tour')
+      let isJustRegistered = false
+      if (justRegRaw) {
+        try {
+          const parsed = JSON.parse(justRegRaw)
+          if (parsed && typeof parsed.at === 'number' && Date.now() - parsed.at < 30 * 60 * 1000) {
+            isJustRegistered = true
+          }
+        } catch {}
+        localStorage.removeItem('coreforge_just_registered_tour')
+      }
+
+      const tourDoneForUser = localStorage.getItem(`coreforge_interactive_tour_done:${tourUserKey}`)
+      const legacyDismissed = localStorage.getItem('coreforge_onboarding_dismissed')
+
+      onboardingCheckedRef.current = true
+      if (isJustRegistered || (!tourDoneForUser && !legacyDismissed)) {
+        if (isJustRegistered) {
+          localStorage.removeItem('coreforge_tour_step')
+          localStorage.removeItem('coreforge_tour_skipped')
+        }
+        onboardingTimerRef.current = window.setTimeout(() => {
+          setInteractiveTourOpen(true)
+        }, 700)
+      }
+    } catch {
+      onboardingCheckedRef.current = true
+    }
+  }, [user, isLocalMode, tourUserKey])
 
   useEffect(() => {
     const ROUTE_PAGE_TITLES: Record<string, string> = {
@@ -1536,6 +1584,7 @@ export default function Layout({ children }: LayoutProps) {
           <InteractiveTourGuide
             isOpen={interactiveTourOpen}
             onClose={() => setInteractiveTourOpen(false)}
+            userKey={tourUserKey}
           />
         )}
       </Suspense>

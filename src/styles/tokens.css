@@ -97,6 +97,14 @@
   --color-surface-elevated: #1A2234;
   --color-cream-50: #0B0F19;
   --color-cream-100: #131926;
-  --color-cream-200: rgba(255, 255, 255, 0.08);
+  --color-cream-200: rgba(255, 255, 255, 0.10);
+  --color-cream-300: rgba(255, 255, 255, 0.16);
+  --color-warm-300: #475569;
+  --color-warm-400: #94A3B8;
+  --color-warm-500: #CBD5E1;
+  --color-warm-600: #E2E8F0;
+  --color-warm-700: #F1F5F9;
   --color-warm-800: #F1F5F9;
+  --color-warm-900: #F8FAFC;
+  --color-text-muted: #94A3B8;
 }

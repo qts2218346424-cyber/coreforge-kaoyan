@@ -1,6 +1,7 @@
 import { createPortal } from 'react-dom'
 import { useState, useEffect, useMemo } from 'react'
 import { useNavigate } from 'react-router-dom'
+import { useIsMobile } from '../hooks/useIsMobile'
 import {
   X,
   Play,
@@ -13,6 +14,7 @@ import {
   CheckCircle2,
   ChevronRight,
   ChevronLeft,
+  ChevronDown,
   ExternalLink,
   Compass,
   ArrowRight,
@@ -50,6 +52,7 @@ import {
   QUICK_SCENARIO_GUIDES,
   HOT_SEARCH_TAGS,
   SHORTCUT_GROUPS,
+  TOUCH_GUIDE_GROUPS,
   STAGE_ROADMAP_DATA,
   type ManualColorTheme,
 } from '../data/featureManualData'
@@ -121,7 +124,7 @@ const TOUR_SCENES: TourScene[] = [
     highlights: [
       '右侧常驻分色答题卡、屏幕演草白板与常用定理速查，免翻纸笔直接列式推演',
       '纸质习题册 3 步录入题号与错因，连续做对按 1→3→7→15 天进阶移出，错题重练零遗漏',
-      '做题卡壳按 Ctrl+J 一键召唤 AI 导师，针对当前题干逐步启发点拨',
+      '做题卡壳轻点题干旁「追问 AI」按钮一键召唤 AI 导师（电脑端可按 Ctrl+J），针对当前题干逐步启发点拨',
     ],
     route: '/quiz',
     routeText: '进入真题刷题中心',
@@ -201,7 +204,7 @@ const TOUR_SCENES: TourScene[] = [
     colorBg: 'bg-purple-50',
     colorBorder: 'border-purple-200/90',
     description:
-      '随时按 Ctrl+Shift+A 召唤研小核、数小通、英小研、政小思！内置零门槛 LLM-Wiki 索引日志与双时序 AI 记忆，聊懂后一键「存到考点」只留精华并自动出 2 张 SM-2 卡片，右下角更有奶龙与大肥鱼暖心伴学！',
+      '随时点击顶栏「AI 伴学」或右下角萌宠（电脑键盘可按 Ctrl+Shift+A）召唤研小核、数小通、英小研、政小思！内置零门槛 LLM-Wiki 索引日志与双时序 AI 记忆，聊懂后一键「存到考点」只留精华并自动出 2 张 SM-2 卡片，右下角更有奶龙与大肥鱼暖心伴学！',
     highlights: [
       '一键「存到考点」自动提炼精华写入对应考点页并生成 2 张复习卡，不堆冗长聊天',
       '双时序 AI 记忆与中文混合检索自动生效，攻克旧误区后新事实自动继任',
@@ -223,11 +226,13 @@ export default function UserGuideModal({
   onRequireAuth,
 }: UserGuideModalProps) {
   const navigate = useNavigate()
+  const { isTouchPrimary } = useIsMobile()
   const [activeTab, setActiveTab] = useState<'tour' | 'doc' | 'roadmap'>(initialTab)
   const [currentSceneIndex, setCurrentSceneIndex] = useState(0)
   const [isPlaying, setIsPlaying] = useState(true)
   const [isHoveringStage, setIsHoveringStage] = useState(false)
   const [dontShowAgain, setDontShowAgain] = useState(false)
+  const [showAltGuide, setShowAltGuide] = useState(false)
 
   // 手册搜索与筛选状态
   const [searchQuery, setSearchQuery] = useState('')
@@ -487,7 +492,7 @@ export default function UserGuideModal({
               <div className="flex items-center justify-between pt-1">
                 <span className="text-[10px] text-amber-300 font-semibold">★ 已标星待复查</span>
                 <span className="px-2 py-0.5 rounded bg-indigo-500/30 border border-indigo-400/40 text-[10px] text-indigo-100 font-bold">
-                  Ctrl+J 追问 AI 导师
+                  {isTouchPrimary ? '轻点追问 AI 导师' : '追问 AI（Ctrl+J）'}
                 </span>
               </div>
             </div>
@@ -735,7 +740,10 @@ export default function UserGuideModal({
               {[
                 { id: 'tour' as const, label: '✨ 1分钟视觉巡礼' },
                 { id: 'doc' as const, label: `📖 全功能百科 (${FEATURE_MANUAL_DATA.length})` },
-                { id: 'roadmap' as const, label: '⌨️ 快捷键与备考路线' },
+                {
+                  id: 'roadmap' as const,
+                  label: isTouchPrimary ? '📱 触屏操作与备考路线' : '⌨️ 快捷键与备考路线',
+                },
               ].map((t) => {
                 const selected = activeTab === t.id
                 return (
@@ -1011,7 +1019,7 @@ export default function UserGuideModal({
                       type="text"
                       value={searchQuery}
                       onChange={(e) => setSearchQuery(e.target.value)}
-                      placeholder="搜索功能、痛点或快捷键（如：大肥鱼、拼写默写、急救舱、史纲地图、PDF...）"
+                      placeholder="搜索功能、场景或技巧（如：大肥鱼、拼写默写、急救舱、史纲地图、PDF...）"
                       className="w-full pl-9 pr-8 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs sm:text-[13px] text-slate-900 placeholder:text-slate-400 focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500/40 focus:border-indigo-500 transition-all"
                     />
                     {searchQuery && (
@@ -1345,71 +1353,254 @@ export default function UserGuideModal({
               aria-labelledby="guide-tab-roadmap"
               className="p-3.5 sm:p-6 space-y-6"
             >
-              {/* 上半区：全站效率快捷键速查 */}
-              <div>
-                <div className="flex items-center gap-2 mb-3">
-                  <div className="p-1.5 rounded-lg bg-slate-900 text-white">
-                    <Keyboard className="w-4 h-4 text-amber-300" aria-hidden="true" />
+              {/* 上半区：根据终端设备优先展示「平板/手机触屏速查」或「电脑键盘快捷键」 */}
+              {isTouchPrimary ? (
+                <div className="space-y-4">
+                  <div className="flex items-center gap-2">
+                    <div className="p-1.5 rounded-lg bg-slate-900 text-white">
+                      <Smartphone className="w-4 h-4 text-emerald-300" aria-hidden="true" />
+                    </div>
+                    <div>
+                      <h4 className="text-sm sm:text-base font-extrabold text-slate-900">
+                        平板与手机触屏高效操作速查
+                      </h4>
+                      <p className="text-2xs sm:text-xs text-slate-500">
+                        所有核心功能均已为触屏与手写笔优化，轻点图标或手势即可直达，无需记忆键盘组合键
+                      </p>
+                    </div>
                   </div>
-                  <div>
-                    <h4 className="text-sm sm:text-base font-extrabold text-slate-900">
-                      全站效率键盘快捷键速查
-                    </h4>
-                    <p className="text-2xs sm:text-xs text-slate-500">
-                      记住这几个黄金组合键，刷题切解析、搜真题与写公式效率翻倍
-                    </p>
-                  </div>
-                </div>
 
-                <div className="grid grid-cols-1 lg:grid-cols-3 gap-3.5">
-                  {SHORTCUT_GROUPS.map((group) => (
-                    <div
-                      key={group.id}
-                      className="rounded-2xl bg-white border border-slate-200/90 p-4 shadow-2xs space-y-3"
-                    >
-                      <div className="flex items-center gap-2 pb-2 border-b border-slate-100">
-                        <span className="p-1.5 rounded-lg bg-indigo-50 text-indigo-600 border border-indigo-200/70">
-                          {renderItemIcon(group.iconName, 'w-3.5 h-3.5')}
-                        </span>
-                        <div>
-                          <div className="text-xs sm:text-[13px] font-extrabold text-slate-900">
-                            {group.title}
+                  <div className="grid grid-cols-1 lg:grid-cols-3 gap-3.5">
+                    {TOUCH_GUIDE_GROUPS.map((group) => (
+                      <div
+                        key={group.id}
+                        className="rounded-2xl bg-white border border-slate-200/90 p-4 shadow-2xs space-y-3"
+                      >
+                        <div className="flex items-center gap-2 pb-2 border-b border-slate-100">
+                          <span className="p-1.5 rounded-lg bg-emerald-50 text-emerald-600 border border-emerald-200/70">
+                            {renderItemIcon(group.iconName, 'w-3.5 h-3.5')}
+                          </span>
+                          <div>
+                            <div className="text-xs sm:text-[13px] font-extrabold text-slate-900">
+                              {group.title}
+                            </div>
+                            <div className="text-[10.5px] text-slate-500">{group.subtitle}</div>
                           </div>
-                          <div className="text-[10.5px] text-slate-500">{group.subtitle}</div>
+                        </div>
+
+                        <div className="space-y-2.5">
+                          {group.items.map((item, i) => (
+                            <div
+                              key={i}
+                              className="p-2.5 rounded-xl bg-slate-50/90 border border-slate-200/70 space-y-1.5"
+                            >
+                              <div className="flex items-center justify-between gap-2">
+                                <span className="inline-flex items-center px-2 py-0.5 rounded-md bg-emerald-50 border border-emerald-200/80 text-[11px] font-bold text-emerald-800">
+                                  {item.badge}
+                                </span>
+                                <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-slate-200/70 text-slate-600">
+                                  {item.scope}
+                                </span>
+                              </div>
+                              <p className="text-[11.5px] text-slate-700 leading-snug">{item.action}</p>
+                            </div>
+                          ))}
                         </div>
                       </div>
+                    ))}
+                  </div>
 
-                      <div className="space-y-2.5">
-                        {group.items.map((sc, i) => (
+                  {/* 外接蓝牙键盘折叠入口 */}
+                  <div className="pt-1">
+                    <button
+                      type="button"
+                      onClick={() => setShowAltGuide((v) => !v)}
+                      className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-xs font-bold text-slate-700 transition-colors cursor-pointer"
+                    >
+                      <Keyboard className="w-3.5 h-3.5 text-indigo-600" aria-hidden="true" />
+                      <span>{showAltGuide ? '收起电脑/外接键盘快捷键速查' : '连接了平板外接键盘或切换电脑端？查看键盘快捷键速查'}</span>
+                      <ChevronDown
+                        className={`w-3.5 h-3.5 transition-transform ${showAltGuide ? 'rotate-180' : ''}`}
+                        aria-hidden="true"
+                      />
+                    </button>
+
+                    {showAltGuide && (
+                      <div className="grid grid-cols-1 lg:grid-cols-3 gap-3.5 mt-3 animate-fade-in">
+                        {SHORTCUT_GROUPS.map((group) => (
                           <div
-                            key={i}
-                            className="p-2.5 rounded-xl bg-slate-50/90 border border-slate-200/70 space-y-1.5"
+                            key={group.id}
+                            className="rounded-2xl bg-white border border-slate-200/90 p-4 shadow-2xs space-y-3"
                           >
-                            <div className="flex items-center justify-between gap-2">
-                              <div className="flex flex-wrap items-center gap-1">
-                                {sc.keys.map((k, kIdx) => (
-                                  <span key={kIdx} className="inline-flex items-center gap-1">
-                                    {kIdx > 0 && (
-                                      <span className="text-[10px] text-slate-400 font-bold">+</span>
-                                    )}
-                                    <kbd className="inline-flex items-center justify-center min-w-[24px] px-2 py-0.5 rounded-md bg-white border border-slate-300 shadow-[0_2px_0_#cbd5e1] text-[11px] font-mono font-extrabold text-slate-800">
-                                      {k}
-                                    </kbd>
-                                  </span>
-                                ))}
-                              </div>
-                              <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-slate-200/70 text-slate-600">
-                                {sc.scope}
+                            <div className="flex items-center gap-2 pb-2 border-b border-slate-100">
+                              <span className="p-1.5 rounded-lg bg-indigo-50 text-indigo-600 border border-indigo-200/70">
+                                {renderItemIcon(group.iconName, 'w-3.5 h-3.5')}
                               </span>
+                              <div>
+                                <div className="text-xs sm:text-[13px] font-extrabold text-slate-900">
+                                  {group.title}
+                                </div>
+                                <div className="text-[10.5px] text-slate-500">{group.subtitle}</div>
+                              </div>
                             </div>
-                            <p className="text-[11.5px] text-slate-700 leading-snug">{sc.action}</p>
+
+                            <div className="space-y-2.5">
+                              {group.items.map((sc, i) => (
+                                <div
+                                  key={i}
+                                  className="p-2.5 rounded-xl bg-slate-50/90 border border-slate-200/70 space-y-1.5"
+                                >
+                                  <div className="flex items-center justify-between gap-2">
+                                    <div className="flex flex-wrap items-center gap-1">
+                                      {sc.keys.map((k, kIdx) => (
+                                        <span key={kIdx} className="inline-flex items-center gap-1">
+                                          {kIdx > 0 && (
+                                            <span className="text-[10px] text-slate-400 font-bold">+</span>
+                                          )}
+                                          <kbd className="inline-flex items-center justify-center min-w-[24px] px-2 py-0.5 rounded-md bg-white border border-slate-300 shadow-[0_2px_0_#cbd5e1] text-[11px] font-mono font-extrabold text-slate-800">
+                                            {k}
+                                          </kbd>
+                                        </span>
+                                      ))}
+                                    </div>
+                                    <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-slate-200/70 text-slate-600">
+                                      {sc.scope}
+                                    </span>
+                                  </div>
+                                  <p className="text-[11.5px] text-slate-700 leading-snug">{sc.action}</p>
+                                </div>
+                              ))}
+                            </div>
                           </div>
                         ))}
                       </div>
-                    </div>
-                  ))}
+                    )}
+                  </div>
                 </div>
-              </div>
+              ) : (
+                <div className="space-y-4">
+                  <div className="flex items-center gap-2">
+                    <div className="p-1.5 rounded-lg bg-slate-900 text-white">
+                      <Keyboard className="w-4 h-4 text-amber-300" aria-hidden="true" />
+                    </div>
+                    <div>
+                      <h4 className="text-sm sm:text-base font-extrabold text-slate-900">
+                        全站效率键盘快捷键速查
+                      </h4>
+                      <p className="text-2xs sm:text-xs text-slate-500">
+                        记住这几个黄金组合键，刷题切解析、搜真题与写公式效率翻倍（所有操作亦支持直接点击按钮）
+                      </p>
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-1 lg:grid-cols-3 gap-3.5">
+                    {SHORTCUT_GROUPS.map((group) => (
+                      <div
+                        key={group.id}
+                        className="rounded-2xl bg-white border border-slate-200/90 p-4 shadow-2xs space-y-3"
+                      >
+                        <div className="flex items-center gap-2 pb-2 border-b border-slate-100">
+                          <span className="p-1.5 rounded-lg bg-indigo-50 text-indigo-600 border border-indigo-200/70">
+                            {renderItemIcon(group.iconName, 'w-3.5 h-3.5')}
+                          </span>
+                          <div>
+                            <div className="text-xs sm:text-[13px] font-extrabold text-slate-900">
+                              {group.title}
+                            </div>
+                            <div className="text-[10.5px] text-slate-500">{group.subtitle}</div>
+                          </div>
+                        </div>
+
+                        <div className="space-y-2.5">
+                          {group.items.map((sc, i) => (
+                            <div
+                              key={i}
+                              className="p-2.5 rounded-xl bg-slate-50/90 border border-slate-200/70 space-y-1.5"
+                            >
+                              <div className="flex items-center justify-between gap-2">
+                                <div className="flex flex-wrap items-center gap-1">
+                                  {sc.keys.map((k, kIdx) => (
+                                    <span key={kIdx} className="inline-flex items-center gap-1">
+                                      {kIdx > 0 && (
+                                        <span className="text-[10px] text-slate-400 font-bold">+</span>
+                                      )}
+                                      <kbd className="inline-flex items-center justify-center min-w-[24px] px-2 py-0.5 rounded-md bg-white border border-slate-300 shadow-[0_2px_0_#cbd5e1] text-[11px] font-mono font-extrabold text-slate-800">
+                                        {k}
+                                      </kbd>
+                                    </span>
+                                  ))}
+                                </div>
+                                <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-slate-200/70 text-slate-600">
+                                  {sc.scope}
+                                </span>
+                              </div>
+                              <p className="text-[11.5px] text-slate-700 leading-snug">{sc.action}</p>
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+
+                  {/* 平板与手机触屏提示折叠入口 */}
+                  <div className="pt-1">
+                    <button
+                      type="button"
+                      onClick={() => setShowAltGuide((v) => !v)}
+                      className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-xs font-bold text-slate-700 transition-colors cursor-pointer"
+                    >
+                      <Smartphone className="w-3.5 h-3.5 text-emerald-600" aria-hidden="true" />
+                      <span>{showAltGuide ? '收起平板 / 手机端触屏手势速查' : '也用平板或手机学习？点击查看触屏高频手势与入口速查'}</span>
+                      <ChevronDown
+                        className={`w-3.5 h-3.5 transition-transform ${showAltGuide ? 'rotate-180' : ''}`}
+                        aria-hidden="true"
+                      />
+                    </button>
+
+                    {showAltGuide && (
+                      <div className="grid grid-cols-1 lg:grid-cols-3 gap-3.5 mt-3 animate-fade-in">
+                        {TOUCH_GUIDE_GROUPS.map((group) => (
+                          <div
+                            key={group.id}
+                            className="rounded-2xl bg-white border border-slate-200/90 p-4 shadow-2xs space-y-3"
+                          >
+                            <div className="flex items-center gap-2 pb-2 border-b border-slate-100">
+                              <span className="p-1.5 rounded-lg bg-emerald-50 text-emerald-600 border border-emerald-200/70">
+                                {renderItemIcon(group.iconName, 'w-3.5 h-3.5')}
+                              </span>
+                              <div>
+                                <div className="text-xs sm:text-[13px] font-extrabold text-slate-900">
+                                  {group.title}
+                                </div>
+                                <div className="text-[10.5px] text-slate-500">{group.subtitle}</div>
+                              </div>
+                            </div>
+
+                            <div className="space-y-2.5">
+                              {group.items.map((item, i) => (
+                                <div
+                                  key={i}
+                                  className="p-2.5 rounded-xl bg-slate-50/90 border border-slate-200/70 space-y-1.5"
+                                >
+                                  <div className="flex items-center justify-between gap-2">
+                                    <span className="inline-flex items-center px-2 py-0.5 rounded-md bg-emerald-50 border border-emerald-200/80 text-[11px] font-bold text-emerald-800">
+                                      {item.badge}
+                                    </span>
+                                    <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-slate-200/70 text-slate-600">
+                                      {item.scope}
+                                    </span>
+                                  </div>
+                                  <p className="text-[11.5px] text-slate-700 leading-snug">{item.action}</p>
+                                </div>
+                              ))}
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                </div>
+              )}
 
               {/* 下半区：考研三阶段研核黄金通关路线图 */}
               <div>

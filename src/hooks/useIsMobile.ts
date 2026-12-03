@@ -1,15 +1,17 @@
 import { useState, useEffect } from 'react'
 
 /**
- * 考研研学全站统一移动端/电脑端设备与视口自适应 Hook
- * 专为手机端差异化视图重构设计：
- * - isMobile: 屏幕宽度 < 768px 或移动设备 UserAgent，呈现专为手机竖屏与单手操作打造的原生感页面
- * - isDesktop: 屏幕宽度 >= 1024px，呈现双栏/三栏专业多任务工作台
+ * 考研研学全站统一移动端/平板/电脑端设备与视口自适应 Hook
+ * - isMobile: 屏幕宽度 < 768px 或小屏移动设备
+ * - isTablet: 屏幕宽度在 768px ~ 1024px 之间，或 iPad/Android 平板设备
+ * - isTouchPrimary: 手机与平板等以触控为主的终端（含 iPadOS 桌面模式检测与 pointer: coarse）
+ * - isDesktop: 非触控大屏桌面端或 >= 1024px 宽屏工作台布局
  */
 export function useIsMobile(breakpoint = 768): {
   isMobile: boolean
   isTablet: boolean
   isDesktop: boolean
+  isTouchPrimary: boolean
   width: number
 } {
   const getWindowWidth = (): number => {
@@ -22,11 +24,24 @@ export function useIsMobile(breakpoint = 768): {
     return /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent)
   }
 
+  const checkIsTouchDevice = (): boolean => {
+    if (typeof window === 'undefined') return false
+    const coarsePointer =
+      typeof window.matchMedia === 'function' && window.matchMedia('(pointer: coarse)').matches
+    const touchPoints = typeof navigator !== 'undefined' ? navigator.maxTouchPoints || 0 : 0
+    const isIpadDesktopUa =
+      typeof navigator !== 'undefined' &&
+      /Macintosh/i.test(navigator.userAgent) &&
+      touchPoints > 1
+    return coarsePointer || checkIsMobileUserAgent() || isIpadDesktopUa
+  }
+
   const [width, setWidth] = useState<number>(getWindowWidth)
   const [isMobile, setIsMobile] = useState<boolean>(() => {
     if (typeof window === 'undefined') return false
     return window.innerWidth < breakpoint || (window.innerWidth < 1024 && checkIsMobileUserAgent())
   })
+  const [isTouchPrimary, setIsTouchPrimary] = useState<boolean>(checkIsTouchDevice)
 
   useEffect(() => {
     const handleResize = () => {
@@ -34,6 +49,7 @@ export function useIsMobile(breakpoint = 768): {
       setWidth(w)
       const mobileUa = checkIsMobileUserAgent()
       setIsMobile(w < breakpoint || (w < 1024 && mobileUa))
+      setIsTouchPrimary(checkIsTouchDevice())
     }
 
     window.addEventListener('resize', handleResize)
@@ -44,10 +60,15 @@ export function useIsMobile(breakpoint = 768): {
     }
   }, [breakpoint])
 
+  const isTabletDevice =
+    (width >= breakpoint && width < 1024) ||
+    (isTouchPrimary && width >= breakpoint)
+
   return {
     isMobile,
-    isTablet: width >= breakpoint && width < 1024,
+    isTablet: isTabletDevice,
     isDesktop: width >= 1024,
+    isTouchPrimary,
     width,
   }
 }

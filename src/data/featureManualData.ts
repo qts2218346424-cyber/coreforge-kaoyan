@@ -54,6 +54,18 @@ export interface QuickScenarioItem {
   actionLabel: string
 }
 
+export interface TouchGuideGroup {
+  id: string
+  title: string
+  subtitle: string
+  iconName: string
+  items: Array<{
+    badge: string
+    action: string
+    scope: string
+  }>
+}
+
 export interface ShortcutGroup {
   id: string
   title: string
@@ -359,9 +371,9 @@ export const FEATURE_MANUAL_DATA: FeatureManualItem[] = [
       '切到第 3 个标签「定理速查」，可当场查阅常用泰勒展开式、等价无穷小与 408 核心公式。',
     ],
     proTips: [
-      '在电脑做题界面直接按 Ctrl + J（Mac 按 ⌘J），可把当前题目连同题干上下文一键抛给 AI 导师拆解！',
+      '做题卡壳时直接轻点题干旁的「追问 AI」按钮（电脑键盘可按 Ctrl + J），可把当前题目连同题干上下文一键抛给 AI 导师拆解！',
     ],
-    shortcuts: ['Ctrl + J 追问当前题'],
+    shortcuts: ['点击「追问 AI」 / Ctrl + J'],
     route: '/quiz',
     routeText: '体验做题演草面板',
   },
@@ -374,7 +386,7 @@ export const FEATURE_MANUAL_DATA: FeatureManualItem[] = [
     color: 'emerald',
     iconName: 'PenLine',
     tags: ['随手记', '便签', '速记', '灵感'],
-    whereToFind: '电脑端顶栏「更多功能 → 极速随手记」；手机端首页点「随手记」或底栏「全部 → 随手速记」',
+    whereToFind: '电脑/平板顶栏「研学百宝箱 → 极速随手记」；手机端首页点「随手记」或底栏「全部 → 随手速记」',
     summary: '无论正在刷题还是看视频讲义，无需跳走页面，侧边滑出便签框记下易错点或公式，自动归档进本地知识库。',
     problemSolved: '刷题中途突然悟出一个秒杀结论，如果专门切去编辑器新建文件再切回来，做题思路早断了。',
     howToUse: [
@@ -643,19 +655,19 @@ export const FEATURE_MANUAL_DATA: FeatureManualItem[] = [
     iconName: 'Bot',
     isNew: true,
     tags: ['AI伴学', '导师', '研小核', '数小通', 'DeepSeek', '思考链', '双师同台', '划词追问', 'Claude', 'Codex'],
-    whereToFind: '顶部导航栏「AI 伴学」，或在任意页面按快捷键 Ctrl + Shift + A',
+    whereToFind: '顶部导航栏「AI 伴学」（手机端底部中央入口），电脑外接键盘亦可按 Ctrl + Shift + A',
     summary: '内置 💻研小核、📐数小通、📚英小研、🏛️政小思 四位分科导师，支持深度思考链透明展开、随堂三题考纲防超纲测验、划词追问与 6 款护眼氛围背景。',
     problemSolved: '标准答案写一句“同理易证”让人抓狂；学完一个知识点想立刻做几道不超纲的随堂题检验，还需要看清完整的破题切入点。',
     howToUse: [
       '【四位专属导师 + 双时序记忆】：按需切换分科导师与「严谨推导 / 考前冲刺 / 苏格拉底启发」风格，系统自动注入你的最新双时序记忆与知识库索引摘要，回答更懂你的薄弱点。',
       '【一键「存到考点」只留精华出 2 卡】：在 AI 回复下方点击「存到考点」，系统自动提炼核心结论写入对应考纲考点页，并顺手生成 2 张 SM-2 记忆卡片，不再把整段冗长聊天塞进笔记库。',
       '【随堂三题（防超纲护栏 + 解析追问）】：导师讲解后可生成 3 道紧扣统考大纲的随堂巩固题，支持单题换题并在解析内直接向 AI 追问细节。',
-      '【划词追问 & 6 款沉浸背景 & CLI 桥接】：划选任意没看懂的公式即刻追问；顶栏可切换 6 款护眼氛围背景；桌面本地版支持桥接本机 Claude Code / Codex CLI。',
+      '【划词追问 & 6 款沉浸背景 & CLI 桥接】：选中任意没看懂的公式即刻追问；顶栏可切换 6 款护眼氛围背景；桌面本地版支持桥接本机 Claude Code / Codex CLI。',
     ],
     proTips: [
-      '在任何页面按 `Ctrl + Shift + A` 都能秒开悬浮伴学窗，不用离开正在看的卷子或讲义就能问清楚！',
+      '在任意页面点击右下角奶龙/大肥鱼气泡都能秒开「随身聊」浮窗（外接或电脑键盘按 Ctrl + Shift + A），不用离开正在看的卷子就能问清楚！',
     ],
-    shortcuts: ['Ctrl + Shift + A 全局呼出'],
+    shortcuts: ['点击右下角萌宠 / Ctrl + Shift + A'],
     route: '/chat',
     routeText: '召唤分科 AI 导师',
   },
@@ -694,19 +706,19 @@ export const FEATURE_MANUAL_DATA: FeatureManualItem[] = [
     color: 'blue',
     iconName: 'FileEdit',
     tags: ['笔记', '编辑器', 'Markdown', 'LaTeX', '公式', 'Obsidian', '新建目录', '即学即练', '手写批注'],
-    whereToFind: '顶部导航「更多功能 → 笔记编辑」（或按 Ctrl + K 搜任意笔记直达）',
+    whereToFind: '顶部主导航「笔记编辑」（手机端「全部 → 笔记编辑」，或点放大镜秒搜直达）',
     summary: '专为考研数学与 408 定制的本地优先知识大脑：默认防误触高清预览，一键切富文本/源码顺滑写作，支持多级目录创建、KaTeX 公式速插、随页手写批注与本地 Obsidian 秒级双向同步。',
     problemSolved: '解决传统笔记“翻阅易手滑改乱、富文本打字丢字符、打微积分矩阵公式太慢、封闭云端锁死数据”五大痛点。',
     howToUse: [
       '【考纲骨架 & 默认优先预览】：点顶栏「考纲骨架」一键按考纲章节建好统一五段结构考点页；点击已有笔记默认防误触预览，点右上角「切换写作模式」秒切富文本/源码写作。',
-      '【`/` 快捷菜单与行内写卡】：写作时输入 `/` 可一键插入 `/卡片`、`/挖空`、`/公式`、`/链接考点`；手写 `问题 :: 答案` 或 `{{关键词}}` 保存即同步入 SM-2 队列。',
-      '【Σ 公式速插 & 截图粘贴 & 费曼追问】：点工具栏 Σ 秒插定积分、极限、矩阵模板；截图后 `Ctrl + V` 上传；写完理解点底部「AI 费曼追问」当场查漏！',
+      '【`/` 快捷菜单与行内写卡】：写作时输入 `/` 或点工具栏快捷按钮一键插入卡片、挖空、公式、双链；手写 `问题 :: 答案` 或 `{{关键词}}` 后点「保存」即同步入 SM-2 队列。',
+      '【Σ 公式速插 & 传图配图 & 费曼追问】：点工具栏 Σ 秒插定积分、极限、矩阵模板；点「图片」按钮拍照/传相册图片（电脑截图后可直接 Ctrl + V 上传）；写完理解点「AI 费曼追问」当场查漏！',
       '【即学即练 & Obsidian 实时同步】：写完总结点「即学即练」现场生成 3 道配套真题自检；所有 `.md` 文件与本机 Obsidian 双向实时同步，随时无损导出。',
     ],
     proTips: [
       '输入 `[[考点名]]` 即可建立双链，若目标考点笔记尚不存在，点击双链会自动为你注入考纲标准框架草稿！',
     ],
-    shortcuts: ['Ctrl + S 保存', 'Ctrl + B 粗体', 'Ctrl + 1/2/3 标题'],
+    shortcuts: ['工具栏点击操作 / 键盘 Ctrl + S 保存'],
     route: '/editor',
     routeText: '打开双链笔记工作台',
   },
@@ -736,32 +748,105 @@ export const FEATURE_MANUAL_DATA: FeatureManualItem[] = [
   },
   {
     id: 'search-theme-multidevice',
-    name: '全站秒搜 (Ctrl+K) · 护眼四主题 · 知识体检 · 手机扫码接力',
+    name: '全站秒搜 · 护眼四主题 · 知识体检 · 手机扫码接力',
     category: 'system_collab',
     categoryName: '笔记·PDF·多端同步',
     badge: '全局基建 · 跨端无缝畅学',
     color: 'slate',
     iconName: 'Smartphone',
     tags: ['搜索', 'Ctrl+K', '护眼', '暗黑模式', '主题', '手机同步', 'PWA', '知识整理', '打卡积分'],
-    whereToFind: '顶栏右侧搜索框 / 风格主题胶囊 / 算力积分徽章 / 头像菜单 → 手机互联与系统设置',
-    summary: '按 Ctrl+K 一秒搜遍全站真题与笔记；一键切换极简/鲜艳/护眼/暗黑 4 大主题与 60fps 微动效开关；手机端精读顶部栏单行高密度适配，扫码即可 PWA 随身接力。',
-    problemSolved: '深夜刷题白底刺眼；手机端阅读顶栏占屏幕太大或弹窗误触底层滚动；离开书桌去食堂、地铁想拿手机无缝接着刚才那套题往下刷。',
+    whereToFind: '顶栏放大镜搜索按钮 / 风格主题胶囊 / 算力积分徽章 / 头像菜单 → 手机互联与系统设置',
+    summary: '轻点顶栏🔍秒搜全站真题与笔记；一键切换极简/鲜艳/护眼/暗黑 4 大主题与 60fps 微动效开关；平板/手机端自适应精读顶栏，扫码即可 PWA 随身接力。',
+    problemSolved: '深夜刷题白底刺眼；手机与平板阅读顶栏占屏幕太大或弹窗误触底层滚动；离开书桌去食堂、地铁想拿手机无缝接着刚才那套题往下刷。',
     howToUse: [
-      '【全站极速搜索】：任何界面按 `Ctrl + K`（Mac 按 `⌘K`），输入关键词或 `#标签名` 秒速定位真题、公式与笔记。',
+      '【全站极速搜索】：点击顶栏右上角🔍搜索按钮（电脑键盘亦可按 Ctrl + K），输入关键词或 `#标签名` 秒速定位真题、公式与笔记。',
       '【护眼四主题 & 动效开关】：在「极简白 / 鲜艳活力 / 暖调护眼 / 深邃暗黑」4 大主题间一键切换，支持按硬件习惯关闭/开启 60fps 纯 CSS 微动效。',
-      '【移动端高密度精读 & 防滚动穿透】：手机端阅读讲义采用单行紧凑顶栏释放更多视野，全站弹窗内置滚动锁彻底防误触底层页面。',
+      '【移动端高密度精读 & 防滚动穿透】：手机和平板阅读讲义采用紧凑单行顶栏释放更多视野，全站弹窗内置滚动锁彻底防误触底层页面。',
       '【手机扫码 & 添加主屏幕】：手机访问官网或扫描「手机互联」二维码并添加到主屏幕，即刻拥有全屏原生级随身刷题 App！',
     ],
     proTips: [
       '别忘了每天点一下顶栏「算力积分」胶囊签到打卡，免费领取伴学积分用于 AI 深度答疑与英语精批！',
     ],
-    shortcuts: ['Ctrl + K 全局秒搜', 'Esc 关闭浮层'],
+    shortcuts: ['点击顶栏🔍秒搜 / Ctrl + K'],
     route: '/settings',
     routeText: '打开系统与多端设置',
   },
 ]
 
-// 第 3 标签页：全站效率快捷键速查矩阵
+// 第 3 标签页（平板与手机优先展示）：触屏交互与高频入口速查
+export const TOUCH_GUIDE_GROUPS: TouchGuideGroup[] = [
+  {
+    id: 'touch-global',
+    title: '全站触屏高频入口',
+    subtitle: '单手/平板轻点一步直达，无需记忆键盘组合键',
+    iconName: 'Smartphone',
+    items: [
+      {
+        badge: '顶栏 🔍 放大镜',
+        action: '全站极速搜索历年真题、公式与笔记（支持按 #标签 过滤）',
+        scope: '全站顶栏',
+      },
+      {
+        badge: '顶栏 / 底栏 AI 伴学',
+        action: '随时进入 4 位分科 AI 导师工作台；或轻点右下角奶龙/大肥鱼打开随身聊',
+        scope: '随时答疑',
+      },
+      {
+        badge: '研学百宝箱 / 底栏「全部」',
+        action: '一触呼出「极速随手记」「导入资料」「知识图谱」「使用手册与实景导览」',
+        scope: '全能菜单',
+      },
+    ],
+  },
+  {
+    id: 'touch-quiz',
+    title: '平板 / 手机考场刷题技巧',
+    subtitle: '配合 Apple Pencil / 手写笔与双指手势顺滑做卷',
+    iconName: 'ClipboardList',
+    items: [
+      {
+        badge: '答题卡题号点选',
+        action: '顶部/右侧分色答题卡直接点选任意题号秒速跳题，旗标长存不遗漏',
+        scope: '刷题作答页',
+      },
+      {
+        badge: '「草稿纸」画板',
+        action: '切到屏幕演草纸，直接用手指或手写笔列积分竖式、画二叉树旋转推演',
+        scope: '刷题演草',
+      },
+      {
+        badge: '题旁「追问 AI」按钮',
+        action: '做题卡壳时轻点题干右上角「追问 AI」，直接带着原题上下文让导师拆解',
+        scope: '沉浸解析',
+      },
+    ],
+  },
+  {
+    id: 'touch-editor-graph',
+    title: '触屏写笔记 & 漫游知识星图',
+    subtitle: '相册传图、触控写公式与手势缩放全兼容',
+    iconName: 'FileEdit',
+    items: [
+      {
+        badge: '左下角「目录」按钮',
+        action: '在手机/平板窄屏下随时侧滑唤出考纲目录树，阅读时收起让出全屏视野',
+        scope: '笔记工作台',
+      },
+      {
+        badge: '工具栏「Σ」&「传图」',
+        action: '点「Σ」一键插入常用积分极限模板；点「传图」直接调起相机或相册插配图',
+        scope: '写作模式',
+      },
+      {
+        badge: '双指捏合 / 轻点节点',
+        action: '在热力图与双链图谱支持双指缩放与单指拖拽，轻点闪烁红灯直开提分急救舱',
+        scope: '图谱网络',
+      },
+    ],
+  },
+]
+
+// 第 3 标签页（桌面电脑或外接蓝牙键盘）：全站效率快捷键速查矩阵
 export const SHORTCUT_GROUPS: ShortcutGroup[] = [
   {
     id: 'global',

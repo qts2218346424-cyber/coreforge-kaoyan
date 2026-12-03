@@ -37,6 +37,7 @@ import {
 } from 'lucide-react'
 import { useAudioContext } from '../contexts/AudioContext'
 import { ALL_RADIO_STATIONS } from '../data/ambientSounds'
+import { useIsMobile } from '../hooks/useIsMobile'
 
 export interface TourStep {
   id: number
@@ -68,7 +69,8 @@ export interface TourStep {
   sampleQuestions?: string[]
 }
 
-export const TOUR_STEPS: TourStep[] = [
+export function buildTourSteps(isTouchPrimary: boolean): TourStep[] {
+  return [
   {
     id: 1,
     isCore: true,
@@ -93,22 +95,31 @@ export const TOUR_STEPS: TourStep[] = [
   {
     id: 2,
     isCore: false,
-    title: '全站秒搜 (Ctrl+K) & 极速随手记',
+    title: '全站极速搜索 & 极速随手记',
     route: '/dashboard',
     icon: PenLine,
     badge: '效率神器 · 灵感不中断',
     highlightColor: 'text-emerald-700 bg-emerald-50 border-emerald-200',
-    summary:
-      '想找某道真题或定理按 Ctrl+K 一秒定位；刷题半路冒出好思路或易错结论，唤出「随手记」侧栏写完即存，绝不打断做题节奏。',
-    whereHint: '顶栏「搜索...」按钮（Ctrl+K）；「更多功能 → 极速随手记」',
+    summary: isTouchPrimary
+      ? '想找某道真题或定理轻点顶栏放大镜「搜索」一秒定位；刷题半路冒出好思路或易错结论，唤出「随手记」侧栏写完即存，绝不打断做题节奏。'
+      : '想找某道真题或定理点击顶栏「搜索」（或按 Ctrl+K）一秒定位；刷题半路冒出好思路或易错结论，唤出「随手记」侧栏写完即存，绝不打断做题节奏。',
+    whereHint: isTouchPrimary
+      ? '顶栏放大镜「搜索」按钮；「研学百宝箱 → 极速随手记」（手机端「全部 → 极速随手记」）'
+      : '顶栏「搜索...」按钮（支持 Ctrl+K）；「研学百宝箱 → 极速随手记」',
     checklist: [
       '点击下方体验按钮当场滑出「随手记」闪电便签抽屉',
       '试着点选顶部学科胶囊（如 408、高数）自动打好分类标签',
-      '记住在全站任何界面按 Ctrl+K 都能秒搜笔记与历年真题',
+      isTouchPrimary
+        ? '点按顶栏右上角放大镜「搜索」按钮，随时秒搜全站笔记与历年真题'
+        : '在全站任意界面点顶栏「搜索」（或按 Ctrl+K）都能秒搜笔记与历年真题',
     ],
-    tips: ['随手记支持直接粘贴截图与插入公式，自动归档至本地「随手记」目录'],
+    tips: [
+      isTouchPrimary
+        ? '随手记支持直接传图与一键插公式，自动归档至「随手记」目录'
+        : '随手记支持直接粘贴截图与插入公式，自动归档至本地「随手记」目录',
+    ],
     targetSelectors: ['[data-tour="btn-search"]', '[data-tour="btn-mobile-search"]'],
-    pointerLabel: '全站极速搜索入口（快捷键 Ctrl+K）',
+    pointerLabel: isTouchPrimary ? '全站极速搜索入口（轻点即可秒搜）' : '全站极速搜索入口（点击或按 Ctrl+K）',
     actionLabel: '立即弹出随手记抽屉试试',
     actionType: 'open_quicknote',
   },
@@ -126,9 +137,13 @@ export const TOUR_STEPS: TourStep[] = [
     checklist: [
       '查看顶部的 4 大模式标签（真题整卷 / 题型专项 / 自由组卷 / 错题本）',
       '点开任意一套真题或「自由组卷 → 立即开始」进入沉浸做题面板',
-      '在右侧面板试试点题号跳转、切到「草稿纸」手写推演或看「定理速查」',
+      '在右侧/底部面板试试点题号跳转、切到「草稿纸」手写推演或看「定理速查」',
     ],
-    tips: ['做题卡壳时按 Ctrl+J（或点「追问 AI」），导师直接盯着当前题干给你拆解步骤！'],
+    tips: [
+      isTouchPrimary
+        ? '做题卡壳时直接轻点题目旁的「追问 AI」按钮，导师直接盯着当前题干给你拆解步骤！'
+        : '做题卡壳时点「追问 AI」（电脑端也可按 Ctrl+J），导师直接盯着当前题干给你拆解步骤！',
+    ],
     targetSelectors: ['[data-tour="nav-quiz"]', '[data-tour="nav-mobile-quiz"]'],
     pointerLabel: '刷真题与专项模考主阵地：刷题中心',
     actionLabel: '前往刷题中心实景体验',
@@ -232,15 +247,19 @@ export const TOUR_STEPS: TourStep[] = [
     highlightColor: 'text-purple-800 bg-purple-50 border-purple-200',
     summary:
       '两张王牌视图：在「掌握热力图」一眼揪出闪烁红灯盲区，点红点即开急救舱看课件+练5题救绿；切到「关系图谱」纵览全库双链脉络！',
-    whereHint: '顶栏「更多功能 → 知识图谱网络」（手机端首页点「知识图谱」）',
+    whereHint: '顶栏「研学百宝箱 → 知识图谱网络」（手机端底部「全部 → 知识图谱」）',
     checklist: [
-      '切换「掌握热力图」与「双链关系网」，用滚轮缩放或拖拽漫游星图',
-      '单击任意闪烁红色盲区节点，体验弹出「提分急救舱」5 题靶向突击',
-      '在关系图谱双击任意节点，在右侧抽屉直接就地阅读原笔记',
+      isTouchPrimary
+        ? '切换「掌握热力图」与「双链关系网」，双指捏合缩放、单指拖拽漫游星图'
+        : '切换「掌握热力图」与「双链关系网」，用滚轮缩放或拖拽漫游星图',
+      '轻点任意闪烁红色盲区节点，体验弹出「提分急救舱」5 题靶向突击',
+      isTouchPrimary
+        ? '在关系图谱轻点任意节点，直接在侧边抽屉就地阅读原笔记'
+        : '在关系图谱双击或点选任意节点，在右侧抽屉直接就地阅读原笔记',
     ],
     tips: ['带橙色呼吸边框的圆点是尚未连线的孤岛笔记，建议用 [[双链]] 织入主干网'],
     targetSelectors: ['[data-tour="btn-more"]', '[data-tour="nav-mobile-all"]'],
-    pointerLabel: '热力图与双链星空图位于「更多功能」菜单',
+    pointerLabel: '热力图与双链星空图位于「研学百宝箱」菜单',
     actionLabel: '打开热力星图并查看诊断说明',
     actionType: 'inspect_mastery',
   },
@@ -257,7 +276,9 @@ export const TOUR_STEPS: TourStep[] = [
     whereHint: '点击顶部主导航「笔记编辑」（手机端「全部 → 笔记编辑」）',
     checklist: [
       '点击顶栏「考纲骨架」选择科目，一键生成按考纲章节排好的「一考点一页」骨架',
-      '在编辑区输入 / 弹出快捷菜单，或手写 问题 :: 答案 / {{挖空}}，Ctrl+S 保存即入 SM-2 队列',
+      isTouchPrimary
+        ? '输入 / 弹出快捷菜单（或点工具栏快捷按钮），写好 问题 :: 答案 / {{挖空}} 后点「保存」即入 SM-2'
+        : '在编辑区输入 / 弹出快捷菜单，或手写 问题 :: 答案 / {{挖空}}，点击保存（或 Ctrl+S）即入 SM-2 队列',
       '写完「我的理解」点「AI 费曼追问」查漏，再点下方按钮开启 7 步编辑器专属精讲导览',
     ],
     tips: ['所有笔记以通用 .md 纯文本落盘本机硬盘，绝无封闭格式锁定'],
@@ -298,15 +319,19 @@ export const TOUR_STEPS: TourStep[] = [
     highlightColor: 'text-violet-800 bg-violet-50 border-violet-200',
     summary:
       '4 位分科导师自动结合内置 LLM-Wiki 与双时序记忆拆解难题，聊完点「存到考点」只存精华并自动出 2 张 SM-2 卡片；右下角「奶龙🍗」与「大肥鱼🍚」陪你专注到底！',
-    whereHint: '顶栏「AI 伴学」（Ctrl+Shift+A）；屏幕右下角切换奶龙/大肥鱼随身聊',
+    whereHint: isTouchPrimary
+      ? '点击顶栏「AI 伴学」（手机端底部中央入口）；右下角轻点奶龙/大肥鱼随身聊'
+      : '顶栏「AI 伴学」（支持 Ctrl+Shift+A）；屏幕右下角切换奶龙/大肥鱼随身聊',
     checklist: [
       '点击下方任一考研真题提问，体验结合个人知识库与双时序记忆的思考链推导',
       '收到回复后点消息下方的「存到考点」，只存核心结论并自动生成 2 张 SM-2 复习卡',
       '点击右下角萌宠试试语音互动，或一键开启跨页不断流的自习室 Lofi 白噪音电台',
     ],
-    tips: ['恭喜走完导览！今后任何功能不确定怎么用，随时点顶栏「使用手册」查视觉百科'],
-    targetSelectors: ['[data-tour="nav-chat"]', '[data-tour="btn-theme"]'],
-    pointerLabel: '分科 AI 伴学工作台（快捷键 Ctrl+Shift+A 随时呼出）',
+    tips: ['恭喜走完导览！今后任何功能不确定怎么用，随时点「研学百宝箱 → 使用手册与实景导览」查视觉百科'],
+    targetSelectors: ['[data-tour="nav-chat"]', '[data-tour="nav-mobile-all"]', '[data-tour="btn-theme"]'],
+    pointerLabel: isTouchPrimary
+      ? '分科 AI 伴学工作台（点击立即呼出）'
+      : '分科 AI 伴学工作台（点击或按 Ctrl+Shift+A 随时呼出）',
     actionLabel: '一键开启自习室白噪音电台试试',
     actionType: 'play_music',
     sampleQuestions: [
@@ -315,19 +340,26 @@ export const TOUR_STEPS: TourStep[] = [
       '408操作系统：32位逻辑地址在两级页表机制下如何拆分为外层页号、页表索引与页内偏移量？',
     ],
   },
-]
+  ]
+}
+
+export const TOUR_STEPS: TourStep[] = buildTourSteps(false)
 
 export interface InteractiveTourGuideProps {
   isOpen: boolean
   onClose: () => void
+  userKey?: string
 }
 
 const CHECKLIST_STORAGE_KEY = 'coreforge_tour_checklist_v2'
 
-export default function InteractiveTourGuide({ isOpen, onClose }: InteractiveTourGuideProps) {
+export default function InteractiveTourGuide({ isOpen, onClose, userKey = 'default' }: InteractiveTourGuideProps) {
   const navigate = useNavigate()
   const location = useLocation()
   const { setQueue, play } = useAudioContext()
+  const { isTouchPrimary } = useIsMobile()
+
+  const stepsPool = useMemo(() => buildTourSteps(isTouchPrimary), [isTouchPrimary])
 
   // 路线模式：'core' (5站极速精华) | 'full' (11站全景通关)
   const [tourMode, setTourMode] = useState<'core' | 'full'>(() => {
@@ -340,8 +372,8 @@ export default function InteractiveTourGuide({ isOpen, onClose }: InteractiveTou
   })
 
   const activeSteps = useMemo(
-    () => (tourMode === 'core' ? TOUR_STEPS.filter((s) => s.isCore) : TOUR_STEPS),
-    [tourMode]
+    () => (tourMode === 'core' ? stepsPool.filter((s) => s.isCore) : stepsPool),
+    [tourMode, stepsPool]
   )
 
   const [dockSide, setDockSide] = useState<'left' | 'right'>(() => {
@@ -518,6 +550,7 @@ export default function InteractiveTourGuide({ isOpen, onClose }: InteractiveTou
     try {
       localStorage.setItem('coreforge_onboarding_dismissed', 'true')
       localStorage.setItem('coreforge_tour_skipped', 'true')
+      localStorage.setItem(`coreforge_interactive_tour_done:${userKey}`, 'true')
     } catch {}
     setShowCelebration(false)
     onClose()
@@ -775,7 +808,7 @@ export default function InteractiveTourGuide({ isOpen, onClose }: InteractiveTou
 
       <aside
         aria-label="手把手实景功能向导"
-        className={`fixed z-[55] w-[calc(100vw-1.25rem)] max-w-[360px] sm:max-w-[435px] sm:w-[435px] rounded-2xl sm:rounded-3xl bg-white/98 backdrop-blur-xl border border-slate-200/90 shadow-[0_20px_50px_-12px_rgba(15,23,42,0.28)] overflow-hidden animate-fade-in font-sans text-slate-900 flex flex-col max-h-[48dvh] sm:max-h-[84vh] ${dockPositionClass}`}
+        className={`fixed z-[55] w-[calc(100vw-1.25rem)] max-w-[380px] sm:max-w-[435px] sm:w-[435px] rounded-2xl sm:rounded-3xl bg-white/98 backdrop-blur-xl border border-slate-200/90 shadow-[0_20px_50px_-12px_rgba(15,23,42,0.28)] overflow-hidden animate-fade-in font-sans text-slate-900 flex flex-col max-h-[58dvh] sm:max-h-[82vh] ${dockPositionClass}`}
       >
         {/* 头部深色科技伴学控制栏 */}
         <div className="flex items-center justify-between px-3 py-2 sm:px-4 sm:py-2.5 bg-gradient-to-r from-slate-900 via-indigo-950 to-slate-900 text-white shrink-0">

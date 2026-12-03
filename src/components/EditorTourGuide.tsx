@@ -1,5 +1,5 @@
 import { createPortal } from 'react-dom'
-import { useState, useEffect, useCallback } from 'react'
+import { useState, useEffect, useCallback, useMemo } from 'react'
 import {
   Compass,
   X,
@@ -14,6 +14,7 @@ import {
   ArrowRight,
   ListChecks,
 } from 'lucide-react'
+import { useIsMobile } from '../hooks/useIsMobile'
 
 export interface EditorTourStep {
   id: number
@@ -28,123 +29,139 @@ export interface EditorTourStep {
   actionType?: 'toggle_preview' | 'switch_mode' | 'open_new_folder' | 'open_manual' | 'open_math'
 }
 
-export const EDITOR_TOUR_STEPS: EditorTourStep[] = [
-  {
-    id: 1,
-    title: '考纲目录树与学习状态流转 · 一目了然',
-    badge: '第 1 步 · 考点浏览',
-    summary:
-      '左侧展示按考纲章节排好的「一考点一页」目录树与本地 Obsidian 文件夹，标注未学 / 学习中 / 已掌握状态，再也不用面对空库发呆。',
-    checklist: [
-      '点击章节文件夹展开考点页，点击任意考点即可载入五段固定结构笔记',
-      '在目录顶部的搜索框输入考点关键词可秒速筛选匹配文档',
-      '悬停任意文件夹右侧可快捷新建子笔记，状态会随写卡与做题自动流转',
-    ],
-    tips: ['手机端点击左下角目录按钮可随时侧滑唤出或收起目录树，把屏幕全留给正文。'],
-    targetSelector: '[data-tour="editor-file-tree"]',
-    pointerLabel: '左侧考纲骨架与笔记目录树（点击考点立即阅读）',
-  },
-  {
-    id: 2,
-    title: '一键生成「考纲骨架」与五段固定结构',
-    badge: '第 2 步 · 考纲骨架',
-    summary:
-      '首次进入必点顶栏「考纲骨架」！选择 408 / 数一二三（数二自动去概率论及超纲）/ 英一二 / 政治 / 自命题，立即生成统一五段结构考点页：一句话定义、我的理解、易错点、我的卡片、相关真题。',
-    checklist: [
-      '点击顶栏「考纲骨架」勾选你的考研科目，一键预建全章考点页（零版权原文）',
-      '需要自定义分类时可点「新建目录」或「新建」空白页并指定存放位置',
-      '敲完笔记按 Ctrl+S（Mac 按 ⌘S）保存，状态自动从「未学」推进为「学习中」',
-    ],
-    tips: ['全站考点页合并为同一种清晰结构，让你不用再在十几个模板里犹豫挑花眼。'],
-    targetSelector: '[data-tour="editor-new-actions"]',
-    pointerLabel: '一键考纲骨架、新建笔记与多级目录入口',
-    actionLabel: '弹出新建目录窗口试试',
-    actionType: 'open_new_folder',
-  },
-  {
-    id: 3,
-    title: '防误触阅读态与闪卡跳转高亮定位',
-    badge: '第 3 步 · 纯净阅读',
-    summary:
-      '打开已有笔记默认载入印刷级学术预览，防止翻看讲义时手滑改乱；当你在 SM-2 闪卡点击「原笔记 L<行号>」跳回来时，系统会自动精准滚动并高亮对应行！',
-    checklist: [
-      '点击已有笔记默认处于「预览模式」，顶部显示柔和状态提示条',
-      '需要编辑时，点击「切换写作模式」或右上角「修改笔记」即可落笔',
-      '随时点击右上角预览/编辑切换按钮，在阅读与创作间无缝穿梭',
-    ],
-    tips: ['点击「新建」创建新笔记时会自动直接进入写作态，省去多余点击。'],
-    targetSelector: '[data-tour="editor-preview-toggle"]',
-    pointerLabel: '预览阅读 / 写作模式一键切换按钮',
-    actionLabel: '切换预览与写作状态试试',
-    actionType: 'toggle_preview',
-  },
-  {
-    id: 4,
-    title: '/ 斜杠快捷菜单与 RemNote 行内写卡',
-    badge: '第 4 步 · 边写边出卡',
-    summary:
-      '最核心提效一步！输入 / 弹出快捷菜单（/卡片、/挖空、/公式、/链接考点）；或直接写 问题 :: 答案、{{关键词}}，Ctrl+S 保存即自动同步进你的 SM-2 记忆队列且保留历史复习进度！',
-    checklist: [
-      '在写作区输入 / 呼出斜杠菜单，一键插入问答卡、挖空卡、公式或双链',
-      '试着写下「互斥信号量初值 :: 1」或「PV 中 {{临界区}} 互斥访问」并 Ctrl+S 保存',
-      '也可点击左上角切回原生「Markdown 源码」，在 Obsidian 里依然是 100% 纯文本',
-    ],
-    tips: ['写卡片时保留原本自然的笔记段落即可，不需要切去另一个软件重复抄卡片。'],
-    targetSelector: '[data-tour="editor-mode-switcher"]',
-    pointerLabel: '富文本与 Markdown 源码双向切换器',
-    actionLabel: '切换富文本与源码视图',
-    actionType: 'switch_mode',
-  },
-  {
-    id: 5,
-    title: 'Σ 公式速插 · 截图粘贴 · PDF 讲义导入 5 题检测',
-    badge: '第 5 步 · 硬核排版与导入',
-    summary:
-      '点击 Σ 秒插定积分、极限、矩阵模板；截图后 Ctrl+V 秒上传；导入 PDF 或讲义资料时，AI 会自动拆挂回考纲骨架并产出主动回想问题，导入完立刻弹 5 道检测题！',
-    checklist: [
-      '点击工具栏 Σ 图标，从考研高频数学公式菜单一键插入 LaTeX 表达式',
-      '截好真题配图或板书后，在编辑区直接按 Ctrl+V 秒速上传嵌入',
-      '点「导入资料 / 提笔批注」拉起随页荧光笔或导入讲义并完成 5 题即时检测',
-    ],
-    tips: ['行内公式用 $...$ 包裹，独立居中大公式块用 $$...$$ 包裹，实时 KaTeX 渲染。'],
-    targetSelector: '[data-tour="editor-format-tools"]',
-    pointerLabel: 'Σ 公式速插、插图、演草白板与随页批注栏',
-    actionLabel: '展开 Σ 考研数学公式菜单',
-    actionType: 'open_math',
-  },
-  {
-    id: 6,
-    title: 'AI 费曼追问漏洞 · 即学即练 3 题 & 双链织网',
-    badge: '第 6 步 · 闭环吸收',
-    summary:
-      '写完「我的理解」后，在底部卡片状态条点击「AI 费曼追问」，让 AI 扮演考官追问 1~2 个漏洞；或点顶栏「即学即练」生成 3 道配套真题当场检验，输入 [[考点名]] 自动双链织网。',
-    checklist: [
-      '用自己的话填完「我的理解」，点击底部「AI 费曼追问」揪出逻辑盲点',
-      '点击顶栏「即学即练」，当场完成 3 道靶向真题巩固所学内容',
-      '正文中输入 [[关联笔记名]] 建立维基双链，预览态点击即可瞬间穿透跳转',
-    ],
-    tips: ['做错的真题和聊天里点「存到考点」的精华都会自动沉淀回对应考点页！'],
-    targetSelector: '[data-tour="editor-practice-ai"]',
-    pointerLabel: '即学即练真题测验与 AI 润色/费曼助教',
-  },
-  {
-    id: 7,
-    title: '内置 LLM-Wiki 自动索引 × Obsidian 本地双向同步',
-    badge: '第 7 步 · 零门槛知识引擎',
-    summary:
-      '全内置 Karpathy LLM-Wiki 后台引擎：每次保存与导入自动更新全局目录 wiki/index.md 与日志 wiki/log.md，同时与本地 Obsidian 双向实时同步，数据 100% 私有可导出！',
-    checklist: [
-      '查看顶栏「Obsidian 同步」胶囊，实时展示知识库文档总数与同步状态',
-      '点击该同步胶囊可查看独立沙箱路径与一键打包导出全部 Markdown 笔记',
-      '导览圆满完成！随时可点顶栏「使用手册」查阅全站完整功能百科',
-    ],
-    tips: ['所有后台 wiki 索引、时间线日志与双时序记忆均全自动维护，零学习门槛。'],
-    targetSelector: '[data-tour="editor-sync-pill"]',
-    pointerLabel: 'Obsidian 本地双向同步状态胶囊',
-    actionLabel: '打开笔记系统完整图文手册',
-    actionType: 'open_manual',
-  },
-]
+export function buildEditorTourSteps(isTouchPrimary: boolean): EditorTourStep[] {
+  return [
+    {
+      id: 1,
+      title: '考纲目录树与学习状态流转 · 一目了然',
+      badge: '第 1 步 · 考点浏览',
+      summary:
+        '左侧展示按考纲章节排好的「一考点一页」目录树与本地 Obsidian 文件夹，标注未学 / 学习中 / 已掌握状态，再也不用面对空库发呆。',
+      checklist: [
+        '点击章节文件夹展开考点页，点击任意考点即可载入五段固定结构笔记',
+        '在目录顶部的搜索框输入考点关键词可秒速筛选匹配文档',
+        isTouchPrimary
+          ? '点按目录顶栏「新建」或文件夹旁操作图标可快捷新建子笔记，状态会随写卡与做题自动流转'
+          : '悬停任意文件夹右侧可快捷新建子笔记，状态会随写卡与做题自动流转',
+      ],
+      tips: ['手机和平板竖屏点击左下角目录按钮可随时侧滑唤出或收起目录树，把屏幕全留给正文。'],
+      targetSelector: '[data-tour="editor-file-tree"]',
+      pointerLabel: '左侧考纲骨架与笔记目录树（点击考点立即阅读）',
+    },
+    {
+      id: 2,
+      title: '一键生成「考纲骨架」与五段固定结构',
+      badge: '第 2 步 · 考纲骨架',
+      summary:
+        '首次进入必点顶栏「考纲骨架」！选择 408 / 数一二三（数二自动去概率论及超纲）/ 英一二 / 政治 / 自命题，立即生成统一五段结构考点页：一句话定义、我的理解、易错点、我的卡片、相关真题。',
+      checklist: [
+        '点击顶栏「考纲骨架」勾选你的考研科目，一键预建全章考点页（零版权原文）',
+        '需要自定义分类时可点「新建目录」或「新建」空白页并指定存放位置',
+        isTouchPrimary
+          ? '写完笔记点击右上角「保存」按钮，状态自动从「未学」推进为「学习中」'
+          : '敲完笔记点击右上角「保存」（或按 Ctrl+S / ⌘S）保存，状态自动从「未学」推进为「学习中」',
+      ],
+      tips: ['全站考点页合并为同一种清晰结构，让你不用再在十几个模板里犹豫挑花眼。'],
+      targetSelector: '[data-tour="editor-new-actions"]',
+      pointerLabel: '一键考纲骨架、新建笔记与多级目录入口',
+      actionLabel: '弹出新建目录窗口试试',
+      actionType: 'open_new_folder',
+    },
+    {
+      id: 3,
+      title: '防误触阅读态与闪卡跳转高亮定位',
+      badge: '第 3 步 · 纯净阅读',
+      summary:
+        '打开已有笔记默认载入印刷级学术预览，防止翻看讲义时手滑改乱；当你在 SM-2 闪卡点击「原笔记 L<行号>」跳回来时，系统会自动精准滚动并高亮对应行！',
+      checklist: [
+        '点击已有笔记默认处于「预览模式」，顶部显示柔和状态提示条',
+        '需要编辑时，点击「切换写作模式」或右上角「修改笔记」即可落笔',
+        '随时点击右上角预览/编辑切换按钮，在阅读与创作间无缝穿梭',
+      ],
+      tips: ['点击「新建」创建新笔记时会自动直接进入写作态，省去多余点击。'],
+      targetSelector: '[data-tour="editor-preview-toggle"]',
+      pointerLabel: '预览阅读 / 写作模式一键切换按钮',
+      actionLabel: '切换预览与写作状态试试',
+      actionType: 'toggle_preview',
+    },
+    {
+      id: 4,
+      title: '/ 斜杠快捷菜单与 RemNote 行内写卡',
+      badge: '第 4 步 · 边写边出卡',
+      summary: isTouchPrimary
+        ? '最核心提效一步！输入 / 或点工具栏快捷按钮弹出菜单（/卡片、/挖空、/公式、/链接考点）；或直接写 问题 :: 答案、{{关键词}}，点「保存」即自动同步进 SM-2 记忆队列且保留历史进度！'
+        : '最核心提效一步！输入 / 弹出快捷菜单（/卡片、/挖空、/公式、/链接考点）；或直接写 问题 :: 答案、{{关键词}}，点击保存（或 Ctrl+S）即自动同步进你的 SM-2 记忆队列且保留历史复习进度！',
+      checklist: [
+        '在写作区输入 / 呼出斜杠菜单，一键插入问答卡、挖空卡、公式或双链',
+        isTouchPrimary
+          ? '试着写下「互斥信号量初值 :: 1」或「PV 中 {{临界区}} 互斥访问」后点击「保存」'
+          : '试着写下「互斥信号量初值 :: 1」或「PV 中 {{临界区}} 互斥访问」后点击保存（或 Ctrl+S）',
+        '也可点击左上角切回原生「Markdown 源码」，在 Obsidian 里依然是 100% 纯文本',
+      ],
+      tips: ['写卡片时保留原本自然的笔记段落即可，不需要切去另一个软件重复抄卡片。'],
+      targetSelector: '[data-tour="editor-mode-switcher"]',
+      pointerLabel: '富文本与 Markdown 源码双向切换器',
+      actionLabel: '切换富文本与源码视图',
+      actionType: 'switch_mode',
+    },
+    {
+      id: 5,
+      title: isTouchPrimary
+        ? 'Σ 公式速插 · 相册/传图 · PDF 讲义导入检测'
+        : 'Σ 公式速插 · 截图粘贴 · PDF 讲义导入 5 题检测',
+      badge: '第 5 步 · 硬核排版与导入',
+      summary: isTouchPrimary
+        ? '点击 Σ 秒插定积分、极限、矩阵模板；点工具栏「传图」直接从手机/平板相册选图或粘贴截图秒传；导入 PDF 讲义时 AI 会自动拆挂考纲骨架，导入完立弹 5 道检测题！'
+        : '点击 Σ 秒插定积分、极限、矩阵模板；截图后 Ctrl+V 秒上传；导入 PDF 或讲义资料时，AI 会自动拆挂回考纲骨架并产出主动回想问题，导入完立刻弹 5 道检测题！',
+      checklist: [
+        '点击工具栏 Σ 图标，从考研高频数学公式菜单一键插入 LaTeX 表达式',
+        isTouchPrimary
+          ? '点按工具栏「图片」图标，直接拍照、选相册图片或长按粘贴配图秒速嵌入'
+          : '截好真题配图或板书后，点击工具栏「图片」或按 Ctrl+V 秒速上传嵌入',
+        '点「导入资料 / 提笔批注」拉起随页荧光笔或导入讲义并完成 5 题即时检测',
+      ],
+      tips: ['行内公式用 $...$ 包裹，独立居中大公式块用 $$...$$ 包裹，实时 KaTeX 渲染。'],
+      targetSelector: '[data-tour="editor-format-tools"]',
+      pointerLabel: 'Σ 公式速插、插图、演草白板与随页批注栏',
+      actionLabel: '展开 Σ 考研数学公式菜单',
+      actionType: 'open_math',
+    },
+    {
+      id: 6,
+      title: 'AI 费曼追问漏洞 · 即学即练 3 题 & 双链织网',
+      badge: '第 6 步 · 闭环吸收',
+      summary:
+        '写完「我的理解」后，在底部卡片状态条点击「AI 费曼追问」，让 AI 扮演考官追问 1~2 个漏洞；或点顶栏「即学即练」生成 3 道配套真题当场检验，输入 [[考点名]] 自动双链织网。',
+      checklist: [
+        '用自己的话填完「我的理解」，点击底部「AI 费曼追问」揪出逻辑盲点',
+        '点击顶栏「即学即练」，当场完成 3 道靶向真题巩固所学内容',
+        '正文中输入 [[关联笔记名]] 建立维基双链，预览态点击即可瞬间穿透跳转',
+      ],
+      tips: ['做错的真题和聊天里点「存到考点」的精华都会自动沉淀回对应考点页！'],
+      targetSelector: '[data-tour="editor-practice-ai"]',
+      pointerLabel: '即学即练真题测验与 AI 润色/费曼助教',
+    },
+    {
+      id: 7,
+      title: '内置 LLM-Wiki 自动索引 × Obsidian 本地双向同步',
+      badge: '第 7 步 · 零门槛知识引擎',
+      summary:
+        '全内置 Karpathy LLM-Wiki 后台引擎：每次保存与导入自动更新全局目录 wiki/index.md 与日志 wiki/log.md，同时与本地 Obsidian 双向实时同步，数据 100% 私有可导出！',
+      checklist: [
+        '查看顶栏「Obsidian 同步」胶囊，实时展示知识库文档总数与同步状态',
+        '点击该同步胶囊可查看独立沙箱路径与一键打包导出全部 Markdown 笔记',
+        '导览圆满完成！随时可点顶栏「使用手册」查阅全站完整功能百科',
+      ],
+      tips: ['所有后台 wiki 索引、时间线日志与双时序记忆均全自动维护，零学习门槛。'],
+      targetSelector: '[data-tour="editor-sync-pill"]',
+      pointerLabel: 'Obsidian 本地双向同步状态胶囊',
+      actionLabel: '打开笔记系统完整图文手册',
+      actionType: 'open_manual',
+    },
+  ]
+}
+
+export const EDITOR_TOUR_STEPS: EditorTourStep[] = buildEditorTourSteps(false)
 
 export interface EditorTourGuideProps {
   isOpen: boolean
@@ -168,14 +185,17 @@ export default function EditorTourGuide({
   onOpenMathMenu,
   currentEditorMode,
 }: EditorTourGuideProps) {
+  const { isTouchPrimary } = useIsMobile()
+  const tourSteps = useMemo(() => buildEditorTourSteps(isTouchPrimary), [isTouchPrimary])
+
   const [currentStepIndex, setCurrentStepIndex] = useState(0)
   const [isMinimized, setIsMinimized] = useState(false)
   const [showStepList, setShowStepList] = useState(false)
   const [spotlightRect, setSpotlightRect] = useState<DOMRect | null>(null)
   const [actionFeedback, setActionFeedback] = useState<string | null>(null)
 
-  const step = EDITOR_TOUR_STEPS[currentStepIndex] || EDITOR_TOUR_STEPS[0]
-  const isLastStep = currentStepIndex === EDITOR_TOUR_STEPS.length - 1
+  const step = tourSteps[currentStepIndex] || tourSteps[0]
+  const isLastStep = currentStepIndex === tourSteps.length - 1
 
   const updateSpotlight = useCallback(() => {
     if (!isOpen || isMinimized || !step.targetSelector) {
@@ -217,7 +237,7 @@ export default function EditorTourGuide({
       ) {
         return
       }
-      if (e.key === 'ArrowRight' && currentStepIndex < EDITOR_TOUR_STEPS.length - 1) {
+      if (e.key === 'ArrowRight' && currentStepIndex < tourSteps.length - 1) {
         setCurrentStepIndex((p) => p + 1)
         setActionFeedback(null)
       } else if (e.key === 'ArrowLeft' && currentStepIndex > 0) {
@@ -227,7 +247,7 @@ export default function EditorTourGuide({
     }
     window.addEventListener('keydown', onKeyDown)
     return () => window.removeEventListener('keydown', onKeyDown)
-  }, [isOpen, isMinimized, currentStepIndex])
+  }, [isOpen, isMinimized, currentStepIndex, tourSteps.length])
 
   if (!isOpen) return null
 
@@ -367,7 +387,7 @@ export default function EditorTourGuide({
             className="w-5 h-5 rounded-full bg-white/90 object-contain shrink-0"
           />
           <span className="font-bold">
-            笔记导览 ({currentStepIndex + 1}/{EDITOR_TOUR_STEPS.length})
+            笔记导览 ({currentStepIndex + 1}/{tourSteps.length})
           </span>
           <Maximize2 className="h-3.5 w-3.5 text-amber-300" aria-hidden="true" />
         </button>
@@ -380,7 +400,7 @@ export default function EditorTourGuide({
       {spotlightOverlay}
       <aside
         aria-label="笔记系统手把手功能导览"
-        className="fixed z-[75] bottom-3 right-3 left-3 sm:left-auto sm:right-6 sm:bottom-6 sm:w-[420px] rounded-2xl sm:rounded-3xl bg-white/98 backdrop-blur-xl border border-slate-200/90 shadow-[0_20px_50px_-12px_rgba(15,23,42,0.28)] overflow-hidden animate-fade-in font-sans text-slate-900 flex flex-col max-h-[85vh]"
+        className="fixed z-[75] bottom-[calc(4.1rem+env(safe-area-inset-bottom,0px))] right-3 left-3 sm:left-auto sm:right-6 sm:bottom-6 sm:w-[420px] rounded-2xl sm:rounded-3xl bg-white/98 backdrop-blur-xl border border-slate-200/90 shadow-[0_20px_50px_-12px_rgba(15,23,42,0.28)] overflow-hidden animate-fade-in font-sans text-slate-900 flex flex-col max-h-[68dvh] sm:max-h-[85vh]"
       >
         {/* 头部标题与控制栏 */}
         <div className="flex items-center justify-between px-3.5 py-2.5 bg-gradient-to-r from-slate-900 via-indigo-950 to-slate-900 text-white shrink-0">
@@ -397,7 +417,7 @@ export default function EditorTourGuide({
             />
             <span className="text-xs font-extrabold text-white truncate flex items-center gap-1">
               <span>
-                笔记专属导览 · 第 {step.id}/{EDITOR_TOUR_STEPS.length} 步
+                笔记专属导览 · 第 {step.id}/{tourSteps.length} 步
               </span>
               <ChevronDown
                 className={`w-3.5 h-3.5 text-amber-300 transition-transform ${
@@ -450,7 +470,7 @@ export default function EditorTourGuide({
         <div className="h-1 w-full bg-slate-100 shrink-0">
           <div
             className="h-full bg-gradient-to-r from-indigo-500 to-emerald-500 transition-all duration-300"
-            style={{ width: `${Math.round(((currentStepIndex + 1) / EDITOR_TOUR_STEPS.length) * 100)}%` }}
+            style={{ width: `${Math.round(((currentStepIndex + 1) / tourSteps.length) * 100)}%` }}
           />
         </div>
 
@@ -461,7 +481,7 @@ export default function EditorTourGuide({
               <ListChecks className="w-3.5 h-3.5 text-indigo-600" aria-hidden="true" />
               <span>快速跳至任意步骤：</span>
             </div>
-            {EDITOR_TOUR_STEPS.map((s, idx) => (
+            {tourSteps.map((s, idx) => (
               <button
                 key={s.id}
                 type="button"
@@ -558,7 +578,7 @@ export default function EditorTourGuide({
             </button>
 
             <div className="flex items-center gap-1">
-              {EDITOR_TOUR_STEPS.map((s, idx) => (
+              {tourSteps.map((s, idx) => (
                 <button
                   key={s.id}
                   type="button"

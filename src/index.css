@@ -325,18 +325,20 @@ body {
 }
 
 /* Subframe 规范微质感系统 (Subframe Design System Primitives) */
-.subframe-pill {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.375rem;
-  padding: 0.2rem 0.55rem;
-  border-radius: 9999px;
-  background-color: #F3F4F6;
-  border: 1px solid rgba(229, 231, 235, 0.85);
-  font-size: 11px;
-  font-weight: 500;
-  color: #4B5563;
-  line-height: 1;
+@layer components {
+  .subframe-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.375rem;
+    padding: 0.2rem 0.55rem;
+    border-radius: 9999px;
+    background-color: #F3F4F6;
+    border: 1px solid rgba(229, 231, 235, 0.85);
+    font-size: 11px;
+    font-weight: 500;
+    color: #4B5563;
+    line-height: 1;
+  }
 }
 
 .subframe-btn-black {
@@ -2283,15 +2285,181 @@ html {
 .dark .bg-white\/75,
 .theme-dark .bg-white\/75,
 .dark .bg-white\/70,
-.theme-dark .bg-white\/70 {
+.theme-dark .bg-white\/70,
+.dark .bg-white\/60,
+.theme-dark .bg-white\/60,
+.dark .bg-white\/50,
+.theme-dark .bg-white\/50,
+.dark .bg-white\/40,
+.theme-dark .bg-white\/40 {
   background-color: #131926 !important;
   border-color: rgba(255, 255, 255, 0.08) !important;
 }
 
-/* 暗夜模式下对未显式指定 dark:from-* 的白色起点渐变自动替换为深空卡片渐变 */
+/* 暗黑模式悬停高亮防闪白保护 */
+.dark .hover\:bg-slate-50:hover,
+.theme-dark .hover\:bg-slate-50:hover,
+.dark .hover\:bg-slate-50\/60:hover,
+.theme-dark .hover\:bg-slate-50\/60:hover,
+.dark .hover\:bg-slate-100:hover,
+.theme-dark .hover\:bg-slate-100:hover,
+.dark .hover\:bg-neutral-100:hover,
+.theme-dark .hover\:bg-neutral-100:hover,
+.dark .hover\:bg-slate-200\/70:hover,
+.theme-dark .hover\:bg-slate-200\/70:hover {
+  background-color: rgba(255, 255, 255, 0.08) !important;
+}
+
+.dark .hover\:bg-blue-100\/90:hover,
+.theme-dark .hover\:bg-blue-100\/90:hover,
+.dark .hover\:bg-blue-100\/80:hover,
+.theme-dark .hover\:bg-blue-100\/80:hover {
+  background-color: rgba(59, 130, 246, 0.25) !important;
+}
+
+.dark .hover\:bg-emerald-100\/90:hover,
+.theme-dark .hover\:bg-emerald-100\/90:hover,
+.dark .hover\:bg-emerald-100\/80:hover,
+.theme-dark .hover\:bg-emerald-100\/80:hover {
+  background-color: rgba(16, 185, 129, 0.25) !important;
+}
+
+.dark .hover\:bg-amber-100\/90:hover,
+.theme-dark .hover\:bg-amber-100\/90:hover,
+.dark .hover\:bg-amber-100\/80:hover,
+.theme-dark .hover\:bg-amber-100\/80:hover {
+  background-color: rgba(245, 158, 11, 0.25) !important;
+}
+
+.dark .hover\:bg-indigo-100\/80:hover,
+.theme-dark .hover\:bg-indigo-100\/80:hover,
+.dark .hover\:bg-indigo-100:hover,
+.theme-dark .hover\:bg-indigo-100:hover {
+  background-color: rgba(99, 102, 241, 0.25) !important;
+}
+
+.dark .hover\:bg-pink-100\/80:hover,
+.theme-dark .hover\:bg-pink-100\/80:hover {
+  background-color: rgba(236, 72, 153, 0.25) !important;
+}
+
+/* 暗夜模式下对未显式指定 dark:from-* 的浅色起点渐变自动替换为深空卡片渐变 */
 .dark .from-white:not([class*="dark:from-"]),
-.theme-dark .from-white:not([class*="dark:from-"]) {
+.theme-dark .from-white:not([class*="dark:from-"]),
+.dark .from-blue-50:not([class*="dark:from-"]),
+.theme-dark .from-blue-50:not([class*="dark:from-"]),
+.dark .from-blue-50\/70:not([class*="dark:from-"]),
+.theme-dark .from-blue-50\/70:not([class*="dark:from-"]),
+.dark .from-indigo-50:not([class*="dark:from-"]),
+.theme-dark .from-indigo-50:not([class*="dark:from-"]),
+.dark .from-indigo-50\/70:not([class*="dark:from-"]),
+.theme-dark .from-indigo-50\/70:not([class*="dark:from-"]),
+.dark .from-emerald-50:not([class*="dark:from-"]),
+.theme-dark .from-emerald-50:not([class*="dark:from-"]),
+.dark .from-amber-50:not([class*="dark:from-"]),
+.theme-dark .from-amber-50:not([class*="dark:from-"]),
+.dark .from-rose-50:not([class*="dark:from-"]),
+.theme-dark .from-rose-50:not([class*="dark:from-"]),
+.dark .from-pink-50:not([class*="dark:from-"]),
+.theme-dark .from-pink-50:not([class*="dark:from-"]),
+.dark .from-purple-50:not([class*="dark:from-"]),
+.theme-dark .from-purple-50:not([class*="dark:from-"]),
+.dark .from-sky-50:not([class*="dark:from-"]),
+.theme-dark .from-sky-50:not([class*="dark:from-"]),
+.dark .from-slate-50:not([class*="dark:from-"]),
+.theme-dark .from-slate-50:not([class*="dark:from-"]),
+.dark .from-neutral-50:not([class*="dark:from-"]),
+.theme-dark .from-neutral-50:not([class*="dark:from-"]),
+.dark .from-zinc-50:not([class*="dark:from-"]),
+.theme-dark .from-zinc-50:not([class*="dark:from-"]) {
   background-image: linear-gradient(135deg, #131926 0%, #172033 55%, #111827 100%) !important;
+  border-color: rgba(255, 255, 255, 0.09) !important;
+}
+
+.dark .bg-neutral-900:not([class*="dark:bg-"]),
+.theme-dark .bg-neutral-900:not([class*="dark:bg-"]) {
+  background-color: #1e293b !important;
+  border: 1px solid rgba(255, 255, 255, 0.16) !important;
+}
+
+.dark .bg-indigo-50,
+.theme-dark .bg-indigo-50,
+.dark .bg-indigo-50\/90,
+.theme-dark .bg-indigo-50\/90,
+.dark .bg-indigo-100,
+.theme-dark .bg-indigo-100 {
+  background-color: rgba(99, 102, 241, 0.16) !important;
+  border-color: rgba(129, 140, 248, 0.28) !important;
+}
+
+.dark .bg-blue-50,
+.theme-dark .bg-blue-50,
+.dark .bg-blue-50\/80,
+.theme-dark .bg-blue-50\/80,
+.dark .bg-blue-100,
+.theme-dark .bg-blue-100 {
+  background-color: rgba(59, 130, 246, 0.16) !important;
+  border-color: rgba(96, 165, 250, 0.28) !important;
+}
+
+.dark .bg-amber-50,
+.theme-dark .bg-amber-50,
+.dark .bg-amber-50\/90,
+.theme-dark .bg-amber-50\/90,
+.dark .bg-amber-100,
+.theme-dark .bg-amber-100 {
+  background-color: rgba(245, 158, 11, 0.16) !important;
+  border-color: rgba(251, 191, 36, 0.28) !important;
+}
+
+.dark .bg-rose-50,
+.theme-dark .bg-rose-50,
+.dark .bg-rose-100,
+.theme-dark .bg-rose-100,
+.dark .bg-red-100,
+.theme-dark .bg-red-100 {
+  background-color: rgba(244, 63, 94, 0.16) !important;
+  border-color: rgba(251, 113, 133, 0.28) !important;
+}
+
+.dark .bg-pink-50,
+.theme-dark .bg-pink-50,
+.dark .bg-pink-100,
+.theme-dark .bg-pink-100 {
+  background-color: rgba(236, 72, 153, 0.16) !important;
+  border-color: rgba(244, 114, 182, 0.28) !important;
+}
+
+.dark .bg-emerald-50,
+.theme-dark .bg-emerald-50,
+.dark .bg-emerald-100,
+.theme-dark .bg-emerald-100 {
+  background-color: rgba(16, 185, 129, 0.16) !important;
+  border-color: rgba(52, 211, 153, 0.28) !important;
+}
+
+.dark .bg-sky-50,
+.theme-dark .bg-sky-50,
+.dark .bg-sky-100,
+.theme-dark .bg-sky-100,
+.dark .bg-cyan-50,
+.theme-dark .bg-cyan-50,
+.dark .bg-teal-50,
+.theme-dark .bg-teal-50 {
+  background-color: rgba(56, 189, 248, 0.15) !important;
+  border-color: rgba(56, 189, 248, 0.28) !important;
+}
+
+.dark .bg-purple-50,
+.theme-dark .bg-purple-50,
+.dark .bg-violet-50,
+.theme-dark .bg-violet-50,
+.dark .bg-purple-100,
+.theme-dark .bg-purple-100,
+.dark .bg-violet-100,
+.theme-dark .bg-violet-100 {
+  background-color: rgba(139, 92, 246, 0.16) !important;
+  border-color: rgba(167, 139, 250, 0.28) !important;
 }
 
 .dark .bento-card,
@@ -2314,17 +2482,25 @@ html {
   border-color: rgba(255, 255, 255, 0.08) !important;
 }
 
-/* 暗黑模式文本颜色：明亮温润白，杜绝纯白刺眼，告别黑底黑字 */
+/* 暗黑模式文本颜色：明亮温润白，保障高对比清晰可读 */
+.dark .text-slate-950,
+.theme-dark .text-slate-950,
 .dark .text-slate-900,
 .theme-dark .text-slate-900,
 .dark .text-neutral-900,
 .theme-dark .text-neutral-900,
 .dark .text-zinc-900,
 .theme-dark .text-zinc-900,
+.dark .text-gray-900,
+.theme-dark .text-gray-900,
 .dark .text-slate-800,
 .theme-dark .text-slate-800,
 .dark .text-neutral-800,
-.theme-dark .text-neutral-800 {
+.theme-dark .text-neutral-800,
+.dark .text-zinc-800,
+.theme-dark .text-zinc-800,
+.dark .text-gray-800,
+.theme-dark .text-gray-800 {
   color: #f1f5f9 !important;
 }
 
@@ -2334,11 +2510,17 @@ html {
 .theme-dark .text-neutral-700,
 .dark .text-zinc-700,
 .theme-dark .text-zinc-700,
+.dark .text-gray-700,
+.theme-dark .text-gray-700,
 .dark .text-slate-600,
 .theme-dark .text-slate-600,
 .dark .text-neutral-600,
-.theme-dark .text-neutral-600 {
-  color: #cbd5e1 !important;
+.theme-dark .text-neutral-600,
+.dark .text-zinc-600,
+.theme-dark .text-zinc-600,
+.dark .text-gray-600,
+.theme-dark .text-gray-600 {
+  color: #e2e8f0 !important;
 }
 
 .dark .text-slate-500,
@@ -2346,33 +2528,169 @@ html {
 .dark .text-neutral-500,
 .theme-dark .text-neutral-500,
 .dark .text-zinc-500,
-.theme-dark .text-zinc-500 {
-  color: #94a3b8 !important;
+.theme-dark .text-zinc-500,
+.dark .text-gray-500,
+.theme-dark .text-gray-500 {
+  color: #cbd5e1 !important;
 }
 
 .dark .text-slate-400,
 .theme-dark .text-slate-400,
 .dark .text-neutral-400,
-.theme-dark .text-neutral-400 {
-  color: #64748b !important;
+.theme-dark .text-neutral-400,
+.dark .text-zinc-400,
+.theme-dark .text-zinc-400,
+.dark .text-gray-400,
+.theme-dark .text-gray-400 {
+  color: #94a3b8 !important;
+}
+
+/* 暗黑模式高对比彩色标签与按钮文字提亮 */
+.dark .text-emerald-700:not([class*="dark:text-"]),
+.theme-dark .text-emerald-700:not([class*="dark:text-"]),
+.dark .text-emerald-800:not([class*="dark:text-"]),
+.theme-dark .text-emerald-800:not([class*="dark:text-"]),
+.dark .text-emerald-900:not([class*="dark:text-"]),
+.theme-dark .text-emerald-900:not([class*="dark:text-"]) {
+  color: #6ee7b7 !important;
+}
+
+.dark .text-amber-700:not([class*="dark:text-"]),
+.theme-dark .text-amber-700:not([class*="dark:text-"]),
+.dark .text-amber-800:not([class*="dark:text-"]),
+.theme-dark .text-amber-800:not([class*="dark:text-"]),
+.dark .text-amber-900:not([class*="dark:text-"]),
+.theme-dark .text-amber-900:not([class*="dark:text-"]) {
+  color: #fcd34d !important;
+}
+
+.dark .text-indigo-600:not([class*="dark:text-"]),
+.theme-dark .text-indigo-600:not([class*="dark:text-"]),
+.dark .text-indigo-700:not([class*="dark:text-"]),
+.theme-dark .text-indigo-700:not([class*="dark:text-"]),
+.dark .text-indigo-800:not([class*="dark:text-"]),
+.theme-dark .text-indigo-800:not([class*="dark:text-"]),
+.dark .text-indigo-900:not([class*="dark:text-"]),
+.theme-dark .text-indigo-900:not([class*="dark:text-"]) {
+  color: #a5b4fc !important;
+}
+
+.dark .text-blue-600:not([class*="dark:text-"]),
+.theme-dark .text-blue-600:not([class*="dark:text-"]),
+.dark .text-blue-700:not([class*="dark:text-"]),
+.theme-dark .text-blue-700:not([class*="dark:text-"]),
+.dark .text-blue-800:not([class*="dark:text-"]),
+.theme-dark .text-blue-800:not([class*="dark:text-"]),
+.dark .text-blue-900:not([class*="dark:text-"]),
+.theme-dark .text-blue-900:not([class*="dark:text-"]) {
+  color: #93c5fd !important;
+}
+
+.dark .text-sky-600:not([class*="dark:text-"]),
+.theme-dark .text-sky-600:not([class*="dark:text-"]),
+.dark .text-sky-700:not([class*="dark:text-"]),
+.theme-dark .text-sky-700:not([class*="dark:text-"]),
+.dark .text-sky-800:not([class*="dark:text-"]),
+.theme-dark .text-sky-800:not([class*="dark:text-"]) {
+  color: #7dd3fc !important;
+}
+
+.dark .text-pink-700:not([class*="dark:text-"]),
+.theme-dark .text-pink-700:not([class*="dark:text-"]),
+.dark .text-pink-800:not([class*="dark:text-"]),
+.theme-dark .text-pink-800:not([class*="dark:text-"]) {
+  color: #f9a8d4 !important;
+}
+
+.dark .text-rose-600:not([class*="dark:text-"]),
+.theme-dark .text-rose-600:not([class*="dark:text-"]),
+.dark .text-rose-700:not([class*="dark:text-"]),
+.theme-dark .text-rose-700:not([class*="dark:text-"]),
+.dark .text-rose-800:not([class*="dark:text-"]),
+.theme-dark .text-rose-800:not([class*="dark:text-"]),
+.dark .text-red-600:not([class*="dark:text-"]),
+.theme-dark .text-red-600:not([class*="dark:text-"]),
+.dark .text-red-700:not([class*="dark:text-"]),
+.theme-dark .text-red-700:not([class*="dark:text-"]) {
+  color: #fda4af !important;
+}
+
+.dark .text-purple-700:not([class*="dark:text-"]),
+.theme-dark .text-purple-700:not([class*="dark:text-"]),
+.dark .text-purple-800:not([class*="dark:text-"]),
+.theme-dark .text-purple-800:not([class*="dark:text-"]),
+.dark .text-violet-700:not([class*="dark:text-"]),
+.theme-dark .text-violet-700:not([class*="dark:text-"]),
+.dark .text-violet-800:not([class*="dark:text-"]),
+.theme-dark .text-violet-800:not([class*="dark:text-"]) {
+  color: #d8b4fe !important;
+}
+
+.dark .text-teal-700:not([class*="dark:text-"]),
+.theme-dark .text-teal-700:not([class*="dark:text-"]),
+.dark .text-teal-800:not([class*="dark:text-"]),
+.theme-dark .text-teal-800:not([class*="dark:text-"]),
+.dark .text-cyan-700:not([class*="dark:text-"]),
+.theme-dark .text-cyan-700:not([class*="dark:text-"]),
+.dark .text-cyan-800:not([class*="dark:text-"]),
+.theme-dark .text-cyan-800:not([class*="dark:text-"]) {
+  color: #5eead4 !important;
 }
 
 /* 暗黑模式次级底色 */
 .dark .bg-slate-50,
 .theme-dark .bg-slate-50,
+.dark .bg-slate-50\/40,
+.theme-dark .bg-slate-50\/40,
+.dark .bg-slate-50\/50,
+.theme-dark .bg-slate-50\/50,
+.dark .bg-slate-50\/60,
+.theme-dark .bg-slate-50\/60,
+.dark .bg-slate-50\/70,
+.theme-dark .bg-slate-50\/70,
+.dark .bg-slate-50\/80,
+.theme-dark .bg-slate-50\/80,
+.dark .bg-slate-50\/90,
+.theme-dark .bg-slate-50\/90,
 .dark .bg-neutral-50,
 .theme-dark .bg-neutral-50,
+.dark .bg-neutral-50\/50,
+.theme-dark .bg-neutral-50\/50,
+.dark .bg-neutral-50\/70,
+.theme-dark .bg-neutral-50\/70,
+.dark .bg-neutral-50\/80,
+.theme-dark .bg-neutral-50\/80,
+.dark .bg-neutral-50\/90,
+.theme-dark .bg-neutral-50\/90,
 .dark .bg-zinc-50,
-.theme-dark .bg-zinc-50 {
+.theme-dark .bg-zinc-50,
+.dark .bg-zinc-50\/80,
+.theme-dark .bg-zinc-50\/80,
+.dark .bg-gray-50,
+.theme-dark .bg-gray-50,
+.dark .bg-cream-50\/90,
+.theme-dark .bg-cream-50\/90 {
   background-color: #182030 !important;
 }
 
 .dark .bg-slate-100,
 .theme-dark .bg-slate-100,
+.dark .bg-slate-100\/60,
+.theme-dark .bg-slate-100\/60,
+.dark .bg-slate-100\/70,
+.theme-dark .bg-slate-100\/70,
+.dark .bg-slate-100\/80,
+.theme-dark .bg-slate-100\/80,
+.dark .bg-slate-100\/90,
+.theme-dark .bg-slate-100\/90,
 .dark .bg-neutral-100,
 .theme-dark .bg-neutral-100,
+.dark .bg-neutral-100\/80,
+.theme-dark .bg-neutral-100\/80,
 .dark .bg-zinc-100,
-.theme-dark .bg-zinc-100 {
+.theme-dark .bg-zinc-100,
+.dark .bg-gray-100,
+.theme-dark .bg-gray-100 {
   background-color: #1e293b !important;
 }
 
@@ -2384,8 +2702,10 @@ html {
 .dark .border-zinc-200,
 .theme-dark .border-zinc-200,
 .dark .border-slate-100,
-.theme-dark .border-slate-100 {
-  border-color: rgba(255, 255, 255, 0.08) !important;
+.theme-dark .border-slate-100,
+.dark .border-neutral-100,
+.theme-dark .border-neutral-100 {
+  border-color: rgba(255, 255, 255, 0.09) !important;
 }
 
 /* 核心行动按钮：暗夜深空光感 */
