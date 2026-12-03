@@ -11,6 +11,7 @@ interface FileExplorerProps {
   onCreateNoteInFolder?: (folderPath: string) => void
   onCreateFolder?: (parentFolderPath: string) => void
   onDeleteFolder?: (folderPath: string) => void
+  onDeleteFile?: (filePath: string) => void
 }
 
 export default function FileExplorer({
@@ -22,6 +23,7 @@ export default function FileExplorer({
   onCreateNoteInFolder,
   onCreateFolder,
   onDeleteFolder,
+  onDeleteFile,
 }: FileExplorerProps) {
   const [query, setQuery] = useState('')
   const [remoteMatchedPaths, setRemoteMatchedPaths] = useState<Set<string> | null>(null)
@@ -184,6 +186,7 @@ export default function FileExplorer({
             onCreateNoteInFolder={onCreateNoteInFolder}
             onCreateFolder={onCreateFolder}
             onDeleteFolder={onDeleteFolder}
+            onDeleteFile={onDeleteFile}
             isSearching={Boolean(query.trim())}
           />
         )) : (
@@ -229,6 +232,7 @@ function TreeNodeItem({
   onCreateNoteInFolder,
   onCreateFolder,
   onDeleteFolder,
+  onDeleteFile,
   isSearching,
 }: {
   node: TreeNode
@@ -240,6 +244,7 @@ function TreeNodeItem({
   onCreateNoteInFolder?: (folderPath: string) => void
   onCreateFolder?: (parentFolderPath: string) => void
   onDeleteFolder?: (folderPath: string) => void
+  onDeleteFile?: (filePath: string) => void
   isSearching?: boolean
 }) {
   const [expanded, setExpanded] = useState(depth < 1)
@@ -258,38 +263,64 @@ function TreeNodeItem({
     const ext = node.ext || (node.path.includes('.') ? `.${node.path.split('.').pop()?.toLowerCase()}` : '.md')
     const isPdf = ext === '.pdf'
     const isHtml = ext === '.html' || ext === '.htm'
+    const isFileSelected = selectedPath === node.path
 
     return (
-      <button
-        onClick={() => {
-          if (isPdf || isHtml) {
-            window.open(`/api/books/raw?path=${encodeURIComponent(node.path)}`, '_blank')
-          }
-          onFileClick(node.path, { mode: 'preview', fromSearch: Boolean(isSearching) })
-        }}
-        title={isPdf ? `${node.name} (PDF 参考资料 - 点击在新标签页预览)` : isHtml ? `${node.name} (交互仿真课件 - 点击在新标签页打开)` : node.name}
-        className={`w-full flex items-center gap-1.5 rounded px-2 py-2.5 sm:py-1 text-left text-xs transition-colors cursor-pointer ${
-          selectedPath === node.path
+      <div
+        className={`group flex items-center rounded transition-colors ${
+          isFileSelected
             ? 'bg-accent-orange/12 font-medium text-accent-orange'
             : 'text-warm-500 hover:bg-cream-200/50 hover:text-warm-700'
         }`}
-        style={{ paddingLeft: `${depth * 12 + 8}px` }}
       >
-        {isPdf ? (
-          <BookOpen className="w-3 h-3 text-red-500 shrink-0" />
-        ) : isHtml ? (
-          <FileCode className="w-3 h-3 text-sky-500 shrink-0" />
-        ) : (
-          <FileText className="w-3 h-3 text-warm-400 shrink-0" />
+        <button
+          type="button"
+          onClick={() => {
+            if (isPdf || isHtml) {
+              window.open(`/api/books/raw?path=${encodeURIComponent(node.path)}`, '_blank')
+            }
+            onFileClick(node.path, { mode: 'preview', fromSearch: Boolean(isSearching) })
+          }}
+          title={isPdf ? `${node.name} (PDF 参考资料 - 点击在新标签页预览)` : isHtml ? `${node.name} (交互仿真课件 - 点击在新标签页打开)` : node.name}
+          className="flex-1 min-w-0 flex items-center gap-1.5 px-2 py-2.5 sm:py-1 text-left text-xs cursor-pointer"
+          style={{ paddingLeft: `${depth * 12 + 8}px` }}
+        >
+          {isPdf ? (
+            <BookOpen className="w-3 h-3 text-red-500 shrink-0" />
+          ) : isHtml ? (
+            <FileCode className="w-3 h-3 text-sky-500 shrink-0" />
+          ) : (
+            <FileText className="w-3 h-3 text-warm-400 shrink-0" />
+          )}
+          <span className="truncate">{node.name}</span>
+          {isPdf && (
+            <span className="ml-auto text-2xs px-1 rounded bg-red-100 text-red-600 font-mono scale-90 shrink-0">PDF</span>
+          )}
+          {isHtml && (
+            <span className="ml-auto text-2xs px-1 rounded bg-sky-100 text-sky-600 font-mono scale-90 shrink-0">课件</span>
+          )}
+        </button>
+        {onDeleteFile && (
+          <div
+            className={`flex items-center pr-1 shrink-0 transition-opacity ${
+              isFileSelected ? 'opacity-100' : 'opacity-70 sm:opacity-0 sm:group-hover:opacity-100'
+            }`}
+          >
+            <button
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation()
+                onDeleteFile(node.path)
+              }}
+              title={`删除文件「${node.name}」`}
+              aria-label={`删除文件 ${node.name}`}
+              className="p-1 rounded text-warm-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/30 transition-colors cursor-pointer"
+            >
+              <Trash2 className="w-3 h-3" />
+            </button>
+          </div>
         )}
-        <span className="truncate">{node.name}</span>
-        {isPdf && (
-          <span className="ml-auto text-2xs px-1 rounded bg-red-100 text-red-600 font-mono scale-90">PDF</span>
-        )}
-        {isHtml && (
-          <span className="ml-auto text-2xs px-1 rounded bg-sky-100 text-sky-600 font-mono scale-90">课件</span>
-        )}
-      </button>
+      </div>
     )
   }
 
@@ -393,6 +424,7 @@ function TreeNodeItem({
               onCreateNoteInFolder={onCreateNoteInFolder}
               onCreateFolder={onCreateFolder}
               onDeleteFolder={onDeleteFolder}
+              onDeleteFile={onDeleteFile}
               isSearching={isSearching}
             />
           ))}

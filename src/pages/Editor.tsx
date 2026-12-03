@@ -4,7 +4,7 @@ import { createPortal } from 'react-dom'
 import { useLocation, useNavigate } from 'react-router-dom'
 import {
   Save, Trash2, FileEdit, FilePlus, Upload,
-  ChevronDown, ChevronRight, X, Loader2, AlertTriangle,
+  ChevronDown, ChevronRight, ChevronLeft, ChevronUp, X, Loader2, AlertTriangle,
   FolderTree, FolderPlus, Folder, Eye, Bold, Italic, Heading, List, Code,
   Link, Table, Hash, Sparkles, Wand2,
   Undo2, Copy, Check, Quote, Strikethrough, Minus, ListOrdered,
@@ -404,7 +404,7 @@ export default function Editor() {
   const [showFiles, setShowFiles] = useState(() => typeof window !== 'undefined' ? window.innerWidth >= 1024 : true)
   const [mobileActionsOpen, setMobileActionsOpen] = useState(false)
   const [showNewDialog, setShowNewDialog] = useState(false)
-  const [showDeleteConfirm, setShowDeleteConfirm] = useState(false)
+  const [fileToDeletePath, setFileToDeletePath] = useState<string | null>(null)
   const [showRenameDialog, setShowRenameDialog] = useState(false)
   const [newFilePath, setNewFilePath] = useState('')
   const [newFileName, setNewFileName] = useState('')
@@ -480,6 +480,22 @@ export default function Editor() {
   const [showMoreFormatTools, setShowMoreFormatTools] = useState(false)
   const [practiceModalOpen, setPracticeModalOpen] = useState(false)
   const [editorTourOpen, setEditorTourOpen] = useState(false)
+  const [studyBarCollapsed, setStudyBarCollapsed] = useState<boolean>(() => {
+    try {
+      return localStorage.getItem('coreforge_editor_study_bar_collapsed') === '1'
+    } catch {
+      return false
+    }
+  })
+
+  const toggleStudyBarCollapsed = (next: boolean) => {
+    setStudyBarCollapsed(next)
+    try {
+      localStorage.setItem('coreforge_editor_study_bar_collapsed', next ? '1' : '0')
+    } catch {
+      // ignore storage errors
+    }
+  }
 
   useEffect(() => {
     const handleStartEditorTour = () => setEditorTourOpen(true)
@@ -501,6 +517,12 @@ export default function Editor() {
   const isComposingRef = useRef(false)
   const loadRequestIdRef = useRef(0)
   const richSyncSourceRef = useRef<'external' | 'rich-input'>('external')
+  const preNewSnapshotRef = useRef<{
+    filePath: string | null
+    showPreview: boolean
+    selectedFolder: string
+    autoDraftTitle: string
+  } | null>(null)
   const [obsidianSyncModalOpen, setObsidianSyncModalOpen] = useState(false)
   const [showHandwritingModal, setShowHandwritingModal] = useState(false)
   const [isUploadingImage, setIsUploadingImage] = useState(false)
@@ -552,6 +574,7 @@ export default function Editor() {
     try {
       const note = await api.getFile(filePath)
       if (requestId !== loadRequestIdRef.current) return
+      preNewSnapshotRef.current = null
       richSyncSourceRef.current = 'external'
       setCurrentFile(note)
       setContent(note.content)
@@ -700,6 +723,7 @@ export default function Editor() {
       try {
         const fm = buildFrontmatter()
         const note = await api.createFile(finalPath, content, fm)
+        preNewSnapshotRef.current = null
         setCurrentFile(note)
         setOriginalContent(content)
         setSelectedFolder(cleanFolder)
@@ -737,20 +761,31 @@ export default function Editor() {
     }
   }
 
+  const openDeleteFileModal = (filePath: string) => {
+    const clean = filePath.trim()
+    if (!clean) return
+    setFileToDeletePath(clean)
+  }
+
   const handleDelete = async () => {
-    if (!currentFile) return
+    const targetPath = fileToDeletePath
+    if (!targetPath) return
     try {
-      await api.deleteFile(currentFile.path)
-      richSyncSourceRef.current = 'external'
-      setCurrentFile(null)
-      setContent('')
-      if (richEditorRef.current) richEditorRef.current.replaceChildren()
-      setOriginalContent('')
-      setTags('')
-      setTitle('')
+      await api.deleteFile(targetPath)
+      if (currentFile?.path === targetPath) {
+        richSyncSourceRef.current = 'external'
+        setCurrentFile(null)
+        setContent('')
+        if (richEditorRef.current) richEditorRef.current.replaceChildren()
+        setOriginalContent('')
+        setTags('')
+        setTitle('')
+      }
       setSaveMsg('已移入回收站')
-      setShowDeleteConfirm(false)
+      setTimeout(() => setSaveMsg(''), 3500)
+      setFileToDeletePath(null)
       await reloadTree()
+      api.getStats().then(s => setVaultStats({ totalNotes: s.totalNotes, vaultPath: s.vaultPath })).catch(() => {})
     } catch (err: any) {
       setSaveMsg(`删除失败：${err.message}`)
     }
@@ -833,6 +868,24 @@ export default function Editor() {
       .replace(/\\/g, '/')
       .replace(/^\/+|\/+$/g, '')
 
+    if (currentFile) {
+      preNewSnapshotRef.current = {
+        filePath: currentFile.path,
+        showPreview,
+        selectedFolder,
+        autoDraftTitle: defaultName,
+      }
+    } else if (!preNewSnapshotRef.current) {
+      preNewSnapshotRef.current = {
+        filePath: null,
+        showPreview,
+        selectedFolder,
+        autoDraftTitle: defaultName,
+      }
+    } else {
+      preNewSnapshotRef.current.autoDraftTitle = defaultName
+    }
+
     richSyncSourceRef.current = 'external'
     setCurrentFile(null)
     setContent('')
@@ -861,6 +914,44 @@ export default function Editor() {
         titleEl?.focus()
       }, 150)
       setTimeout(() => setSaveMsg(''), 4000)
+    }
+  }
+
+  const handleCancelNewFile = async (skipConfirm = false) => {
+    if (currentFile) return
+    const snapshot = preNewSnapshotRef.current
+    const hasMeaningfulEdit =
+      Boolean(content.trim()) ||
+      Boolean(tags.trim()) ||
+      (Boolean(title.trim()) && title.trim() !== (snapshot?.autoDraftTitle || ''))
+    if (!skipConfirm && hasMeaningfulEdit && !window.confirm('当前新建笔记草稿尚未保存，确定放弃并取消新建吗？')) {
+      return
+    }
+    preNewSnapshotRef.current = null
+    setShowNewDialog(false)
+    setNewFilePath('')
+    setNewFileName('')
+    setNewFileFolder('')
+    setNewTemplateKey('blank')
+
+    if (snapshot?.filePath) {
+      setSelectedFolder(snapshot.selectedFolder)
+      setShowPreview(snapshot.showPreview)
+      setShowModeNotice(false)
+      await loadFile(snapshot.filePath)
+      setSaveMsg('已取消新建，恢复原笔记')
+      setTimeout(() => setSaveMsg(''), 2500)
+    } else {
+      richSyncSourceRef.current = 'external'
+      setCurrentFile(null)
+      setContent('')
+      if (richEditorRef.current) richEditorRef.current.replaceChildren()
+      setOriginalContent('')
+      setTags('')
+      setTitle('')
+      setDirty(false)
+      setSaveMsg('已取消新建')
+      setTimeout(() => setSaveMsg(''), 2500)
     }
   }
 
@@ -1260,6 +1351,7 @@ export default function Editor() {
             onCreateNoteInFolder={(folderPath) => handleNewFile(false, folderPath)}
             onCreateFolder={(parentPath) => openNewFolderModal(parentPath)}
             onDeleteFolder={(folderPath) => openDeleteFolderModal(folderPath)}
+            onDeleteFile={(filePath) => openDeleteFileModal(filePath)}
           />
         </div>
       </div>
@@ -1268,8 +1360,11 @@ export default function Editor() {
       <div className="flex-1 flex flex-col min-w-0 w-full max-w-full overflow-x-hidden">
         {/* Top Toolbar: 优雅双栏架构，左侧自适应滑移工具，右侧核心操作永远常驻可见 */}
         <div className="flex items-center justify-between px-2 sm:px-3 py-1.5 sm:py-2 border-b border-slate-200/80 bg-white/95 shrink-0 max-w-full relative z-20">
-          {/* 左侧可平滑横滚操作流 (文件列表开关、新建、新建目录、保存、Obsidian状态、即练等) */}
-          <div className="flex items-center gap-1 sm:gap-1.5 overflow-x-auto no-scrollbar min-w-0 flex-1 mr-1 sm:mr-2">
+          {/* 左侧可平滑横滚操作流 (支持鼠标滚轮横滚 + 溢出左右快捷箭头) */}
+          <HorizontalScrollStrip
+            className="min-w-0 flex-1 mr-1 sm:mr-2"
+            innerClassName="flex items-center gap-1 sm:gap-1.5 py-0.5"
+          >
             <button onClick={() => setShowFiles(!showFiles)}
               className={`p-1.5 rounded-lg text-xs transition-colors shrink-0 cursor-pointer ${showFiles ? 'bg-cream-200 text-warm-600' : 'text-warm-500 hover:text-warm-700'}`}
               title={showFiles ? '隐藏文件列表' : '显示文件列表'}>
@@ -1320,14 +1415,25 @@ export default function Editor() {
               {saving ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Save className="w-3.5 h-3.5" />} 
               <span>保存</span>
             </button>
+            {!currentFile && (dirty || Boolean(title.trim()) || Boolean(content.trim())) && (
+              <button
+                type="button"
+                onClick={() => void handleCancelNewFile(false)}
+                className="flex items-center gap-1 px-2 py-1 sm:px-2.5 sm:py-1.5 rounded-lg text-2xs sm:text-xs bg-white border border-slate-200 text-slate-600 hover:bg-slate-100 hover:text-slate-900 transition-all shrink-0 font-medium shadow-xs cursor-pointer"
+                title="取消本次新建，放弃未保存草稿"
+              >
+                <X className="w-3.5 h-3.5" />
+                <span>取消新建</span>
+              </button>
+            )}
             {currentFile && (
               <div className="hidden md:flex items-center gap-1.5 shrink-0">
                 <button onClick={() => setShowRenameDialog(true)}
-                  className="flex items-center gap-1 px-2 py-1.5 rounded-lg text-xs bg-slate-100 text-warm-700 hover:bg-slate-200 transition-colors">
+                  className="flex items-center gap-1 px-2 py-1.5 rounded-lg text-xs bg-slate-100 text-warm-700 hover:bg-slate-200 transition-colors cursor-pointer">
                   <FileEdit className="w-3.5 h-3.5" /> 重命名
                 </button>
-                <button onClick={() => setShowDeleteConfirm(true)}
-                  className="flex items-center gap-1 px-2 py-1.5 rounded-lg text-xs bg-slate-100 text-accent-rose hover:bg-accent-rose/10 transition-colors">
+                <button onClick={() => openDeleteFileModal(currentFile.path)}
+                  className="flex items-center gap-1 px-2 py-1.5 rounded-lg text-xs bg-slate-100 text-accent-rose hover:bg-accent-rose/10 transition-colors cursor-pointer">
                   <Trash2 className="w-3.5 h-3.5" /> 删除
                 </button>
               </div>
@@ -1356,7 +1462,7 @@ export default function Editor() {
                 <Target className="w-3.5 h-3.5 text-slate-700" /> <span>即学即练</span>
               </button>
             </div>
-          </div>
+          </HorizontalScrollStrip>
 
           {/* 右侧核心操作常驻岛：未保存状态、笔记导览、手册、切换写作模式、更多操作 (永远常驻右侧不被截断！) */}
           <div className="flex items-center gap-1 sm:gap-1.5 shrink-0 pl-1.5 bg-white/95 border-l border-slate-100">
@@ -1465,10 +1571,12 @@ export default function Editor() {
           </div>
         )}
 
-        {/* Formatting Toolbar - 仅写作模式展示，手机端单行横滑，精致微缩防溢出 */}
+        {/* Formatting Toolbar - 仅写作模式展示，支持滚轮横滚与左右滑动引导 */}
         {!showPreview && (
-        <div className="relative shrink-0 border-b border-cream-200 bg-white/90 max-w-full overflow-hidden">
-          <div className="flex items-center gap-1 px-2 sm:px-3 py-1 sm:py-1.5 overflow-x-auto whitespace-nowrap scroll-smooth no-scrollbar max-w-full">
+        <div className="relative shrink-0 border-b border-cream-200 bg-white/90 max-w-full">
+          <HorizontalScrollStrip
+            innerClassName="flex items-center gap-1 px-2 sm:px-3 py-1 sm:py-1.5 whitespace-nowrap"
+          >
             <div data-tour="editor-mode-switcher" className="mr-1 flex items-center rounded-lg border border-slate-200 bg-slate-100 p-0.5 shrink-0">
               <button
                 onClick={() => switchEditorMode('write')}
@@ -1567,7 +1675,7 @@ export default function Editor() {
               <span>{showMoreFormatTools ? '收起工具' : '更多排版'}</span>
               <ChevronDown className={`w-3 h-3 transition-transform ${showMoreFormatTools ? 'rotate-180' : ''}`} />
             </button>
-          </div>
+          </HorizontalScrollStrip>
 
           {/* 第二层：可折叠的扩展排版工具条 */}
           {showMoreFormatTools && (
@@ -1744,13 +1852,23 @@ export default function Editor() {
                       <span>重命名笔记</span>
                     </button>
                     <button
-                      onClick={() => { setMobileActionsOpen(false); setShowDeleteConfirm(true) }}
+                      onClick={() => { setMobileActionsOpen(false); openDeleteFileModal(currentFile.path) }}
                       className="flex items-center gap-2 p-2.5 rounded-xl bg-rose-50 border border-rose-200/80 text-[11px] sm:text-xs font-bold text-rose-600 active:scale-95"
                     >
                       <Trash2 className="w-3.5 h-3.5 text-rose-500 shrink-0" />
                       <span>删除笔记</span>
                     </button>
                   </>
+                )}
+
+                {!currentFile && (dirty || Boolean(title.trim()) || Boolean(content.trim())) && (
+                  <button
+                    onClick={() => { setMobileActionsOpen(false); void handleCancelNewFile(false) }}
+                    className="flex items-center gap-2 p-2.5 rounded-xl bg-slate-100 border border-slate-200/80 text-[11px] sm:text-xs font-bold text-slate-700 active:scale-95"
+                  >
+                    <X className="w-3.5 h-3.5 text-slate-500 shrink-0" />
+                    <span>取消新建</span>
+                  </button>
                 )}
 
                 {selectedFolder && (
@@ -1867,6 +1985,17 @@ export default function Editor() {
                       <span className="hidden sm:inline text-slate-400 font-mono truncate max-w-[240px]">
                         → {newFileFolder ? `${newFileFolder}/` : ''}{(newFileName.trim() || title.trim() || '未命名笔记')}.md
                       </span>
+                      {(dirty || Boolean(title.trim()) || Boolean(content.trim())) && (
+                        <button
+                          type="button"
+                          onClick={() => void handleCancelNewFile(false)}
+                          className="inline-flex items-center gap-0.5 rounded-md border border-slate-200 bg-white px-1.5 py-0.5 text-[11px] font-medium text-slate-500 hover:bg-slate-100 hover:text-slate-800 cursor-pointer shrink-0"
+                          title="放弃未保存草稿并取消本次新建"
+                        >
+                          <X className="w-3 h-3" />
+                          <span>取消新建</span>
+                        </button>
+                      )}
                     </div>
                   )}
                 </div>
@@ -2138,12 +2267,103 @@ export default function Editor() {
             </div>
           )}
         </div>
+
+        {/* 底部考点闭环伴学条（置于主编辑区底部，紧凑可收起，不挤占右侧空间） */}
+        {currentFile && (
+          studyBarCollapsed ? (
+            <div className="border-t border-slate-200/70 bg-slate-50/70 px-3 py-1 flex items-center justify-between gap-2 text-[11px] text-slate-500 shrink-0">
+              <span className="truncate" title="在笔记中用「问题::答案」格式可生成行内闪卡；展开后可进行费曼追问、复习闪卡或刷真题">
+                研学伴学条已收起 · 本页闪卡 {((currentFile as any).noteCards?.length || 0)} 张
+              </span>
+              <button
+                type="button"
+                onClick={() => toggleStudyBarCollapsed(false)}
+                className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-white border border-slate-200 text-slate-600 hover:text-slate-900 hover:bg-slate-100 transition-colors cursor-pointer shrink-0"
+                title="展开考点伴学条（行内闪卡 / AI 费曼追问 / 刷考点真题）"
+              >
+                <ChevronUp className="w-3 h-3" />
+                <span>展开伴学条</span>
+              </button>
+            </div>
+          ) : (
+            <div className="border-t border-slate-200/80 bg-slate-50/90 px-3 py-1.5 flex flex-wrap items-center justify-between gap-2 text-[11px] shrink-0">
+              <div className="flex items-center gap-1.5 flex-wrap min-w-0">
+                <span
+                  className="font-semibold text-slate-700 cursor-help"
+                  title="在笔记内使用「问题::答案」双冒号语法即可自动提取为复习闪卡，保存到 SM-2 记忆队列"
+                >
+                  本页行内闪卡：{((currentFile as any).noteCards?.length || 0)} 张
+                </span>
+                {((currentFile as any).noteCards || []).length === 0 && (
+                  <span className="hidden md:inline text-slate-400">
+                    （笔记中写 <code className="px-1 py-0.2 rounded bg-slate-200/70 text-slate-600 font-mono">问题::答案</code> 自动制卡）
+                  </span>
+                )}
+                {((currentFile as any).noteCards || []).slice(0, 3).map((c: any) => (
+                  <span key={c.id} className="px-1.5 py-0.5 rounded-full bg-white border border-slate-200 text-[10px] text-slate-600">
+                    {c.masteryLevel >= 3 ? '✅ 已掌握' : c.reviewCount > 0 ? '🔄 复习中' : '🆕 待首轮'} · L{c.sourceLine || 1}
+                  </span>
+                ))}
+              </div>
+              <div className="flex items-center gap-1.5 flex-wrap">
+                <button
+                  type="button"
+                  disabled={feynmanLoading}
+                  onClick={async () => {
+                    setFeynmanLoading(true)
+                    try {
+                      const m = content.match(/##\s*我的理解\s*([\s\S]*?)(?=\n##\s+|$)/)
+                      const res = await fetch('/api/ai/feynman-probe', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json', ...getAuthHeaders() },
+                        body: JSON.stringify({ noteTitle: title || currentFile.title, myUnderstanding: m ? m[1] : content.slice(0, 600) }),
+                      })
+                      const data = await res.json()
+                      if (Array.isArray(data?.probes)) setFeynmanProbes(data.probes)
+                    } finally {
+                      setFeynmanLoading(false)
+                    }
+                  }}
+                  title="AI 根据本页「我的理解」段落或正文，从考官视角提出漏洞追问"
+                  className="px-2 py-1 rounded-lg bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 font-semibold cursor-pointer transition-colors"
+                >
+                  {feynmanLoading ? '追问生成中...' : '💡 费曼追问'}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => navigate('/study?tab=flashcards')}
+                  title="前往学习中心复习本页及全部到期闪卡"
+                  className="px-2 py-1 rounded-lg bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 font-semibold cursor-pointer transition-colors"
+                >
+                  去复习卡片 →
+                </button>
+                <button
+                  type="button"
+                  onClick={() => navigate('/quiz')}
+                  title="前往真题测验中心刷本考点相关真题"
+                  className="px-2 py-1 rounded-lg bg-slate-900 hover:bg-slate-800 text-white font-semibold cursor-pointer transition-colors"
+                >
+                  🎯 刷本考点真题
+                </button>
+                <button
+                  type="button"
+                  onClick={() => toggleStudyBarCollapsed(true)}
+                  className="inline-flex items-center gap-0.5 px-1.5 py-1 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-200/60 transition-colors cursor-pointer"
+                  title="收起底部伴学条，释放更多编辑空间"
+                  aria-label="收起底部伴学条"
+                >
+                  <ChevronDown className="w-3.5 h-3.5" />
+                </button>
+              </div>
+            </div>
+          )
+        )}
       </div>
 
       {/* New File Dialog */}
       {showNewDialog && createPortal(
         <div
-          onClick={() => setShowNewDialog(false)}
+          onClick={() => void handleCancelNewFile(true)}
           className="fixed inset-0 bg-black/60 backdrop-blur-xs flex items-center justify-center z-[100] animate-in fade-in duration-150 p-3 sm:p-4"
         >
           <div
@@ -2162,7 +2382,7 @@ export default function Editor() {
                 <p className="mt-0.5 sm:mt-1 text-[11px] sm:text-xs text-warm-400">选择模板起点并命名，创建后可在本地 Obsidian 实时查看编辑。</p>
               </div>
               <button
-                onClick={() => setShowNewDialog(false)}
+                onClick={() => void handleCancelNewFile(true)}
                 className="p-1 sm:p-1.5 rounded-xl hover:bg-cream-200 text-warm-400 hover:text-warm-700 transition-colors cursor-pointer"
               >
                 <X className="w-4 h-4 sm:w-5 sm:h-5" />
@@ -2216,7 +2436,7 @@ export default function Editor() {
                       if (e.nativeEvent.isComposing || (e as any).keyCode === 229) return
                       handleSave()
                     } else if (e.key === 'Escape') {
-                      setShowNewDialog(false)
+                      void handleCancelNewFile(true)
                     }
                   }}
                   placeholder="例如：二叉树遍历 (留空默认为未命名笔记)"
@@ -2296,7 +2516,7 @@ export default function Editor() {
               <div className="flex gap-2 pt-0.5">
                 <button
                   type="button"
-                  onClick={() => setShowNewDialog(false)}
+                  onClick={() => void handleCancelNewFile(true)}
                   className="flex-1 px-3 py-2 rounded-xl text-xs font-semibold bg-cream-200 text-warm-600 hover:bg-cream-300 transition-colors cursor-pointer"
                 >
                   取消
@@ -2418,14 +2638,14 @@ export default function Editor() {
       )}
 
       {/* Delete Confirm */}
-      {showDeleteConfirm && currentFile && createPortal(
+      {fileToDeletePath && createPortal(
         <div className="fixed inset-0 bg-black/60 backdrop-blur-xs flex items-center justify-center z-50 p-4 animate-fade-in">
           <div className="bg-surface border border-cream-300 rounded-2xl p-5 sm:p-6 w-full max-w-sm shadow-xl animate-scale-up">
             <h3 className="text-sm font-semibold text-rose-400 mb-3 flex items-center gap-2"><AlertTriangle className="w-4 h-4" /> 确认删除</h3>
             <p className="text-xs text-warm-500 mb-1">将把文件移入回收站：</p>
-            <p className="text-xs text-warm-700 font-mono bg-cream-200 rounded-xl px-2.5 py-2 mb-4 break-all">{currentFile.path}</p>
+            <p className="text-xs text-warm-700 font-mono bg-cream-200 rounded-xl px-2.5 py-2 mb-4 break-all">{fileToDeletePath}</p>
             <div className="flex gap-2.5">
-              <button onClick={() => setShowDeleteConfirm(false)} className="flex-1 px-3.5 py-2.5 rounded-xl text-xs font-semibold bg-cream-200 text-warm-600 hover:bg-cream-300 transition-colors cursor-pointer">取消</button>
+              <button onClick={() => setFileToDeletePath(null)} className="flex-1 px-3.5 py-2.5 rounded-xl text-xs font-semibold bg-cream-200 text-warm-600 hover:bg-cream-300 transition-colors cursor-pointer">取消</button>
               <button onClick={handleDelete} className="flex-1 px-3.5 py-2.5 rounded-xl text-xs font-bold bg-rose-600 text-white hover:bg-rose-500 shadow-xs transition-colors cursor-pointer">删除</button>
             </div>
           </div>
@@ -2602,60 +2822,6 @@ export default function Editor() {
         onInsert={handleHandwritingInsert}
       />
 
-      {/* 底部考点闭环伴学条（本页卡片数 + 费曼追问 + 刷真题） */}
-      {currentFile && (
-        <div className="border-t border-slate-200/80 bg-slate-50/90 px-3 py-2 flex flex-wrap items-center justify-between gap-2 text-xs shrink-0">
-          <div className="flex items-center gap-2 flex-wrap">
-            <span className="font-semibold text-slate-700">
-              本页行内卡片：{((currentFile as any).noteCards?.length || 0)} 张
-            </span>
-            {((currentFile as any).noteCards || []).slice(0, 3).map((c: any) => (
-              <span key={c.id} className="px-2 py-0.5 rounded-full bg-white border border-slate-200 text-[11px] text-slate-600">
-                {c.masteryLevel >= 3 ? '✅ 已掌握' : c.reviewCount > 0 ? '🔄 复习中' : '🆕 待首轮'} · L{c.sourceLine || 1}
-              </span>
-            ))}
-          </div>
-          <div className="flex items-center gap-2">
-            <button
-              type="button"
-              disabled={feynmanLoading}
-              onClick={async () => {
-                setFeynmanLoading(true)
-                try {
-                  const m = content.match(/##\s*我的理解\s*([\s\S]*?)(?=\n##\s+|$)/)
-                  const res = await fetch('/api/ai/feynman-probe', {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json', ...getAuthHeaders() },
-                    body: JSON.stringify({ noteTitle: title || currentFile.title, myUnderstanding: m ? m[1] : content.slice(0, 600) }),
-                  })
-                  const data = await res.json()
-                  if (Array.isArray(data?.probes)) setFeynmanProbes(data.probes)
-                } finally {
-                  setFeynmanLoading(false)
-                }
-              }}
-              className="px-2.5 py-1 rounded-lg bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 font-semibold cursor-pointer"
-            >
-              {feynmanLoading ? '追问生成中...' : '💡 费曼追问'}
-            </button>
-            <button
-              type="button"
-              onClick={() => navigate('/study?tab=flashcards')}
-              className="px-2.5 py-1 rounded-lg bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 font-semibold cursor-pointer"
-            >
-              去复习卡片 →
-            </button>
-            <button
-              type="button"
-              onClick={() => navigate('/quiz')}
-              className="px-2.5 py-1 rounded-lg bg-slate-900 hover:bg-slate-800 text-white font-semibold cursor-pointer"
-            >
-              🎯 刷本考点真题
-            </button>
-          </div>
-        </div>
-      )}
-
       {/* 费曼追问提示条 */}
       {feynmanProbes.length > 0 && (
         <div className="fixed bottom-14 right-4 z-50 w-96 max-w-[calc(100vw-2rem)] rounded-2xl bg-white border border-amber-200 shadow-2xl p-4 space-y-2">
@@ -2817,6 +2983,116 @@ export default function Editor() {
   )
 }
 
+
+// ─── Horizontal Scrollable Toolbar Strip (鼠标滚轮横滚 + 左右溢出引导箭头) ────────
+
+function HorizontalScrollStrip({
+  children,
+  className = '',
+  innerClassName = 'flex items-center gap-1.5',
+}: {
+  children: React.ReactNode
+  className?: string
+  innerClassName?: string
+}) {
+  const scrollerRef = useRef<HTMLDivElement>(null)
+  const [canLeft, setCanLeft] = useState(false)
+  const [canRight, setCanRight] = useState(false)
+
+  const syncScrollState = useCallback(() => {
+    const el = scrollerRef.current
+    if (!el) return
+    const { scrollLeft, scrollWidth, clientWidth } = el
+    setCanLeft(scrollLeft > 4)
+    setCanRight(scrollLeft + clientWidth < scrollWidth - 4)
+  }, [])
+
+  useEffect(() => {
+    const el = scrollerRef.current
+    if (!el) return
+    syncScrollState()
+
+    const handleScroll = () => syncScrollState()
+    const handleWheel = (e: WheelEvent) => {
+      if (el.scrollWidth <= el.clientWidth + 1) return
+      const delta = Math.abs(e.deltaY) > Math.abs(e.deltaX) ? e.deltaY : e.deltaX
+      if (delta !== 0) {
+        e.preventDefault()
+        el.scrollLeft += delta
+      }
+    }
+
+    el.addEventListener('scroll', handleScroll, { passive: true })
+    el.addEventListener('wheel', handleWheel, { passive: false })
+
+    let ro: ResizeObserver | null = null
+    if (typeof ResizeObserver !== 'undefined') {
+      ro = new ResizeObserver(() => syncScrollState())
+      ro.observe(el)
+    }
+    let mo: MutationObserver | null = null
+    if (typeof MutationObserver !== 'undefined') {
+      mo = new MutationObserver(() => syncScrollState())
+      mo.observe(el, { childList: true, subtree: true })
+    }
+    window.addEventListener('resize', syncScrollState)
+
+    return () => {
+      el.removeEventListener('scroll', handleScroll)
+      el.removeEventListener('wheel', handleWheel)
+      ro?.disconnect()
+      mo?.disconnect()
+      window.removeEventListener('resize', syncScrollState)
+    }
+  }, [syncScrollState])
+
+  useEffect(() => {
+    syncScrollState()
+  })
+
+  const scrollByAmount = (dir: -1 | 1) => {
+    const el = scrollerRef.current
+    if (!el) return
+    el.scrollBy({ left: dir * Math.max(160, el.clientWidth * 0.6), behavior: 'smooth' })
+  }
+
+  return (
+    <div className={`relative flex items-center min-w-0 ${className}`}>
+      {canLeft && (
+        <div className="absolute left-0 top-0 bottom-0 z-10 flex items-center pl-0.5 pr-4 bg-gradient-to-r from-white via-white/95 to-transparent pointer-events-none">
+          <button
+            type="button"
+            onClick={() => scrollByAmount(-1)}
+            aria-label="向左滑动工具栏"
+            title="向左查看更多工具（也支持鼠标滚轮）"
+            className="pointer-events-auto flex items-center justify-center w-6 h-6 rounded-full bg-white border border-slate-200 shadow-sm text-slate-600 hover:text-slate-900 hover:bg-slate-50 cursor-pointer active:scale-95 transition-all"
+          >
+            <ChevronLeft className="w-3.5 h-3.5" />
+          </button>
+        </div>
+      )}
+      <div
+        ref={scrollerRef}
+        className={`w-full overflow-x-auto no-scrollbar scroll-smooth ${innerClassName}`}
+      >
+        {children}
+      </div>
+      {canRight && (
+        <div className="absolute right-0 top-0 bottom-0 z-10 flex items-center pr-0.5 pl-4 bg-gradient-to-l from-white via-white/95 to-transparent pointer-events-none">
+          <button
+            type="button"
+            onClick={() => scrollByAmount(1)}
+            aria-label="向右滑动工具栏"
+            title="向右查看更多工具（也支持鼠标滚轮）"
+            className="pointer-events-auto flex items-center justify-center w-6 h-6 rounded-full bg-white border border-slate-200 shadow-sm text-slate-600 hover:text-slate-900 hover:bg-slate-50 cursor-pointer active:scale-95 transition-all"
+          >
+            <ChevronRight className="w-3.5 h-3.5" />
+          </button>
+        </div>
+      )}
+    </div>
+  )
+}
 
 // ─── Toolbar Button ───────────────────────────────────────────────────────────
 
