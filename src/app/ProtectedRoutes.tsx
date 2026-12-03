@@ -8,6 +8,7 @@ import PageFallback from './PageFallback'
 import { prefetchCoreRoutesOnIdle, routeLoaders, safeLazy } from './routes'
 
 const Dashboard = safeLazy(routeLoaders.dashboard, 'dashboard')
+const StudyPlan = safeLazy(routeLoaders.plan, 'plan')
 const Chat = safeLazy(routeLoaders.chat, 'chat')
 const Workflow = safeLazy(routeLoaders.workflow, 'workflow')
 const Editor = safeLazy(routeLoaders.editor, 'editor')
@@ -49,6 +50,7 @@ export default function ProtectedRoutes() {
             <Routes>
               <Route path="/" element={<Navigate to="/dashboard" replace />} />
               <Route path="/dashboard" element={<Dashboard />} />
+              <Route path="/plan" element={<StudyPlan />} />
               <Route path="/graph" element={<Navigate to="/study?tab=graph" replace />} />
               <Route path="/workflow" element={<Workflow />} />
               <Route path="/editor" element={<Editor />} />

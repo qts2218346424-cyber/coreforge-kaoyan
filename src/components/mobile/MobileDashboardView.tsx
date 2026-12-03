@@ -31,10 +31,13 @@ import {
   Cpu,
   Sigma,
   Bot,
+  CalendarCheck2,
   Settings,
 } from 'lucide-react'
 import { useExamCountdown } from '../../utils/examDate'
 import { useThemeStyle } from '../../hooks/useThemeStyle'
+import DailyTaskGuideCard from '../plan/DailyTaskGuideCard'
+import type { StudyPlanResponse } from '../../services/api'
 
 interface MobileDashboardViewProps {
   stats: { totalNotes: number; totalLinks: number; totalWords: number } | null
@@ -47,6 +50,10 @@ interface MobileDashboardViewProps {
   user: any
   points: number
   onOpenQuickNote: () => void
+  studyPlan?: StudyPlanResponse | null
+  studyPlanLoading?: boolean
+  onTogglePlanTask?: (taskId: string) => void
+  togglingTaskIds?: Record<string, boolean>
 }
 
 export default function MobileDashboardView({
@@ -60,6 +67,10 @@ export default function MobileDashboardView({
   user,
   points,
   onOpenQuickNote,
+  studyPlan = null,
+  studyPlanLoading = false,
+  onTogglePlanTask,
+  togglingTaskIds = {},
 }: MobileDashboardViewProps) {
   const navigate = useNavigate()
   const countdown = useExamCountdown()
@@ -435,21 +446,47 @@ export default function MobileDashboardView({
             </div>
           </div>
 
-          {/* 每日真题冲刺进度条 */}
-          <div className="space-y-1">
-            <div className="flex items-center justify-between text-2xs">
-              <span className="text-slate-200/90 font-medium">今日真题自测进度</span>
-              <span className={`font-mono ${themePalette.progressText}`}>{doneCount} / {dailyGoal} 题 ({progressPct}%)</span>
-            </div>
-            <div className="w-full h-1.5 rounded-full bg-white/15 overflow-hidden">
-              <div
-                className={`h-full rounded-full transition-all duration-300 ${themePalette.progressBar}`}
-                style={{ width: `${progressPct}%` }}
-              />
-            </div>
-          </div>
+          {/* 今日计划达成度进度条（与每日任务引导实时联动） */}
+          {(() => {
+            const tasks = studyPlan?.plan?.dailyTasks || []
+            const hasTasks = tasks.length > 0
+            const doneTasks = tasks.filter(t => t.done).length
+            const totalMin = tasks.reduce((s, t) => s + (Number(t.estimatedMinutes) || 0), 0)
+            const doneMin = tasks.filter(t => t.done).reduce((s, t) => s + (Number(t.estimatedMinutes) || 0), 0)
+            const displayPct = hasTasks ? Math.round((doneTasks / tasks.length) * 100) : progressPct
+
+            return (
+              <Link to="/plan" className="block space-y-1 group">
+                <div className="flex items-center justify-between text-2xs">
+                  <span className="text-slate-200/90 font-medium">
+                    {hasTasks ? `今日计划达成度（已学 ${doneMin}/${totalMin} 分钟）` : '今日真题自测进度'}
+                  </span>
+                  <span className={`font-mono tabular-nums ${themePalette.progressText}`}>
+                    {hasTasks
+                      ? `${doneTasks} / ${tasks.length} 项 (${displayPct}%)`
+                      : `${doneCount} / ${dailyGoal} 题 (${progressPct}%)`}
+                  </span>
+                </div>
+                <div className="w-full h-1.5 rounded-full bg-white/15 overflow-hidden">
+                  <div
+                    className={`h-full rounded-full transition-all duration-300 ${themePalette.progressBar}`}
+                    style={{ width: `${displayPct}%` }}
+                  />
+                </div>
+              </Link>
+            )
+          })()}
         </div>
       </section>
+
+      {/* ── 1.5 今日任务引导（支持勾选同步 & 直达练习） ── */}
+      <DailyTaskGuideCard
+        plan={studyPlan?.plan || null}
+        loading={studyPlanLoading}
+        onToggleTask={id => onTogglePlanTask?.(id)}
+        togglingIds={togglingTaskIds}
+        variant="mobile"
+      />
 
       {/* ── 2. 四核备考专区 (2x2 紧凑原生感卡片，全主题自适应) ── */}
       <section className="space-y-2">
@@ -629,6 +666,20 @@ export default function MobileDashboardView({
           </button>
         </div>
         <div className="grid grid-cols-2 gap-2">
+          {/* 学习计划 */}
+          <Link
+            to="/plan"
+            className={`p-2 sm:p-2.5 rounded-lg sm:rounded-xl border shadow-xs active:scale-95 transition-all flex items-center gap-2 text-left ${themePalette.toolCard}`}
+          >
+            <span className={`w-7 h-7 rounded-lg flex items-center justify-center shrink-0 ${themePalette.toolIcons.study}`}>
+              <CalendarCheck2 className="w-4 h-4" />
+            </span>
+            <div className="min-w-0">
+              <div className={`text-2xs sm:text-xs font-bold ${themePalette.toolTitle}`}>学习计划</div>
+              <div className={`text-2xs truncate ${themePalette.toolDesc}`}>每日配比·AI优化</div>
+            </div>
+          </Link>
+
           {/* 错题本直达 */}
           <Link
             to="/quiz?tab=errors"

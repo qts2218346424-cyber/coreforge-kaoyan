@@ -13,6 +13,7 @@ import {
 } from '../utils/security.js'
 import { calculateSM2 } from '../algorithms/sm2.js'
 import { database } from '../db/database.js'
+import { buildRuleBasedPlanOptimization, enrichTasksWithLiveMetrics } from '../services/study-plan-ai.js'
 import { scanHostLocalModels, invalidateLocalModelsCache } from '../local-model-scanner.js'
 import { createAiClient } from '../ai-client.js'
 
@@ -229,5 +230,82 @@ describe('Sprint 2 stability & abort propagation', () => {
         messages: [{ role: 'user', content: 'ping' }],
       })
     })
+  })
+})
+
+describe('学习计划持久层与 AI 优化规则引擎', () => {
+  it('支持读写学习计划扩展字段与任务勾选状态切换', () => {
+    const dir = makeTempDir('cf-plan-db-')
+    database.init(dir)
+    const uid = `plan_user_${Date.now()}`
+
+    const initial = database.getStudyGoal(uid)
+    assert.equal(initial.dailyHours, 4)
+    assert.ok(initial.dailyTasks.length >= 3)
+
+    const updated = database.upsertStudyGoal(uid, {
+      dailyHours: 6.5,
+      dailyQuestionGoal: 30,
+      presetId: 'sprint',
+      subjectMinutes: { cs_408: 150, math: 120, english: 60, politics: 60 },
+      dailyTasks: [
+        {
+          id: 't-custom-1',
+          title: '整理 OS 信号量题型',
+          domain: 'cs_408',
+          done: false,
+          date: initial.dailyTasks[0].date,
+          source: 'custom',
+          estimatedMinutes: 35,
+          recurring: true,
+        },
+      ],
+    })
+    assert.equal(updated.dailyHours, 6.5)
+    assert.equal(updated.dailyQuestionGoal, 30)
+    assert.equal(updated.subjectMinutes.cs_408, 150)
+
+    const toggled = database.toggleStudyDailyTask(uid, 't-custom-1')
+    assert.equal(toggled.toggledTask?.done, true)
+    assert.equal(database.getStudyGoal(uid).dailyTasks[0].done, true)
+  })
+
+  it('自动核销真实进度并生成合理的学情优化建议', () => {
+    const goal = database.getDefaultStudyGoal('rule_test_user')
+    const metrics = {
+      today: goal.dailyTasks[0].date,
+      daysToExam: 16,
+      todayQuestionsDone: 20,
+      todayVocabDone: 12,
+      vocabDueToday: 18,
+      vocabMastered: 120,
+      vocabPoolTotal: 150,
+      flashcardsDue: 8,
+      flashcardsForgotten: 3,
+      errorPending: 9,
+      errorMastered: 4,
+      weeklyQuestionsDone: 60,
+      subjectAccuracies: {
+        cs_408: { attempted: 30, accuracy: 48 },
+        math: { attempted: 20, accuracy: 65 },
+        english: { attempted: 10, accuracy: 80 },
+        politics: { attempted: 0, accuracy: null },
+      },
+      domainErrorPending: { cs_408: 6, math: 3, english: 0, politics: 0 },
+      weakestNodes: [
+        { syllabusId: 'os-pv', domain: 'cs_408', subject: '操作系统', topic: '进程管理 · PV同步互斥', score: 42, wrongCount: 5 },
+      ],
+    }
+
+    const enriched = enrichTasksWithLiveMetrics(goal.dailyTasks, metrics, goal)
+    const quizTask = enriched.find(t => t.route?.startsWith('/quiz'))
+    assert.equal(quizTask?.done, true)
+    assert.equal(quizTask?.progressCurrent, 20)
+
+    const rec = buildRuleBasedPlanOptimization(goal, metrics)
+    assert.equal(rec.mode, 'rule')
+    assert.equal(rec.insights.length, 3)
+    assert.ok(rec.diffItems.length >= 2)
+    assert.ok(rec.recommendedSubjectMinutes.cs_408 > 0)
   })
 })

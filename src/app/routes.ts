@@ -15,6 +15,7 @@ export const routeLoaders = {
   pomodoro: () => import('../pages/Pomodoro'),
   english: () => import('../pages/English'),
   dashboard: () => import('../pages/Dashboard'),
+  plan: () => import('../pages/StudyPlan'),
   chat: () => import('../pages/Chat'),
   pdfReader: () => import('../pages/PdfReaderPage'),
 }
@@ -64,6 +65,9 @@ export function prefetchRoute(routePath: string) {
         break
       case '/dashboard':
         routeLoaders.dashboard()
+        break
+      case '/plan':
+        routeLoaders.plan()
         break
       case '/chat':
         routeLoaders.chat()

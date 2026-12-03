@@ -1,5 +1,5 @@
 import { getRequestVaultPath, getUserVaultDir } from '../services/user-sandbox.js'
-import { Router } from 'express'
+import { Router, type Request } from 'express'
 import fs from 'fs'
 import path from 'path'
 import matter from 'gray-matter'
@@ -17,6 +17,14 @@ import { calculateSM2, estimateRetentionRate } from '../algorithms/sm2.js'
 import { MasteryEngine } from '../algorithms/mastery.js'
 import { matchSyllabusNode } from '../data/syllabus.js'
 import { VOCAB_POOL as SHARED_VOCAB_POOL } from '../../shared/data/vocabulary/index.js'
+import {
+  enrichTasksWithLiveMetrics,
+  generateAiPlanOptimization,
+  type StudyLiveMetrics,
+  type StudyPlanAiDiffItem,
+} from '../services/study-plan-ai.js'
+import type { StudyDailyTask, StudyPlanPresetId, StudySubjectMinutes } from '../db/database.js'
+import { resolveFlashcardVaultDir, loadFlashcardsForVault } from '../services/flashcard-store.js'
 
 
 export const studyRouter = Router()
@@ -1504,7 +1512,7 @@ studyRouter.get('/study/progress-overview', (req, res) => {
         updatedAt: e.updatedAt,
       }))
 
-    // 3. 易忘闪卡真实状态 (flashcards.json)
+    // 3. 易忘闪卡真实状态 (按用户独立沙箱读取，避免跨用户与公共讲义冲突)
     let flashcardsTotal = 0
     let flashcardsDue = 0
     let flashcardsForgotten = 0
@@ -1518,25 +1526,20 @@ studyRouter.get('/study/progress-overview', (req, res) => {
     }
 
     try {
-      const fcPath = path.resolve(config.vaultPath, '做题记录', 'flashcards.json')
-      if (fs.existsSync(fcPath)) {
-        const cards = JSON.parse(fs.readFileSync(fcPath, 'utf8'))
-        if (Array.isArray(cards)) {
-          const nowDate = new Date()
-          for (const c of cards) {
-            flashcardsTotal++
-            const isDue = !c.nextReviewAt || new Date(c.nextReviewAt) <= nowDate
-            if (isDue) flashcardsDue++
-            if (c.isForgotten) flashcardsForgotten++
-            if ((Number(c.masteryLevel) || 0) >= 80 || (Number(c.repetition) || 0) >= 3) {
-              flashcardsMastered++
-            }
-            const dom = classifyProgressDomain(c.domain, c.subject)
-            domainFlashStats[dom].total++
-            if (isDue) domainFlashStats[dom].due++
-            if (c.isForgotten) domainFlashStats[dom].forgotten++
-          }
+      const cards = loadFlashcardsForVault(resolveFlashcardVaultDir(req))
+      const nowDate = new Date()
+      for (const c of cards) {
+        flashcardsTotal++
+        const isDue = !c.nextReviewAt || new Date(c.nextReviewAt) <= nowDate
+        if (isDue) flashcardsDue++
+        if (c.isForgotten) flashcardsForgotten++
+        if ((Number(c.masteryLevel) || 0) >= 80 || (Number(c.repetition) || 0) >= 3) {
+          flashcardsMastered++
         }
+        const dom = classifyProgressDomain(c.domain, c.subject)
+        domainFlashStats[dom].total++
+        if (isDue) domainFlashStats[dom].due++
+        if (c.isForgotten) domainFlashStats[dom].forgotten++
       }
     } catch {}
 
@@ -1817,5 +1820,371 @@ studyRouter.put('/study/progress-goals', (req, res) => {
   } catch (err: any) {
     console.error('[ProgressGoals Update Error]:', err)
     res.status(500).json({ error: err.message || '保存研学目标失败' })
+  }
+})
+
+// ===== 每日学习计划引导与 AI 智能优化引擎 =====
+
+function computeDaysToExam(): number {
+  const now = new Date()
+  const getExamDateForYear = (year: number) => {
+    const saturdays: number[] = []
+    for (let day = 31; day >= 1; day--) {
+      if (new Date(year, 11, day).getDay() === 6) saturdays.push(day)
+    }
+    const examDay = saturdays.length >= 2 ? saturdays[1] : (saturdays[0] || 20)
+    return new Date(year, 11, examDay, 8, 30, 0, 0)
+  }
+  let target = getExamDateForYear(now.getFullYear())
+  if (target.getTime() < now.getTime() - 86400000) {
+    target = getExamDateForYear(now.getFullYear() + 1)
+  }
+  const todayStart = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime()
+  const targetStart = new Date(target.getFullYear(), target.getMonth(), target.getDate()).getTime()
+  return Math.max(0, Math.round((targetStart - todayStart) / 86400000))
+}
+
+function computeTodayLiveMetrics(req: Request): StudyLiveMetrics {
+  const todayStr = toChinaDateStr()
+  const quizRecords = database.getQuizRecords(200, undefined, req.user?.id ? req.user.id : undefined)
+  const weekStartStr = toChinaDateStr(new Date(Date.now() - 6 * 86400000))
+
+  let todayQuestionsDone = 0
+  let weeklyQuestionsDone = 0
+  const subjectStats: Record<'cs_408' | 'math' | 'english' | 'politics', { attempted: number; correct: number }> = {
+    cs_408: { attempted: 0, correct: 0 },
+    math: { attempted: 0, correct: 0 },
+    english: { attempted: 0, correct: 0 },
+    politics: { attempted: 0, correct: 0 },
+  }
+
+  for (const rec of quizRecords) {
+    const qTotal = Number(rec.totalQuestions) || 0
+    const qCorrect = Number(rec.correctCount) || 0
+    const recDay = toChinaDateStr(rec.createdAt)
+    if (recDay === todayStr) todayQuestionsDone += qTotal
+    if (recDay >= weekStartStr) weeklyQuestionsDone += qTotal
+    const dom = classifyProgressDomain(rec.domain)
+    if (dom === 'cs_408' || dom === 'math' || dom === 'english' || dom === 'politics') {
+      subjectStats[dom].attempted += qTotal
+      subjectStats[dom].correct += qCorrect
+    }
+  }
+
+  const dbErrors = database.getErrorQuestions(req.user?.id ? { userId: req.user.id } : undefined)
+  let errorPending = 0
+  let errorMastered = 0
+  const domainErrorPending: Record<'cs_408' | 'math' | 'english' | 'politics', number> = {
+    cs_408: 0,
+    math: 0,
+    english: 0,
+    politics: 0,
+  }
+  for (const err of dbErrors) {
+    if (err.status === 'mastered') {
+      errorMastered++
+    } else {
+      errorPending++
+      const dom = classifyProgressDomain(err.domain, err.subject, err.question)
+      if (dom === 'cs_408' || dom === 'math' || dom === 'english' || dom === 'politics') {
+        domainErrorPending[dom]++
+      }
+    }
+  }
+
+  let flashcardsDue = 0
+  let flashcardsForgotten = 0
+  try {
+    const cards = loadFlashcardsForVault(resolveFlashcardVaultDir(req))
+    const nowDate = new Date()
+    for (const c of cards) {
+      if (!c.nextReviewAt || new Date(c.nextReviewAt) <= nowDate) flashcardsDue++
+      if (c.isForgotten) flashcardsForgotten++
+    }
+  } catch {}
+
+  const vocabProgress = readVocabProgress()
+  let vocabDueToday = 0
+  let vocabMastered = 0
+  let todayVocabDone = 0
+  for (const p of Object.values(vocabProgress)) {
+    if (!p.nextReview || p.nextReview <= todayStr) vocabDueToday++
+    if (p.reviews >= 5) vocabMastered++
+    if (p.addedDate === todayStr || (p.reviews > 0 && p.nextReview > todayStr)) todayVocabDone++
+  }
+
+  const allDbMastery = database.getAllMasteryRecords()
+  const weakestNodes = allDbMastery
+    .filter(m => m.totalAttempted > 0 && m.status !== 'green')
+    .sort((a, b) => a.masteryScore - b.masteryScore)
+    .slice(0, 6)
+    .map(m => ({
+      syllabusId: m.syllabusId,
+      domain: m.domain,
+      subject: m.subject,
+      topic: `${m.level1} · ${m.level3}`,
+      score: m.masteryScore,
+      wrongCount: m.wrongCount,
+    }))
+
+  return {
+    today: todayStr,
+    daysToExam: computeDaysToExam(),
+    todayQuestionsDone,
+    todayVocabDone,
+    vocabDueToday,
+    vocabMastered,
+    vocabPoolTotal: VOCAB_POOL.length,
+    flashcardsDue,
+    flashcardsForgotten,
+    errorPending,
+    errorMastered,
+    weeklyQuestionsDone,
+    subjectAccuracies: {
+      cs_408: {
+        attempted: subjectStats.cs_408.attempted,
+        accuracy: subjectStats.cs_408.attempted > 0 ? Math.round((subjectStats.cs_408.correct / subjectStats.cs_408.attempted) * 100) : null,
+      },
+      math: {
+        attempted: subjectStats.math.attempted,
+        accuracy: subjectStats.math.attempted > 0 ? Math.round((subjectStats.math.correct / subjectStats.math.attempted) * 100) : null,
+      },
+      english: {
+        attempted: subjectStats.english.attempted,
+        accuracy: subjectStats.english.attempted > 0 ? Math.round((subjectStats.english.correct / subjectStats.english.attempted) * 100) : null,
+      },
+      politics: {
+        attempted: subjectStats.politics.attempted,
+        accuracy: subjectStats.politics.attempted > 0 ? Math.round((subjectStats.politics.correct / subjectStats.politics.attempted) * 100) : null,
+      },
+    },
+    domainErrorPending,
+    weakestNodes,
+  }
+}
+
+studyRouter.get('/study/plan', (req, res) => {
+  try {
+    const userId = req.user?.id || 'default'
+    const goal = database.getStudyGoal(userId)
+    const liveMetrics = computeTodayLiveMetrics(req)
+    const enrichedTasks = enrichTasksWithLiveMetrics(goal.dailyTasks, liveMetrics, goal)
+    const plan = { ...goal, dailyTasks: enrichedTasks }
+
+    res.json({
+      today: liveMetrics.today,
+      daysToExam: liveMetrics.daysToExam,
+      plan,
+      liveMetrics,
+      hasUndoSnapshot: Boolean(goal.aiUndoSnapshot),
+    })
+  } catch (err: any) {
+    console.error('[StudyPlan Get Error]:', err)
+    res.status(500).json({ error: err.message || '获取学习计划失败' })
+  }
+})
+
+studyRouter.put('/study/plan', (req, res) => {
+  try {
+    const userId = req.user?.id || 'default'
+    const updated = database.upsertStudyGoal(userId, req.body || {})
+    const liveMetrics = computeTodayLiveMetrics(req)
+    const enrichedTasks = enrichTasksWithLiveMetrics(updated.dailyTasks, liveMetrics, updated)
+    res.json({
+      success: true,
+      today: liveMetrics.today,
+      daysToExam: liveMetrics.daysToExam,
+      plan: { ...updated, dailyTasks: enrichedTasks },
+      liveMetrics,
+      hasUndoSnapshot: Boolean(updated.aiUndoSnapshot),
+    })
+  } catch (err: any) {
+    console.error('[StudyPlan Put Error]:', err)
+    res.status(500).json({ error: err.message || '保存学习计划失败' })
+  }
+})
+
+studyRouter.patch('/study/plan/tasks/:id/toggle', (req, res) => {
+  try {
+    const userId = req.user?.id || 'default'
+    const taskId = String(req.params.id || '')
+    const { goal, toggledTask } = database.toggleStudyDailyTask(userId, taskId)
+    if (!toggledTask) {
+      res.status(404).json({ error: '未找到指定任务' })
+      return
+    }
+    const liveMetrics = computeTodayLiveMetrics(req)
+    const enrichedTasks = enrichTasksWithLiveMetrics(goal.dailyTasks, liveMetrics, goal)
+    res.json({
+      success: true,
+      task: toggledTask,
+      plan: { ...goal, dailyTasks: enrichedTasks },
+      liveMetrics,
+      hasUndoSnapshot: Boolean(goal.aiUndoSnapshot),
+    })
+  } catch (err: any) {
+    console.error('[StudyPlan Toggle Error]:', err)
+    res.status(500).json({ error: err.message || '更新任务状态失败' })
+  }
+})
+
+studyRouter.post('/study/plan/ai-optimize', async (req, res) => {
+  try {
+    const userId = req.user?.id || 'default'
+    const goal = database.getStudyGoal(userId)
+    const liveMetrics = computeTodayLiveMetrics(req)
+    const recommendation = await generateAiPlanOptimization(
+      goal,
+      liveMetrics,
+      anthropic,
+      config.ai?.model || 'deepseek-v4-pro'
+    )
+    res.json({ success: true, recommendation })
+  } catch (err: any) {
+    console.error('[StudyPlan AI Optimize Error]:', err)
+    res.status(500).json({ error: err.message || 'AI 诊断优化失败' })
+  }
+})
+
+studyRouter.post('/study/plan/ai-apply', (req, res) => {
+  try {
+    const userId = req.user?.id || 'default'
+    const current = database.getStudyGoal(userId)
+    const todayStr = toChinaDateStr()
+
+    const {
+      applySubjectMinutes = true,
+      recommendedDailyHours,
+      recommendedSubjectMinutes,
+      recommendedQuestionGoal,
+      recommendedVocabGoal,
+      selectedDiffItems = [],
+    } = (req.body || {}) as {
+      applySubjectMinutes?: boolean
+      recommendedDailyHours?: number
+      recommendedSubjectMinutes?: StudySubjectMinutes
+      recommendedQuestionGoal?: number
+      recommendedVocabGoal?: number
+      selectedDiffItems?: StudyPlanAiDiffItem[]
+    }
+
+    const undoSnapshot = {
+      savedAt: new Date().toISOString(),
+      dailyHours: current.dailyHours,
+      dailyQuestionGoal: current.dailyQuestionGoal,
+      dailyVocabGoal: current.dailyVocabGoal,
+      presetId: current.presetId,
+      subjectMinutes: current.subjectMinutes,
+      dailyTasks: current.dailyTasks,
+    }
+
+    let nextTasks: StudyDailyTask[] = [...current.dailyTasks]
+    let nextVocabGoal = current.dailyVocabGoal
+    let nextQuestionGoal = current.dailyQuestionGoal
+
+    if (typeof recommendedVocabGoal === 'number' && recommendedVocabGoal >= 5) {
+      nextVocabGoal = Math.min(500, Math.max(5, Math.round(recommendedVocabGoal)))
+    }
+    if (typeof recommendedQuestionGoal === 'number' && recommendedQuestionGoal >= 5) {
+      nextQuestionGoal = Math.min(200, Math.max(5, Math.round(recommendedQuestionGoal)))
+    }
+
+    for (const item of selectedDiffItems) {
+      if (!item || !item.title) continue
+      if (item.type === 'adjust') {
+        if (item.newDailyVocabGoal) nextVocabGoal = item.newDailyVocabGoal
+        if (item.newDailyQuestionGoal) nextQuestionGoal = item.newDailyQuestionGoal
+        nextTasks = nextTasks.map(t => {
+          if (item.domain === 'english' && t.domain === 'english' && /词|背诵/.test(t.title)) {
+            return {
+              ...t,
+              progressTarget: nextVocabGoal,
+              estimatedMinutes: item.estimatedMinutes || t.estimatedMinutes,
+              reason: item.reason || t.reason,
+            }
+          }
+          return t
+        })
+      } else {
+        const exists = nextTasks.some(t => t.id === item.id || t.title === item.title)
+        if (!exists) {
+          nextTasks.unshift({
+            id: item.id || `ai-${todayStr}-${Date.now()}`,
+            title: item.title,
+            domain: item.domain || 'general',
+            done: false,
+            date: todayStr,
+            source: 'ai',
+            estimatedMinutes: item.estimatedMinutes || 25,
+            recurring: false,
+            route: item.route || '/quiz',
+            actionLabel: item.actionLabel || '去执行',
+            reason: item.reason || 'AI 学情诊断推荐',
+          })
+        }
+      }
+    }
+
+    const updated = database.upsertStudyGoal(userId, {
+      presetId: applySubjectMinutes ? ('custom' as StudyPlanPresetId) : current.presetId,
+      dailyHours: applySubjectMinutes && recommendedDailyHours ? recommendedDailyHours : current.dailyHours,
+      subjectMinutes: applySubjectMinutes && recommendedSubjectMinutes ? recommendedSubjectMinutes : current.subjectMinutes,
+      dailyQuestionGoal: nextQuestionGoal,
+      dailyVocabGoal: nextVocabGoal,
+      dailyTasks: nextTasks.slice(0, 20),
+      aiUndoSnapshot: undoSnapshot,
+    })
+
+    const liveMetrics = computeTodayLiveMetrics(req)
+    const enrichedTasks = enrichTasksWithLiveMetrics(updated.dailyTasks, liveMetrics, updated)
+
+    res.json({
+      success: true,
+      today: liveMetrics.today,
+      daysToExam: liveMetrics.daysToExam,
+      plan: { ...updated, dailyTasks: enrichedTasks },
+      liveMetrics,
+      hasUndoSnapshot: true,
+    })
+  } catch (err: any) {
+    console.error('[StudyPlan AI Apply Error]:', err)
+    res.status(500).json({ error: err.message || '应用 AI 优化失败' })
+  }
+})
+
+studyRouter.post('/study/plan/ai-undo', (req, res) => {
+  try {
+    const userId = req.user?.id || 'default'
+    const current = database.getStudyGoal(userId)
+    const snap = current.aiUndoSnapshot
+    if (!snap) {
+      res.status(400).json({ error: '暂无可撤销的 AI 优化记录' })
+      return
+    }
+
+    const restored = database.upsertStudyGoal(userId, {
+      dailyHours: snap.dailyHours,
+      dailyQuestionGoal: snap.dailyQuestionGoal,
+      dailyVocabGoal: snap.dailyVocabGoal,
+      presetId: snap.presetId,
+      subjectMinutes: snap.subjectMinutes,
+      dailyTasks: snap.dailyTasks,
+      aiUndoSnapshot: null,
+    })
+
+    const liveMetrics = computeTodayLiveMetrics(req)
+    const enrichedTasks = enrichTasksWithLiveMetrics(restored.dailyTasks, liveMetrics, restored)
+
+    res.json({
+      success: true,
+      today: liveMetrics.today,
+      daysToExam: liveMetrics.daysToExam,
+      plan: { ...restored, dailyTasks: enrichedTasks },
+      liveMetrics,
+      hasUndoSnapshot: false,
+    })
+  } catch (err: any) {
+    console.error('[StudyPlan AI Undo Error]:', err)
+    res.status(500).json({ error: err.message || '撤销 AI 优化失败' })
   }
 })

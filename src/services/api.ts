@@ -853,12 +853,32 @@ export interface SubjectGoalConfig {
   note?: string
 }
 
+export type StudyTaskSource = 'custom' | 'auto' | 'ai'
+export type StudyPlanPresetId = 'sprint' | 'balanced' | 'work' | 'custom'
+
+export interface StudySubjectMinutes {
+  cs_408: number
+  math: number
+  english: number
+  politics: number
+}
+
 export interface StudyDailyTask {
   id: string
   title: string
   domain: 'cs_408' | 'math' | 'english' | 'politics' | 'general'
   done: boolean
   date: string
+  source?: StudyTaskSource
+  estimatedMinutes?: number
+  recurring?: boolean
+  route?: string
+  actionLabel?: string
+  reason?: string
+  progressCurrent?: number
+  progressTarget?: number
+  progressUnit?: string
+  completedAt?: string
 }
 
 export interface StudyGoalsConfig {
@@ -866,7 +886,11 @@ export interface StudyGoalsConfig {
   targetSchool: string
   targetTotalScore: number
   weeklyQuestionGoal: number
+  dailyQuestionGoal: number
   dailyVocabGoal: number
+  dailyHours: number
+  presetId: StudyPlanPresetId
+  subjectMinutes: StudySubjectMinutes
   subjectGoals: {
     cs_408: SubjectGoalConfig
     math: SubjectGoalConfig
@@ -875,6 +899,75 @@ export interface StudyGoalsConfig {
   }
   dailyTasks: StudyDailyTask[]
   updatedAt: string
+}
+
+export interface StudyPlanLiveMetrics {
+  today: string
+  daysToExam: number
+  todayQuestionsDone: number
+  todayVocabDone: number
+  vocabDueToday: number
+  vocabMastered: number
+  vocabPoolTotal: number
+  flashcardsDue: number
+  flashcardsForgotten: number
+  errorPending: number
+  errorMastered: number
+  weeklyQuestionsDone: number
+  subjectAccuracies: Record<'cs_408' | 'math' | 'english' | 'politics', { attempted: number; accuracy: number | null }>
+  domainErrorPending: Record<'cs_408' | 'math' | 'english' | 'politics', number>
+  weakestNodes: Array<{
+    syllabusId: string
+    domain: string
+    subject: string
+    topic: string
+    score: number
+    wrongCount: number
+  }>
+}
+
+export interface StudyPlanResponse {
+  today: string
+  daysToExam: number
+  plan: StudyGoalsConfig
+  liveMetrics: StudyPlanLiveMetrics
+  hasUndoSnapshot: boolean
+}
+
+export interface StudyPlanAiDiffItem {
+  id: string
+  type: 'add' | 'adjust' | 'replace'
+  badge: string
+  title: string
+  domain: 'cs_408' | 'math' | 'english' | 'politics' | 'general'
+  estimatedMinutes: number
+  reason: string
+  route?: string
+  actionLabel?: string
+  targetTaskId?: string
+  newDailyQuestionGoal?: number
+  newDailyVocabGoal?: number
+}
+
+export interface StudyPlanAiRecommendation {
+  mode: 'ai' | 'rule'
+  generatedAt: string
+  summary: string
+  insights: Array<{ title: string; detail: string; tone: 'urgent' | 'info' | 'tip' }>
+  recommendedDailyHours: number
+  recommendedQuestionGoal: number
+  recommendedVocabGoal: number
+  recommendedSubjectMinutes: StudySubjectMinutes
+  diffItems: StudyPlanAiDiffItem[]
+}
+
+export interface StudyPlanApplyPayload {
+  applySubjectMinutes?: boolean
+  recommendedDailyHours?: number
+  recommendedSubjectMinutes?: StudySubjectMinutes
+  recommendedQuestionGoal?: number
+  recommendedVocabGoal?: number
+  selectedDiffItems: StudyPlanAiDiffItem[]
 }
 
 export interface StudySubjectProgress {
@@ -1066,6 +1159,26 @@ export const api = {
 
   updateStudyProgressGoals: (patch: Partial<Omit<StudyGoalsConfig, 'userId' | 'updatedAt'>>) =>
     putJSON<{ success: boolean; goals: StudyGoalsConfig }>('/study/progress-goals', patch),
+
+  getStudyPlan: () => fetchJSON<StudyPlanResponse>('/study/plan'),
+
+  updateStudyPlan: (patch: Partial<Omit<StudyGoalsConfig, 'userId' | 'updatedAt'>>) =>
+    putJSON<{ success: boolean } & StudyPlanResponse>('/study/plan', patch),
+
+  toggleStudyPlanTask: (taskId: string) =>
+    patchJSON<{ success: boolean; task: StudyDailyTask; plan: StudyGoalsConfig; liveMetrics: StudyPlanLiveMetrics; hasUndoSnapshot: boolean }>(
+      `/study/plan/tasks/${encodeURIComponent(taskId)}/toggle`,
+      {}
+    ),
+
+  optimizeStudyPlanWithAi: () =>
+    postJSON<{ success: boolean; recommendation: StudyPlanAiRecommendation }>('/study/plan/ai-optimize', {}),
+
+  applyStudyPlanAiOptimization: (payload: StudyPlanApplyPayload) =>
+    postJSON<{ success: boolean } & StudyPlanResponse>('/study/plan/ai-apply', payload),
+
+  undoStudyPlanAiOptimization: () =>
+    postJSON<{ success: boolean } & StudyPlanResponse>('/study/plan/ai-undo', {}),
 
   // Settings
   getSettings: () => fetchJSON<AppSettings>('/settings'),

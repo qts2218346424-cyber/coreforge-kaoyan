@@ -161,12 +161,42 @@ export interface SubjectGoalConfig {
   note?: string
 }
 
+export type StudyTaskSource = 'custom' | 'auto' | 'ai'
+export type StudyPlanPresetId = 'sprint' | 'balanced' | 'work' | 'custom'
+
+export interface StudySubjectMinutes {
+  cs_408: number
+  math: number
+  english: number
+  politics: number
+}
+
 export interface StudyDailyTask {
   id: string
   title: string
   domain: 'cs_408' | 'math' | 'english' | 'politics' | 'general'
   done: boolean
   date: string
+  source?: StudyTaskSource
+  estimatedMinutes?: number
+  recurring?: boolean
+  route?: string
+  actionLabel?: string
+  reason?: string
+  progressCurrent?: number
+  progressTarget?: number
+  progressUnit?: string
+  completedAt?: string
+}
+
+export interface StudyPlanUndoSnapshot {
+  savedAt: string
+  dailyHours: number
+  dailyQuestionGoal: number
+  dailyVocabGoal: number
+  presetId: StudyPlanPresetId
+  subjectMinutes: StudySubjectMinutes
+  dailyTasks: StudyDailyTask[]
 }
 
 export interface DbStudyGoal {
@@ -174,7 +204,11 @@ export interface DbStudyGoal {
   targetSchool: string
   targetTotalScore: number
   weeklyQuestionGoal: number
+  dailyQuestionGoal: number
   dailyVocabGoal: number
+  dailyHours: number
+  presetId: StudyPlanPresetId
+  subjectMinutes: StudySubjectMinutes
   subjectGoals: {
     cs_408: SubjectGoalConfig
     math: SubjectGoalConfig
@@ -182,6 +216,7 @@ export interface DbStudyGoal {
     politics: SubjectGoalConfig
   }
   dailyTasks: StudyDailyTask[]
+  aiUndoSnapshot?: StudyPlanUndoSnapshot | null
   updatedAt: string
 }
 
@@ -438,6 +473,11 @@ class CoreForgeDatabase {
     this.ensureColumn('users', 'security_answer_hash', 'TEXT')
     this.ensureColumn('users', 'security_answer_salt', 'TEXT')
     this.ensureColumn('users', 'recovery_code', 'TEXT')
+    this.ensureColumn('study_goals', 'daily_question_goal', 'INTEGER DEFAULT 20')
+    this.ensureColumn('study_goals', 'daily_hours', 'REAL DEFAULT 4.0')
+    this.ensureColumn('study_goals', 'preset_id', "TEXT DEFAULT 'balanced'")
+    this.ensureColumn('study_goals', 'subject_minutes_json', 'TEXT')
+    this.ensureColumn('study_goals', 'ai_snapshot_json', 'TEXT')
 
     // 平滑修复旧用户可能为 null 的积分值
     try {
@@ -1696,7 +1736,16 @@ class CoreForgeDatabase {
       targetSchool: '985/211 计算机考研目标',
       targetTotalScore: 380,
       weeklyQuestionGoal: 100,
+      dailyQuestionGoal: 20,
       dailyVocabGoal: 30,
+      dailyHours: 4.0,
+      presetId: 'balanced',
+      subjectMinutes: {
+        cs_408: 85,
+        math: 80,
+        english: 45,
+        politics: 30,
+      },
       subjectGoals: {
         cs_408: { stage: 'foundation', targetScore: 115, manualProgress: 0 },
         math: { stage: 'foundation', targetScore: 120, manualProgress: 0 },
@@ -1704,11 +1753,105 @@ class CoreForgeDatabase {
         politics: { stage: 'not_started', targetScore: 70, manualProgress: 0 },
       },
       dailyTasks: [
-        { id: `task-${today}-1`, title: '完成 1 组 408 / 数学真题专项练习', domain: 'cs_408', done: false, date: today },
-        { id: `task-${today}-2`, title: '复习到期易忘闪卡与错题本', domain: 'math', done: false, date: today },
-        { id: `task-${today}-3`, title: '考研英语高频词背诵与长难句精读', domain: 'english', done: false, date: today },
+        {
+          id: `task-${today}-1`,
+          title: '今日真题自测冲刺（408 + 数学）',
+          domain: 'cs_408',
+          done: false,
+          date: today,
+          source: 'auto',
+          estimatedMinutes: 45,
+          recurring: true,
+          route: '/quiz?mode=daily',
+          actionLabel: '去刷题',
+          reason: '做题提交后自动核销进度',
+          progressCurrent: 0,
+          progressTarget: 20,
+          progressUnit: '题',
+        },
+        {
+          id: `task-${today}-2`,
+          title: '复习到期 SM-2 记忆闪卡与错题本',
+          domain: 'math',
+          done: false,
+          date: today,
+          source: 'auto',
+          estimatedMinutes: 30,
+          recurring: true,
+          route: '/study?tab=flashcards',
+          actionLabel: '去复盘',
+          reason: '遵循艾宾浩斯遗忘曲线巩固',
+          progressCurrent: 0,
+          progressTarget: 1,
+          progressUnit: '次',
+        },
+        {
+          id: `task-${today}-3`,
+          title: '考研英语高频核心词背诵与默写巡航',
+          domain: 'english',
+          done: false,
+          date: today,
+          source: 'auto',
+          estimatedMinutes: 25,
+          recurring: true,
+          route: '/vocabulary',
+          actionLabel: '去背词',
+          reason: '单词模块打卡后自动核销',
+          progressCurrent: 0,
+          progressTarget: 30,
+          progressUnit: '词',
+        },
+        {
+          id: `task-${today}-4`,
+          title: '梳理 1 节专业课/数学核心考点并沉淀笔记',
+          domain: 'general',
+          done: false,
+          date: today,
+          source: 'custom',
+          estimatedMinutes: 40,
+          recurring: true,
+          route: '/editor',
+          actionLabel: '记笔记',
+          reason: '用户默认每日循环任务',
+          progressCurrent: 0,
+          progressTarget: 1,
+          progressUnit: '次',
+        },
       ],
+      aiUndoSnapshot: null,
       updatedAt: new Date().toISOString(),
+    }
+  }
+
+  private normalizeDailyTask(t: any, today: string, idx: number, resetDone = false): StudyDailyTask {
+    const validDomains = ['cs_408', 'math', 'english', 'politics', 'general']
+    const validSources = ['custom', 'auto', 'ai']
+    const domain = validDomains.includes(t?.domain) ? t.domain : 'general'
+    const source: StudyTaskSource = validSources.includes(t?.source) ? t.source : 'custom'
+    const estimatedMinutes = Math.min(300, Math.max(5, Number(t?.estimatedMinutes) || 30))
+    const progressTarget = t?.progressTarget !== undefined ? Math.max(1, Number(t.progressTarget) || 1) : undefined
+    const progressCurrent = resetDone
+      ? 0
+      : t?.progressCurrent !== undefined
+      ? Math.max(0, Number(t.progressCurrent) || 0)
+      : undefined
+
+    return {
+      id: String(t?.id || `task-${today}-${idx + 1}`),
+      title: String(t?.title || '').trim().slice(0, 120),
+      domain,
+      done: resetDone ? false : Boolean(t?.done),
+      date: today,
+      source,
+      estimatedMinutes,
+      recurring: t?.recurring !== false,
+      route: typeof t?.route === 'string' ? t.route.slice(0, 200) : undefined,
+      actionLabel: typeof t?.actionLabel === 'string' ? t.actionLabel.slice(0, 24) : undefined,
+      reason: typeof t?.reason === 'string' ? t.reason.slice(0, 160) : undefined,
+      progressCurrent,
+      progressTarget,
+      progressUnit: typeof t?.progressUnit === 'string' ? t.progressUnit.slice(0, 12) : undefined,
+      completedAt: resetDone ? undefined : typeof t?.completedAt === 'string' ? t.completedAt : undefined,
     }
   }
 
@@ -1733,6 +1876,19 @@ class CoreForgeDatabase {
         }
       } catch {}
 
+      let subjectMinutes = defaults.subjectMinutes
+      try {
+        if (row.subject_minutes_json) {
+          const parsed = JSON.parse(row.subject_minutes_json)
+          subjectMinutes = {
+            cs_408: Math.min(480, Math.max(0, Number(parsed.cs_408) ?? defaults.subjectMinutes.cs_408)),
+            math: Math.min(480, Math.max(0, Number(parsed.math) ?? defaults.subjectMinutes.math)),
+            english: Math.min(480, Math.max(0, Number(parsed.english) ?? defaults.subjectMinutes.english)),
+            politics: Math.min(480, Math.max(0, Number(parsed.politics) ?? defaults.subjectMinutes.politics)),
+          }
+        }
+      } catch {}
+
       let dailyTasks = defaults.dailyTasks
       const today = this.getTodayDateString()
       try {
@@ -1742,28 +1898,49 @@ class CoreForgeDatabase {
             const todayTasks = parsed.filter((t: any) => t && t.date === today)
             if (todayTasks.length > 0) {
               dailyTasks = todayTasks
+                .slice(0, 20)
+                .map((t: any, idx: number) => this.normalizeDailyTask(t, today, idx, false))
+                .filter((t: StudyDailyTask) => t.title.length > 0)
             } else if (parsed.length > 0) {
-              // 新的一天：继承昨日自定义任务的模板标题但重置完成状态
-              dailyTasks = parsed.slice(0, 8).map((t: any, idx: number) => ({
-                id: `task-${today}-${idx + 1}`,
-                title: String(t.title || ''),
-                domain: t.domain || 'general',
-                done: false,
-                date: today,
-              })).filter((t: any) => t.title)
+              // 新的一天：继承设置了每日循环的任务模板并重置完成状态
+              dailyTasks = parsed
+                .filter((t: any) => t && t.recurring !== false)
+                .slice(0, 12)
+                .map((t: any, idx: number) =>
+                  this.normalizeDailyTask({ ...t, id: `task-${today}-${idx + 1}` }, today, idx, true)
+                )
+                .filter((t: StudyDailyTask) => t.title.length > 0)
             }
           }
         }
       } catch {}
+
+      let aiUndoSnapshot: StudyPlanUndoSnapshot | null = null
+      try {
+        if (row.ai_snapshot_json) {
+          const parsedSnap = JSON.parse(row.ai_snapshot_json)
+          if (parsedSnap && typeof parsedSnap === 'object' && Array.isArray(parsedSnap.dailyTasks)) {
+            aiUndoSnapshot = parsedSnap
+          }
+        }
+      } catch {}
+
+      const validPresets: StudyPlanPresetId[] = ['sprint', 'balanced', 'work', 'custom']
+      const presetId: StudyPlanPresetId = validPresets.includes(row.preset_id) ? row.preset_id : defaults.presetId
 
       return {
         userId: uid,
         targetSchool: row.target_school || defaults.targetSchool,
         targetTotalScore: Number(row.target_total_score) || defaults.targetTotalScore,
         weeklyQuestionGoal: Number(row.weekly_question_goal) || defaults.weeklyQuestionGoal,
+        dailyQuestionGoal: Number(row.daily_question_goal) || defaults.dailyQuestionGoal,
         dailyVocabGoal: Number(row.daily_vocab_goal) || defaults.dailyVocabGoal,
+        dailyHours: Number(row.daily_hours) || defaults.dailyHours,
+        presetId,
+        subjectMinutes,
         subjectGoals,
         dailyTasks,
+        aiUndoSnapshot,
         updatedAt: row.updated_at || defaults.updatedAt,
       }
     } catch {
@@ -1778,13 +1955,32 @@ class CoreForgeDatabase {
     const uid = userId || 'default'
     const current = this.getStudyGoal(uid)
     const today = this.getTodayDateString()
+    const validPresets: StudyPlanPresetId[] = ['sprint', 'balanced', 'work', 'custom']
+
+    const mergedSubjectMinutes: StudySubjectMinutes = patch.subjectMinutes
+      ? {
+          cs_408: Math.min(480, Math.max(0, Number(patch.subjectMinutes.cs_408) ?? current.subjectMinutes.cs_408)),
+          math: Math.min(480, Math.max(0, Number(patch.subjectMinutes.math) ?? current.subjectMinutes.math)),
+          english: Math.min(480, Math.max(0, Number(patch.subjectMinutes.english) ?? current.subjectMinutes.english)),
+          politics: Math.min(480, Math.max(0, Number(patch.subjectMinutes.politics) ?? current.subjectMinutes.politics)),
+        }
+      : current.subjectMinutes
+
+    const nextDailyHours =
+      patch.dailyHours !== undefined
+        ? Math.min(14, Math.max(1, Number(patch.dailyHours) || current.dailyHours))
+        : current.dailyHours
 
     const merged: DbStudyGoal = {
       userId: uid,
       targetSchool: patch.targetSchool !== undefined ? String(patch.targetSchool).trim().slice(0, 80) : current.targetSchool,
       targetTotalScore: patch.targetTotalScore !== undefined ? Math.min(500, Math.max(100, Number(patch.targetTotalScore) || 380)) : current.targetTotalScore,
       weeklyQuestionGoal: patch.weeklyQuestionGoal !== undefined ? Math.min(2000, Math.max(10, Number(patch.weeklyQuestionGoal) || 100)) : current.weeklyQuestionGoal,
+      dailyQuestionGoal: patch.dailyQuestionGoal !== undefined ? Math.min(200, Math.max(5, Number(patch.dailyQuestionGoal) || 20)) : current.dailyQuestionGoal,
       dailyVocabGoal: patch.dailyVocabGoal !== undefined ? Math.min(500, Math.max(5, Number(patch.dailyVocabGoal) || 30)) : current.dailyVocabGoal,
+      dailyHours: Number(nextDailyHours.toFixed(1)),
+      presetId: patch.presetId && validPresets.includes(patch.presetId) ? patch.presetId : current.presetId,
+      subjectMinutes: mergedSubjectMinutes,
       subjectGoals: patch.subjectGoals
         ? {
             cs_408: { ...current.subjectGoals.cs_408, ...(patch.subjectGoals.cs_408 || {}) },
@@ -1794,44 +1990,81 @@ class CoreForgeDatabase {
           }
         : current.subjectGoals,
       dailyTasks: Array.isArray(patch.dailyTasks)
-        ? patch.dailyTasks.slice(0, 20).map((t, idx) => ({
-            id: t.id || `task-${today}-${idx + 1}`,
-            title: String(t.title || '').trim().slice(0, 120),
-            domain: t.domain || 'general',
-            done: Boolean(t.done),
-            date: today,
-          })).filter(t => t.title.length > 0)
+        ? patch.dailyTasks
+            .slice(0, 20)
+            .map((t, idx) => this.normalizeDailyTask(t, today, idx, false))
+            .filter(t => t.title.length > 0)
         : current.dailyTasks,
+      aiUndoSnapshot: patch.aiUndoSnapshot !== undefined ? patch.aiUndoSnapshot : current.aiUndoSnapshot ?? null,
       updatedAt: new Date().toISOString(),
     }
 
     if (this.db) {
       this.db.prepare(`
         INSERT INTO study_goals (
-          user_id, target_school, target_total_score, weekly_question_goal, daily_vocab_goal,
-          subject_goals_json, daily_tasks_json, updated_at
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+          user_id, target_school, target_total_score, weekly_question_goal, daily_question_goal,
+          daily_vocab_goal, daily_hours, preset_id, subject_minutes_json,
+          subject_goals_json, daily_tasks_json, ai_snapshot_json, updated_at
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         ON CONFLICT(user_id) DO UPDATE SET
           target_school = excluded.target_school,
           target_total_score = excluded.target_total_score,
           weekly_question_goal = excluded.weekly_question_goal,
+          daily_question_goal = excluded.daily_question_goal,
           daily_vocab_goal = excluded.daily_vocab_goal,
+          daily_hours = excluded.daily_hours,
+          preset_id = excluded.preset_id,
+          subject_minutes_json = excluded.subject_minutes_json,
           subject_goals_json = excluded.subject_goals_json,
           daily_tasks_json = excluded.daily_tasks_json,
+          ai_snapshot_json = excluded.ai_snapshot_json,
           updated_at = excluded.updated_at
       `).run(
         merged.userId,
         merged.targetSchool,
         merged.targetTotalScore,
         merged.weeklyQuestionGoal,
+        merged.dailyQuestionGoal,
         merged.dailyVocabGoal,
+        merged.dailyHours,
+        merged.presetId,
+        JSON.stringify(merged.subjectMinutes),
         JSON.stringify(merged.subjectGoals),
         JSON.stringify(merged.dailyTasks),
+        merged.aiUndoSnapshot ? JSON.stringify(merged.aiUndoSnapshot) : null,
         merged.updatedAt
       )
     }
 
     return merged
+  }
+
+  toggleStudyDailyTask(userId: string, taskId: string): { goal: DbStudyGoal; toggledTask: StudyDailyTask | null } {
+    const uid = userId || 'default'
+    const current = this.getStudyGoal(uid)
+    let toggledTask: StudyDailyTask | null = null
+    const nextTasks = current.dailyTasks.map(task => {
+      if (task.id !== taskId) return task
+      const nextDone = !task.done
+      const updated: StudyDailyTask = {
+        ...task,
+        done: nextDone,
+        progressCurrent:
+          nextDone && task.progressTarget !== undefined
+            ? task.progressTarget
+            : task.progressCurrent,
+        completedAt: nextDone ? new Date().toISOString() : undefined,
+      }
+      toggledTask = updated
+      return updated
+    })
+
+    if (!toggledTask) {
+      return { goal: current, toggledTask: null }
+    }
+
+    const goal = this.upsertStudyGoal(uid, { dailyTasks: nextTasks })
+    return { goal, toggledTask }
   }
 
   close() {
