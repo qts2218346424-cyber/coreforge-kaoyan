@@ -19,9 +19,11 @@ import {
   Lightbulb,
   AlertTriangle,
   Smile,
-  Frown
+  Frown,
+  Gamepad2
 } from 'lucide-react'
 import MarkdownRenderer from '../MarkdownRenderer'
+import FlashcardGameModal from './FlashcardGameModal'
 
 export interface FlashcardItem {
   id: string
@@ -70,6 +72,7 @@ export default function FlashcardsTab() {
 
   // 沉浸式快速反复记忆模式 (Anki Mode)
   const [reviewModalOpen, setReviewModalOpen] = useState(false)
+  const [gameModalOpen, setGameModalOpen] = useState(false)
   const [reviewQueue, setReviewQueue] = useState<FlashcardItem[]>([])
   const [currentReviewIdx, setCurrentReviewIdx] = useState(0)
   const [isReviewFlipped, setIsReviewFlipped] = useState(false)
@@ -571,6 +574,16 @@ export default function FlashcardsTab() {
           >
             <Brain className="w-4 h-4 text-indigo-500" />
             <span>全量卡片背诵</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setGameModalOpen(true)}
+            className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-gradient-to-r from-indigo-600 to-violet-600 text-white text-xs font-bold shadow-sm shadow-indigo-500/20 hover:from-indigo-500 hover:to-violet-500 transition-all cursor-pointer active:scale-[0.98]"
+            title="抽取指定科目、章节或全库随机卡片，开启背单词风格闯关游戏"
+          >
+            <Gamepad2 className="w-4 h-4 text-amber-200" />
+            <span>闪卡背词游戏</span>
           </button>
 
           <button
@@ -1240,6 +1253,19 @@ export default function FlashcardsTab() {
           </div>
         </div>
       , document.body)}
+
+      {/* 7. 背单词风格闪卡闯关小游戏 */}
+      <FlashcardGameModal
+        open={gameModalOpen}
+        onClose={() => setGameModalOpen(false)}
+        cards={cards}
+        initialDomain={domainFilter}
+        initialSubject={subjectFilter}
+        onCardUpdated={updatedCard => {
+          setCards(prev => prev.map(c => (c.id === updatedCard.id ? updatedCard : c)))
+        }}
+        onRefreshCards={loadCards}
+      />
     </div>
   )
 }
