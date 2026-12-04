@@ -568,7 +568,7 @@ export default function Study() {
             b.ext.replace('.', '').toUpperCase(),
           ],
 
-          summary: `用户导入讲义：《${b.name}》（${b.scope === 'personal' ? '个人独享' : '公共共享'}），归档于 ${b.relativePath}`,
+          summary: `参考讲义：《${b.name}》，归档于 ${b.relativePath}`,
 
           keyTheorems: ['来自用户知识库自定义讲义', '支持即刻随堂测验与大模型精析'],
 

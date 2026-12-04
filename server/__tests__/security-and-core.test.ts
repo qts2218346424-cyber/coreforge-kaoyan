@@ -738,3 +738,137 @@ describe('细粒度题型专项划分与选择/填空/大题过滤引擎 (questi
     assert.equal(matchesQuestionFormat({ ...baseMock, type: 'choice' }, 'analysis'), false)
   })
 })
+
+describe('books & vault multi-tenant upload scope and isolation', () => {
+  it('普通用户上传默认个人独享且互相隔离，管理员可指定个人独享或大家共享预设', async () => {
+    const prevCloudMode = process.env.COREFORGE_CLOUD_MODE
+    process.env.COREFORGE_CLOUD_MODE = '1'
+    const { config } = await import('../context.js')
+    const prevVaultPath = config.vaultPath
+    const tmpSharedVault = makeTempDir('cf-shared-books-')
+    config.vaultPath = tmpSharedVault
+
+    const { authenticate } = await import('../middleware/auth.js')
+    const { booksRouter } = await import('../routes/books.js')
+    const { vaultRouter } = await import('../routes/vault.js')
+    const { hashPassword } = await import('../utils/auth-crypto.js')
+
+    const now = new Date().toISOString()
+    const suffix = Date.now()
+    const mkUser = async (id: string, username: string, role: 'student' | 'admin') => {
+      const { hash, salt } = await hashPassword('Pass123456!')
+      database.insertUser({
+        id,
+        username,
+        displayName: username,
+        passwordHash: hash,
+        salt,
+        role,
+        points: 10,
+        createdAt: now,
+        updatedAt: now,
+      })
+      const token = `tok_${id}_${suffix}`
+      database.insertSession({
+        userId: id,
+        token,
+        expiresAt: new Date(Date.now() + 3600_000).toISOString(),
+        createdAt: now,
+      })
+      return token
+    }
+
+    const tokenA = await mkUser(`stu-a-${suffix}`, `stu_a_${suffix}`, 'student')
+    const tokenB = await mkUser(`stu-b-${suffix}`, `stu_b_${suffix}`, 'student')
+    const tokenAdmin = await mkUser(`adm-${suffix}`, `adm_${suffix}`, 'admin')
+
+    const { default: express } = await import('express')
+    const { default: http } = await import('node:http')
+    const app = express()
+    app.use(express.json())
+    app.use('/api', authenticate)
+    app.use('/api', booksRouter)
+    app.use('/api', vaultRouter)
+
+    const srv = http.createServer(app)
+    await new Promise<void>(resolve => srv.listen(0, '127.0.0.1', () => resolve()))
+    const port = (srv.address() as { port: number }).port
+    const baseUrl = `http://127.0.0.1:${port}`
+
+    const uploadBook = async (token: string, filename: string, content: string, queryScope?: string) => {
+      const fd = new FormData()
+      fd.append('domain', 'cs_408')
+      fd.append('category', '辅导讲义')
+      fd.append('file', new Blob([content], { type: 'text/markdown' }), filename)
+      const qs = queryScope ? `?scope=${encodeURIComponent(queryScope)}` : ''
+      return fetch(`${baseUrl}/api/books/upload${qs}`, {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${token}` },
+        body: fd,
+      })
+    }
+
+    try {
+      const resA = await uploadBook(tokenA, 'userA_secret_notes.md', '# 用户A独家笔记\n仅A可见', 'shared')
+      assert.equal(resA.status, 200)
+      const dataA = await resA.json() as any
+      assert.equal(dataA.success, true)
+      assert.equal(dataA.file.scope, 'personal')
+
+      const resAdmShared = await uploadBook(tokenAdmin, 'admin_shared_preset.md', '# 官方预设讲义', 'shared')
+      assert.equal(resAdmShared.status, 200)
+      const dataAdmShared = await resAdmShared.json() as any
+      assert.equal(dataAdmShared.file.scope, 'shared')
+
+      const resAdmPersonal = await uploadBook(tokenAdmin, 'admin_private_only.md', '# 管理员私密讲义', 'personal')
+      assert.equal(resAdmPersonal.status, 200)
+      const dataAdmPersonal = await resAdmPersonal.json() as any
+      assert.equal(dataAdmPersonal.file.scope, 'personal')
+
+      const listA = await (await fetch(`${baseUrl}/api/books/list`, { headers: { Authorization: `Bearer ${tokenA}` } })).json() as any
+      const listB = await (await fetch(`${baseUrl}/api/books/list`, { headers: { Authorization: `Bearer ${tokenB}` } })).json() as any
+      const listAdm = await (await fetch(`${baseUrl}/api/books/list`, { headers: { Authorization: `Bearer ${tokenAdmin}` } })).json() as any
+
+      const namesA = listA.books.map((b: any) => b.name)
+      const namesB = listB.books.map((b: any) => b.name)
+      const namesAdm = listAdm.books.map((b: any) => b.name)
+
+      assert.ok(namesA.includes('userA_secret_notes.md'))
+      assert.ok(namesA.includes('admin_shared_preset.md'))
+      assert.equal(namesA.includes('admin_private_only.md'), false)
+
+      assert.equal(namesB.includes('userA_secret_notes.md'), false)
+      assert.ok(namesB.includes('admin_shared_preset.md'))
+      assert.equal(namesB.includes('admin_private_only.md'), false)
+
+      assert.ok(namesAdm.includes('admin_shared_preset.md'))
+      assert.ok(namesAdm.includes('admin_private_only.md'))
+      assert.equal(namesAdm.includes('userA_secret_notes.md'), false)
+
+      const rawBReadA = await fetch(
+        `${baseUrl}/api/books/raw?path=${encodeURIComponent(dataA.file.relativePath)}&scope=personal`,
+        { headers: { Authorization: `Bearer ${tokenB}` } },
+      )
+      assert.equal(rawBReadA.status, 404)
+
+      const delBShared = await fetch(`${baseUrl}/api/books/delete`, {
+        method: 'DELETE',
+        headers: { Authorization: `Bearer ${tokenB}`, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ relativePath: dataAdmShared.file.relativePath, scope: 'shared' }),
+      })
+      assert.equal(delBShared.status, 403)
+
+      await fetch(`${baseUrl}/api/vault/file`, {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${tokenA}`, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ path: '随手记/A的笔记.md', content: '# A的秘密笔记\n不可被B看到' }),
+      })
+      const filesBRes = await (await fetch(`${baseUrl}/api/vault/files`, { headers: { Authorization: `Bearer ${tokenB}` } })).json() as any[]
+      assert.equal(filesBRes.some(f => f.path.includes('A的笔记')), false)
+    } finally {
+      config.vaultPath = prevVaultPath
+      process.env.COREFORGE_CLOUD_MODE = prevCloudMode
+      await new Promise<void>(resolve => srv.close(() => resolve()))
+    }
+  })
+})

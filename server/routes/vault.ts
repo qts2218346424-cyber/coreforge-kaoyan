@@ -44,6 +44,8 @@ import { distillInsightToConceptPage, scaffoldSyllabusVault, type CustomSubjectT
 import { safeJsonParseWithLatex } from '../utils/json-rescue.js'
 import {
   getRequestVaultPath,
+  getUserVaultDir,
+  ensureUserSandboxSync,
   resolveSafeUserVaultPath,
   virtualizeVaultPath,
   createSandboxExportZip,
@@ -717,7 +719,13 @@ vaultRouter.post('/ingest/upload', upload.single('file'), async (req, res) => {
     let markdown = ''
     let conversionMethod = 'microsoft_markitdown'
     const safeOriginalName = sanitizeFilename(originalName, `upload${ext}`)
-    const targetVaultPath = getRequestVaultPath(req)
+    const requestedScope = String(req.query?.scope || req.body?.scope || '').trim().toLowerCase()
+    const isAdmin = req.user?.role === 'admin'
+    let targetVaultPath = getRequestVaultPath(req)
+    if (isAdmin && requestedScope === 'personal' && req.user?.id) {
+      ensureUserSandboxSync(req.user.id, req.user.username)
+      targetVaultPath = getUserVaultDir(req.user.id)
+    }
     let rawSourcePath: string | null = null
 
     try {

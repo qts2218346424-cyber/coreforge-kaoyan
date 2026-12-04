@@ -4633,30 +4633,33 @@ export default function Quiz() {
     return (
       <div className="mx-auto max-w-[1280px] w-full min-w-0 space-y-5 sm:space-y-6 pb-28 lg:pb-0 animate-fade-in-up">
         {/* Results Hero Header */}
-        <div className="bento-card rounded-2xl border border-slate-200/80 bg-white shadow-xs p-4 sm:p-8 flex flex-col md:flex-row items-center justify-between gap-4 sm:gap-6">
-          <div>
+        <div className="bento-card rounded-2xl border border-slate-200/80 bg-white shadow-xs p-5 sm:p-7 flex flex-col md:flex-row md:items-center justify-between gap-5 sm:gap-6">
+          <div className="flex-1 min-w-0 w-full">
             <div className="text-xs font-semibold uppercase tracking-wider text-slate-400">做题测评结算</div>
-            <h1 className="mt-1 text-2xl font-bold text-slate-900 flex items-center gap-2">
-              <span>{gradeEmoji} 测评报告生成完毕</span>
+            <h1 className="mt-1 text-xl sm:text-2xl font-bold text-slate-900 flex items-center gap-2">
+              <span className="shrink-0">{gradeEmoji}</span>
+              <span>测评报告生成完毕</span>
             </h1>
-            <div className="mt-1.5 flex flex-wrap items-center gap-2 text-xs text-slate-500">
-              <span className="font-semibold text-slate-700">
+            <div className="mt-2.5 flex flex-wrap items-center gap-x-2.5 gap-y-2 text-xs text-slate-500">
+              <span className="inline-flex items-center px-2 py-0.5 rounded-md bg-slate-100 text-slate-700 font-semibold whitespace-nowrap shrink-0">
                 {(result.mode || mode) === 'practice' ? '练习模式' : '全真模考'}
               </span>
-              <span>·</span>
-              <span className="font-mono">
-                答题用时 <strong className="text-slate-800">{formatTime(result.timeTaken)}</strong>
+              <span className="font-mono inline-flex items-center gap-1 whitespace-nowrap">
+                <span>答题用时</span>
+                <strong className="text-slate-800">{formatTime(result.timeTaken)}</strong>
                 {result.timeLimitMinutes && (
-                  <span className="text-slate-400"> / 考场限时 {result.timeLimitMinutes} 分钟</span>
+                  <span className="text-slate-400">/ 考场限时 {result.timeLimitMinutes} 分钟</span>
                 )}
               </span>
-              <span>·</span>
-              <span>
-                共 {result.total} 题（已答 {answeredCount} 题{unansweredCount > 0 ? `，未答 ${unansweredCount} 题不计入错题` : ''}）
+              <span className="inline-flex items-center gap-1 flex-wrap">
+                <span className="whitespace-nowrap">共 {result.total} 题</span>
+                <span className="text-slate-400 whitespace-nowrap">
+                  （已答 {answeredCount} 题{unansweredCount > 0 ? `，未答 ${unansweredCount} 题不计入错题` : ''}）
+                </span>
               </span>
               {result.timeLimitMinutes && (
                 <span
-                  className={`px-2 py-0.5 rounded-md text-[11px] font-semibold ${
+                  className={`inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-semibold whitespace-nowrap shrink-0 ${
                     result.isOvertime
                       ? 'bg-rose-50 text-rose-700 border border-rose-200'
                       : 'bg-emerald-50 text-emerald-700 border border-emerald-200'
@@ -4670,25 +4673,30 @@ export default function Quiz() {
             </div>
           </div>
 
-          <div className="flex items-center justify-center gap-4 sm:gap-7 bg-slate-50 px-4 sm:px-6 py-3 sm:py-4 rounded-xl border border-slate-200/80 w-full sm:w-auto">
-            <div className="text-center">
-              <div className="text-xs text-slate-400">总得分率</div>
-              <div className={`text-4xl font-extrabold ${gradeColor}`}>{percentage}%</div>
+          <div className="flex items-center justify-between sm:justify-center gap-4 sm:gap-6 bg-slate-50/90 px-4 sm:px-6 py-3.5 sm:py-4 rounded-xl border border-slate-200/80 w-full md:w-auto shrink-0">
+            <div className="text-center shrink-0 min-w-[84px]">
+              <div className="text-xs text-slate-400 whitespace-nowrap">总得分率</div>
+              <div className={`text-3xl sm:text-4xl font-extrabold tabular-nums leading-tight mt-0.5 ${gradeColor}`}>
+                {percentage}%
+              </div>
               {answeredCount > 0 && answeredCount < result.total && (
-                <div className="text-[11px] text-slate-500 mt-0.5">实答正确率 {answeredPct}%</div>
+                <div className="text-[11px] text-slate-500 mt-1 whitespace-nowrap">实答正确率 {answeredPct}%</div>
               )}
             </div>
-            <div className="h-10 w-px bg-slate-200" />
-            <div className="space-y-1 text-xs font-medium">
-              <div className="text-emerald-600 flex items-center gap-1.5">
-                <span>✓ 正确</span> <span>{result.correct} 题</span>
+            <div className="h-11 w-px bg-slate-200 shrink-0" />
+            <div className="space-y-1.5 text-xs font-medium shrink-0 min-w-[96px]">
+              <div className="text-emerald-600 flex items-center justify-between gap-3 whitespace-nowrap">
+                <span className="inline-flex items-center gap-1 whitespace-nowrap">✓ 正确</span>
+                <span className="font-bold tabular-nums whitespace-nowrap">{result.correct} 题</span>
               </div>
-              <div className="text-rose-500 flex items-center gap-1.5">
-                <span>✗ 错题</span> <span>{result.wrong} 题</span>
+              <div className="text-rose-500 flex items-center justify-between gap-3 whitespace-nowrap">
+                <span className="inline-flex items-center gap-1 whitespace-nowrap">✗ 错题</span>
+                <span className="font-bold tabular-nums whitespace-nowrap">{result.wrong} 题</span>
               </div>
               {unansweredCount > 0 && (
-                <div className="text-slate-500 flex items-center gap-1.5">
-                  <span>○ 未答</span> <span>{unansweredCount} 题</span>
+                <div className="text-slate-500 flex items-center justify-between gap-3 whitespace-nowrap">
+                  <span className="inline-flex items-center gap-1 whitespace-nowrap">○ 未答</span>
+                  <span className="font-bold tabular-nums whitespace-nowrap">{unansweredCount} 题</span>
                 </div>
               )}
             </div>

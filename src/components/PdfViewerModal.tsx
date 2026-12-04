@@ -55,15 +55,6 @@ export default function PdfViewerModal({
                 <span className="px-2 py-0.5 rounded text-2xs font-semibold bg-rose-50 dark:bg-red-500/15 text-rose-700 dark:text-red-300 border border-rose-200/80 dark:border-red-500/20">
                   PDF 考研专著
                 </span>
-                <span
-                  className={`px-2 py-0.5 rounded text-2xs font-semibold border ${
-                    book.scope === 'personal'
-                      ? 'bg-indigo-50 dark:bg-indigo-500/20 text-indigo-700 dark:text-indigo-200 border-indigo-200 dark:border-indigo-400/30'
-                      : 'bg-emerald-50 dark:bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-500/25'
-                  }`}
-                >
-                  {book.scope === 'personal' ? '🔒 个人独享' : '🌐 全员共享'}
-                </span>
                 <span className="text-2xs text-slate-500 dark:text-slate-400 hidden sm:inline">
                   {book.domain === 'cs_408'
                     ? '408 计算机'

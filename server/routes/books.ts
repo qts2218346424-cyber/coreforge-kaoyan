@@ -573,17 +573,6 @@ function resolveBookFile(req: Request, relPath: string, requestedScope?: string)
     if (!user) {
       return { ok: false, errorStatus: 401, error: '请先登录账号后再访问个人独享资料' }
     }
-    if (user.role === 'admin') {
-      const hit = findFileInVaultRawDirs(config.vaultPath, cleanRel)
-      if (!hit) return { ok: false, errorStatus: 404, error: '未找到指定参考资料文件' }
-      return {
-        ok: true,
-        fullPath: hit,
-        actualScope: 'shared',
-        vaultRoot: config.vaultPath,
-        relativePathNormalized: path.relative(config.vaultPath, hit).replace(/\\/g, '/')
-      }
-    }
     const userVault = getUserVaultDir(user.id)
     const hit = findFileInVaultRawDirs(userVault, cleanRel)
     if (!hit) {
@@ -612,8 +601,8 @@ function resolveBookFile(req: Request, relPath: string, requestedScope?: string)
     }
   }
 
-  // 未显式指定 scope 时：登录普通用户优先查个人沙箱，其次查公共共享库
-  if (user && user.role !== 'admin') {
+  // 未显式指定 scope 时：已登录用户优先查自己个人沙箱，其次查公共共享库
+  if (user) {
     const userVault = getUserVaultDir(user.id)
     const personalHit = findFileInVaultRawDirs(userVault, cleanRel)
     if (personalHit) {
@@ -641,7 +630,30 @@ function resolveBookFile(req: Request, relPath: string, requestedScope?: string)
   return { ok: false, errorStatus: 404, error: '未找到指定参考资料文件' }
 }
 
-// Configure multer for file uploads into raw-sources (管理员入公共库，普通用户入个人独享沙箱)
+/**
+ * 解析上传目标作用域：
+ * - 普通用户（非 admin）：强制为 'personal'（个人独享沙箱），忽略任何客户端参数
+ * - 管理员（admin）：可显式指定 'personal' 或 'shared'（未指定时默认 'shared'）
+ */
+function resolveUploadBookScope(req: Request, user: DbUser): BookScope {
+  if (user.role !== 'admin') return 'personal'
+  const rawScope = String(req.query?.scope || req.body?.scope || '').trim().toLowerCase()
+  return rawScope === 'personal' ? 'personal' : 'shared'
+}
+
+/**
+ * 解析资料提取写回笔记/题库的目标 Vault
+ */
+function resolveTargetVaultForExtraction(req: Request, actualScope: BookScope): string {
+  const user = resolveUserFromReq(req)
+  if (actualScope === 'personal' && user?.id) {
+    ensureUserSandboxSync(user.id, user.username)
+    return getUserVaultDir(user.id)
+  }
+  return getRequestVaultPath(req)
+}
+
+// Configure multer for file uploads into raw-sources (普通用户强制个人独享；管理员可指定个人独享或大家共享)
 const storage = multer.diskStorage({
   destination: (req, file, cb) => {
     const user = resolveUserFromReq(req)
@@ -681,11 +693,11 @@ const storage = multer.diskStorage({
     const subDir = getSubDirForDomain(domain)
     const safeCategory = category.replace(/[<>:"/\\|?*\x00-\x1F]/g, '_').trim() || '经典教材'
 
-    const isAdmin = user.role === 'admin'
-    if (!isAdmin) {
+    const scope = resolveUploadBookScope(req, user)
+    if (scope === 'personal') {
       ensureUserSandboxSync(user.id, user.username)
     }
-    const targetVaultRoot = isAdmin ? config.vaultPath : getUserVaultDir(user.id)
+    const targetVaultRoot = scope === 'shared' ? config.vaultPath : getUserVaultDir(user.id)
     const fullDest = path.join(targetVaultRoot, 'raw-sources', subDir, safeCategory)
 
     try {
@@ -745,13 +757,15 @@ export interface BookItem {
 booksRouter.get('/books/list', (req, res) => {
   try {
     const user = resolveUserFromReq(req)
-    const isAdmin = user?.role === 'admin'
-    const isLoggedInRegular = Boolean(user && !isAdmin)
+    const isAdmin = Boolean(user?.role === 'admin')
 
     ensureRawSourcesInitialized(config.vaultPath)
 
-    const recordVaultRoot = isLoggedInRegular ? getUserVaultDir(user!.id) : config.vaultPath
-    const extractionsRecord = loadExtractionsRecord(recordVaultRoot)
+    const sharedExtractions = loadExtractionsRecord(config.vaultPath)
+    const personalExtractions = user?.id ? loadExtractionsRecord(getUserVaultDir(user.id)) : {}
+    const extractionsRecord = isAdmin
+      ? { ...sharedExtractions, ...personalExtractions }
+      : { ...personalExtractions }
     const readableExts = new Set(['.md', '.txt', '.markdown', '.docx', '.pptx', '.xlsx', '.epub', '.rtf'])
     const books: BookItem[] = []
 
@@ -844,7 +858,7 @@ booksRouter.get('/books/list', (req, res) => {
       books.push(...scopeBooks)
     }
 
-    if (isLoggedInRegular && user) {
+    if (user?.id) {
       const userVault = getUserVaultDir(user.id)
       const userRawDir = path.join(userVault, 'raw-sources')
       if (fs.existsSync(userRawDir)) {
@@ -1019,8 +1033,8 @@ booksRouter.post('/books/upload', (req, res, next) => {
     }
 
     const isAdmin = req.user.role === 'admin'
-    const scope: BookScope = isAdmin ? 'shared' : 'personal'
-    const vaultRoot = isAdmin ? config.vaultPath : getUserVaultDir(req.user.id)
+    const scope: BookScope = resolveUploadBookScope(req, req.user)
+    const vaultRoot = scope === 'shared' ? config.vaultPath : getUserVaultDir(req.user.id)
     const safeName = getSafeUploadFilename(req.file.originalname)
     const relPath = path.relative(vaultRoot, req.file.path).replace(/\\/g, '/')
     const uploadedSize = req.file.size
@@ -1413,7 +1427,7 @@ booksRouter.post('/books/scan-start', (req, res) => {
     const inferredMeta = inferDomainAndSubjectFromText(relativePathNormalized, bookName)
     const domain: ResourceDomain = clientDomain || inferredMeta.domain || inferDomainFromPathOrName(fullPath)
     const subject = clientSubject || (inferredMeta.domain === domain ? inferredMeta.subject : getDefaultSubjectForDomain(domain))
-    const vaultRoot = getRequestVaultPath(req)
+    const vaultRoot = resolveTargetVaultForExtraction(req, actualScope)
 
     const task = enqueueBookScanTask({
       userId: user.id,
@@ -1632,7 +1646,7 @@ booksRouter.post('/books/auto-extract', async (req, res) => {
     }
     const { fullPath, actualScope, relativePathNormalized } = resolved
     const bookName = path.basename(fullPath)
-    const userVaultRoot = getRequestVaultPath(req)
+    const userVaultRoot = resolveTargetVaultForExtraction(req, actualScope)
 
     const cleanCustomText = (customText || '').trim()
     if (cleanCustomText.length >= 20) {
@@ -1791,7 +1805,6 @@ booksRouter.post('/books/batch-auto-extract', async (req, res) => {
       return
     }
 
-    const userVault = getRequestVaultPath(req)
     const results: any[] = []
     for (const item of items) {
       const resolved = resolveBookFile(req, item.relativePath, item.scope)
@@ -1800,6 +1813,7 @@ booksRouter.post('/books/batch-auto-extract', async (req, res) => {
         continue
       }
       const { fullPath, actualScope, relativePathNormalized } = resolved
+      const userVault = resolveTargetVaultForExtraction(req, actualScope)
       const bookName = path.basename(fullPath)
       const domain: ResourceDomain = inferDomainFromPathOrName(fullPath)
       const subject = getDefaultSubjectForDomain(domain)
@@ -1941,7 +1955,7 @@ booksRouter.post('/books/deep-extract', async (req, res) => {
       return
     }
     const { fullPath, actualScope, relativePathNormalized } = resolved
-    const userVault = getRequestVaultPath(req)
+    const userVault = resolveTargetVaultForExtraction(req, actualScope)
 
     const bookName = path.basename(fullPath)
     const bookNameClean = sanitizeFilename(bookName.replace(/\.[^.]+$/, ''), 'book')

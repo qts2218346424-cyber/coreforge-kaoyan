@@ -35,6 +35,7 @@ import {
   Wand2,
 } from 'lucide-react'
 import { authService } from '../services/auth'
+import { useAuth } from '../contexts/AuthContext'
 import { api, type BookItem } from '../services/api'
 import { lazyWithRetry } from '../utils/lazyWithRetry'
 import HorizontalScrollRail from '../components/ui/HorizontalScrollRail'
@@ -88,6 +89,8 @@ type EnglishMainTab =
 type GradingEngineMode = 'local' | 'ai_standard' | 'mojuan'
 
 export default function English() {
+  const { user } = useAuth()
+  const isAdmin = user?.role === 'admin'
   const [searchParams] = useSearchParams()
   const [activeTab, setActiveTab] = useState<EnglishMainTab>(() => {
     const tab = searchParams.get('tab')
@@ -201,7 +204,7 @@ export default function English() {
         readTime: `${Math.max(3, Math.round((res.content || '').length / 600))} 分钟`,
         difficulty: '核心考点',
         tags: ['书架资料', book.category || '英语讲义'],
-        summary: `来自${book.scope === 'personal' ? '个人独享' : '全员共享'}书架的考研英语文档资料。`,
+        summary: `来自考研英语书架的资料：《${book.name}》。`,
         keyTheorems: [],
         content: res.content || '（文档内容为空）',
       }
@@ -2664,28 +2667,30 @@ ${essayInput.trim()}
                 </button>
               </div>
 
-              <div className="flex items-center gap-1 p-1 rounded-xl bg-slate-100 dark:bg-slate-800 text-xs font-bold">
-                {(
-                  [
-                    { key: 'all', label: '全部来源' },
-                    { key: 'personal', label: '个人独享' },
-                    { key: 'shared', label: '全员共享' },
-                  ] as const
-                ).map((sc) => (
-                  <button
-                    key={sc.key}
-                    type="button"
-                    onClick={() => setBookScopeFilter(sc.key)}
-                    className={`px-2.5 py-1 rounded-lg transition-all cursor-pointer ${
-                      bookScopeFilter === sc.key
-                        ? 'bg-white dark:bg-slate-700 text-slate-900 dark:text-slate-100 shadow-2xs'
-                        : 'text-slate-500 dark:text-slate-400'
-                    }`}
-                  >
-                    {sc.label}
-                  </button>
-                ))}
-              </div>
+              {isAdmin && (
+                <div className="flex items-center gap-1 p-1 rounded-xl bg-slate-100 dark:bg-slate-800 text-xs font-bold">
+                  {(
+                    [
+                      { key: 'all', label: '全部来源' },
+                      { key: 'personal', label: '个人独享' },
+                      { key: 'shared', label: '大家共享' },
+                    ] as const
+                  ).map((sc) => (
+                    <button
+                      key={sc.key}
+                      type="button"
+                      onClick={() => setBookScopeFilter(sc.key)}
+                      className={`px-2.5 py-1 rounded-lg transition-all cursor-pointer ${
+                        bookScopeFilter === sc.key
+                          ? 'bg-white dark:bg-slate-700 text-slate-900 dark:text-slate-100 shadow-2xs'
+                          : 'text-slate-500 dark:text-slate-400'
+                      }`}
+                    >
+                      {sc.label}
+                    </button>
+                  ))}
+                </div>
+              )}
             </div>
 
             {filteredShelfBooks.length > 0 ? (
@@ -2712,19 +2717,21 @@ ${essayInput.trim()}
                           >
                             {isPdf ? 'PDF 真题/专著' : `${(book.ext || 'DOC').toUpperCase()} 讲义`}
                           </span>
-                          <span className="inline-flex items-center gap-1 text-slate-400">
-                            {book.scope === 'personal' ? (
-                              <>
-                                <Lock className="w-3 h-3 text-indigo-500" />
-                                <span>个人</span>
-                              </>
-                            ) : (
-                              <>
-                                <Globe className="w-3 h-3 text-emerald-500" />
-                                <span>共享</span>
-                              </>
-                            )}
-                          </span>
+                          {isAdmin && (
+                            <span className="inline-flex items-center gap-1 text-slate-400">
+                              {book.scope === 'personal' ? (
+                                <>
+                                  <Lock className="w-3 h-3 text-indigo-500" />
+                                  <span>个人</span>
+                                </>
+                              ) : (
+                                <>
+                                  <Globe className="w-3 h-3 text-emerald-500" />
+                                  <span>共享</span>
+                                </>
+                              )}
+                            </span>
+                          )}
                         </div>
 
                         <h4 className="text-xs sm:text-sm font-bold text-slate-900 dark:text-slate-100 group-hover:text-indigo-600 dark:group-hover:text-indigo-400 line-clamp-2 leading-snug">

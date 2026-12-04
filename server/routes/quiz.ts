@@ -1272,7 +1272,6 @@ quizRouter.post('/quiz/errors/sync-vault', (req, res) => {
       path.resolve(vaultPath, 'wiki/03-真题与错题'),
       path.resolve(vaultPath, '03-真题与错题'),
       path.resolve(vaultPath, '做题记录'),
-      path.resolve(config.vaultPath, '做题记录'),
     ]
     const candidateDirs: string[] = []
     for (const baseDir of baseDirs) {

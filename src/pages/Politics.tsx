@@ -373,7 +373,7 @@ export default function Politics() {
           readTime: `${Math.max(3, Math.ceil((res.content?.length || 1200) / 500))} 分钟`,
           difficulty: '核心考点',
           tags: ['个人政治书架', book.category || '政治资料', extLower.replace('.', '').toUpperCase() || '文档'],
-          summary: `来自${book.scope === 'personal' ? '个人独享书架' : '共享政治资料库'}：《${book.name}》全文无乱码精读视图。`,
+          summary: `来自考研政治书架：《${book.name}》全文无乱码精读视图。`,
           keyTheorems: [
             `文件来源：${book.name}`,
             book.extractedInfo?.questionCount
@@ -2755,15 +2755,6 @@ export default function Politics() {
                               }`}
                             >
                               {isPdfFile ? '📕 PDF 高清预览' : `📄 ${extLower.replace('.', '').toUpperCase() || '讲义'} 精读`}
-                            </span>
-                            <span
-                              className={`px-2 py-0.5 rounded-md text-2xs font-semibold border ${
-                                book.scope === 'personal'
-                                  ? 'bg-amber-50 dark:bg-amber-950/40 text-amber-800 dark:text-amber-300 border-amber-200 dark:border-amber-500/30'
-                                  : 'bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-500/30'
-                              }`}
-                            >
-                              {book.scope === 'personal' ? '🔒 个人独享' : '🌐 全员共享'}
                             </span>
                           </div>
                           <span className="text-2xs font-mono text-slate-400 shrink-0">{sizeMb} MB</span>
