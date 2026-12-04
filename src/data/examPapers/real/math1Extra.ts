@@ -45,6 +45,7 @@ export const MATH1_EXTRA_EXAM_PAPERS: ExamPaper[] = [
     ],
     "correctAnswer": "A",
     "explanation": "记 $F=x-az-\\mathrm e^{y+az}$，则 $F_x=1$，$F_y=-\\mathrm e^{y+az}$，$F_z=-a(1+\\mathrm e^{y+az})$。于是 $z_x=\\dfrac{1}{a(1+\\mathrm e^{y+az})}$，$z_y=-\\dfrac{\\mathrm e^{y+az}}{a(1+\\mathrm e^{y+az})}$，相减得 $z_x-z_y=\\dfrac1a$。选 A。",
+    "ownSolution": "直接对原方程两边求偏导。对 $x$ 求导：$1-a z_x=\\mathrm e^{y+az}\\cdot a z_x$，得 $z_x=\\dfrac{1}{a(1+\\mathrm e^{y+az})}$；对 $y$ 求导：$-a z_y=\\mathrm e^{y+az}(1+a z_y)$，得 $z_y=-\\dfrac{\\mathrm e^{y+az}}{a(1+\\mathrm e^{y+az})}$。两式相减，$z_x-z_y=\\dfrac{1+\\mathrm e^{y+az}}{a(1+\\mathrm e^{y+az})}=\\dfrac1a$。选 A。",
     "keyPoints": [
      "隐函数求偏导公式"
     ],
@@ -76,6 +77,7 @@ export const MATH1_EXTRA_EXAM_PAPERS: ExamPaper[] = [
     ],
     "correctAnswer": "D",
     "explanation": "$n$ 为偶数时系数为 $1^n=1$，$n$ 为奇数时为 $\\left(\\frac12\\right)^n$。由根值法，$\\varlimsup\\sqrt[n]{|c_nx^{2n}|}=x^2$，收敛半径为 1。在 $x=\\pm1$ 处偶数项恒为 1，通项不趋于 0，级数发散。故收敛域为 $(-1,1)$，选 D。",
+    "ownSolution": "按 $n$ 的奇偶拆成两个子级数。$n=2k$ 时通项为 $x^{4k}$，$\\sum x^{4k}$ 收敛当且仅当 $|x|<1$；$n=2k+1$ 时通项为 $\\frac12 x^2\\left(\\frac{x^4}{4}\\right)^k$，收敛当且仅当 $|x|<\\sqrt2$。原级数收敛当且仅当两个子级数都收敛，即 $|x|<1$。端点 $x=\\pm1$ 处偶数项恒为 $1$，通项不趋于 $0$，发散。故收敛域为 $(-1,1)$。选 D。",
     "keyPoints": [
      "幂级数收敛半径（根值法/上极限）",
      "端点敛散性"
@@ -108,6 +110,7 @@ export const MATH1_EXTRA_EXAM_PAPERS: ExamPaper[] = [
     ],
     "correctAnswer": "C",
     "explanation": "A：$f$ 未必在 0 连续，如在单调性不变的前提下把 $f(0)$ 改成很大的值，$f(0)$ 便不是极小值。B：极小值只是局部性质，如 $f(x)=x^2\\left(2+\\sin\\frac1x\\right)$（$f(0)=0$）在 0 取极小值，但在 0 的任何一侧都不单调。C：凹（下凸）函数的割线斜率关于端点单调不减，固定右端点 1，左端点右移时斜率递增，正确。D 反例：$f(x)=(x-1)^2(x+3)$，割线斜率为 $(x-1)(x+3)$，在 $[-1,1)$ 上递增，但 $f''(x)=6x+2$ 变号，图形不是凹的。选 C。",
+    "ownSolution": "只看 C。取 $-1\\le x_1<x_2<1$，记 $\\lambda=\\dfrac{1-x_2}{1-x_1}\\in(0,1)$，则 $x_2=\\lambda x_1+(1-\\lambda)\\cdot1$。$f$ 为凹函数（图象下凸），故 $f(x_2)\\le\\lambda f(x_1)+(1-\\lambda)f(1)$，即 $f(x_2)-f(1)\\le\\lambda\\big(f(x_1)-f(1)\\big)$。两边除以 $x_2-1=\\lambda(x_1-1)<0$，不等号反向，得 $\\dfrac{f(x_2)-f(1)}{x_2-1}\\ge\\dfrac{f(x_1)-f(1)}{x_1-1}$，即斜率单调递增，C 正确。\n\nA 错：取 $f(x)=x^2\\ (x\\ne0)$，$f(0)=1$，在 $(-1,0)$ 递减、$(0,1)$ 递增，但 $f(0)=1$ 不是极小值。B 错：$f(x)=x^2\\left(2+\\sin\\frac1x\\right)\\ (x\\ne0)$，$f(0)=0$，$f(x)\\ge x^2\\ge0$ 故 $f(0)$ 是极小值，但 $f'(x)=2x\\left(2+\\sin\\frac1x\\right)-\\cos\\frac1x$ 在 $0$ 附近无限次变号，$f$ 在 $(0,1)$ 上不单调。D 错：$f(x)=(x-1)^2(x+3)$ 时斜率为 $(x-1)(x+3)$，在 $[-1,1)$ 上递增，但 $f''(x)=6x+2$ 在 $x=-\\frac13$ 处变号，图形不是凹的。选 C。",
     "keyPoints": [
      "极值的定义",
      "凹函数的割线斜率性质"
@@ -140,6 +143,7 @@ export const MATH1_EXTRA_EXAM_PAPERS: ExamPaper[] = [
     ],
     "correctAnswer": "C",
     "explanation": "两曲面交于 $x^2+y^2=2,\\ z=\\sqrt2$。球面坐标下，上半球面是 $r=2$，圆锥面 $z=\\sqrt{x^2+y^2}$ 是 $\\varphi=\\frac\\pi4$，区域为 $0\\le\\theta\\le2\\pi,\\ 0\\le\\varphi\\le\\frac\\pi4,\\ 0\\le r\\le2$，体积元 $r^2\\sin\\varphi$，即 C。柱面坐标下应为 $0\\le r\\le\\sqrt2,\\ r\\le z\\le\\sqrt{4-r^2}$ 且带因子 $r$，A 的 $r$ 上限应为 $\\sqrt2$，B 的 $z$ 下限应为 $r$。选 C。",
+    "ownSolution": "直接用球面坐标。锥面 $z=\\sqrt{x^2+y^2}$ 与 $z$ 轴的夹角为 $\\frac\\pi4$，球面 $x^2+y^2+z^2=4$ 的半径为 $2$，区域可写成 $0\\le\\theta\\le2\\pi$，$0\\le\\varphi\\le\\frac\\pi4$，$0\\le r\\le2$，体积元 $r^2\\sin\\varphi\\,\\mathrm dr\\,\\mathrm d\\varphi\\,\\mathrm d\\theta$，被积函数 $f(x^2+y^2+z^2)=f(r^2)$，即 C。A、B 是柱面坐标的错误写法：柱面坐标下 $r$ 的上限是两曲面交线处的 $\\sqrt2$（不是 $2$），$z$ 的下限是锥面 $z=r$（不是 $0$）。",
     "keyPoints": [
      "球面坐标",
      "柱面坐标",
@@ -173,6 +177,7 @@ export const MATH1_EXTRA_EXAM_PAPERS: ExamPaper[] = [
     ],
     "correctAnswer": "B",
     "explanation": "$A=P_1P_2\\cdots P_s$，每个 $P_i$ 是互换两行的初等矩阵，满足 $P_i^{-1}=P_i$，所以 $A^{-1}=P_s\\cdots P_1$ 仍是置换矩阵，B 正确。$|A|=(-1)^s$，$A^*=|A|A^{-1}=(-1)^sA^{-1}$：$s$ 为奇数时 $A^*=-A^{-1}$ 不是置换矩阵且 C 不成立，$s$ 为偶数时 D 不成立。选 B。",
+    "ownSolution": "置换矩阵是正交矩阵：$A^{\\mathrm T}A=E$，故 $A^{-1}=A^{\\mathrm T}$。转置仍是置换矩阵（行置换变列置换），B 正确。再看其余选项：取二阶行互换矩阵 $A=\\begin{pmatrix}0&1\\\\1&0\\end{pmatrix}$，则 $A^{-1}=A$，$|A|=-1$，$A^*=|A|A^{-1}=-A$，含 $-1$ 元素不是置换矩阵，A 错；此时 $A^*\\ne A^{-1}$，C 错；取 $A=E$ 则 $A^*=E=A^{-1}$，D 错。选 B。",
     "keyPoints": [
      "初等矩阵的逆",
      "伴随矩阵 $A^*=|A|A^{-1}$"
@@ -205,6 +210,7 @@ export const MATH1_EXTRA_EXAM_PAPERS: ExamPaper[] = [
     ],
     "correctAnswer": "A",
     "explanation": "由题设存在矩阵 $C$ 使 $A=BC$。若 $Ax_0=\\beta$，则 $B(Cx_0)=\\beta$，A 正确。C、D 反例：$A=O,\\ B=E,\\ \\beta\\ne0$。B 反例（$n=2$）：$B=\\begin{pmatrix}1&0\\\\0&0\\end{pmatrix}$，$A=\\begin{pmatrix}0&1\\\\0&0\\end{pmatrix}$（列都是 $(1,0)^{\\mathrm T}$ 的倍数），$\\beta=(0,1)^{\\mathrm T}$ 时 $A^{\\mathrm T}x=\\beta$ 有解而 $B^{\\mathrm T}x=\\beta$ 无解。选 A。",
+    "ownSolution": "用列空间的语言说：$A$ 的列可由 $B$ 的列线性表示，就是 $\\operatorname{col}(A)\\subseteq\\operatorname{col}(B)$。$Ax=\\beta$ 有解当且仅当 $\\beta\\in\\operatorname{col}(A)$，此时 $\\beta\\in\\operatorname{col}(B)$，即 $Bx=\\beta$ 有解，A 正确。\n\n其余三项都可用小反例否定。C、D：取 $n=1$，$A=[0]$，$B=[1]$，$\\beta=1$（$A$ 的列 $0$ 可由 $B$ 的列 $1$ 表示）。$Bx=\\beta$ 与 $B^{\\mathrm T}x=\\beta$ 都有解（$x=1$），$Ax=\\beta$ 与 $A^{\\mathrm T}x=\\beta$ 都无解。B：取 $n=2$，$A=\\begin{pmatrix}1&0\\\\0&0\\end{pmatrix}$，$B=\\begin{pmatrix}0&1\\\\0&0\\end{pmatrix}$，$\\beta=(1,0)^{\\mathrm T}$，$A$ 的列可由 $B$ 的列表示，$A^{\\mathrm T}x=\\beta$ 有解（$x_1=1$）而 $B^{\\mathrm T}x=\\beta$ 无解。选 A。",
     "keyPoints": [
      "线性表示的矩阵形式 $A=BC$",
      "列空间包含关系"
@@ -237,6 +243,7 @@ export const MATH1_EXTRA_EXAM_PAPERS: ExamPaper[] = [
     ],
     "correctAnswer": "B",
     "explanation": "二次型矩阵 $aE+2(J-E)$（$J$ 为全 1 矩阵）的特征值为 $a+4,\\ a-2,\\ a-2$。圆柱面要求有一个特征值为 0、另两个相等且与 $-1$ 同号（为负）。$a=2$ 时特征值为 $6,0,0$，$6y_1^2=-1$ 无图形；$a=-4$ 时特征值为 $0,-6,-6$，标准形 $-6y_1^2-6y_2^2=-1$ 是圆柱面。选 B。",
+    "ownSolution": "先找特征向量。$(1,1,1)^{\\mathrm T}$ 是特征向量，对应特征值 $a+4$；与 $(1,1,1)^{\\mathrm T}$ 正交的向量对应的特征值都是 $a-2$（直接代入可验），故三个特征值为 $a+4,a-2,a-2$。$f=-1$ 要表示圆柱面，需要恰一个特征值为 $0$ 且其余两个同为负（这样 $-6y_1^2-6y_2^2=-1$ 是椭圆柱面；若其余两个为正，$f=-1$ 无实点）。$a=2$ 时特征值为 $6,0,0$，方程 $6y_1^2=-1$ 无解；$a=-4$ 时特征值为 $0,-6,-6$，正交标准形为 $-6y_1^2-6y_2^2=-1$，是圆柱面。A 的规范形写了三项（秩 3），与特征值不符；D 的 $a=2$ 对不上。选 B。",
     "keyPoints": [
      "二次型的正交标准形",
      "特征值",
@@ -270,6 +277,7 @@ export const MATH1_EXTRA_EXAM_PAPERS: ExamPaper[] = [
     ],
     "correctAnswer": "C",
     "explanation": "$E(X^2)=DX+(EX)^2=3$，$f(t)=E(X^2)+2tEX+t^2=t^2+2t+3=(t+1)^2+2$，最小值点 $t=-1$，最小值 2。选 C。",
+    "ownSolution": "把平方拆成中心化形式：$(X+t)^2=\\big[(X-1)+(t+1)\\big]^2$。$X-1$ 的均值为 $0$、方差为 $2$，展开取期望，交叉项为 $0$，得 $f(t)=E(X-1)^2+(t+1)^2=2+(t+1)^2$。最小值点 $t=-1$，最小值 $2$。选 C。",
     "keyPoints": [
      "期望的线性性",
      "$E(X^2)=DX+(EX)^2$"
@@ -302,6 +310,7 @@ export const MATH1_EXTRA_EXAM_PAPERS: ExamPaper[] = [
     ],
     "correctAnswer": "A",
     "explanation": "$F(ay+b)$ 作为分布函数须关于 $y$ 单调不减且趋于 0、1，故 $a>0$，此时 $F(ay+b)=P\\{X\\le ay+b\\}=P\\left\\{\\frac{X-b}{a}\\le y\\right\\}$，即 $Y$ 与 $\\frac{X-b}{a}$ 同分布。由 $EY=\\frac{\\mu-b}{a}=0$ 得 $b=\\mu$，由 $DY=\\frac{\\sigma^2}{a^2}=1$ 得 $a=\\sigma$。选 A。",
+    "ownSolution": "先看 $a$ 的符号。$F(ay+b)$ 作为 $y$ 的分布函数，当 $y\\to+\\infty$ 时必须趋于 $1$，即 $ay+b\\to+\\infty$，故 $a>0$。此时 $P\\{Y\\le y\\}=P\\{X\\le ay+b\\}=P\\left\\{\\frac{X-b}{a}\\le y\\right\\}$，即 $Y$ 与 $\\frac{X-b}{a}$ 同分布——这正是标准化变换。$EY=\\frac{\\mu-b}{a}=0$ 得 $b=\\mu$；$DY=\\frac{\\sigma^2}{a^2}=1$ 且 $a>0$，得 $a=\\sigma$。选 A。",
     "keyPoints": [
      "分布函数与随机变量的线性变换",
      "期望方差的性质"
@@ -334,6 +343,7 @@ export const MATH1_EXTRA_EXAM_PAPERS: ExamPaper[] = [
     ],
     "correctAnswer": "D",
     "explanation": "求尾概率：$P\\{X>k\\}=\\sum_{j>k}\\left(\\frac1{2^{j+1}}+\\frac1{3^j}\\right)=\\frac12\\left(\\frac1{2^k}+\\frac1{3^k}\\right)$。于是 $P\\{X>m+n\\mid X>m\\}=\\dfrac{2^{-m}\\cdot2^{-n}+3^{-m}\\cdot3^{-n}}{2^{-m}+3^{-m}}$，它是 $2^{-n}$ 与 $3^{-n}$ 的加权平均，且较大的 $2^{-n}$ 权重 $\\frac{2^{-m}}{2^{-m}+3^{-m}}>\\frac12$，所以严格大于等权平均 $\\frac12(2^{-n}+3^{-n})=P\\{X>n\\}$，D 对、B 错。A、C 与 $m,n$ 的大小有关（如 $m=1$、$n$ 很大时条件概率小于 $P\\{X>1\\}=\\frac5{12}$），不恒成立。选 D。",
+    "ownSolution": "先算尾概率：$P\\{X>k\\}=\\sum_{j>k}\\left(\\frac1{2^{j+1}}+\\frac1{3^j}\\right)=\\frac1{2^{k+1}}+\\frac1{2\\cdot3^k}=\\frac12\\left(\\frac1{2^k}+\\frac1{3^k}\\right)$。于是 $P\\{X>m+n\\mid X>m\\}=\\dfrac{2^{-m}\\cdot2^{-n}+3^{-m}\\cdot3^{-n}}{2^{-m}+3^{-m}}$，这是 $2^{-n}$ 与 $3^{-n}$ 的加权平均，权重分别为 $\\lambda=\\frac{2^{-m}}{2^{-m}+3^{-m}}$ 与 $1-\\lambda$。由于 $2^{-m}>3^{-m}$，$\\lambda>\\frac12$，较大的 $2^{-n}$ 占了更大权重，故加权平均严格大于等权平均 $\\frac12(2^{-n}+3^{-n})=P\\{X>n\\}$，D 正确、B 错误。\n\n再看 A、C：固定 $m$ 让 $n\\to\\infty$，条件概率趋于 $0$，而 $P\\{X>m\\}$ 是固定正数，故条件概率不可能恒等于或恒大于 $P\\{X>m\\}$，A、C 错误。选 D。",
     "keyPoints": [
      "尾概率求和",
      "条件概率",
@@ -361,6 +371,7 @@ export const MATH1_EXTRA_EXAM_PAPERS: ExamPaper[] = [
     "question": "设向量 $\\boldsymbol v_1=(0,x,z)$，$\\boldsymbol v_2=(y,0,1)$，令 $\\boldsymbol F(x,y,z)=\\boldsymbol v_1\\times\\boldsymbol v_2$，则 $\\operatorname{div}\\boldsymbol F=$ ________",
     "correctAnswer": "$1+z$",
     "explanation": "$\\boldsymbol v_1\\times\\boldsymbol v_2=\\begin{vmatrix}\\boldsymbol i&\\boldsymbol j&\\boldsymbol k\\\\0&x&z\\\\y&0&1\\end{vmatrix}=(x,\\ yz,\\ -xy)$，$\\operatorname{div}\\boldsymbol F=\\frac{\\partial x}{\\partial x}+\\frac{\\partial(yz)}{\\partial y}+\\frac{\\partial(-xy)}{\\partial z}=1+z$。",
+    "ownSolution": "用恒等式 $\\operatorname{div}(\\boldsymbol v_1\\times\\boldsymbol v_2)=\\boldsymbol v_2\\cdot(\\nabla\\times\\boldsymbol v_1)-\\boldsymbol v_1\\cdot(\\nabla\\times\\boldsymbol v_2)$。$\\nabla\\times\\boldsymbol v_1=\\nabla\\times(0,x,z)=(0,0,1)$，$\\nabla\\times\\boldsymbol v_2=\\nabla\\times(y,0,1)=(0,0,-1)$，故 $\\operatorname{div}\\boldsymbol F=(y,0,1)\\cdot(0,0,1)-(0,x,z)\\cdot(0,0,-1)=1+z$。",
     "keyPoints": [
      "向量积",
      "散度"
@@ -387,6 +398,7 @@ export const MATH1_EXTRA_EXAM_PAPERS: ExamPaper[] = [
     "question": "$\\lim\\limits_{x\\to0}\\left(\\dfrac1x-\\dfrac{\\ln(1+x)}{x\\sin x}\\right)=$ ________",
     "correctAnswer": "$\\dfrac12$",
     "explanation": "通分得 $\\dfrac{\\sin x-\\ln(1+x)}{x\\sin x}$，分母 $\\sim x^2$；分子 $=\\left(x+o(x^2)\\right)-\\left(x-\\frac{x^2}2+o(x^2)\\right)=\\frac{x^2}{2}+o(x^2)$，极限为 $\\frac12$。",
+    "ownSolution": "通分后用两次洛必达法则。原式 $=\\dfrac{\\sin x-\\ln(1+x)}{x\\sin x}$，分子分母在 $x=0$ 处都为 $0$。求导一次得 $\\dfrac{\\cos x-\\frac1{1+x}}{\\sin x+x\\cos x}$，仍为 $\\frac00$ 型；再求导一次得 $\\dfrac{-\\sin x+\\frac1{(1+x)^2}}{2\\cos x-x\\sin x}$，$x=0$ 处为 $\\dfrac{1}{2}$。故极限为 $\\frac12$。",
     "keyPoints": [
      "泰勒展开",
      "通分化为 $\\frac00$ 型"
@@ -413,6 +425,7 @@ export const MATH1_EXTRA_EXAM_PAPERS: ExamPaper[] = [
     "question": "设函数 $y=y(x)$ 由参数方程 $\\begin{cases}x=2\\sin^2t,\\\\y=t+\\cos t\\end{cases}\\ \\left(t\\in\\left(0,\\dfrac\\pi2\\right)\\right)$ 确定，则 $\\left.\\dfrac{\\mathrm d^2y}{\\mathrm dx^2}\\right|_{t=\\frac\\pi4}=$ ________",
     "correctAnswer": "$-\\dfrac{\\sqrt2}{8}$",
     "explanation": "$x'(t)=4\\sin t\\cos t=2\\sin2t$，$y'(t)=1-\\sin t$，$\\dfrac{\\mathrm dy}{\\mathrm dx}=\\dfrac{1-\\sin t}{2\\sin2t}$。$\\dfrac{\\mathrm d^2y}{\\mathrm dx^2}=\\dfrac{1}{2\\sin2t}\\cdot\\dfrac{\\mathrm d}{\\mathrm dt}\\dfrac{1-\\sin t}{2\\sin2t}=\\dfrac{-\\cos t\\sin2t-2(1-\\sin t)\\cos2t}{4\\sin^32t}$。$t=\\frac\\pi4$ 时 $\\cos2t=0$，$\\sin2t=1$，得 $\\dfrac{-\\frac{\\sqrt2}2}{4}=-\\dfrac{\\sqrt2}8$（sympy 验算一致）。",
+    "ownSolution": "用参数方程二阶导公式 $\\dfrac{\\mathrm d^2y}{\\mathrm dx^2}=\\dfrac{x'y''-y'x''}{(x')^3}$。$x'(t)=4\\sin t\\cos t$，$x''(t)=4\\cos2t$，$y'(t)=1-\\sin t$，$y''(t)=-\\cos t$。$t=\\frac\\pi4$ 时 $x'=2$，$x''=0$，$y''=-\\frac{\\sqrt2}{2}$，代入得 $\\dfrac{2\\cdot\\left(-\\frac{\\sqrt2}{2}\\right)-0}{2^3}=-\\dfrac{\\sqrt2}{8}$。",
     "keyPoints": [
      "参数方程二阶导数"
     ],
@@ -438,6 +451,7 @@ export const MATH1_EXTRA_EXAM_PAPERS: ExamPaper[] = [
     "question": "$\\displaystyle\\int_1^{+\\infty}\\frac{\\ln(1+x)}{x^2}\\,\\mathrm dx=$ ________",
     "correctAnswer": "$2\\ln2$",
     "explanation": "分部积分：$\\int_1^{+\\infty}\\ln(1+x)\\,\\mathrm d\\left(-\\frac1x\\right)=\\left[-\\frac{\\ln(1+x)}{x}\\right]_1^{+\\infty}+\\int_1^{+\\infty}\\frac{\\mathrm dx}{x(1+x)}=\\ln2+\\left[\\ln\\frac{x}{1+x}\\right]_1^{+\\infty}=\\ln2+\\ln2=2\\ln2$。",
+    "ownSolution": "作倒代换 $x=\\frac1t$，$\\mathrm dx=-\\frac{\\mathrm dt}{t^2}$，积分化为 $\\int_0^1\\ln\\left(1+\\frac1t\\right)\\mathrm dt=\\int_0^1\\big[\\ln(1+t)-\\ln t\\big]\\mathrm dt$。$\\int_0^1\\ln(1+t)\\mathrm dt=2\\ln2-1$，$\\int_0^1\\ln t\\,\\mathrm dt=-1$，相减得 $2\\ln2$。",
     "keyPoints": [
      "分部积分",
      "反常积分计算"
@@ -464,6 +478,7 @@ export const MATH1_EXTRA_EXAM_PAPERS: ExamPaper[] = [
     "question": "设矩阵 $A=\\begin{pmatrix}1&0&0\\\\2&a&2\\\\0&2&a\\end{pmatrix}$，$B=\\begin{pmatrix}a&-1&-1\\\\-1&2&1\\\\-1&-1&a\\end{pmatrix}$，记 $m(X)$ 为 3 阶矩阵 $X$ 的实特征值中的最大值，若 $m(A)<m(B)$，则 $a$ 的取值范围为 ________",
     "correctAnswer": "$a<0$（即 $(-\\infty,0)$）",
     "explanation": "$A$ 按第一行展开，特征值为 $1$ 及 $\\begin{pmatrix}a&2\\\\2&a\\end{pmatrix}$ 的特征值 $a\\pm2$，故 $m(A)=\\max\\{1,a+2\\}$。$B$ 的特征值为 $2,\\ a-1,\\ a+1$（sympy 验算），$m(B)=\\max\\{2,a+1\\}$。当 $a\\le-1$ 时 $m(A)=1<2=m(B)$；当 $-1<a\\le1$ 时需 $a+2<2$，即 $a<0$；当 $a>1$ 时 $a+2<a+1$ 不可能。合并得 $a<0$。",
+    "ownSolution": "先求 $B$ 的特征值。作代换 $u=a-\\lambda$，特征多项式化为 $u^3+(2-a)u^2-u+(a-2)=(u-a+2)(u-1)(u+1)$，故 $B$ 的特征值为 $2,a-1,a+1$。$A$ 的特征值为 $1,a\\pm2$（第一行只有一个非零元，剩下二阶块的特征值为 $a\\pm2$）。于是 $m(A)=\\max\\{1,a+2\\}$，$m(B)=\\max\\{2,a+1\\}$。分段比较：$a\\le-1$ 时 $m(A)=1<2=m(B)$；$-1<a\\le1$ 时 $m(A)=a+2<2$ 当且仅当 $a<0$；$a>1$ 时 $m(A)=a+2>a+1=m(B)$。合并得 $a<0$。",
     "keyPoints": [
      "特征值计算",
      "分类讨论"
@@ -490,6 +505,7 @@ export const MATH1_EXTRA_EXAM_PAPERS: ExamPaper[] = [
     "question": "设随机变量 $X$ 服从参数为 1 的泊松分布，随机变量 $Y$ 服从参数为 3 的泊松分布，$X$ 与 $Y-X$ 相互独立，则 $E(XY)=$ ________",
     "correctAnswer": "$4$",
     "explanation": "写 $XY=X^2+X(Y-X)$。$E(X^2)=DX+(EX)^2=1+1=2$；由独立性 $E[X(Y-X)]=EX\\cdot E(Y-X)=1\\times(3-1)=2$。故 $E(XY)=4$。",
+    "ownSolution": "用协方差拆：$E(XY)=\\operatorname{Cov}(X,Y)+EX\\cdot EY$。$Y=X+(Y-X)$，而 $X$ 与 $Y-X$ 独立，故 $\\operatorname{Cov}(X,Y)=\\operatorname{Cov}(X,X)+\\operatorname{Cov}(X,Y-X)=DX+0=1$。又 $EX=1$，$EY=3$，得 $E(XY)=1+1\\times3=4$。",
     "keyPoints": [
      "泊松分布的期望与方差",
      "独立随机变量乘积的期望"
@@ -516,6 +532,7 @@ export const MATH1_EXTRA_EXAM_PAPERS: ExamPaper[] = [
     "question": "求函数 $f(x,y)=(2x^2-y^2)\\mathrm e^x$ 的极值．",
     "correctAnswer": "极大值 $f(-2,0)=8\\mathrm e^{-2}$；$(0,0)$ 不是极值点，无极小值",
     "explanation": "先求驻点，再用二阶偏导数（$AC-B^2$）判别。",
+    "ownSolution": "先对 $y$ 降维：$f(x,y)=(2x^2-y^2)\\mathrm e^x\\le2x^2\\mathrm e^x=:g(x)$，等号在 $y=0$ 处取得。$g'(x)=2x(x+2)\\mathrm e^x$，故 $g$ 在 $(-\\infty,-2)$ 递增、$(-2,0)$ 递减、$(0,+\\infty)$ 递增；$g(-2)=8\\mathrm e^{-2}$ 是极大值，$g(0)=0$ 是极小值。\n\n于是 $f(x,y)\\le g(x)\\le g(-2)=f(-2,0)$（$x$ 靠近 $-2$ 时），$(-2,0)$ 为极大值点，极大值 $8\\mathrm e^{-2}$。$(0,0)$ 不是极值点：沿 $y$ 轴 $f(0,y)=-y^2<0=f(0,0)$，沿 $x$ 轴 $f(x,0)=2x^2\\mathrm e^x>0=f(0,0)$（$x\\ne0$），两侧符号相反。故无极小值。",
     "steps": [
      "$f_x=(2x^2+4x-y^2)\\mathrm e^x=0$，$f_y=-2y\\mathrm e^x=0$，得 $y=0$，$2x^2+4x=0$，驻点 $(0,0)$、$(-2,0)$。",
      "$f_{xx}=(2x^2+8x+4-y^2)\\mathrm e^x$，$f_{xy}=-2y\\mathrm e^x$，$f_{yy}=-2\\mathrm e^x$。",
@@ -548,6 +565,7 @@ export const MATH1_EXTRA_EXAM_PAPERS: ExamPaper[] = [
     "question": "设 $f(u)$ 在 $(0,+\\infty)$ 内具有 3 阶连续导数，且存在可微函数 $F(x,y)$ 使\n$$\\mathrm dF(x,y)=\\frac{f(xy)}{x^2y}\\,\\mathrm dx+\\frac{f''(xy)}{xy^2}\\,\\mathrm dy\\quad(xy>0).$$\n（1）证明：$\\dfrac{f''(u)}{u}-\\dfrac{f(u)}{u}=c$，$c$ 为常数；\n\n（2）设 $f(1)=1$，$f'(1)=-1$，$f''(1)=0$，求 $f(u)$ 的表达式．",
     "correctAnswer": "（1）见步骤；（2）$f(u)=\\mathrm e^{1-u}-\\mathrm e^{u-1}+u$",
     "explanation": "全微分存在且两个系数的偏导连续，故混合偏导相等 $P_y=Q_x$；令 $u=xy$ 后它恰好是 $\\left(\\frac{f''}{u}\\right)'=\\left(\\frac fu\\right)'$。第二问解常系数方程 $f''-f=-u$。",
+    "ownSolution": "把 $P,Q$ 按 $u=xy$ 改写：$P=\\dfrac{f(xy)}{x^2y}=\\dfrac1x\\cdot\\dfrac{f(u)}u$，$Q=\\dfrac{f''(xy)}{xy^2}=\\dfrac1y\\cdot\\dfrac{f''(u)}u$（其中 $u=xy$）。\n\n（1）$F$ 可微且 $f$ 有 3 阶连续导数，混合偏导连续，故 $P_y=F_{xy}=F_{yx}=Q_x$。$P_y=\\dfrac1x\\cdot\\left(\\dfrac{f(u)}u\\right)'\\cdot x=\\left(\\dfrac{f(u)}u\\right)'$，同理 $Q_x=\\left(\\dfrac{f''(u)}u\\right)'$，故 $\\left(\\dfrac{f''(u)-f(u)}u\\right)'=0$，在 $(0,+\\infty)$ 上 $\\dfrac{f''(u)}u-\\dfrac{f(u)}u=c$。\n\n（2）取 $u=1$ 得 $c=f''(1)-f(1)=-1$，即 $f''(u)-f(u)=-u$。先找特解：设 $f_p=Au$，代入得 $-Au=-u$，故 $f_p=u$；通解为 $f(u)=C_1\\mathrm e^u+C_2\\mathrm e^{-u}+u$。由 $f(1)=1$、$f'(1)=-1$ 解得 $C_1=-\\mathrm e^{-1}$，$C_2=\\mathrm e$，所以 $f(u)=\\mathrm e^{1-u}-\\mathrm e^{u-1}+u$。",
     "steps": [
      "记 $P=\\dfrac{f(xy)}{x^2y}$，$Q=\\dfrac{f''(xy)}{xy^2}$，则 $F_x=P,\\ F_y=Q$。由 $f'''$ 连续，$F_{xy}=P_y$、$F_{yx}=Q_x$ 均连续，故 $P_y=Q_x$。",
      "计算：$P_y=\\dfrac{f'(xy)}{xy}-\\dfrac{f(xy)}{x^2y^2}$，$Q_x=\\dfrac{f'''(xy)}{xy}-\\dfrac{f''(xy)}{x^2y^2}$。令 $u=xy>0$，得 $\\dfrac{f'(u)}u-\\dfrac{f(u)}{u^2}=\\dfrac{f'''(u)}u-\\dfrac{f''(u)}{u^2}$。",
@@ -582,6 +600,7 @@ export const MATH1_EXTRA_EXAM_PAPERS: ExamPaper[] = [
     "question": "设有向曲线 $L$ 为椭圆 $x^2+3y^2=1$ 上沿逆时针方向从点 $A\\left(-\\dfrac12,-\\dfrac12\\right)$ 到点 $B\\left(\\dfrac12,\\dfrac12\\right)$ 的部分，计算曲线积分 $I=\\displaystyle\\int_L\\left(\\mathrm e^{x^2}\\sin x-2xy\\right)\\mathrm dx+\\left(6x-x^2-y\\cos^4y\\right)\\mathrm dy$．",
     "correctAnswer": "$I=\\sqrt3\\pi-\\dfrac14$",
     "explanation": "补直线段 $y=x$（从 $B$ 到 $A$）成闭曲线用格林公式。$A,B$ 关于原点对称，弦过椭圆中心，所围区域恰为半个椭圆。",
+    "ownSolution": "用补线法。$P=\\mathrm e^{x^2}\\sin x-2xy$，$Q=6x-x^2-y\\cos^4y$，$\\dfrac{\\partial Q}{\\partial x}-\\dfrac{\\partial P}{\\partial y}=6$。补直线段 $L_1$：$y=x$ 从 $B$ 回到 $A$，则 $L+L_1$ 围成半个椭圆 $D$（直线 $y=x$ 过椭圆中心，把椭圆分成面积相等的两半，面积 $\\frac12\\pi\\cdot1\\cdot\\frac1{\\sqrt3}=\\frac{\\pi}{2\\sqrt3}$），且为正向边界。由格林公式 $\\oint_{L+L_1}=\\iint_D6\\,\\mathrm d\\sigma=\\sqrt3\\pi$。\n\n在 $L_1$ 上 $y=x$，$\\mathrm dy=\\mathrm dx$，被积式化为 $\\mathrm e^{x^2}\\sin x-3x^2+6x-x\\cos^4x$，其中奇函数部分在对称区间 $[-\\frac12,\\frac12]$ 上积分为 $0$，只剩 $\\int_{1/2}^{-1/2}(-3x^2)\\mathrm dx=\\frac14$。故 $I=\\sqrt3\\pi-\\frac14$。",
     "steps": [
      "$P=\\mathrm e^{x^2}\\sin x-2xy$，$Q=6x-x^2-y\\cos^4y$，$\\dfrac{\\partial Q}{\\partial x}-\\dfrac{\\partial P}{\\partial y}=(6-2x)-(-2x)=6$。",
      "取 $L_1$：$y=x$，$x$ 从 $\\frac12$ 到 $-\\frac12$。$L+L_1$ 为区域 $D$（椭圆在直线 $y=x$ 右下方的一半）的正向边界，$D$ 的面积 $=\\frac12\\pi\\cdot1\\cdot\\frac1{\\sqrt3}=\\frac{\\pi}{2\\sqrt3}$。",
@@ -616,6 +635,7 @@ export const MATH1_EXTRA_EXAM_PAPERS: ExamPaper[] = [
     "question": "设可导函数 $f(x)$ 严格单调递增且满足 $\\displaystyle\\int_{-1}^{1}f(x)\\,\\mathrm dx=0$，记 $a=\\displaystyle\\int_0^1f(x)\\,\\mathrm dx$．\n\n（1）证明 $a>0$；\n\n（2）令 $F(x)=a(1-x^2)+\\displaystyle\\int_1^xf(t)\\,\\mathrm dt$，证明：存在 $\\xi\\in(-1,1)$ 使 $F''(\\xi)=0$．",
     "correctAnswer": "证明见步骤",
     "explanation": "（1）把 $[-1,0]$ 上的积分平移到 $[0,1]$ 与原积分比较；（2）找出 $F$ 的三个零点 $-1,0,1$，两次罗尔定理。",
+    "ownSolution": "（1）把 $[-1,0]$ 上的积分搬到 $[0,1]$ 上比较。令 $u=x+1$，$\\int_{-1}^0f(x)\\mathrm dx=\\int_0^1f(u-1)\\mathrm du=-a$（由 $\\int_{-1}^1f=0$）。于是 $2a=\\int_0^1f(x)\\mathrm dx-\\int_0^1f(x-1)\\mathrm dx=\\int_0^1\\big[f(x)-f(x-1)\\big]\\mathrm dx$。$f$ 严格递增，被积函数在 $[0,1]$ 上连续且恒正，故 $2a>0$，即 $a>0$。\n\n（2）直接验证 $F$ 有三个零点：$F(1)=0$；$F(-1)=\\int_1^{-1}f(t)\\mathrm dt=-\\int_{-1}^1f=0$；$F(0)=a-\\int_0^1f=a-a=0$。$F$ 可导，在 $[-1,0]$、$[0,1]$ 上各用一次罗尔定理，得 $\\xi_1\\in(-1,0)$、$\\xi_2\\in(0,1)$ 使 $F'(\\xi_1)=F'(\\xi_2)=0$；再对 $F'$ 在 $[\\xi_1,\\xi_2]$ 上用罗尔定理，存在 $\\xi\\in(\\xi_1,\\xi_2)\\subset(-1,1)$ 使 $F''(\\xi)=0$。证毕。",
     "steps": [
      "（1）由 $\\int_{-1}^1f=0$ 得 $\\int_{-1}^0f(x)\\mathrm dx=-a$。令 $x=t-1$：$\\int_{-1}^0f(x)\\mathrm dx=\\int_0^1f(t-1)\\mathrm dt$。",
      "于是 $2a=\\int_0^1f(x)\\mathrm dx-\\int_0^1f(x-1)\\mathrm dx=\\int_0^1\\big[f(x)-f(x-1)\\big]\\mathrm dx$。$f$ 严格递增，被积函数连续且在 $[0,1]$ 上恒正，故 $2a>0$，即 $a>0$。",
@@ -650,6 +670,7 @@ export const MATH1_EXTRA_EXAM_PAPERS: ExamPaper[] = [
     "question": "已知向量组 $\\alpha_1=\\begin{pmatrix}1\\\\0\\\\-1\\\\-1\\end{pmatrix}$，$\\alpha_2=\\begin{pmatrix}1\\\\-1\\\\0\\\\-2\\end{pmatrix}$，$\\alpha_3=\\begin{pmatrix}0\\\\-1\\\\1\\\\-1\\end{pmatrix}$，$\\alpha_4=\\begin{pmatrix}0\\\\1\\\\-1\\\\1\\end{pmatrix}$，记 $A=(\\alpha_1,\\alpha_2,\\alpha_3,\\alpha_4)$，$G=(\\alpha_1,\\alpha_2)$．\n\n（1）证明：$\\alpha_1,\\alpha_2$ 是 $\\alpha_1,\\alpha_2,\\alpha_3,\\alpha_4$ 的极大线性无关组；\n\n（2）求矩阵 $H$ 使得 $A=GH$，并求 $A^{10}$．",
     "correctAnswer": "（1）见步骤；（2）$H=\\begin{pmatrix}1&0&-1&1\\\\0&1&1&-1\\end{pmatrix}$，$A^{10}=G(HG)^9H=\\begin{pmatrix}1&-8&-9&9\\\\0&-1&-1&1\\\\-1&9&10&-10\\\\-1&7&8&-8\\end{pmatrix}$",
     "explanation": "行化简得秩为 2 且 $\\alpha_3=-\\alpha_1+\\alpha_2,\\ \\alpha_4=\\alpha_1-\\alpha_2$；利用满秩分解 $A=GH$，$A^{10}=G(HG)^9H$，只需算 $2\\times2$ 矩阵的幂。",
+    "ownSolution": "（1）直接配出线性关系：验算得 $\\alpha_3=-\\alpha_1+\\alpha_2$，$\\alpha_4=\\alpha_1-\\alpha_2$，故四个向量都在 $\\operatorname{span}\\{\\alpha_1,\\alpha_2\\}$ 中；$\\alpha_1,\\alpha_2$ 不成比例，线性无关。因此 $r(A)=2$，$\\alpha_1,\\alpha_2$ 是极大线性无关组。\n\n（2）由（1），$A=(\\alpha_1,\\alpha_2)\\begin{pmatrix}1&0&-1&1\\\\0&1&1&-1\\end{pmatrix}$，即 $H=\\begin{pmatrix}1&0&-1&1\\\\0&1&1&-1\\end{pmatrix}$。记 $N=HG-I=\\begin{pmatrix}0&-1\\\\0&0\\end{pmatrix}$，$N^2=0$，故 $(HG)^9=(I+N)^9=I+9N=\\begin{pmatrix}1&-9\\\\0&1\\end{pmatrix}$。于是 $A^{10}=(GH)^{10}=G(HG)^9H=\\begin{pmatrix}1&-8&-9&9\\\\0&-1&-1&1\\\\-1&9&10&-10\\\\-1&7&8&-8\\end{pmatrix}$。",
     "steps": [
      "对 $A$ 作初等行变换得 $A\\to\\begin{pmatrix}1&0&-1&1\\\\0&1&1&-1\\\\0&0&0&0\\\\0&0&0&0\\end{pmatrix}$，故 $r(A)=2$；$\\alpha_1,\\alpha_2$ 对应主元列，线性无关，且 $\\alpha_3=-\\alpha_1+\\alpha_2$，$\\alpha_4=\\alpha_1-\\alpha_2$。因此 $\\alpha_1,\\alpha_2$ 是极大线性无关组。",
      "由上，$A=(\\alpha_1,\\alpha_2)\\begin{pmatrix}1&0&-1&1\\\\0&1&1&-1\\end{pmatrix}$，即 $H=\\begin{pmatrix}1&0&-1&1\\\\0&1&1&-1\\end{pmatrix}$。",
@@ -683,6 +704,7 @@ export const MATH1_EXTRA_EXAM_PAPERS: ExamPaper[] = [
     "question": "假设某种元件的寿命服从指数分布，其均值 $\\theta$ 是未知参数．为估计 $\\theta$，取 $n$ 个这种元件同时做寿命试验，试验直到出现 $k\\ (1\\leqslant k\\leqslant n)$ 个元件失效时停止．\n\n（1）若 $k=1$，失效元件的寿命记为 $T$．（i）求 $T$ 的概率密度；（ii）确定 $a$，使 $\\hat\\theta=aT$ 是 $\\theta$ 的无偏估计，并求 $D(\\hat\\theta)$．\n\n（2）已知 $k$ 个失效元件的寿命值分别为 $t_1,t_2,\\cdots,t_k$，且 $t_1\\leqslant t_2\\leqslant\\cdots\\leqslant t_k$，似然函数为 $L(\\theta)=\\dfrac1{\\theta^k}\\exp\\left\\{-\\dfrac1\\theta\\left[\\sum\\limits_{i=1}^kt_i+(n-k)t_k\\right]\\right\\}$，求 $\\theta$ 的最大似然估计值．",
     "correctAnswer": "（1）$f_T(t)=\\begin{cases}\\dfrac n\\theta\\mathrm e^{-\\frac{nt}\\theta},&t>0\\\\0,&t\\le0\\end{cases}$；$a=n$，$D(\\hat\\theta)=\\theta^2$；（2）$\\hat\\theta=\\dfrac1k\\left[\\sum\\limits_{i=1}^kt_i+(n-k)t_k\\right]$",
     "explanation": "$T$ 是 $n$ 个独立同分布指数变量的最小值，仍服从指数分布，均值 $\\theta/n$；第二问对数似然求导。",
+    "ownSolution": "（1）(i) $T=\\min\\{X_1,\\cdots,X_n\\}$，各 $X_i$ 独立同分布，$P\\{T>t\\}=\\prod_{i=1}^nP\\{X_i>t\\}=\\mathrm e^{-nt/\\theta}\\ (t>0)$，求导得 $f_T(t)=\\dfrac n\\theta\\mathrm e^{-nt/\\theta}\\ (t>0)$，$t\\le0$ 时为 $0$。(ii) $T$ 仍是指数分布，均值 $\\frac\\theta n$、方差 $\\frac{\\theta^2}{n^2}$，故 $E(aT)=\\frac{a\\theta}{n}=\\theta$ 得 $a=n$，$D(\\hat\\theta)=n^2\\cdot\\frac{\\theta^2}{n^2}=\\theta^2$。\n\n（2）记 $S=\\sum_{i=1}^kt_i+(n-k)t_k$，$\\ln L(\\theta)=-k\\ln\\theta-\\frac S\\theta$，$\\frac{\\mathrm d\\ln L}{\\mathrm d\\theta}=-\\frac k\\theta+\\frac S{\\theta^2}$，令其为 $0$ 得 $\\theta=\\frac Sk$。二阶导数 $\\frac{\\mathrm d^2\\ln L}{\\mathrm d\\theta^2}=\\frac k{\\theta^2}-\\frac{2S}{\\theta^3}$ 在 $\\theta=\\frac Sk$ 处为 $-\\frac{k^3}{S^2}<0$，故为极大值点，最大似然估计值 $\\hat\\theta=\\frac1k\\left[\\sum_{i=1}^kt_i+(n-k)t_k\\right]$。",
     "steps": [
      "（1）(i) 设各元件寿命 $X_1,\\cdots,X_n$ 独立，$P\\{X_i>t\\}=\\mathrm e^{-t/\\theta}\\ (t>0)$。$T=\\min X_i$，$P\\{T>t\\}=\\mathrm e^{-nt/\\theta}$，故 $f_T(t)=\\dfrac n\\theta\\mathrm e^{-nt/\\theta}\\ (t>0)$，$t\\le0$ 时为 0。",
      "(ii) $T$ 服从均值为 $\\frac\\theta n$ 的指数分布，$ET=\\frac\\theta n$，$DT=\\frac{\\theta^2}{n^2}$。$E(aT)=\\frac{a\\theta}{n}=\\theta$ 得 $a=n$，$D(\\hat\\theta)=n^2DT=\\theta^2$。",
