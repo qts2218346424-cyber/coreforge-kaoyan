@@ -8,7 +8,14 @@ import AutoDiscoveryCard from '../components/AutoDiscoveryCard'
 import MobileStudyGuideCard from '../components/MobileStudyGuideCard'
 import { useThemeStyle, useUiMotion } from '../hooks/useThemeStyle'
 import { getSecuritySettings, updateSecuritySettings } from '../services/auth'
-import { api, type AppSettings, type CloudEndpoint } from '../services/api'
+import {
+  api,
+  AI_PROVIDER_OPTIONS,
+  normalizeAllowedAiProviders,
+  type AllowedAiProvider,
+  type AppSettings,
+  type CloudEndpoint,
+} from '../services/api'
 import {
   Save, RefreshCw, CheckCircle, AlertCircle, FolderOpen, Globe, Cpu, Palette,
   Eye, EyeOff, Folder, AlertTriangle, Zap, ChevronRight, ArrowUp,
@@ -80,6 +87,9 @@ export default function Settings() {
   const [endpoints, setEndpoints] = useState<CloudEndpoint[]>([])
   const [activeEndpointId, setActiveEndpointId] = useState<string>('default')
   const [newModelInput, setNewModelInput] = useState('')
+  const [allowedAiProviders, setAllowedAiProviders] = useState<AllowedAiProvider[]>(['web'])
+  const [savingAllowedProviders, setSavingAllowedProviders] = useState(false)
+  const [allowedProvidersMsg, setAllowedProvidersMsg] = useState<{ type: 'success' | 'error'; text: string } | null>(null)
 
   // 考生个性化备考偏好（本地与账号隔离）
   const [targetSubject, setTargetSubject] = useState<'408' | 'math' | 'all'>(() => {
@@ -221,6 +231,7 @@ export default function Settings() {
       setProxy(s.proxy || '')
       setOriginalVaultPath(s.vaultPath || '')
       setShowRestartHint(false)
+      setAllowedAiProviders(normalizeAllowedAiProviders(s.allowedAiProviders))
 
       if (s.ai?.endpoints && s.ai.endpoints.length > 0) {
         setEndpoints(s.ai.endpoints)
@@ -413,7 +424,12 @@ export default function Settings() {
     setSaving(true)
     setMessage(null)
     try {
-      const payload: any = { vaultPath, port, proxy: proxy || '' }
+      const payload: any = {
+        vaultPath,
+        port,
+        proxy: proxy || '',
+        allowedAiProviders,
+      }
       const totalModelsCount = endpoints.reduce((sum, ep) => sum + (ep.models?.length || 0), 0)
       const activeEp = endpoints.find(e => e.id === activeEndpointId) || endpoints[0]
 
@@ -429,6 +445,9 @@ export default function Settings() {
       }
 
       await api.updateSettings(payload)
+      try {
+        window.dispatchEvent(new CustomEvent('coreforge-ai-providers-updated', { detail: allowedAiProviders }))
+      } catch {}
       setMessage({
         type: 'success',
         text: `设置已保存！已保存 ${endpoints.length} 个接口，共配置 ${totalModelsCount} 个云端模型。`,
@@ -1568,6 +1587,127 @@ export default function Settings() {
 
           {/* 开源本地智能体与环境一键体检卡片 */}
           <SystemDoctorCard />
+
+          {/* 普通用户 AI 伴学引擎开放控制（仅管理员可见可配） */}
+          <section className="bento-card bg-white border border-slate-200/80 rounded-xl shadow-xs p-5 space-y-3.5">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <div className="flex items-center gap-2 text-sm font-bold text-slate-900">
+                  <ShieldCheck className="w-4 h-4 text-indigo-600" />
+                  <span>普通用户 AI 伴学引擎开放控制</span>
+                </div>
+                <p className="text-xs text-slate-500 mt-0.5">
+                  指定普通用户账号在 AI 伴学界面及随身聊中可见并可调用的模型引擎（管理员账号始终可使用全部 4 个引擎）。
+                </p>
+              </div>
+              <button
+                type="button"
+                disabled={savingAllowedProviders}
+                onClick={async () => {
+                  setSavingAllowedProviders(true)
+                  setAllowedProvidersMsg(null)
+                  try {
+                    const normalized = normalizeAllowedAiProviders(allowedAiProviders)
+                    await api.updateSettings({ allowedAiProviders: normalized })
+                    setAllowedAiProviders(normalized)
+                    try {
+                      window.dispatchEvent(new CustomEvent('coreforge-ai-providers-updated', { detail: normalized }))
+                    } catch {}
+                    setAllowedProvidersMsg({
+                      type: 'success',
+                      text: `已保存开放策略，当前共向普通用户开放 ${normalized.length} 个推理引擎！`,
+                    })
+                  } catch (err: any) {
+                    setAllowedProvidersMsg({ type: 'error', text: err.message || '保存开放引擎策略失败' })
+                  } finally {
+                    setSavingAllowedProviders(false)
+                  }
+                }}
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold shadow-xs transition-all disabled:opacity-50 cursor-pointer shrink-0"
+              >
+                {savingAllowedProviders ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Save className="w-3.5 h-3.5" />}
+                <span>{savingAllowedProviders ? '保存中...' : '保存开放策略'}</span>
+              </button>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+              {AI_PROVIDER_OPTIONS.map(opt => {
+                const enabled = allowedAiProviders.includes(opt.key)
+                const isLastEnabled = enabled && allowedAiProviders.length <= 1
+                return (
+                  <button
+                    key={opt.key}
+                    type="button"
+                    onClick={() => {
+                      setAllowedProvidersMsg(null)
+                      setAllowedAiProviders(prev => {
+                        if (prev.includes(opt.key)) {
+                          if (prev.length <= 1) return prev
+                          return prev.filter(p => p !== opt.key)
+                        }
+                        return [...prev, opt.key]
+                      })
+                    }}
+                    className={`p-3 rounded-xl border text-left transition-all flex items-start justify-between gap-2.5 cursor-pointer ${
+                      enabled
+                        ? 'bg-indigo-50/70 border-indigo-300 shadow-xs'
+                        : 'bg-slate-50/70 border-slate-200 hover:bg-slate-100/70'
+                    }`}
+                    title={isLastEnabled ? '至少需保留一个对普通用户开放的引擎' : undefined}
+                  >
+                    <div className="min-w-0">
+                      <div className={`text-xs font-bold ${enabled ? 'text-indigo-900' : 'text-slate-700'}`}>
+                        {opt.label}
+                      </div>
+                      <div className="text-[11px] text-slate-500 mt-0.5 leading-snug">
+                        {opt.desc}
+                      </div>
+                    </div>
+                    <span
+                      className={`mt-0.5 w-5 h-5 rounded-md border flex items-center justify-center shrink-0 transition-colors ${
+                        enabled
+                          ? 'bg-indigo-600 border-indigo-600 text-white'
+                          : 'bg-white border-slate-300 text-transparent'
+                      }`}
+                    >
+                      <Check className="w-3.5 h-3.5" />
+                    </span>
+                  </button>
+                )
+              })}
+            </div>
+
+            <div className="flex flex-wrap items-center justify-between gap-2 pt-1 text-[11px] text-slate-400">
+              <span>至少保留 1 个可用引擎；未勾选的引擎将对普通用户隐藏并在服务端拦截调用。</span>
+              <button
+                type="button"
+                onClick={() => {
+                  setAllowedProvidersMsg(null)
+                  setAllowedAiProviders(['antigravity', 'codex', 'claude-code', 'web'])
+                }}
+                className="text-indigo-600 hover:underline font-medium cursor-pointer"
+              >
+                一键全选开放
+              </button>
+            </div>
+
+            {allowedProvidersMsg && (
+              <div
+                className={`flex items-center gap-2 px-3.5 py-2.5 rounded-xl text-xs ${
+                  allowedProvidersMsg.type === 'success'
+                    ? 'bg-emerald-50 border border-emerald-200 text-emerald-700'
+                    : 'bg-red-50 border border-red-200 text-red-600'
+                }`}
+              >
+                {allowedProvidersMsg.type === 'success' ? (
+                  <CheckCircle className="w-3.5 h-3.5 shrink-0" />
+                ) : (
+                  <AlertCircle className="w-3.5 h-3.5 shrink-0" />
+                )}
+                <span>{allowedProvidersMsg.text}</span>
+              </div>
+            )}
+          </section>
 
       {/* Restart hint */}
       {showRestartHint && (

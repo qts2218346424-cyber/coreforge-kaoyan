@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef, useCallback } from 'react'
+import { useState, useEffect, useRef, useCallback, useMemo } from 'react'
 import {
   X,
   Send,
@@ -18,7 +18,12 @@ import {
   AlertCircle,
 } from 'lucide-react'
 import MarkdownRenderer from '../MarkdownRenderer'
-import { api, type LocalAgentStatus } from '../../services/api'
+import {
+  api,
+  ALL_AI_PROVIDERS,
+  normalizeAllowedAiProviders,
+  type LocalAgentStatus,
+} from '../../services/api'
 import { STUDY_AGENTS } from '../../data/studyAgents'
 import { formatUnifiedModelName, detectCrossSubjectProxy } from '../../utils/modelDisplay'
 import type { PetMood } from './DesktopPet'
@@ -150,8 +155,26 @@ export default function PetAssistantDrawer({
   onTokenConsumed,
   onSetMood,
 }: PetAssistantDrawerProps) {
+  const { user, isAdmin: authIsAdmin } = useAuth()
+  const isStandalone =
+    typeof window !== 'undefined' &&
+    Boolean(
+      (window as any).electronAPI ||
+      (window as any).electron ||
+      window.location.hostname === 'localhost' ||
+      window.location.hostname === '127.0.0.1' ||
+      window.location.protocol === 'file:'
+    )
+  const isAdmin = isStandalone ? (user?.role !== 'student') : (user?.role === 'admin' || authIsAdmin)
   const [persona, setPetPersona] = useActivePetPersona()
   const isFeiyu = persona.id === 'feiyu'
+
+  const [allowedUserProviders, setAllowedUserProviders] = useState<ProviderType[]>(['web'])
+  const [policyLoaded, setPolicyLoaded] = useState(false)
+  const visibleProviders = useMemo<ProviderType[]>(
+    () => (isAdmin ? ALL_AI_PROVIDERS : normalizeAllowedAiProviders(allowedUserProviders)),
+    [isAdmin, allowedUserProviders]
+  )
 
   const [provider, setProvider] = useState<ProviderType>(() => {
     return (localStorage.getItem('coreforge_active_provider') as ProviderType) || 'codex'
@@ -202,9 +225,48 @@ export default function PetAssistantDrawer({
     api.getLocalAgentStatus()
       .then(data => {
         if (data?.agents) setAgents(data.agents)
+        if (Array.isArray(data?.allowedAiProviders)) {
+          setAllowedUserProviders(normalizeAllowedAiProviders(data.allowedAiProviders))
+        }
       })
       .catch(() => {})
+      .finally(() => setPolicyLoaded(true))
   }, [])
+
+  useEffect(() => {
+    const onPolicyUpdated = (ev: Event) => {
+      const detail = (ev as CustomEvent)?.detail
+      if (Array.isArray(detail)) {
+        setAllowedUserProviders(normalizeAllowedAiProviders(detail))
+      } else {
+        api.getLocalAgentStatus()
+          .then(data => {
+            if (Array.isArray(data?.allowedAiProviders)) {
+              setAllowedUserProviders(normalizeAllowedAiProviders(data.allowedAiProviders))
+            }
+          })
+          .catch(() => {})
+      }
+    }
+    window.addEventListener('coreforge-ai-providers-updated', onPolicyUpdated)
+    return () => window.removeEventListener('coreforge-ai-providers-updated', onPolicyUpdated)
+  }, [])
+
+  useEffect(() => {
+    if (!policyLoaded || visibleProviders.length === 0) return
+    if (!visibleProviders.includes(provider)) {
+      const nextProv = visibleProviders[0]
+      setProvider(nextProv)
+      localStorage.setItem('coreforge_active_provider', nextProv)
+      const provAgent = agents.find(a => a.provider === nextProv)
+      const nextModel =
+        localStorage.getItem(`coreforge_model_${nextProv}`) ||
+        (provAgent?.models && provAgent.models[0]) ||
+        PROVIDER_INFO[nextProv].defaultModel
+      setSelectedModel(nextModel)
+      if (nextModel) localStorage.setItem(`coreforge_model_${nextProv}`, nextModel)
+    }
+  }, [policyLoaded, visibleProviders, provider, agents])
 
   const [input, setInput] = useState('')
   const [messages, setMessages] = useState<Message[]>(() => {
@@ -798,8 +860,6 @@ export default function PetAssistantDrawer({
     }
   }
 
-  const { user } = useAuth()
-
   if (!isOpen) return null
 
   const desktopStyle: React.CSSProperties | undefined = isMobile
@@ -1094,7 +1154,7 @@ export default function PetAssistantDrawer({
                 </span>
               </div>
               <div className="grid grid-cols-4 gap-1">
-                {(['antigravity', 'codex', 'claude-code', 'web'] as ProviderType[]).map(p => (
+                {visibleProviders.map(p => (
                   <button
                     key={p}
                     type="button"
@@ -1237,7 +1297,7 @@ export default function PetAssistantDrawer({
                               <RefreshCw className="w-3 h-3" />
                               <span>重新加载</span>
                             </button>
-                            {provider !== 'web' && (
+                            {provider !== 'web' && visibleProviders.includes('web') && (
                               <button
                                 type="button"
                                 onClick={() => handleReloadMessage(m.id, 'web')}

@@ -516,6 +516,34 @@ export interface CloudEndpoint {
   defaultModel?: string
 }
 
+export type AllowedAiProvider = 'antigravity' | 'codex' | 'claude-code' | 'web'
+
+export const ALL_AI_PROVIDERS: AllowedAiProvider[] = ['antigravity', 'codex', 'claude-code', 'web']
+
+export const AI_PROVIDER_OPTIONS: ReadonlyArray<{
+  key: AllowedAiProvider
+  label: string
+  short: string
+  desc: string
+}> = [
+  { key: 'antigravity', label: '✨ Antigravity', short: '✨ Antigravity', desc: 'Gemini 4 Hydrogen / 3.8 桥接推理' },
+  { key: 'codex', label: '🤖 Codex', short: '🤖 Codex', desc: '代码架构与 408 算法推理专线' },
+  { key: 'claude-code', label: '⚡ Claude Code', short: '⚡ Claude Code', desc: '深度学术剖析与长程推导引擎' },
+  { key: 'web', label: '☁️ 云端接口', short: '☁️ 云端', desc: '系统配置的通用云端大模型接口' },
+]
+
+export function normalizeAllowedAiProviders(raw?: unknown): AllowedAiProvider[] {
+  if (!Array.isArray(raw)) return ['web']
+  const valid = new Set<AllowedAiProvider>(ALL_AI_PROVIDERS)
+  const list: AllowedAiProvider[] = []
+  for (const item of raw) {
+    if (typeof item === 'string' && valid.has(item as AllowedAiProvider) && !list.includes(item as AllowedAiProvider)) {
+      list.push(item as AllowedAiProvider)
+    }
+  }
+  return list.length > 0 ? list : ['web']
+}
+
 export interface AppSettings {
   vaultPath: string
   port: number
@@ -530,6 +558,7 @@ export interface AppSettings {
     endpoints?: CloudEndpoint[]
     activeEndpointId?: string
   }
+  allowedAiProviders?: AllowedAiProvider[]
   configPath?: string
 }
 
@@ -1180,6 +1209,9 @@ export const api = {
   undoStudyPlanAiOptimization: () =>
     postJSON<{ success: boolean } & StudyPlanResponse>('/study/plan/ai-undo', {}),
 
+  getOfficialSyllabus2027: () =>
+    fetchJSON<OfficialSyllabus2027Response>('/study/syllabus-official'),
+
   // Settings
   getSettings: () => fetchJSON<AppSettings>('/settings'),
 
@@ -1256,8 +1288,9 @@ export const api = {
       endpoints?: CloudEndpoint[]
       activeEndpointId?: string
     }
+    allowedAiProviders?: AllowedAiProvider[]
   }) =>
-    putJSON<{ ok: boolean; vaultPath: string; aiConfigured: boolean }>('/settings', settings),
+    putJSON<{ ok: boolean; vaultPath: string; aiConfigured: boolean; allowedAiProviders?: AllowedAiProvider[] }>('/settings', settings),
 
   // Filesystem browse (for folder picker)
   fsBrowse: (dirPath?: string) => {
@@ -1292,7 +1325,7 @@ export const api = {
     postJSON<{ ok: boolean; latency: number; message: string }>('/test-proxy', { proxy }),
 
   getLocalAgentStatus: () =>
-    fetchJSON<{ agents: LocalAgentStatus[]; defaultCwd: string }>('/local-agents/status'),
+    fetchJSON<{ agents: LocalAgentStatus[]; defaultCwd: string; allowedAiProviders?: AllowedAiProvider[] }>('/local-agents/status'),
 
   syncLocalAgentModels: () =>
     postJSON<{ success: boolean; agents: LocalAgentStatus[]; defaultCwd: string }>('/local-agents/sync-models', {}),
@@ -1970,6 +2003,48 @@ export interface AttachmentResult {
   standardMarkdown: string
 }
 
+
+export interface OfficialSyllabusChapter {
+  title: string
+  items: string[]
+}
+
+export interface OfficialSyllabusSubject {
+  name: string
+  scoreInfo: string
+  chapterCount: number
+  objectives: string[]
+  chapters: OfficialSyllabusChapter[]
+}
+
+export interface OfficialSyllabusDoc {
+  scope: 'cs_408' | 'math_1'
+  code: string
+  title: string
+  version: string
+  publisher: string
+  totalScore: number
+  durationMinutes: number
+  examNature: string
+  examTargets: string[]
+  applicableMajors?: string
+  weights: Array<{ subject: string; weight: string; score: string }>
+  questionTypes: Array<{ name: string; detail: string; score: number }>
+  subjects: OfficialSyllabusSubject[]
+  changeNote: string
+  sources: Array<{ label: string; url: string }>
+}
+
+export interface OfficialSyllabus2027Response {
+  version: string
+  updatedAt: string
+  docs: Record<'cs_408' | 'math_1', OfficialSyllabusDoc>
+  metadata: Record<string, unknown>
+  nodeCounts: {
+    cs_408: number
+    math_1: number
+  }
+}
 
 // Check if the API is available
 export async function checkApiHealth(): Promise<boolean> {

@@ -1,7 +1,7 @@
 import { Router } from 'express'
 import fs from 'fs'
 import path from 'path'
-import { config, anthropic, getAiClientForModel, getUserNotes } from '../context.js'
+import { config, anthropic, getAiClientForModel, getUserNotes, normalizeAllowedAiProviders } from '../context.js'
 import { detectAllLocalAgents, detectLocalAgents, runLocalAgent, type LocalAgentProvider } from '../local-agent-bridge.js'
 import { OpenAICompatibleClient } from '../ai-client.js'
 import { runAgentLoop } from '../agent.js'
@@ -311,6 +311,7 @@ localAgentsRouter.get('/local-agents/status', async (req, res) => {
     res.json({
       agents,
       defaultCwd: isAdmin ? (config.localAgents?.defaultCwd || config.vaultPath) : '专属研学工作区',
+      allowedAiProviders: normalizeAllowedAiProviders(config.allowedAiProviders, !isCloudMultiTenant()),
     })
   } catch (err: any) {
     res.status(500).json({ error: err.message })
@@ -495,6 +496,17 @@ localAgentsRouter.post('/local-agents/chat', async (req, res) => {
 
     const userVaultPath = getRequestVaultPath(req)
     const isAdmin = isEffectiveAdmin(req)
+    if (!isAdmin) {
+      const allowedProviders = normalizeAllowedAiProviders(config.allowedAiProviders, !isCloudMultiTenant())
+      if (!allowedProviders.includes(body.provider as any)) {
+        res.status(403).json({
+          error: 'PROVIDER_NOT_ALLOWED',
+          message: `管理员当前未向普通学员开放「${body.provider}」推理引擎，请切换已开放的引擎或联系管理员授权。`,
+          allowedAiProviders: allowedProviders,
+        })
+        return
+      }
+    }
     const requestedCwd = isAdmin ? (body.cwd || config.localAgents?.defaultCwd || userVaultPath) : userVaultPath
     const cwd = fs.existsSync(requestedCwd) && fs.statSync(requestedCwd).isDirectory()
       ? path.resolve(requestedCwd)

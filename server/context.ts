@@ -28,6 +28,30 @@ export const configPaths = [
     : '',
 ].filter(Boolean)
 
+export type AllowedUserAiProvider = 'antigravity' | 'codex' | 'claude-code' | 'web'
+
+export const ALL_USER_AI_PROVIDERS: AllowedUserAiProvider[] = [
+  'antigravity',
+  'codex',
+  'claude-code',
+  'web',
+]
+
+export function normalizeAllowedAiProviders(raw?: unknown, fallbackAll = false): AllowedUserAiProvider[] {
+  if (!Array.isArray(raw)) {
+    return fallbackAll ? [...ALL_USER_AI_PROVIDERS] : ['web']
+  }
+  const validSet = new Set<AllowedUserAiProvider>(ALL_USER_AI_PROVIDERS)
+  const deduped: AllowedUserAiProvider[] = []
+  for (const item of raw) {
+    if (typeof item === 'string' && validSet.has(item as AllowedUserAiProvider) && !deduped.includes(item as AllowedUserAiProvider)) {
+      deduped.push(item as AllowedUserAiProvider)
+    }
+  }
+  if (deduped.length > 0) return deduped
+  return fallbackAll ? [...ALL_USER_AI_PROVIDERS] : ['web']
+}
+
 export interface ServerConfig {
   vaultPath: string
   port: number
@@ -36,6 +60,7 @@ export interface ServerConfig {
   proxy?: string
   ai?: AiConfig
   localAgents?: LocalAgentConfig
+  allowedAiProviders?: AllowedUserAiProvider[]
 }
 
 export let config: ServerConfig = {

@@ -11,6 +11,7 @@ import {
   invalidateCache,
   startWatcher,
   saveConfig,
+  normalizeAllowedAiProviders,
   __dirname,
 } from '../context.js'
 import { getAiProvider, type AiConfig } from '../ai-client.js'
@@ -235,6 +236,8 @@ systemRouter.get('/settings', (req, res) => {
       masked.localAgents.antigravityBridgeToken = maskSecret(masked.localAgents.antigravityBridgeToken)
     }
 
+    masked.allowedAiProviders = normalizeAllowedAiProviders(config.allowedAiProviders, !isCloudMultiTenant())
+
     if (masked.ai) {
       if (masked.ai.apiKey) {
         masked.ai.apiKey = maskSecret(masked.ai.apiKey)
@@ -255,16 +258,17 @@ systemRouter.get('/settings', (req, res) => {
 systemRouter.put('/settings', (req, res) => {
   try {
     const isAdmin = isEffectiveAdmin(req)
-    const { vaultPath, port, proxy, ai, localAgents } = req.body as {
+    const { vaultPath, port, proxy, ai, localAgents, allowedAiProviders } = req.body as {
       vaultPath?: string
       port?: number
       proxy?: string
       ai?: AiConfig
       localAgents?: any
+      allowedAiProviders?: unknown
     }
 
     // 安全门禁：只有系统超级管理员才有权修改服务器底层物理路径、端口与代理
-    if (!isAdmin && (vaultPath !== undefined || port !== undefined || proxy !== undefined || localAgents !== undefined)) {
+    if (!isAdmin && (vaultPath !== undefined || port !== undefined || proxy !== undefined || localAgents !== undefined || allowedAiProviders !== undefined)) {
       res.status(403).json({ error: '权限不足：仅系统超级管理员可配置服务器底层基础设施' })
       return
     }
@@ -276,6 +280,9 @@ systemRouter.put('/settings', (req, res) => {
       if (port !== undefined) config.port = port
       if (proxy !== undefined) config.proxy = proxy
       if (localAgents !== undefined) config.localAgents = localAgents
+      if (allowedAiProviders !== undefined) {
+        config.allowedAiProviders = normalizeAllowedAiProviders(allowedAiProviders)
+      }
     }
 
     if (ai !== undefined && isAdmin) {
@@ -324,7 +331,8 @@ systemRouter.put('/settings', (req, res) => {
     res.json({
       ok: true,
       vaultPath: isAdmin ? config.vaultPath : '我的专属研学沙盒',
-      aiConfigured: !!config.ai
+      aiConfigured: !!config.ai,
+      allowedAiProviders: normalizeAllowedAiProviders(config.allowedAiProviders, !isCloudMultiTenant()),
     })
   } catch (err: any) {
     res.status(500).json({ error: err.message })
