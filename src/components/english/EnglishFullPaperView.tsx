@@ -24,7 +24,7 @@ import {
   type EnglishFullPaper,
   type EnglishExamCategory,
 } from '../../data/englishPracticeData'
-import { ENGLISH_EXAM_PAPERS } from '../../data/examPapers/englishPapers'
+import { ALL_ENGLISH_REAL_PAPERS } from '../../data/examPapers'
 import type { ExamPaper, ExamPaperQuestion } from '../../data/examPapers/types'
 import MarkdownRenderer from '../MarkdownRenderer'
 import EnglishClozeViewer from './EnglishClozeViewer'
@@ -161,19 +161,20 @@ export default function EnglishFullPaperView({
       })
     }
 
-    for (const p of ENGLISH_EXAM_PAPERS) {
+    for (const p of ALL_ENGLISH_REAL_PAPERS) {
+      const isEnglish2 = p.category === '英语二'
       list.push({
         id: p.id,
         year: p.year,
         kind: 'full_raw',
-        examType: 'english_1',
-        categoryLabel: '英语(一) 全国统考原卷',
+        examType: isEnglish2 ? 'english_2' : 'english_1',
+        categoryLabel: `${isEnglish2 ? '英语(二)' : '英语(一)'} 全国统考原卷${p.isRecalled ? '（回忆版）' : ''}`,
         title: p.title,
         subtitle: p.subtitle || `${p.year} 年全国硕士研究生统一命题官方真实原卷`,
         totalScore: p.totalScore,
         durationMinutes: p.durationMinutes,
-        hotTopics: ['全国统考原卷', '完形填空', '传统阅读', '英译汉', '高分写作'],
-        avgScoreDesc: `共收录 ${p.questions.length} 道权威真实原卷试题与长难句详解`,
+        hotTopics: ['全国统考原卷', '完形填空', '阅读理解', '新题型', '翻译', '写作'],
+        avgScoreDesc: `共 ${p.questions.length} 题，含答案与解析`,
         rawPaper: p,
       })
     }
@@ -231,7 +232,17 @@ export default function EnglishFullPaperView({
 
   // ── 统考原卷状态 ─────────────────────────────────────────────
   const rawPaperQuestions = useMemo<ExamPaperQuestion[]>(() => {
-    return currentPaper?.rawPaper?.questions || []
+    const paper = currentPaper?.rawPaper
+    if (!paper) return []
+    if (!paper.passages?.length) return paper.questions
+    // 篇章只在试卷中存一份，这里按 passageId 挂到题目上，供左侧原文栏显示
+    const passageById = new Map(paper.passages.map((ps) => [ps.id, ps]))
+    return paper.questions.map((q) => {
+      const ps = q.passageId ? passageById.get(q.passageId) : undefined
+      if (!ps) return q
+      const passage = ps.title ? `${ps.title}\n\n${ps.text}` : ps.text
+      return { ...q, passage } as ExamPaperQuestion
+    })
   }, [currentPaper])
 
   const [rawQuestionIndex, setRawQuestionIndex] = useState<number>(0)
