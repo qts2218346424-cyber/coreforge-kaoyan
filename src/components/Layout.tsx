@@ -1,9 +1,10 @@
-import { useEffect, useState, useRef, lazy, Suspense, type ReactNode } from 'react'
+import { useEffect, useState, useRef, useCallback, lazy, Suspense, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
-import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom'
+import { Link, NavLink, useLocation, useNavigate, useNavigationType } from 'react-router-dom'
 import {
   AlertCircle,
   ArrowLeft,
+  ArrowRight,
   BookOpen,
   Boxes,
   CalendarCheck2,
@@ -135,48 +136,125 @@ export default function Layout({ children }: LayoutProps) {
   const countdown = useExamCountdown()
   const location = useLocation()
   const navigate = useNavigate()
+  const navigationType = useNavigationType()
   const routeHistoryRef = useRef<string[]>([])
-  const isGoingBackRef = useRef(false)
+  const forwardHistoryRef = useRef<Array<{ path: string; viaRouterBack: boolean }>>([])
+  const pendingNavActionRef = useRef<'back' | 'forward' | null>(null)
   const canGoBack = location.pathname !== '/dashboard'
+  const [canGoForward, setCanGoForward] = useState(false)
 
   useEffect(() => {
     const fullPath = `${location.pathname}${location.search}`
-    if (isGoingBackRef.current) {
-      isGoingBackRef.current = false
+    const action = pendingNavActionRef.current
+    if (action) {
+      pendingNavActionRef.current = null
+      if (action === 'back') {
+        const stack = routeHistoryRef.current
+        if (stack[stack.length - 1] !== fullPath) {
+          stack.push(fullPath)
+          if (stack.length > 30) stack.shift()
+        }
+      }
       return
     }
-    const stack = routeHistoryRef.current
-    if (stack[stack.length - 1] !== fullPath) {
-      stack.push(fullPath)
-      if (stack.length > 30) stack.shift()
-    }
-  }, [location.pathname, location.search])
 
-  const handleGoBack = () => {
-    if (!canGoBack) return
     const stack = routeHistoryRef.current
-    if (stack.length > 1) {
-      stack.pop()
-      isGoingBackRef.current = true
-      navigate(-1)
-    } else {
-      navigate('/dashboard')
-    }
-  }
+    const fwd = forwardHistoryRef.current
 
-  useEffect(() => {
-    const onAltLeft = (e: KeyboardEvent) => {
-      if (!e.altKey || e.key !== 'ArrowLeft') return
-      const tag = (e.target as HTMLElement)?.tagName
-      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return
-      if (canGoBack) {
-        e.preventDefault()
-        handleGoBack()
+    if (navigationType === 'POP') {
+      if (stack.length >= 2 && stack[stack.length - 2] === fullPath) {
+        const leftPath = stack.pop()!
+        fwd.push({ path: leftPath, viaRouterBack: true })
+        if (fwd.length > 30) fwd.shift()
+        setCanGoForward(true)
+        return
+      }
+      if (fwd.length >= 1 && fwd[fwd.length - 1].path === fullPath) {
+        const recovered = fwd.pop()!
+        stack.push(recovered.path)
+        if (stack.length > 30) stack.shift()
+        setCanGoForward(fwd.length > 0)
+        return
       }
     }
-    window.addEventListener('keydown', onAltLeft)
-    return () => window.removeEventListener('keydown', onAltLeft)
-  }, [canGoBack])
+
+    if (stack[stack.length - 1] !== fullPath) {
+      if (navigationType === 'REPLACE' && stack.length > 0) {
+        stack[stack.length - 1] = fullPath
+      } else {
+        stack.push(fullPath)
+        if (stack.length > 30) stack.shift()
+      }
+      if (fwd.length > 0) {
+        forwardHistoryRef.current = []
+        setCanGoForward(false)
+      }
+    }
+  }, [location.pathname, location.search, navigationType])
+
+  const handleGoBack = useCallback(() => {
+    if (!canGoBack) return
+    const currentFullPath = `${location.pathname}${location.search}`
+    const stack = routeHistoryRef.current
+    if (stack.length > 1) {
+      const popped = stack.pop() || currentFullPath
+      forwardHistoryRef.current.push({ path: popped, viaRouterBack: true })
+      if (forwardHistoryRef.current.length > 30) forwardHistoryRef.current.shift()
+      setCanGoForward(true)
+      pendingNavActionRef.current = 'back'
+      navigate(-1)
+    } else {
+      forwardHistoryRef.current.push({ path: currentFullPath, viaRouterBack: false })
+      if (forwardHistoryRef.current.length > 30) forwardHistoryRef.current.shift()
+      routeHistoryRef.current = ['/dashboard']
+      setCanGoForward(true)
+      pendingNavActionRef.current = 'back'
+      navigate('/dashboard')
+    }
+  }, [canGoBack, location.pathname, location.search, navigate])
+
+  const handleGoForward = useCallback(() => {
+    const fwd = forwardHistoryRef.current
+    if (fwd.length === 0) return
+    const target = fwd.pop()!
+    setCanGoForward(fwd.length > 0)
+    const stack = routeHistoryRef.current
+    if (stack[stack.length - 1] !== target.path) {
+      stack.push(target.path)
+      if (stack.length > 30) stack.shift()
+    }
+    pendingNavActionRef.current = 'forward'
+    if (target.viaRouterBack) {
+      navigate(1)
+    } else {
+      navigate(target.path)
+    }
+  }, [navigate])
+
+  useEffect(() => {
+    const onAltHistoryNav = (e: KeyboardEvent) => {
+      if (!e.altKey) return
+      const tag = (e.target as HTMLElement)?.tagName
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return
+      if (e.key === 'ArrowLeft' && canGoBack) {
+        e.preventDefault()
+        handleGoBack()
+      } else if (e.key === 'ArrowRight' && canGoForward) {
+        e.preventDefault()
+        handleGoForward()
+      }
+    }
+    window.addEventListener('keydown', onAltHistoryNav)
+    return () => window.removeEventListener('keydown', onAltHistoryNav)
+  }, [canGoBack, canGoForward, handleGoBack, handleGoForward])
+
+  const historyNavBtnThemeClass = isEyecare
+    ? 'bg-[#EBF0E7] border-[#c5d9c0] text-[#1b4332] hover:bg-[#dce8d8]'
+    : isDark
+    ? 'bg-white/[0.06] border-white/15 text-zinc-200 hover:bg-white/[0.12]'
+    : isMinimal
+    ? 'bg-zinc-100 border-zinc-200 text-zinc-800 hover:bg-zinc-200/70'
+    : 'bg-slate-100/90 border-slate-200/90 text-slate-700 hover:bg-slate-200/70'
 
   const currentPage = allNavItems.find(item => location.pathname === item.to)
   const isFullHeightPage = ['/chat', '/editor', '/graph'].includes(location.pathname)
@@ -760,19 +838,22 @@ export default function Layout({ children }: LayoutProps) {
               <button
                 type="button"
                 onClick={handleGoBack}
-                className={`inline-flex items-center justify-center w-7 h-7 rounded-lg border transition-all active:scale-95 shrink-0 cursor-pointer ${
-                  isEyecare
-                    ? 'bg-[#EBF0E7] border-[#c5d9c0] text-[#1b4332]'
-                    : isDark
-                    ? 'bg-white/[0.06] border-white/15 text-zinc-200'
-                    : isMinimal
-                    ? 'bg-zinc-100 border-zinc-200 text-zinc-800'
-                    : 'bg-slate-100 border-slate-200 text-slate-700'
-                }`}
-                title="返回上一页 (Alt + ←)"
-                aria-label="返回上一页"
+                className={`inline-flex items-center justify-center w-7 h-7 rounded-lg border transition-all active:scale-95 shrink-0 cursor-pointer ${historyNavBtnThemeClass}`}
+                title="返回上一界面 (Alt + ←)"
+                aria-label="返回上一界面"
               >
                 <ArrowLeft className="w-3.5 h-3.5" />
+              </button>
+            )}
+            {canGoForward && (
+              <button
+                type="button"
+                onClick={handleGoForward}
+                className={`inline-flex items-center justify-center w-7 h-7 rounded-lg border transition-all active:scale-95 shrink-0 cursor-pointer ${historyNavBtnThemeClass}`}
+                title="前进至下一界面 (Alt + →)"
+                aria-label="前进至下一界面"
+              >
+                <ArrowRight className="w-3.5 h-3.5" />
               </button>
             )}
             <Link to="/dashboard" className="flex items-center gap-1 shrink-0 active:scale-95 transition-transform">
@@ -913,25 +994,35 @@ export default function Layout({ children }: LayoutProps) {
             </div>
           </Link>
 
-          {canGoBack && (
-            <button
-              type="button"
-              onClick={handleGoBack}
-              className={`inline-flex items-center justify-center gap-1 h-8 px-2.5 rounded-lg border text-xs font-semibold leading-none transition-all active:scale-95 shrink-0 cursor-pointer ${
-                isEyecare
-                  ? 'bg-[#EBF0E7] border-[#c5d9c0] text-[#1b4332] hover:bg-[#dce8d8]'
-                  : isDark
-                  ? 'bg-white/[0.06] border-white/15 text-zinc-200 hover:bg-white/[0.12]'
-                  : isMinimal
-                  ? 'bg-zinc-100 border-zinc-200 text-zinc-800 hover:bg-zinc-200/70'
-                  : 'bg-slate-100/90 border-slate-200/90 text-slate-700 hover:bg-slate-200/70'
-              }`}
-              title="返回上一页 (Alt + ←)"
-              aria-label="返回上一页"
-            >
-              <ArrowLeft className="w-3.5 h-3.5" />
-              <span>返回</span>
-            </button>
+          {(canGoBack || canGoForward) && (
+            <div className="inline-flex items-center gap-1 shrink-0">
+              {canGoBack && (
+                <button
+                  type="button"
+                  onClick={handleGoBack}
+                  className={`inline-flex items-center justify-center gap-1 h-8 px-2.5 rounded-lg border text-xs font-semibold leading-none transition-all active:scale-95 shrink-0 cursor-pointer ${historyNavBtnThemeClass}`}
+                  title="返回上一界面 (Alt + ←)"
+                  aria-label="返回上一界面"
+                >
+                  <ArrowLeft className="w-3.5 h-3.5" />
+                  <span>返回</span>
+                </button>
+              )}
+              {canGoForward && (
+                <button
+                  type="button"
+                  onClick={handleGoForward}
+                  className={`inline-flex items-center justify-center gap-1 h-8 ${
+                    canGoBack ? 'px-2 lg:px-2.5' : 'px-2.5'
+                  } rounded-lg border text-xs font-semibold leading-none transition-all active:scale-95 shrink-0 cursor-pointer ${historyNavBtnThemeClass}`}
+                  title="前进至下一界面 (Alt + →)"
+                  aria-label="前进至下一界面"
+                >
+                  <span className={canGoBack ? 'hidden lg:inline' : ''}>前进</span>
+                  <ArrowRight className="w-3.5 h-3.5" />
+                </button>
+              )}
+            </div>
           )}
 
           {/* 桌面与平板端常驻微缩倒计时胶囊 */}
