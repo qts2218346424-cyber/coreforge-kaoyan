@@ -1940,9 +1940,9 @@ html {
     radial-gradient(at 0% 100%, rgba(241, 245, 249, 0.75) 0px, transparent 55%) !important;
 }
 
-/* 极简卡片：纯净纸白配合细腻柔和微边框与漫射投影 */
-.theme-minimal .bento-card,
-.theme-minimal .bg-white {
+/* 极简卡片：纯净纸白配合细腻柔和微边框与漫射投影（豁免 cinema-dark-lock 独立暗夜视窗） */
+.theme-minimal :where(:not(.cinema-dark-lock):not(.cinema-dark-lock *)).bento-card,
+.theme-minimal :where(:not(.cinema-dark-lock):not(.cinema-dark-lock *)):is(.bg-white) {
   background-color: #ffffff !important;
   border-color: #e2e8f0 !important;
 }
@@ -3598,25 +3598,6 @@ h1, h2, h3 {
 /* 双栏精读/刷题复杂工作区隔离容器：防止单栏滚动或局部高亮触发全局页面回流 (60FPS INP 优化) */
 .complex-panel-contain {
   contain: layout style paint;
-}
-
-/* 讲义重点词挖空背诵模式（毛玻璃遮罩，悬停或点击揭示） */
-.handout-cloze-active strong {
-  background-color: rgba(99, 102, 241, 0.18);
-  color: transparent !important;
-  border-bottom: 1.5px dashed rgba(99, 102, 241, 0.55);
-  border-radius: 4px;
-  padding: 0 4px;
-  cursor: pointer;
-  user-select: none;
-  transition: color 0.18s ease, background-color 0.18s ease;
-}
-.handout-cloze-active strong:hover,
-.handout-cloze-active strong.cloze-revealed {
-  color: inherit !important;
-  background-color: rgba(16, 185, 129, 0.16);
-  border-bottom-color: rgba(16, 185, 129, 0.6);
-  user-select: text;
 }
 
 /* KaTeX 渲染异常优雅回退：隐藏刺眼的技术栈错误，以精致的行内代码形式展示原文本 */

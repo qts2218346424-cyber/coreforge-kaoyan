@@ -12,6 +12,7 @@ import {
 } from 'lucide-react'
 import CoursewareViewerModal from '../components/CoursewareViewerModal'
 import MasteryRescueModal from '../components/MasteryRescueModal'
+import { OfficialSyllabusModal } from '../components/study/OfficialSyllabusModal'
 import { INTERACTIVE_COURSEWARES, type InteractiveCoursewareItem } from '../data/interactiveCourseware'
 import {
   filterCoursewaresBySubject,
@@ -189,6 +190,7 @@ export default function KnowledgeGraph({
   // 🏥 考点诊断与提分急救舱状态
   const [activeMasteryPoint, setActiveMasteryPoint] = useState<MasteryPoint | null>(null)
   const [isRescueModalOpen, setIsRescueModalOpen] = useState(false)
+  const [syllabusModalOpen, setSyllabusModalOpen] = useState(false)
 
   // 🔬 仿真课件查看器弹窗 & 全学科课件快速选择器状态
   const [activeCourseware, setActiveCourseware] = useState<InteractiveCoursewareItem | null>(null)
@@ -1131,6 +1133,15 @@ export default function KnowledgeGraph({
         </div>
         <div className="flex items-center gap-1.5">
           <button
+            onClick={() => setSyllabusModalOpen(true)}
+            className="px-2 py-1 rounded-lg bg-indigo-50 text-indigo-700 text-2xs font-bold active:scale-95 inline-flex items-center gap-1"
+            aria-label="查阅2027官方考纲"
+            title="查阅 2027 考研官方考纲"
+          >
+            <BookOpen className="h-3 w-3" />
+            2027考纲
+          </button>
+          <button
             onClick={() => setShowGuideModal(true)}
             className="p-1.5 rounded-lg bg-indigo-50 text-indigo-700 active:scale-95"
             aria-label="色谱图与图谱说明"
@@ -1483,7 +1494,7 @@ export default function KnowledgeGraph({
               <div className="flex items-center gap-2 text-slate-800">
                 <span className="font-extrabold text-indigo-900 flex items-center gap-1.5">
                   <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
-                  考研双核大纲考点拓扑
+                  2027 考研双核官方考纲拓扑
                 </span>
                 <span className="text-slate-300 hidden sm:inline">|</span>
                 <span className="text-slate-600 hidden sm:inline">
@@ -1491,6 +1502,14 @@ export default function KnowledgeGraph({
                 </span>
               </div>
               <div className="flex items-center gap-2 shrink-0">
+                <button
+                  type="button"
+                  onClick={() => setSyllabusModalOpen(true)}
+                  className="text-2xs font-bold text-indigo-700 hover:text-indigo-900 bg-white px-2.5 py-1 rounded-lg border border-indigo-200 shadow-xs transition-colors inline-flex items-center gap-1 cursor-pointer"
+                >
+                  <BookOpen className="w-3 h-3" />
+                  2027 考纲原文
+                </button>
                 <Link
                   to="/study"
                   className="text-2xs font-bold text-indigo-700 hover:text-indigo-900 bg-white px-2.5 py-1 rounded-lg border border-indigo-200 shadow-xs transition-colors"
@@ -2098,6 +2117,11 @@ export default function KnowledgeGraph({
           </div>
         </div>
       )}
+
+      <OfficialSyllabusModal
+        open={syllabusModalOpen}
+        onClose={() => setSyllabusModalOpen(false)}
+      />
     </div>
   )
 }

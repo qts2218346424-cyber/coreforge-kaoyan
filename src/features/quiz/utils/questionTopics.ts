@@ -49,9 +49,22 @@ export interface TopicCategoryDef {
   order: number
 }
 
+export type QuestionFormatFilter = 'all' | 'choice' | 'blank' | 'analysis'
+
+export function matchesQuestionFormat(q: ActiveQuizQuestion, format: QuestionFormatFilter): boolean {
+  if (format === 'all') return true
+  if (format === 'choice') return q.type === 'choice' || q.type === 'multiple'
+  if (format === 'blank') return q.type === 'blank'
+  if (format === 'analysis') return q.type === 'analysis'
+  return true
+}
+
 export interface PopulatedTopicCategory extends TopicCategoryDef {
   questions: ActiveQuizQuestion[]
   totalCount: number
+  choiceCount: number
+  blankCount: number
+  analysisCount: number
   realCount: number
   mockCount: number
   customCount: number
@@ -323,195 +336,397 @@ export function buildUnifiedQuestionPool(customQuestions: ActiveQuizQuestion[]):
 // ── 精细题型专题字典 ─────────────────────────────────────────────────────────────
 
 export const PRESET_TOPIC_DEFS: TopicCategoryDef[] = [
-  // 高等数学 8 大核心专项
+  // 高等数学 17 大细粒度专项
   {
     id: 'math-calc-limit',
-    title: '极限、无穷小与连续间断专项',
-    shortDesc: '函数与数列极限、泰勒/洛必达、无穷小阶的比较、间断点与渐近线判定',
+    title: '函数极限、泰勒与无穷小比较',
+    shortDesc: '0/0 与 ∞/∞ 未定式、泰勒展开、洛必达法则、无穷小阶的比较与 1^∞ 幂指极限',
     domain: 'math',
     subjectGroup: '高等数学',
     emoji: '∞',
-    keywords: ['极限计算', '泰勒展开', '间断点', '渐近线'],
-    syllabusIds: ['MATH_CALC_LIMIT_01', 'MATH_CALC_LIMIT_02'],
+    keywords: ['函数极限', '泰勒展开', '无穷小比较', '洛必达'],
+    syllabusIds: ['MATH_CALC_LIMIT_01'],
     questionTypeHint: '选择 / 填空 / 解答',
     isHot: true,
     order: 10,
   },
   {
-    id: 'math-calc-line-surface',
-    title: '线面积分（曲线与曲面积分）专项',
-    shortDesc: '两类曲线/曲面积分、格林公式、高斯公式、斯托克斯公式、路径无关与通量旋度',
+    id: 'math-calc-limit-seq',
+    title: '数列极限、单调有界与夹逼准则',
+    shortDesc: '递推数列收敛证明、单调有界准则、夹逼定理、压缩映射与定积分定义求数列和极限',
     domain: 'math',
     subjectGroup: '高等数学',
-    emoji: '🌀',
-    keywords: ['曲线积分', '曲面积分', '格林/高斯公式', '斯托克斯'],
-    syllabusIds: ['MATH_CALC_MULTI_05', 'MATH_CALC_MULTI_06'],
-    questionTypeHint: '选择 / 填空 / 大题压轴（数一）',
+    emoji: '📏',
+    keywords: ['数列极限', '单调有界', '夹逼准则', '递推数列'],
+    syllabusIds: ['MATH_CALC_LIMIT_01'],
+    questionTypeHint: '选择 / 压轴证明解答',
     isHot: true,
     order: 11,
   },
   {
-    id: 'math-calc-single-diff',
-    title: '一元导数、中值定理与几何应用专项',
-    shortDesc: '导数定义与可导性、高阶导数、罗尔/拉格朗日/柯西中值定理、单调极值与曲率',
+    id: 'math-calc-continuity',
+    title: '函数连续性、间断点与渐近线',
+    shortDesc: '左右极限与连续判定、第一/二类间断点分类、零点定理介值定理及水平/铅直/斜渐近线',
     domain: 'math',
     subjectGroup: '高等数学',
-    emoji: '📈',
-    keywords: ['导数定义', '中值定理', '极值拐点', '不等式证明'],
-    syllabusIds: ['MATH_CALC_DIFF_01', 'MATH_CALC_DIFF_02', 'MATH_CALC_DIFF_03', 'MATH_CALC_DIFF_04', 'MATH_CALC_DIFF_05'],
-    questionTypeHint: '选择 / 证明解答题',
+    emoji: '〰️',
+    keywords: ['间断点分类', '渐近线', '连续性', '零点定理'],
+    syllabusIds: ['MATH_CALC_LIMIT_02'],
+    questionTypeHint: '选择 / 填空高频',
     order: 12,
   },
   {
-    id: 'math-calc-single-int',
-    title: '一元积分学与反常积分专项',
-    shortDesc: '不定积分/定积分计算技巧、变上限积分、反常积分敛散性、面积与旋转体体积',
+    id: 'math-calc-single-diff',
+    title: '导数定义、可导性与高阶求导',
+    shortDesc: '导数定义与左右导数、隐函数/参数方程求导、反函数求导及莱布尼茨高阶导数公式',
     domain: 'math',
     subjectGroup: '高等数学',
-    emoji: '∫',
-    keywords: ['定积分', '变上限积分', '反常积分', '旋转体体积'],
-    syllabusIds: ['MATH_CALC_INT_01', 'MATH_CALC_INT_02', 'MATH_CALC_INT_03'],
-    questionTypeHint: '选择 / 填空 / 计算解答',
+    emoji: '📈',
+    keywords: ['导数定义', '可导性', '高阶导数', '隐函数求导'],
+    syllabusIds: ['MATH_CALC_DIFF_01', 'MATH_CALC_DIFF_02'],
+    questionTypeHint: '选择 / 填空',
     order: 13,
   },
   {
-    id: 'math-calc-ode',
-    title: '常微分方程与欧拉方程专项',
-    shortDesc: '可分离变量、一阶线性/伯努利方程、二阶常系数齐次与非齐次特解、欧拉/差分方程',
+    id: 'math-calc-mvt',
+    title: '微分中值定理与不等式证明',
+    shortDesc: '罗尔、拉格朗日、柯西与泰勒中值定理辅助函数构造、方程根的存在性及单调不等式证明',
     domain: 'math',
     subjectGroup: '高等数学',
-    emoji: '⚡',
-    keywords: ['通解与特解', '特征方程', '欧拉方程', '可降阶'],
-    syllabusIds: ['MATH_CALC_ODE_01', 'MATH_CALC_ODE_02', 'MATH_CALC_ODE_03'],
-    questionTypeHint: '填空 / 综合解答',
+    emoji: '⚖️',
+    keywords: ['中值定理', '罗尔定理', '拉格朗日', '不等式证明'],
+    syllabusIds: ['MATH_CALC_DIFF_03'],
+    questionTypeHint: '证明解答大题',
+    isHot: true,
     order: 14,
   },
   {
-    id: 'math-calc-multi-diff',
-    title: '多元函数微分与空间解析几何专项',
-    shortDesc: '偏导与全微分、复合/隐函数求导、无条件极值与拉格朗日乘数、切平面法线',
+    id: 'math-calc-diff-app',
+    title: '单调极值、凹凸拐点与曲率应用',
+    shortDesc: '单调区间与极值判定、函数凹凸性与拐点充分条件、切线法线及曲率圆半径计算',
     domain: 'math',
     subjectGroup: '高等数学',
-    emoji: '🧊',
-    keywords: ['偏导全微分', '条件极值', '空间曲面', '梯度方向导数'],
-    syllabusIds: ['MATH_CALC_VEC_01', 'MATH_CALC_MULTI_02', 'MATH_CALC_MULTI_03'],
-    questionTypeHint: '选择 / 填空 / 极值大题',
+    emoji: '🏔️',
+    keywords: ['极值拐点', '凹凸性', '曲率半径', '切线法线'],
+    syllabusIds: ['MATH_CALC_DIFF_04', 'MATH_CALC_DIFF_05'],
+    questionTypeHint: '选择 / 填空 / 应用',
     order: 15,
   },
   {
-    id: 'math-calc-multi-int',
-    title: '重积分（二重积分与三重积分）专项',
-    shortDesc: '直角/极坐标交换与计算、交换积分次序、区域对称性、柱面球面坐标及物理应用',
+    id: 'math-calc-single-int',
+    title: '不定积分、定积分与变上限积分',
+    shortDesc: '凑微分/三角换元/分部积分技巧、区间再现对称性、分段绝对值积分与变上限积分求导',
     domain: 'math',
     subjectGroup: '高等数学',
-    emoji: '∬',
-    keywords: ['二重积分', '三重积分', '极坐标换序', '对称性化简'],
-    syllabusIds: ['MATH_CALC_MULTI_01', 'MATH_CALC_MULTI_04'],
-    questionTypeHint: '选择 / 填空 / 必考解答题',
-    isHot: true,
+    emoji: '∫',
+    keywords: ['定积分计算', '变上限积分', '换元分部', '点火公式'],
+    syllabusIds: ['MATH_CALC_INT_01', 'MATH_CALC_INT_02'],
+    questionTypeHint: '选择 / 填空 / 计算解答',
     order: 16,
   },
   {
-    id: 'math-calc-series',
-    title: '无穷级数与傅里叶级数专项',
-    shortDesc: '正项/交错级数敛散判别、幂级数收敛域与逐项求导积分求和、函数展开与傅里叶级数',
+    id: 'math-calc-int-app',
+    title: '反常积分敛散性与几何物理应用',
+    shortDesc: '无穷限与无界函数反常积分敛散性比较判别、平面图形面积、旋转体体积及物理变力做功',
     domain: 'math',
     subjectGroup: '高等数学',
-    emoji: '∑',
-    keywords: ['级数敛散', '幂级数求和', '收敛半径', '傅里叶展开'],
-    syllabusIds: ['MATH_CALC_SERIES_01', 'MATH_CALC_SERIES_02'],
-    questionTypeHint: '选择 / 解答题（数一/数三）',
+    emoji: '🛸',
+    keywords: ['反常积分', '敛散性', '旋转体体积', '几何应用'],
+    syllabusIds: ['MATH_CALC_INT_02', 'MATH_CALC_INT_03'],
+    questionTypeHint: '选择 / 填空 / 解答',
     order: 17,
   },
-
-  // 线性代数 4 大核心专项
   {
-    id: 'math-la-det-matrix',
-    title: '行列式与矩阵运算专项',
-    shortDesc: '抽象/数值行列式化简、逆矩阵与伴随矩阵、初等矩阵与矩阵的秩核心结论',
+    id: 'math-calc-ode',
+    title: '一阶微分方程与可降阶方程',
+    shortDesc: '可分离变量、齐次方程、一阶线性微分方程、伯努利方程及 y\'\'=f(x,y\')/f(y,y\') 可降阶求解',
     domain: 'math',
-    subjectGroup: '线性代数',
-    emoji: '▦',
-    keywords: ['行列式计算', '伴随与逆', '矩阵的秩', '分块矩阵'],
-    syllabusIds: ['MATH_LA_DET_01', 'MATH_LA_MAT_01'],
-    questionTypeHint: '选择 / 填空',
+    subjectGroup: '高等数学',
+    emoji: '⚡',
+    keywords: ['一阶线性', '伯努利方程', '可分离变量', '可降阶'],
+    syllabusIds: ['MATH_CALC_ODE_01', 'MATH_CALC_ODE_02'],
+    questionTypeHint: '填空 / 解答',
+    order: 18,
+  },
+  {
+    id: 'math-calc-ode-higher',
+    title: '高阶线性微分方程与欧拉方程',
+    shortDesc: '常系数齐次/非齐次线性方程特解构造、解的结构叠加原理、欧拉方程与差分方程（数三）',
+    domain: 'math',
+    subjectGroup: '高等数学',
+    emoji: '🌀',
+    keywords: ['特征方程', '特解形式', '欧拉方程', '差分方程'],
+    syllabusIds: ['MATH_CALC_ODE_02', 'MATH_CALC_ODE_03'],
+    questionTypeHint: '选择 / 填空 / 综合大题',
+    order: 19,
+  },
+  {
+    id: 'math-calc-multi-diff',
+    title: '多元偏导数、全微分与隐函数求导',
+    shortDesc: '二元函数连续/偏导/可微关系、复合函数链式求偏导、隐函数（组）存在定理及微分方程化简',
+    domain: 'math',
+    subjectGroup: '高等数学',
+    emoji: '🧊',
+    keywords: ['偏导全微分', '可微判定', '链式法则', '隐函数求导'],
+    syllabusIds: ['MATH_CALC_MULTI_02'],
+    questionTypeHint: '选择 / 填空 / 计算解答',
     order: 20,
   },
   {
-    id: 'math-la-vec-eq',
-    title: '向量组相关性与线性方程组专项',
-    shortDesc: '线性表出与线性无关、极大无关组与向量组等价、通解与基础解系、同解公共解',
+    id: 'math-calc-multi-extrema',
+    title: '多元函数极值与拉格朗日条件极值',
+    shortDesc: '二元无条件极值判别（AC-B^2）、拉格朗日乘数法求条件极值、有界闭区域最值及几何最值',
     domain: 'math',
-    subjectGroup: '线性代数',
-    emoji: '🧭',
-    keywords: ['线性相关性', '基础解系', '非齐次通解', '同解公共解'],
-    syllabusIds: ['MATH_LA_VEC_01', 'MATH_LA_VEC_02'],
-    questionTypeHint: '选择 / 线代大题',
+    subjectGroup: '高等数学',
+    emoji: '🎯',
+    keywords: ['条件极值', '拉格朗日乘数', '无条件极值', '最值问题'],
+    syllabusIds: ['MATH_CALC_MULTI_03'],
+    questionTypeHint: '解答必考大题',
     isHot: true,
     order: 21,
   },
   {
-    id: 'math-la-eigen',
-    title: '特征值、特征向量与相似对角化专项',
-    shortDesc: '特征值性质与求法、矩阵相似判定、可对角化充要条件、实对称矩阵正交对角化',
+    id: 'math-calc-vec-geom',
+    title: '空间解析几何与梯度方向导数',
+    shortDesc: '向量积混合积、空间直线平面位置关系、旋转曲面柱面、切平面法线与方向导数/梯度（数一）',
     domain: 'math',
-    subjectGroup: '线性代数',
-    emoji: '🔷',
-    keywords: ['特征值', '相似对角化', '实对称矩阵', '施密特正交'],
-    syllabusIds: ['MATH_LA_EIGEN_01'],
-    questionTypeHint: '选择 / 线代大题',
-    isHot: true,
+    subjectGroup: '高等数学',
+    emoji: '🧭',
+    keywords: ['空间曲面', '切平面法线', '方向导数', '梯度'],
+    syllabusIds: ['MATH_CALC_VEC_01', 'MATH_CALC_VEC_02'],
+    questionTypeHint: '选择 / 填空（数一）',
     order: 22,
   },
   {
+    id: 'math-calc-multi-int',
+    title: '二重积分（直角/极坐标与换序）',
+    shortDesc: '直角与极坐标计算、交换积分次序、区域轮换对称性、奇偶性化简及分段绝对值被积函数',
+    domain: 'math',
+    subjectGroup: '高等数学',
+    emoji: '∬',
+    keywords: ['二重积分', '极坐标换序', '对称性化简', '轮换对称'],
+    syllabusIds: ['MATH_CALC_MULTI_01'],
+    questionTypeHint: '选择 / 填空 / 必考大题',
+    isHot: true,
+    order: 23,
+  },
+  {
+    id: 'math-calc-triple-int',
+    title: '三重积分与重积分物理应用',
+    shortDesc: '先一后二/先二后一截面法、柱面与球面坐标系计算三重积分，质心、形心与转动惯量（数一）',
+    domain: 'math',
+    subjectGroup: '高等数学',
+    emoji: '∭',
+    keywords: ['三重积分', '球面/柱面坐标', '截面法', '形心转动惯量'],
+    syllabusIds: ['MATH_CALC_MULTI_04'],
+    questionTypeHint: '填空 / 计算解答（数一）',
+    order: 24,
+  },
+  {
+    id: 'math-calc-curve-int',
+    title: '曲线积分与格林公式应用',
+    shortDesc: '第一类对弧长曲线积分、第二类对坐标曲线积分、格林公式挖洞补线及路径无关（数一）',
+    domain: 'math',
+    subjectGroup: '高等数学',
+    emoji: '➰',
+    keywords: ['第一类曲线', '第二类曲线', '格林公式', '路径无关'],
+    syllabusIds: ['MATH_CALC_MULTI_05'],
+    questionTypeHint: '选择 / 填空 / 大题（数一）',
+    isHot: true,
+    order: 25,
+  },
+  {
+    id: 'math-calc-line-surface',
+    title: '曲面积分、高斯与斯托克斯公式',
+    shortDesc: '第一类对面积与第二类对坐标曲面积分（投影/合一法）、高斯公式补面、斯托克斯与通量散度',
+    domain: 'math',
+    subjectGroup: '高等数学',
+    emoji: '🌐',
+    keywords: ['曲面积分', '高斯公式', '斯托克斯', '通量散度'],
+    syllabusIds: ['MATH_CALC_MULTI_06'],
+    questionTypeHint: '填空 / 压轴大题（数一）',
+    isHot: true,
+    order: 26,
+  },
+  {
+    id: 'math-calc-series-const',
+    title: '常数项级数敛散性判别',
+    shortDesc: '正项级数比值/根值/比较判别法、交错级数莱布尼茨准则、绝对收敛与条件收敛判定',
+    domain: 'math',
+    subjectGroup: '高等数学',
+    emoji: '⚖️',
+    keywords: ['正项级数', '交错级数', '绝对收敛', '条件收敛'],
+    syllabusIds: ['MATH_CALC_SERIES_01'],
+    questionTypeHint: '选择高频（数一/数三）',
+    order: 27,
+  },
+  {
+    id: 'math-calc-series',
+    title: '幂级数求和、展开与傅里叶级数',
+    shortDesc: '阿贝尔定理与收敛半径/收敛域、逐项求导积分求和、函数麦克劳林展开及傅里叶级数',
+    domain: 'math',
+    subjectGroup: '高等数学',
+    emoji: '∑',
+    keywords: ['幂级数求和', '收敛半径', '函数展开', '傅里叶级数'],
+    syllabusIds: ['MATH_CALC_SERIES_02'],
+    questionTypeHint: '填空 / 解答必考大题',
+    isHot: true,
+    order: 28,
+  },
+
+  // 线性代数 7 大细粒度专项
+  {
+    id: 'math-la-det-matrix',
+    title: '行列式计算与代数余子式',
+    shortDesc: '爪形/行和相等/范德蒙/三对角行列式技巧、余子式与代数余子式线性组合及抽象行列式',
+    domain: 'math',
+    subjectGroup: '线性代数',
+    emoji: '▦',
+    keywords: ['行列式计算', '代数余子式', '范德蒙', '抽象行列式'],
+    syllabusIds: ['MATH_LA_DET_01'],
+    questionTypeHint: '选择 / 填空',
+    order: 30,
+  },
+  {
+    id: 'math-la-matrix-rank',
+    title: '矩阵运算、逆/伴随与矩阵的秩',
+    shortDesc: '矩阵高次幂、初等变换与初等矩阵、伴随矩阵性质、分块矩阵求逆及矩阵秩的核心不等式',
+    domain: 'math',
+    subjectGroup: '线性代数',
+    emoji: '🧮',
+    keywords: ['伴随矩阵', '逆矩阵', '矩阵的秩', '初等矩阵'],
+    syllabusIds: ['MATH_LA_MAT_01'],
+    questionTypeHint: '选择 / 填空 / 证明',
+    order: 31,
+  },
+  {
+    id: 'math-la-vec-rel',
+    title: '向量组相关性、表出与向量空间',
+    shortDesc: '线性相关与线性无关充要条件、向量线性表出、极大线性无关组、向量组等价与基变换（数一）',
+    domain: 'math',
+    subjectGroup: '线性代数',
+    emoji: '🧭',
+    keywords: ['线性相关性', '线性表出', '极大无关组', '向量组等价'],
+    syllabusIds: ['MATH_LA_VEC_01', 'MATH_LA_VEC_02', 'MATH_LA_VEC_03'],
+    questionTypeHint: '选择 / 线代大题',
+    isHot: true,
+    order: 32,
+  },
+  {
+    id: 'math-la-vec-eq',
+    title: '线性方程组通解与同解公共解',
+    shortDesc: 'Ax=0 基础解系、Ax=b 解的判定与通解结构、含参方程组讨论、同解与公共解求解',
+    domain: 'math',
+    subjectGroup: '线性代数',
+    emoji: '🔗',
+    keywords: ['基础解系', '非齐次通解', '同解公共解', '含参方程组'],
+    syllabusIds: ['MATH_LA_EQ_01'],
+    questionTypeHint: '选择 / 线代大题',
+    isHot: true,
+    order: 33,
+  },
+  {
+    id: 'math-la-eigen',
+    title: '特征值、特征向量与相似对角化',
+    shortDesc: '特征值性质、抽象矩阵特征值、矩阵相似判定（迹/秩/行列式/特征值）与可对角化充要条件',
+    domain: 'math',
+    subjectGroup: '线性代数',
+    emoji: '🔷',
+    keywords: ['特征值', '特征向量', '矩阵相似', '可对角化'],
+    syllabusIds: ['MATH_LA_EIGEN_01'],
+    questionTypeHint: '选择 / 线代大题',
+    isHot: true,
+    order: 34,
+  },
+  {
+    id: 'math-la-sym-ortho',
+    title: '实对称矩阵与正交相似对角化',
+    shortDesc: '实对称矩阵不同特征值特征向量正交、施密特正交化构造正交矩阵 Q 及矩阵反求',
+    domain: 'math',
+    subjectGroup: '线性代数',
+    emoji: '💠',
+    keywords: ['实对称矩阵', '施密特正交', '正交矩阵', '正交对角化'],
+    syllabusIds: ['MATH_LA_EIGEN_01'],
+    questionTypeHint: '线代必考大题',
+    order: 35,
+  },
+  {
     id: 'math-la-quadratic',
-    title: '二次型与正定矩阵专项',
-    shortDesc: '正交变换/配方法化标准形、惯性指数与合同判定、二次型正定性与最值问题',
+    title: '二次型标准形、合同与正定矩阵',
+    shortDesc: '正交变换/配方法化标准形与规范形、惯性指数与矩阵合同判定、二次型正定性及最值问题',
     domain: 'math',
     subjectGroup: '线性代数',
     emoji: '📐',
     keywords: ['标准形/规范形', '惯性指数', '合同矩阵', '正定判定'],
     syllabusIds: ['MATH_LA_EIGEN_02'],
     questionTypeHint: '选择 / 线代大题',
-    order: 23,
+    isHot: true,
+    order: 36,
   },
 
-  // 概率论与数理统计 3 大核心专项
+  // 概率论与数理统计 5 大细粒度专项（数一/数三）
+  {
+    id: 'math-prob-event',
+    title: '随机事件、独立性与贝叶斯公式',
+    shortDesc: '事件运算、古典/几何概型、事件独立性判定、条件概率、全概率公式与贝叶斯逆概公式',
+    domain: 'math',
+    subjectGroup: '概率论与数理统计',
+    emoji: '🎯',
+    keywords: ['条件概率', '全概率公式', '贝叶斯公式', '独立性'],
+    syllabusIds: ['MATH_PROB_EVENT_01'],
+    questionTypeHint: '选择 / 填空',
+    order: 40,
+  },
   {
     id: 'math-prob-dist',
-    title: '随机事件与多维随机变量分布专项',
-    shortDesc: '条件概率与贝叶斯、常见分布性质、二维联合/边缘/条件分布、随机变量函数分布',
+    title: '一维随机变量与常见分布',
+    shortDesc: '分布函数 F(x) 充要性质、二项/泊松/均匀/指数/正态分布及一维随机变量函数分布',
     domain: 'math',
     subjectGroup: '概率论与数理统计',
     emoji: '🎲',
-    keywords: ['全概率/贝叶斯', '二维分布', '边缘与条件', '卷积/分布函数'],
-    syllabusIds: ['MATH_PROB_EVENT_01', 'MATH_PROB_VAR_01', 'MATH_PROB_VAR_02'],
-    questionTypeHint: '选择 / 概率大题（数一/数三）',
-    order: 30,
+    keywords: ['分布函数', '正态分布', '常见分布', '一维函数分布'],
+    syllabusIds: ['MATH_PROB_VAR_01'],
+    questionTypeHint: '选择 / 填空 / 解答',
+    order: 41,
+  },
+  {
+    id: 'math-prob-2d',
+    title: '多维随机变量联合、边缘与条件分布',
+    shortDesc: '二维联合密度、边缘密度与条件分布、随机变量独立性、Z=X+Y 卷积公式及 max/min 分布',
+    domain: 'math',
+    subjectGroup: '概率论与数理统计',
+    emoji: '🧩',
+    keywords: ['二维分布', '边缘条件分布', '卷积公式', 'max/min分布'],
+    syllabusIds: ['MATH_PROB_VAR_02'],
+    questionTypeHint: '概率必考大题',
+    isHot: true,
+    order: 42,
   },
   {
     id: 'math-prob-num',
-    title: '数字特征、独立性与大数定律专项',
-    shortDesc: '期望、方差、协方差与相关系数计算、独立 vs 不相关、切比雪夫与中心极限定理',
+    title: '数字特征（期望/方差/协方差）与极限定理',
+    shortDesc: '期望方差协方差相关系数公式、独立 vs 不相关、切比雪夫不等式、大数定律与中心极限定理',
     domain: 'math',
     subjectGroup: '概率论与数理统计',
     emoji: '📊',
-    keywords: ['期望与方差', '相关系数', '切比雪夫', '中心极限定理'],
-    syllabusIds: ['MATH_PROB_VAR_01', 'MATH_PROB_LIMIT_01'],
+    keywords: ['期望与方差', '协方差相关系数', '切比雪夫', '中心极限定理'],
+    syllabusIds: ['MATH_PROB_CHAR_01', 'MATH_PROB_LIMIT_01'],
     questionTypeHint: '选择 / 填空 / 解答',
-    order: 31,
+    isHot: true,
+    order: 43,
   },
   {
     id: 'math-prob-stat',
-    title: '数理统计与参数估计专项',
-    shortDesc: '三大抽样分布 (卡方/t/F)、正态总体统计量性质、矩估计、最大似然估计与置信区间',
+    title: '抽样分布与参数估计（矩估计/最大似然）',
+    shortDesc: '三大抽样分布 (卡方/t/F)、正态总体统计量性质、矩估计、最大似然估计与无偏性/置信区间',
     domain: 'math',
     subjectGroup: '概率论与数理统计',
     emoji: '🔬',
     keywords: ['三大抽样分布', '最大似然估计', '矩估计', '无偏性'],
-    syllabusIds: ['MATH_PROB_STAT_01', 'MATH_PROB_EST_01', 'MATH_PROB_EST_02'],
+    syllabusIds: ['MATH_PROB_STAT_01', 'MATH_PROB_EST_01', 'MATH_PROB_EST_02', 'MATH_PROB_HYP_01'],
     questionTypeHint: '选择 / 填空 / 统计大题',
-    order: 32,
+    isHot: true,
+    order: 44,
   },
 
   // 408 计算机核心 25 大章节知识点专项（严格按考研大纲分模块）
@@ -524,7 +739,7 @@ export const PRESET_TOPIC_DEFS: TopicCategoryDef[] = [
     subjectGroup: '数据结构',
     emoji: '🔗',
     keywords: ['顺序表', '单链表', '双向链表', '循环链表', '静态链表', '头结点'],
-    syllabusIds: ['408_DS_LIST_01', '408_DS_LIST_02'],
+    syllabusIds: ['408_DS_BASE_01', '408_DS_LIST_01', '408_DS_LIST_02'],
     questionTypeHint: '单选 / 41题算法设计',
     isHot: true,
     order: 40,
@@ -562,7 +777,7 @@ export const PRESET_TOPIC_DEFS: TopicCategoryDef[] = [
     subjectGroup: '数据结构',
     emoji: '🌲',
     keywords: ['二叉树性质', '遍历还原', '线索二叉树', '哈夫曼树', '并查集'],
-    syllabusIds: ['408_DS_TREE_01', '408_DS_TREE_02', '408_DS_TREE_03'],
+    syllabusIds: ['408_DS_TREE_01', '408_DS_TREE_02', '408_DS_TREE_03', '408_DS_TREE_04'],
     questionTypeHint: '单选 / 算法与树形大题',
     isHot: true,
     order: 43,
@@ -628,7 +843,7 @@ export const PRESET_TOPIC_DEFS: TopicCategoryDef[] = [
     subjectGroup: '计算机组成原理',
     emoji: '💾',
     keywords: ['SRAM/DRAM', '主存扩展', '多体交叉', '双端口RAM', '存取周期'],
-    syllabusIds: ['408_CO_MEM_03'],
+    syllabusIds: ['408_CO_MEM_03', '408_CO_MEM_04'],
     questionTypeHint: '单选 / 存储扩展大题',
     order: 51,
   },
@@ -665,7 +880,7 @@ export const PRESET_TOPIC_DEFS: TopicCategoryDef[] = [
     subjectGroup: '计算机组成原理',
     emoji: '⚙️',
     keywords: ['数据通路', '微程序/硬布线', '流水线冒险', '异常中断', '结构/数据/控制冲突'],
-    syllabusIds: ['408_CO_CPU_01', '408_CO_CPU_02', '408_CO_CPU_03'],
+    syllabusIds: ['408_CO_CPU_01', '408_CO_CPU_02', '408_CO_CPU_03', '408_CO_CPU_04'],
     questionTypeHint: '单选 / 数据通路与流水线大题',
     isHot: true,
     order: 54,
@@ -692,7 +907,7 @@ export const PRESET_TOPIC_DEFS: TopicCategoryDef[] = [
     subjectGroup: '操作系统',
     emoji: '🏛️',
     keywords: ['内核态与用户态', '特权指令', '系统调用', '中断与异常'],
-    syllabusIds: ['408_OS_SYS_01'],
+    syllabusIds: ['408_OS_SYS_01', '408_OS_SYS_02'],
     questionTypeHint: '单选概念辨析',
     order: 60,
   },
@@ -766,7 +981,7 @@ export const PRESET_TOPIC_DEFS: TopicCategoryDef[] = [
     subjectGroup: '操作系统',
     emoji: '💽',
     keywords: ['I/O软件层次', 'SPOOLing假脱机', '磁盘寻道', 'SCAN/C-SCAN/SSTF'],
-    syllabusIds: ['408_OS_IO_01', '408_OS_FILE_01'],
+    syllabusIds: ['408_OS_IO_01', '408_OS_IO_02', '408_OS_FILE_01'],
     questionTypeHint: '单选 / 寻道长度计算',
     order: 66,
   },
@@ -780,7 +995,7 @@ export const PRESET_TOPIC_DEFS: TopicCategoryDef[] = [
     subjectGroup: '计算机网络',
     emoji: '📡',
     keywords: ['OSI与TCP/IP模型', '时延与带宽时延积', '奈奎斯特/香农公式', '编码与调制'],
-    syllabusIds: ['408_CN_ARCH_01', '408_CN_PHY_01'],
+    syllabusIds: ['408_CN_ARCH_01', '408_CN_PHY_01', '408_CN_PHY_02'],
     questionTypeHint: '单选定量计算',
     order: 70,
   },
@@ -792,7 +1007,7 @@ export const PRESET_TOPIC_DEFS: TopicCategoryDef[] = [
     subjectGroup: '计算机网络',
     emoji: '🔗',
     keywords: ['滑动窗口GBN/SR', 'CSMA/CD', 'CSMA/CA', '争用期与最小帧长', '交换机与VLAN'],
-    syllabusIds: ['408_CN_LINK_01', '408_CN_LINK_02'],
+    syllabusIds: ['408_CN_LINK_01', '408_CN_LINK_02', '408_CN_LINK_03'],
     questionTypeHint: '单选 / 帧传输计算',
     order: 71,
   },
@@ -804,7 +1019,7 @@ export const PRESET_TOPIC_DEFS: TopicCategoryDef[] = [
     subjectGroup: '计算机网络',
     emoji: '🗺️',
     keywords: ['IPv4头部与分片', 'CIDR子网划分', '超网路由聚合', 'ARP/ICMP', 'RIP/OSPF/BGP'],
-    syllabusIds: ['408_CN_NET_01', '408_CN_NET_02'],
+    syllabusIds: ['408_CN_NET_01', '408_CN_NET_02', '408_CN_NET_03'],
     questionTypeHint: '单选 / 47题路由表大题',
     isHot: true,
     order: 72,
@@ -1007,8 +1222,14 @@ export function classifyQuestionTopicId(q: ActiveQuizQuestion): string | null {
   // ── 1. 考研数学 ───────────────────────────────────────────────
   if (q.domain === 'math' || ['高等数学', '线性代数', '概率论与数理统计'].includes(q.subject)) {
     const sub = q.subject || ''
+    // 剔除泛学科名称“概率论与数理统计”，避免“统计”二字误吸全部概率题
+    const cleanCh = ch.replace(/概率论与数理统计/g, '').trim()
+    const cleanTags = [...(q.tags || []), ...(q.keyPoints || [])]
+      .filter(t => !/^概率论与数理统计$/.test(String(t).trim()))
+      .join(' ')
+    const probPrimaryText = `${cleanCh} ${cleanTags} ${stem}`
 
-    // 1A. 线性代数
+    // 1A. 线性代数（7 大细粒度专项）
     if (
       sub === '线性代数' ||
       /行列式|伴随矩阵|线性相关|线性无关|基础解系|特征值|特征向量|相似对角|实对称|二次型|正定|惯性指数|施密特/.test(
@@ -1018,78 +1239,118 @@ export function classifyQuestionTopicId(q: ActiveQuizQuestion): string | null {
       if (/二次型|惯性指数|正定|标准形|规范形|合同/.test(primaryText)) {
         return 'math-la-quadratic'
       }
-      if (/特征值|特征向量|相似|对角化|实对称|正交矩阵|正交变换(?!化标准形)/.test(primaryText)) {
+      if (/实对称|施密特正交|正交矩阵|正交相似|正交对角/.test(primaryText)) {
+        return 'math-la-sym-ortho'
+      }
+      if (/特征值|特征向量|相似|对角化/.test(primaryText)) {
         return 'math-la-eigen'
       }
-      if (/方程组|线性相关|线性无关|线性表示|线性表出|极大无关|基础解系|齐次|非齐次|同解|公共解|Ax\s*=\s*0|Ax\s*=\s*b/i.test(primaryText)) {
+      if (/方程组|基础解系|齐次|非齐次|同解|公共解|Ax\s*=\s*0|Ax\s*=\s*b/i.test(primaryText)) {
         return 'math-la-vec-eq'
+      }
+      if (/线性相关|线性无关|线性表示|线性表出|极大无关|向量组|向量空间|基变换|维数/.test(primaryText)) {
+        return 'math-la-vec-rel'
+      }
+      if (/伴随矩阵|逆矩阵|初等矩阵|初等变换|分块矩阵|矩阵的秩|r\(A\)/i.test(primaryText)) {
+        return 'math-la-matrix-rank'
       }
       return 'math-la-det-matrix'
     }
 
-    // 1B. 概率论与数理统计
+    // 1B. 概率论与数理统计（5 大细粒度专项）
     if (
       sub === '概率论与数理统计' ||
-      /随机变量|期望|方差|协方差|卡方|最大似然|矩估计|中心极限定理|大数定律|抽样分布/.test(`${ch} ${tagsAndPoints}`)
+      /随机事件|条件概率|全概率|贝叶斯|随机变量|分布函数|边缘分布|期望|方差|协方差|卡方|最大似然|矩估计|中心极限定理|大数定律|抽样分布/.test(`${ch} ${tagsAndPoints}`)
     ) {
-      if (/统计|抽样分布|卡方|\\chi\^2|t分布|F分布|矩估计|最大似然|似然估计|无偏|置信区间|假设检验/.test(primaryText)) {
+      if (/数理统计|抽样分布|卡方|\\chi\^2|t分布|F分布|矩估计|最大似然|似然估计|无偏|置信区间|假设检验|总体均值|样本方差/.test(probPrimaryText)) {
         return 'math-prob-stat'
       }
-      if (/数字特征|期望|方差|协方差|相关系数|不相关|切比雪夫|大数定律|中心极限定理|E\(|D\(|Cov/.test(primaryText)) {
+      if (/数字特征|期望|方差|协方差|相关系数|不相关|切比雪夫|大数定律|中心极限定理|E\(|D\(|Cov/.test(probPrimaryText)) {
         return 'math-prob-num'
+      }
+      if (/二维|多维|联合分布|联合密度|边缘分布|边缘密度|条件密度|Z\s*=\s*X\s*\+\s*Y|卷积|max|min/i.test(probPrimaryText)) {
+        return 'math-prob-2d'
+      }
+      if (/随机事件|样本空间|条件概率|全概率|贝叶斯|独立事件|伯努利概型|古典概型|几何概型/.test(probPrimaryText)) {
+        return 'math-prob-event'
       }
       return 'math-prob-dist'
     }
 
-    // 1C. 高等数学（先看强特征知识点，再回退章节）
-    // ① 优先识别【线面积分】（防止被笼统的“多元函数积分学”吞掉）
+    // 1C. 高等数学（17 大细粒度专项）
+    // ① 曲面积分 / 高斯 / 斯托克斯（优先于曲线积分拆分）
     if (
-      /曲线积分|曲面积分|线面积分|第一类曲线|第二类曲线|第一类曲面|第二类曲面|对弧长|对坐标|格林公式|高斯公式|斯托克斯|stokes|路径无关|通量|散度|旋度|环量|\\oint|\\iint_\\Sigma|\\iint_S|dydz|dzdx|dx\s*dy.*dy\s*dz/i.test(
+      /曲面积分|第一类曲面|第二类曲面|对面积|对坐标的曲面|高斯公式|斯托克斯|stokes|通量|散度|旋度|\\iint_\\Sigma|\\iint_S|dydz|dzdx/i.test(
         primaryText
       ) ||
-      /曲线积分|曲面积分|线面积分|格林|高斯|斯托克斯/.test(fallbackText)
+      /曲面积分|高斯公式|斯托克斯/.test(fallbackText)
     ) {
       return 'math-calc-line-surface'
     }
 
-    // ② 常微分方程（含误归在多元函数积分下的微分方程题）
+    // ② 曲线积分 / 格林公式
+    if (
+      /曲线积分|线面积分|第一类曲线|第二类曲线|对弧长|对坐标的曲线|格林公式|路径无关|环量|\\oint|\\int_L/i.test(
+        primaryText
+      ) ||
+      /曲线积分|格林公式/.test(fallbackText)
+    ) {
+      return 'math-calc-curve-int'
+    }
+
+    // ③ 常微分方程（高阶常系数/欧拉/差分 vs 一阶/可降阶）
     if (
       /微分方程/.test(ch) ||
       /微分方程|通解|特解|特征方程|欧拉方程|伯努利|可分离变量|齐次线性|非齐次线性|差分方程/.test(primaryText) ||
       (/y''|y'''|\\frac\{d\^2y\}|y\s*y''/.test(stem) && !/切平面|法线|曲率|极值|拐点/.test(stem))
     ) {
+      if (/二阶|高阶|特征方程|欧拉方程|差分方程|非齐次线性|特解形式|y''|y'''|\\frac\{d\^2y\}/.test(primaryText)) {
+        return 'math-calc-ode-higher'
+      }
       return 'math-calc-ode'
     }
 
-    // ③ 无穷级数
+    // ④ 无穷级数（常数项敛散 vs 幂级数/傅里叶）
     if (
       /级数/.test(ch) ||
       /级数|收敛域|收敛半径|阿贝尔|莱布尼茨|比值判别|根值判别|傅里叶|幂级数|交错级数|\\sum_\{?[nk]=/.test(primaryText)
     ) {
-      return 'math-calc-series'
+      if (/幂级数|收敛半径|收敛域|阿贝尔|逐项求导|逐项积分|傅里叶|麦克劳林|泰勒级数|求和函数/.test(primaryText)) {
+        return 'math-calc-series'
+      }
+      return 'math-calc-series-const'
     }
 
-    // ④ 重积分（二重积分 / 三重积分）
+    // ⑤ 重积分（三重积分 vs 二重积分）
     if (
       /重积分|二重积分|三重积分|多元函数积分/.test(ch) ||
       /二重积分|三重积分|重积分|极坐标积分|换序|交换积分次序|柱面坐标|球面坐标|形心|质心|转动惯量|\\iiint|\\iint(?![_\\]?[\\SigmaS])/.test(
         primaryText
       )
     ) {
+      if (/三重积分|柱面坐标|球面坐标|形心|质心|转动惯量|\\iiint/.test(primaryText)) {
+        return 'math-calc-triple-int'
+      }
       return 'math-calc-multi-int'
     }
 
-    // ⑤ 多元函数微分学与空间解析几何
+    // ⑥ 多元函数微分与空间解析几何（拆分：极值/空间几何/偏导全微分）
     if (
       /多元函数微分|空间解析几何|向量代数/.test(ch) ||
       /偏导|全微分|方向导数|梯度|隐函数求导|条件极值|拉格朗日乘数|切平面|法线|旋转曲面|投影柱面|二元函数|\\frac\{\\partial/.test(
         primaryText
       )
     ) {
+      if (/极值|最值|拉格朗日乘数|条件极值/.test(primaryText)) {
+        return 'math-calc-multi-extrema'
+      }
+      if (/空间|向量|切平面|法线|方向导数|梯度|旋转曲面|投影柱面|直线的方向向量/.test(primaryText)) {
+        return 'math-calc-vec-geom'
+      }
       return 'math-calc-multi-diff'
     }
 
-    // ⑥ 极限、无穷小与连续间断（chapter 明确是极限/连续或核心关键词匹配，但尊重明确标为“导数与微分”/“一元积分”的 chapter）
+    // ⑦ 极限、无穷小与连续间断（拆分：连续间断渐近线 / 数列极限 / 函数极限）
     const isExplicitLimitChapter = /极限|函数与连续|连续与间断/.test(ch)
     const tagStr = (q.tags || []).join(' ')
     const hasExplicitLimitTag = /极限|间断点|无穷小|无穷大|渐近线|连续性/.test(`${ch} ${tagStr}`)
@@ -1100,10 +1361,16 @@ export function classifyQuestionTopicId(q: ActiveQuizQuestion): string | null {
       hasExplicitLimitTag ||
       (!isExplicitDerivOrIntChapter && /极限|无穷小|无穷大|间断点|渐近线|洛必达|泰勒|夹逼|单调有界|\\lim_/.test(primaryText))
     ) {
+      if (/连续|间断点|渐近线|零点定理|介值定理/.test(primaryText)) {
+        return 'math-calc-continuity'
+      }
+      if (/数列|递推|单调有界|夹逼|x_n|a_n|n\\to\\infty/i.test(primaryText)) {
+        return 'math-calc-limit-seq'
+      }
       return 'math-calc-limit'
     }
 
-    // ⑦ 一元函数积分学与反常积分（若 chapter 已明确标为导数/中值定理且无强积分专题特征，则尊重 chapter）
+    // ⑧ 一元积分学（拆分：反常积分与几何物理应用 vs 不定/定积分计算）
     const isExplicitSingleDiffChapter = /导数|微分中值|一元函数微分/.test(ch)
     if (
       /一元函数积分|定积分|不定积分|反常积分/.test(ch) ||
@@ -1112,18 +1379,26 @@ export function classifyQuestionTopicId(q: ActiveQuizQuestion): string | null {
       ) ||
       (!isExplicitSingleDiffChapter && (/变上限积分|分部积分|换元积分/.test(primaryText) || /\\int[_^]/.test(stem)))
     ) {
+      if (/反常积分|广义积分|瑕积分|旋转体体积|平面图形面积|弧长|形心|变力做功/.test(primaryText)) {
+        return 'math-calc-int-app'
+      }
       return 'math-calc-single-int'
     }
 
-    // ⑧ 一元导数、微分中值定理与几何应用
+    // ⑨ 一元导数、中值定理与几何应用（拆分：中值定理证明 / 极值拐点曲率应用 / 导数定义与求导）
     if (
       isExplicitSingleDiffChapter ||
       /导数|可导|高阶导数|罗尔|拉格朗日|柯西|中值定理|极大值|极小值|拐点|凹凸|曲率|渐近|单调/.test(primaryText)
     ) {
+      if (/罗尔|拉格朗日|柯西|中值定理|证明/.test(primaryText)) {
+        return 'math-calc-mvt'
+      }
+      if (/极值|拐点|凹凸|曲率|单调区间|切线|法线/.test(primaryText)) {
+        return 'math-calc-diff-app'
+      }
       return 'math-calc-single-diff'
     }
 
-    // 高等数学未细分兜底：若能识别 `\lim` 归极限，否则归导数或动态生成
     if (/\\lim/.test(fallbackText)) return 'math-calc-limit'
     if (sub === '高等数学') return 'math-calc-single-diff'
   }
@@ -1359,6 +1634,9 @@ export function buildPopulatedTopicCategories(
     if (qs.length === 0) continue
 
     let realCount = 0
+    let choiceCount = 0
+    let blankCount = 0
+    let analysisCount = 0
     let mockCount = 0
     let customCount = 0
     let builtinCount = 0
@@ -1368,6 +1646,10 @@ export function buildPopulatedTopicCategories(
     const kpFreq = new Map<string, number>()
 
     for (const q of qs) {
+      if (q.type === 'choice' || q.type === 'multiple') choiceCount++
+      else if (q.type === 'blank') blankCount++
+      else if (q.type === 'analysis') analysisCount++
+
       if (q.isCustom || q.sourceKind === 'custom') customCount++
       else if (q.sourceKind === 'real') realCount++
       else if (q.sourceKind === 'mock') mockCount++
@@ -1398,6 +1680,9 @@ export function buildPopulatedTopicCategories(
       ...def,
       questions: qs,
       totalCount: qs.length,
+      choiceCount,
+      blankCount,
+      analysisCount,
       realCount,
       mockCount,
       customCount,

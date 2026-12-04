@@ -15,13 +15,18 @@ import WordLookupPopover, { useEnglishWordLookup } from './WordLookupPopover'
 interface EnglishClozeViewerProps {
   exam: EnglishClozeExam
   onBack?: () => void
+  disableWordLookup?: boolean
 }
 
 type FontScale = 'sm' | 'md' | 'lg'
 
 const STORAGE_KEY_CLOZE_PREFIX = 'coreforge_english_cloze_record_'
 
-export default function EnglishClozeViewer({ exam, onBack }: EnglishClozeViewerProps) {
+export default function EnglishClozeViewer({
+  exam,
+  onBack,
+  disableWordLookup = false,
+}: EnglishClozeViewerProps) {
   const [answers, setAnswers] = useState<Record<number, 'A' | 'B' | 'C' | 'D'>>(() => {
     try {
       const saved = localStorage.getItem(`${STORAGE_KEY_CLOZE_PREFIX}${exam.id}`)
@@ -43,7 +48,7 @@ export default function EnglishClozeViewer({ exam, onBack }: EnglishClozeViewerP
     closeLookup,
     handleWordLookupClick,
     handleWordLookupDoubleClick,
-  } = useEnglishWordLookup()
+  } = useEnglishWordLookup({ disabled: Boolean(disableWordLookup) && !isSubmitted })
 
   useEffect(() => {
     try {

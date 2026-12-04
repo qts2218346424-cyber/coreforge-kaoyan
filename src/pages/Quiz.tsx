@@ -54,8 +54,10 @@ import {
   classifyQuestionTopicId,
   extractQuestionYear,
   findRelatedRealQuestions,
+  matchesQuestionFormat,
   type ActiveQuizQuestion,
   type AllSubject,
+  type QuestionFormatFilter,
 } from '../features/quiz/utils/questionTopics'
 
 export type { ActiveQuizQuestion, AllSubject }
@@ -233,10 +235,11 @@ export default function Quiz() {
   const navigate = useNavigate()
   const [view, setView] = useState<ViewMode>('start')
 
-  // Subject and category filters
+  // Subject and category filters（组卷模式默认全不选，由用户自行勾选）
   const [domainFilter, setDomainFilter] = useState<'all' | ResourceDomain>('all')
   const [mathCategory, setMathCategory] = useState<MathCategory | 'all'>('all')
-  const [selectedSubjects, setSelectedSubjects] = useState<Set<AllSubject>>(new Set(ALL_SUBJECTS.map(s => s.key)))
+  const [selectedSubjects, setSelectedSubjects] = useState<Set<AllSubject>>(() => new Set())
+  const [quizQuestionFormat, setQuizQuestionFormat] = useState<QuestionFormatFilter>('all')
 
   // Practice mode & question count
   const [mode, setMode] = useState<QuizMode>('practice')
@@ -381,21 +384,6 @@ export default function Quiz() {
         })
         setCustomQuestions(mapped)
         cachedCustomQuestionsList = mapped
-        // 确保自定义导入的科目默认处于选中状态，方便用户直接在做题中心开刷
-        const importedSubjectKeys = Array.from(new Set(mapped.map(q => q.subject).filter(Boolean)))
-        if (importedSubjectKeys.length > 0) {
-          setSelectedSubjects(prev => {
-            const next = new Set(prev)
-            let changed = false
-            for (const sub of importedSubjectKeys) {
-              if (!next.has(sub)) {
-                next.add(sub)
-                changed = true
-              }
-            }
-            return changed ? next : prev
-          })
-        }
       }
     } catch (err) {
       console.error('Failed to load custom questions:', err)
@@ -432,7 +420,6 @@ export default function Quiz() {
     const domainParam = searchParams.get('domain')
     if (domainParam === 'cs_408' || domainParam === 'math' || domainParam === 'english' || domainParam === 'politics' || domainParam === 'general') {
       setDomainFilter(domainParam)
-      setSelectedSubjects(new Set(ALL_SUBJECTS.filter(s => s.domain === domainParam).map(s => s.key)))
     }
   }, [searchParams])
 
@@ -692,6 +679,7 @@ export default function Quiz() {
       if (q.domain === 'math' && mathCategory !== 'all') {
         if (q.scope && !q.scope.includes(mathCategory)) return false
       }
+      if (!matchesQuestionFormat(q, quizQuestionFormat)) return false
       // 408 章节知识点分模块过滤（线性表、图论、排序等）
       if ((q.domain === 'cs_408' || ['数据结构', '计算机组成原理', '操作系统', '计算机网络'].includes(q.subject)) && selectedCsChapters.size > 0) {
         const topicId = classifyQuestionTopicId(q)
@@ -699,7 +687,7 @@ export default function Quiz() {
       }
       return true
     })
-  }, [unifiedQuestionPool, selectedSubjects, domainFilter, mathCategory, selectedCsChapters])
+  }, [unifiedQuestionPool, selectedSubjects, domainFilter, mathCategory, quizQuestionFormat, selectedCsChapters])
 
   const displayedSubjects = useMemo(() => {
     if (domainFilter === 'all') {
@@ -893,10 +881,9 @@ export default function Quiz() {
 
   const handleDomainFilterChange = (domain: 'all' | ResourceDomain) => {
     setDomainFilter(domain)
-    if (domain === 'all') {
-      setSelectedSubjects(new Set(availableSubjectInfos.map(s => s.key)))
-    } else {
-      setSelectedSubjects(new Set(availableSubjectInfos.filter(s => s.domain === domain).map(s => s.key)))
+    if (domain !== 'all') {
+      const allowed = new Set(availableSubjectInfos.filter(s => s.domain === domain).map(s => s.key))
+      setSelectedSubjects(prev => new Set(Array.from(prev).filter(k => allowed.has(k))))
     }
   }
 
@@ -1037,12 +1024,14 @@ export default function Quiz() {
 
   const startTopicsQuiz = useCallback((
     topicIds: string[],
-    options: { shuffle: boolean; onlyCustom?: boolean; onlyReal?: boolean }
+    options: { shuffle: boolean; onlyCustom?: boolean; onlyReal?: boolean; questionFormat?: QuestionFormatFilter }
   ) => {
+    const fmt: QuestionFormatFilter = options.questionFormat || 'all'
     const pickedTopics = populatedTopics.filter(t => topicIds.includes(t.id))
     const mergedMap = new Map<string, ActiveQuizQuestion>()
     for (const topic of pickedTopics) {
       for (const q of topic.questions) {
+        if (!matchesQuestionFormat(q, fmt)) continue
         if (options.onlyCustom && !(q.isCustom || q.sourceKind === 'custom')) continue
         if (options.onlyReal && q.sourceKind !== 'real') continue
         if (!mergedMap.has(q.id)) mergedMap.set(q.id, q)
@@ -1052,6 +1041,7 @@ export default function Quiz() {
     if (list.length === 0 && options.onlyReal) {
       for (const topic of pickedTopics) {
         for (const q of topic.questions) {
+          if (!matchesQuestionFormat(q, fmt)) continue
           if (!mergedMap.has(q.id)) mergedMap.set(q.id, q)
         }
       }
@@ -1066,7 +1056,9 @@ export default function Quiz() {
       pickedTopics.length === 1
         ? pickedTopics[0].title
         : `多专题联合专练 (${pickedTopics.length} 个专题)`
-    const label = options.onlyReal ? `${baseLabel} · 历年真题` : baseLabel
+    const formatSuffix =
+      fmt === 'choice' ? ' · 选择题' : fmt === 'blank' ? ' · 填空题' : fmt === 'analysis' ? ' · 大题' : ''
+    const label = `${baseLabel}${options.onlyReal ? ' · 历年真题' : ''}${formatSuffix}`
 
     setActivePaperContext(null)
     setActiveTopicLabel(label)
@@ -2120,7 +2112,7 @@ export default function Quiz() {
                 disabled={availableCount === 0}
                 className="hidden md:inline-flex subframe-btn-black px-6 py-2.5 text-xs font-semibold cursor-pointer disabled:opacity-50"
               >
-                {availableCount > 0 ? `开始做题 (${effectiveCount} 题) →` : '暂无匹配试题'}
+                {availableCount > 0 ? `开始做题 (${effectiveCount} 题) →` : selectedSubjects.size === 0 ? '请先勾选组卷科目' : '暂无匹配试题'}
               </button>
             </div>
           </div>
@@ -2215,11 +2207,61 @@ export default function Quiz() {
               <ArrowRight className="w-3 h-3" />
             </Link>
             <button
+              type="button"
               onClick={() => setSelectedSubjects(new Set(displayedSubjects.map(s => s.key)))}
-              className="text-xs font-medium text-slate-700 hover:text-slate-900 hover:underline cursor-pointer ml-1"
+              className="text-xs font-medium text-indigo-600 hover:text-indigo-800 hover:underline cursor-pointer ml-1"
             >
-              全选当前组学科
+              全选当前组
             </button>
+            {selectedSubjects.size > 0 && (
+              <button
+                type="button"
+                onClick={() => {
+                  setSelectedSubjects(new Set())
+                  setSelectedCsChapters(new Set())
+                }}
+                className="text-xs font-medium text-rose-600 hover:text-rose-800 hover:underline cursor-pointer"
+              >
+                清空({selectedSubjects.size})
+              </button>
+            )}
+          </div>
+        </div>
+
+        {/* 答题题型过滤条（自由组卷支持只刷选择题 / 填空题 / 大题） */}
+        <div className="bento-card rounded-xl p-3 flex flex-wrap items-center justify-between gap-2.5">
+          <div className="flex flex-wrap items-center gap-1.5">
+            <span className="text-xs font-medium text-slate-500 mr-1">题目类型:</span>
+            {(
+              [
+                { id: 'all', label: '全部题型' },
+                { id: 'choice', label: '☑️ 只刷选择题' },
+                { id: 'blank', label: '✏️ 只刷填空题' },
+                { id: 'analysis', label: '📝 只刷大题 / 解答题' },
+              ] as const
+            ).map((fmt) => (
+              <button
+                key={fmt.id}
+                type="button"
+                onClick={() => setQuizQuestionFormat(fmt.id)}
+                className={`rounded-lg px-3 py-1 text-xs font-semibold border transition-all cursor-pointer ${
+                  quizQuestionFormat === fmt.id
+                    ? 'bg-slate-900 text-white border-slate-900 shadow-xs'
+                    : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50 hover:text-slate-900'
+                }`}
+              >
+                {fmt.label}
+              </button>
+            ))}
+          </div>
+          <div className="text-xs text-slate-500">
+            {selectedSubjects.size === 0 ? (
+              <span className="text-amber-700 font-medium">尚未勾选科目，请在下方点击需要练习的科目卡片</span>
+            ) : (
+              <span>
+                已勾选 <strong className="text-slate-800">{selectedSubjects.size}</strong> 门科目 · 当前可用 <strong className="text-indigo-600">{availableCount}</strong> 题
+              </span>
+            )}
           </div>
         </div>
 
@@ -2231,6 +2273,7 @@ export default function Quiz() {
               if (q.domain === 'math' && mathCategory !== 'all') {
                 if (q.scope && !q.scope.includes(mathCategory)) return false
               }
+              if (!matchesQuestionFormat(q, quizQuestionFormat)) return false
               return true
             }).length
             const isSelected = selectedSubjects.has(s.key)
@@ -2694,10 +2737,14 @@ export default function Quiz() {
         <div className="md:hidden fixed bottom-[calc(3.85rem+env(safe-area-inset-bottom,0px))] left-2.5 right-2.5 z-30 rounded-xl bg-slate-900/95 text-white px-3 py-2 shadow-xl backdrop-blur-xl flex items-center justify-between gap-2.5 border border-white/10">
           <div className="min-w-0">
             <div className="text-[11.5px] font-bold truncate">
-              {mode === 'practice' ? '练习模式' : '考试模式'} · 抽 {effectiveCount} 题
+              {selectedSubjects.size === 0
+                ? '请先在上方勾选组卷科目'
+                : `${mode === 'practice' ? '练习模式' : '考试模式'} · 抽 ${effectiveCount} 题`}
             </div>
             <div className="text-2xs text-slate-400 truncate">
-              已选 {selectedSubjects.size} 门科目（题池共 {availableCount} 题）
+              {selectedSubjects.size === 0
+                ? '默认不选科目，支持多科与题型自由组合'
+                : `已选 ${selectedSubjects.size} 门科目（题池共 ${availableCount} 题）`}
             </div>
           </div>
           <button

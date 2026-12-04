@@ -2,6 +2,7 @@ import fs from 'fs'
 import path from 'path'
 import matter from 'gray-matter'
 import { CORE_SYLLABUS, matchSyllabusNode, type SyllabusExamScope, type SyllabusNode } from '../data/syllabus.js'
+import { OFFICIAL_SYLLABUS_2027_MARKDOWN } from '../data/official-syllabus-2027.js'
 import { getSyllabusRealExamInsight } from '../data/real-exam-insights.js'
 import { createFile, scanVault, updateFile, type VaultNote } from '../vault-parser.js'
 import { resolvePathInsideRoot, sanitizeFilename, writeFileAtomic } from '../utils/security.js'
@@ -239,7 +240,7 @@ export function scaffoldSyllabusVault(
     const mocRelPath = path.posix.join(chapterDirRel, '_index.md')
     const mocFullPath = resolvePathInsideRoot(vaultPath, mocRelPath)
     if (!fs.existsSync(mocFullPath)) {
-      const mocBody = `# 📂 ${meta.subject} › ${meta.chapter}\n\n> 本章节考纲考点地图由系统自动维护。\n\n${meta.concepts.map(c => `- [[${c}]]`).join('\n')}\n`
+      const mocBody = `# 📂 ${meta.subject} › ${meta.chapter}\n\n> 本章节考纲考点地图由系统自动维护。 · [[2027考研考纲-408与数学一|📖 查阅 2027 官方考纲原文]]\n\n${meta.concepts.map(c => `- [[${c}]]`).join('\n')}\n`
       const mocRaw = matter.stringify(mocBody, {
         title: `${meta.subject} - ${meta.chapter}`,
         type: 'moc',
@@ -251,6 +252,24 @@ export function scaffoldSyllabusVault(
       })
       fs.mkdirSync(path.dirname(mocFullPath), { recursive: true })
       writeFileAtomic(mocFullPath, mocRaw)
+    }
+  }
+
+  // 当包含 408 或 数学一 赛道时，同步写入 2027 官方考纲原文参考页
+  if (
+    normalizedTracks.includes('408') ||
+    normalizedTracks.includes('cs_408') ||
+    normalizedTracks.includes('math1') ||
+    normalizedTracks.includes('math')
+  ) {
+    const officialSyllabusRelPath = 'reference/2027考研考纲-408与数学一.md'
+    const officialSyllabusFullPath = resolvePathInsideRoot(vaultPath, officialSyllabusRelPath)
+    if (!fs.existsSync(officialSyllabusFullPath)) {
+      fs.mkdirSync(path.dirname(officialSyllabusFullPath), { recursive: true })
+      writeFileAtomic(officialSyllabusFullPath, OFFICIAL_SYLLABUS_2027_MARKDOWN)
+      createdCount++
+    } else {
+      skippedCount++
     }
   }
 

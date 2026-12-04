@@ -16,6 +16,7 @@ import { database } from '../db/database.js'
 import { calculateSM2, estimateRetentionRate } from '../algorithms/sm2.js'
 import { MasteryEngine } from '../algorithms/mastery.js'
 import { CORE_SYLLABUS, SYLLABUS_METADATA, matchSyllabusNode, type SyllabusDomain } from '../data/syllabus.js'
+import { OFFICIAL_SYLLABUS_2027 } from '../data/official-syllabus-2027.js'
 import { VOCAB_POOL as SHARED_VOCAB_POOL } from '../../shared/data/vocabulary/index.js'
 import {
   enrichTasksWithLiveMetrics,
@@ -778,16 +779,53 @@ studyRouter.post('/study/review-complete', (req, res) => {
   }
 })
 
-// ===== Vocabulary =====
+// ===== Vocabulary (Multi-tenant Isolated + SM-2 Learn/Review Separation) =====
 
 interface VocabProgress {
-  status: 'known' | 'fuzzy' | 'unknown' | 'new'
+  status: 'known' | 'fuzzy' | 'unknown' | 'new' | 'learning' | 'review' | 'mastered' | 'ignored'
   nextReview: string
   reviews: number
   addedDate: string
+  lapses?: number
+  intervalDays?: number
+  easeFactor?: number
+  lastLearnDate?: string
+  lastReviewDate?: string
 }
 
-function loadVocabPool(): Array<{
+interface VocabUserSettings {
+  dailyNewGoal: number
+  dailyReviewLimit: number
+  activeDeckScope: 'all' | 'core_vocab' | 'custom' | 'high' | 'real_years'
+  filterYear: number | null
+  sourceBook: string
+  newWordOrder: 'exam_freq' | 'recent_year' | 'unit'
+  defaultMode: 'card' | 'quiz' | 'spell'
+  autoSpeak: boolean
+  accent: 'en-US' | 'en-GB'
+  speechRate: number
+  maskInExample: boolean
+  hideExampleCnDefault: boolean
+  soundFx: boolean
+}
+
+const DEFAULT_VOCAB_SETTINGS: VocabUserSettings = {
+  dailyNewGoal: 20,
+  dailyReviewLimit: 80,
+  activeDeckScope: 'core_vocab',
+  filterYear: null,
+  sourceBook: '',
+  newWordOrder: 'exam_freq',
+  defaultMode: 'card',
+  autoSpeak: true,
+  accent: 'en-US',
+  speechRate: 0.95,
+  maskInExample: true,
+  hideExampleCnDefault: true,
+  soundFx: true,
+}
+
+interface ServerVocabEntry {
   word: string
   phonetic: string
   definition: string
@@ -797,9 +835,30 @@ function loadVocabPool(): Array<{
   unit: number
   roots?: string
   synonyms?: string
-}> {
+  examAppearances?: string[]
+  exampleSource?: '真题' | '词表'
+  examYears?: number[]
+  examCount?: number
+  examMeaning?: string
+  partOfSpeech?: string
+  sourceBook?: string
+  tags?: string[]
+}
+
+interface VocabWordbook {
+  id: string
+  name: string
+  description?: string
+  color?: string
+  words: string[]
+  createdAt: string
+  updatedAt: string
+  isDefault?: boolean
+}
+
+function loadVocabPool(): ServerVocabEntry[] {
   if (SHARED_VOCAB_POOL && SHARED_VOCAB_POOL.length > 0) {
-    return SHARED_VOCAB_POOL
+    return SHARED_VOCAB_POOL as ServerVocabEntry[]
   }
   return [
     { word: 'analyze', phonetic: '/ˈænəlaɪz/', definition: '分析', example: 'We need to analyze the data.', exampleCn: '我们需要分析数据。', frequency: '高频', unit: 1 },
@@ -807,81 +866,880 @@ function loadVocabPool(): Array<{
   ]
 }
 
-const VOCAB_POOL = loadVocabPool()
+const BASE_VOCAB_POOL = loadVocabPool()
+
+function parseExamYearsInput(raw: unknown): number[] {
+  if (!raw) return []
+  const arr = Array.isArray(raw)
+    ? raw
+    : typeof raw === 'string'
+    ? raw.replace(/[\[\]"']/g, ' ').split(/[,，、;\s|/]+/)
+    : typeof raw === 'number'
+    ? [raw]
+    : []
+  const years = new Set<number>()
+  for (const item of arr) {
+    const n = Number(String(item).trim())
+    if (Number.isInteger(n) && n >= 1990 && n <= 2035) {
+      years.add(n)
+    }
+  }
+  return Array.from(years).sort((a, b) => b - a)
+}
+
+function readJsonVaultFile<T>(vaultRoot: string, relPath: string, fallback: T): T {
+  try {
+    const file = getFile(vaultRoot, relPath)
+    if (!file) return fallback
+    const { content: body } = matter(file.content)
+    const jsonMatch = body.match(/```json\s*([\s\S]*?)```/)
+    const raw = jsonMatch ? jsonMatch[1] : body.trim()
+    if (!raw) return fallback
+    return JSON.parse(raw) as T
+  } catch {
+    return fallback
+  }
+}
+
+function writeJsonVaultFile(vaultRoot: string, relPath: string, typeTag: string, payload: unknown) {
+  const todayStr = toChinaDateStr()
+  const content = `---\ntype: ${typeTag}\nupdated: '${todayStr}'\n---\n\n\`\`\`json\n${JSON.stringify(payload, null, 2)}\n\`\`\`\n`
+  try {
+    updateFile(vaultRoot, relPath, content, { type: typeTag, updated: todayStr })
+  } catch {
+    createFile(vaultRoot, relPath, content, { type: typeTag, updated: todayStr })
+  }
+  markSelfWrite(relPath)
+}
 
 function getVocabProgressPath() {
   return '单词本/progress.md'
 }
 
-function readVocabProgress(): Record<string, VocabProgress> {
-  try {
-    const file = getFile(config.vaultPath, getVocabProgressPath())
-    if (!file) return {}
-    const { content: body } = matter(file.content)
-    const jsonMatch = body.match(/```json\s*([\s\S]*?)```/)
-    if (jsonMatch) return JSON.parse(jsonMatch[1])
-    return JSON.parse(body.trim())
-  } catch {
-    return {}
+function readVocabProgress(vaultRoot: string = config.vaultPath): Record<string, VocabProgress> {
+  return readJsonVaultFile<Record<string, VocabProgress>>(vaultRoot, getVocabProgressPath(), {})
+}
+
+function writeVocabProgress(progress: Record<string, VocabProgress>, vaultRoot: string = config.vaultPath) {
+  writeJsonVaultFile(vaultRoot, getVocabProgressPath(), 'vocab-progress', progress)
+}
+
+function readVocabSettings(vaultRoot: string): VocabUserSettings {
+  const saved = readJsonVaultFile<Partial<VocabUserSettings>>(vaultRoot, '单词本/vocab-settings.json', {})
+  return {
+    ...DEFAULT_VOCAB_SETTINGS,
+    ...saved,
+    dailyNewGoal: Math.min(200, Math.max(5, Number(saved?.dailyNewGoal) || DEFAULT_VOCAB_SETTINGS.dailyNewGoal)),
+    dailyReviewLimit: Math.min(500, Math.max(10, Number(saved?.dailyReviewLimit) || DEFAULT_VOCAB_SETTINGS.dailyReviewLimit)),
+    filterYear: typeof saved?.filterYear === 'number' ? saved.filterYear : null,
+    sourceBook: typeof saved?.sourceBook === 'string' ? saved.sourceBook : '',
   }
 }
 
-function writeVocabProgress(progress: Record<string, VocabProgress>) {
-  const todayStr = new Date().toISOString().split('T')[0]
-  const content = `---\ntype: vocab-progress\nupdated: '${todayStr}'\n---\n\n\`\`\`json\n${JSON.stringify(progress, null, 2)}\n\`\`\`\n`
-  const vocabPath = getVocabProgressPath()
-  try {
-    updateFile(config.vaultPath, vocabPath, content, { type: 'vocab-progress', updated: todayStr })
-  } catch {
-    createFile(config.vaultPath, vocabPath, content, { type: 'vocab-progress', updated: todayStr })
-  }
-  markSelfWrite(vocabPath)
-  // 单词本进度只属于用户个人复盘数据，不污染全库图谱索引，避免触发全库 rebuild 导致 8 秒假死
+function writeVocabSettings(vaultRoot: string, settings: VocabUserSettings) {
+  writeJsonVaultFile(vaultRoot, '单词本/vocab-settings.json', 'vocab-settings', settings)
 }
 
-studyRouter.get('/study/vocabulary', (_req, res) => {
-  try {
-    let progress = readVocabProgress()
-    const todayStr = new Date().toISOString().split('T')[0]
-    let learnedWords = Object.keys(progress)
-    let existingSet = new Set(learnedWords.map(w => w.toLowerCase()))
+function readCustomVocabList(vaultRoot: string): ServerVocabEntry[] {
+  const list = readJsonVaultFile<ServerVocabEntry[]>(vaultRoot, '单词本/custom-words.json', [])
+  return Array.isArray(list) ? list : []
+}
 
-    let dueWords = learnedWords.filter(w => {
-      const p = progress[w]
-      return !p.nextReview || p.nextReview <= todayStr
+function writeCustomVocabList(vaultRoot: string, list: ServerVocabEntry[]) {
+  writeJsonVaultFile(vaultRoot, '单词本/custom-words.json', 'custom-vocab', list)
+}
+
+function readStarredVocab(vaultRoot: string): string[] {
+  const list = readJsonVaultFile<string[]>(vaultRoot, '单词本/vocab-starred.json', [])
+  return Array.isArray(list) ? list : []
+}
+
+function writeStarredVocab(vaultRoot: string, list: string[]) {
+  writeJsonVaultFile(vaultRoot, '单词本/vocab-starred.json', 'vocab-starred', list)
+}
+
+function readVocabWordbooks(vaultRoot: string): VocabWordbook[] {
+  const todayStr = toChinaDateStr()
+  const raw = readJsonVaultFile<VocabWordbook[]>(vaultRoot, '单词本/vocab-books.json', [])
+  const legacyStarred = readStarredVocab(vaultRoot)
+
+  if (!Array.isArray(raw) || raw.length === 0) {
+    return [
+      {
+        id: 'default',
+        name: '我的星标生词本',
+        description: '默认收藏的重点生词与外刊/真题生词',
+        color: 'amber',
+        words: legacyStarred,
+        createdAt: todayStr,
+        updatedAt: todayStr,
+        isDefault: true,
+      },
+    ]
+  }
+
+  let hasDefault = false
+  const cleaned = raw.map((b) => {
+    const isDef = b.id === 'default' || Boolean(b.isDefault)
+    if (isDef) hasDefault = true
+    const dedupWords = Array.from(
+      new Set((Array.isArray(b.words) ? b.words : []).map((w) => String(w || '').trim()).filter(Boolean))
+    )
+    return {
+      ...b,
+      id: isDef ? 'default' : String(b.id || `wb-${Date.now()}`),
+      isDefault: isDef,
+      words: dedupWords,
+    }
+  })
+
+  if (!hasDefault) {
+    cleaned.unshift({
+      id: 'default',
+      name: '我的星标生词本',
+      description: '默认收藏的重点生词与外刊/真题生词',
+      color: 'amber',
+      words: legacyStarred,
+      createdAt: todayStr,
+      updatedAt: todayStr,
+      isDefault: true,
     })
+  } else if (legacyStarred.length > 0) {
+    const defBook = cleaned.find((b) => b.id === 'default')!
+    const existingLower = new Set(defBook.words.map((w) => w.toLowerCase()))
+    for (const w of legacyStarred) {
+      if (w && !existingLower.has(w.toLowerCase())) {
+        defBook.words.push(w)
+        existingLower.add(w.toLowerCase())
+      }
+    }
+  }
+  return cleaned
+}
 
-    const DAILY_TARGET = 20
-    let autoAdded = 0
-    if (dueWords.length < DAILY_TARGET) {
-      const needed = DAILY_TARGET - dueWords.length
-      const newWords = VOCAB_POOL
-        .filter(w => !existingSet.has(w.word.toLowerCase()))
-        .slice(0, needed)
+function writeVocabWordbooks(vaultRoot: string, books: VocabWordbook[]) {
+  writeJsonVaultFile(vaultRoot, '单词本/vocab-books.json', 'vocab-books', books)
+  const defBook = books.find((b) => b.id === 'default')
+  if (defBook) {
+    writeStarredVocab(vaultRoot, defBook.words)
+  }
+}
 
-      if (newWords.length > 0) {
-        for (const entry of newWords) {
-          progress[entry.word] = {
-            status: 'new',
-            nextReview: todayStr,
-            reviews: 0,
-            addedDate: todayStr,
+function buildWordToBookIdsMap(books: VocabWordbook[]): Record<string, string[]> {
+  const map: Record<string, string[]> = {}
+  for (const b of books) {
+    for (const w of b.words) {
+      const k = w.trim().toLowerCase()
+      if (!k) continue
+      if (!map[k]) map[k] = []
+      if (!map[k].includes(b.id)) map[k].push(b.id)
+    }
+  }
+  return map
+}
+
+function computeVocabStreakDays(progress: Record<string, VocabProgress>, todayStr: string): number {
+  const activeDates = new Set<string>()
+  for (const p of Object.values(progress)) {
+    if (p.lastLearnDate) activeDates.add(p.lastLearnDate)
+    if (p.lastReviewDate) activeDates.add(p.lastReviewDate)
+    if (p.addedDate) activeDates.add(p.addedDate)
+  }
+  if (activeDates.size === 0) return 0
+  let streak = 0
+  let cursor = activeDates.has(todayStr) ? todayStr : addDaysToDateStr(todayStr, -1)
+  while (activeDates.has(cursor) && streak < 365) {
+    streak++
+    cursor = addDaysToDateStr(cursor, -1)
+  }
+  return streak
+}
+
+function getMergedVocabPool(vaultRoot: string): { pool: ServerVocabEntry[]; customSet: Set<string> } {
+  const customList = readCustomVocabList(vaultRoot)
+  const customSet = new Set<string>()
+  const byWord = new Map<string, ServerVocabEntry>()
+
+  for (const base of BASE_VOCAB_POOL) {
+    byWord.set(base.word.toLowerCase(), { ...base })
+  }
+
+  for (const c of customList) {
+    if (!c?.word) continue
+    const key = c.word.trim().toLowerCase()
+    customSet.add(key)
+    const prev = byWord.get(key)
+    if (prev) {
+      const mergedYears = Array.from(new Set([...(prev.examYears || []), ...(c.examYears || [])])).sort((a, b) => b - a)
+      byWord.set(key, {
+        ...prev,
+        ...c,
+        phonetic: c.phonetic || prev.phonetic,
+        definition: c.definition || prev.definition,
+        example: c.example || prev.example,
+        exampleCn: c.exampleCn || prev.exampleCn,
+        roots: c.roots || prev.roots,
+        synonyms: c.synonyms || prev.synonyms,
+        examYears: mergedYears.length > 0 ? mergedYears : undefined,
+        examCount: c.examCount ?? (mergedYears.length > 0 ? Math.max(mergedYears.length, prev.examCount || 0) : prev.examCount),
+        examMeaning: c.examMeaning || prev.examMeaning,
+        partOfSpeech: c.partOfSpeech || prev.partOfSpeech,
+        sourceBook: c.sourceBook || prev.sourceBook || '我的导入词库',
+      })
+    } else {
+      byWord.set(key, {
+        ...c,
+        sourceBook: c.sourceBook || '我的导入词库',
+      })
+    }
+  }
+
+  return { pool: Array.from(byWord.values()), customSet }
+}
+
+function findProgressEntry(progress: Record<string, VocabProgress>, word: string): { key: string; record: VocabProgress } | null {
+  if (progress[word]) return { key: word, record: progress[word] }
+  const lower = word.toLowerCase()
+  const matchedKey = Object.keys(progress).find((k) => k.toLowerCase() === lower)
+  if (!matchedKey) return null
+  return { key: matchedKey, record: progress[matchedKey] }
+}
+
+function isWordMastered(p?: VocabProgress | null): boolean {
+  if (!p) return false
+  return p.status === 'mastered' || p.status === 'ignored' || p.reviews >= 5
+}
+
+function addDaysToDateStr(baseStr: string, days: number): string {
+  const ms = new Date(`${baseStr}T00:00:00Z`).getTime()
+  const target = Number.isNaN(ms) ? Date.now() + days * 86400000 : ms + days * 86400000
+  return new Date(target).toISOString().slice(0, 10)
+}
+
+function parseCsvRow(line: string): string[] {
+  const result: string[] = []
+  let current = ''
+  let inQuotes = false
+  for (let i = 0; i < line.length; i++) {
+    const ch = line[i]
+    if (ch === '"') {
+      if (inQuotes && line[i + 1] === '"') {
+        current += '"'
+        i++
+      } else {
+        inQuotes = !inQuotes
+      }
+    } else if (ch === ',' && !inQuotes) {
+      result.push(current.trim())
+      current = ''
+    } else {
+      current += ch
+    }
+  }
+  result.push(current.trim())
+  return result
+}
+
+function mapVocabRecordForClient(
+  entry: ServerVocabEntry,
+  p?: VocabProgress | null,
+  isStarred = false,
+  bookIds: string[] = []
+) {
+  return {
+    word: entry.word,
+    phonetic: entry.phonetic || '',
+    definition: entry.definition || '',
+    example: entry.example || '',
+    exampleCn: entry.exampleCn || '',
+    frequency: entry.frequency || '中频',
+    unit: entry.unit || 1,
+    roots: entry.roots || '',
+    synonyms: entry.synonyms || '',
+    examAppearances: entry.examAppearances || [],
+    exampleSource: entry.exampleSource,
+    examYears: entry.examYears || [],
+    examCount: entry.examCount,
+    examMeaning: entry.examMeaning || '',
+    partOfSpeech: entry.partOfSpeech || '',
+    sourceBook: entry.sourceBook || '',
+    tags: entry.tags || [],
+    reviews: p?.reviews || 0,
+    lapses: p?.lapses || 0,
+    intervalDays: p?.intervalDays || 0,
+    easeFactor: p?.easeFactor || 2.5,
+    nextReview: p?.nextReview || '',
+    status: p ? (isWordMastered(p) ? 'mastered' : p.reviews > 0 ? 'review' : 'learning') : 'new',
+    isStarred: isStarred || bookIds.length > 0,
+    bookIds,
+  }
+}
+
+studyRouter.get('/vocab/overview', (req, res) => {
+  try {
+    const vaultRoot = getRequestVaultPath(req)
+    const todayStr = toChinaDateStr()
+    const settings = readVocabSettings(vaultRoot)
+    const progress = readVocabProgress(vaultRoot)
+    const wordbooks = readVocabWordbooks(vaultRoot)
+    const wordBookMap = buildWordToBookIdsMap(wordbooks)
+    const { pool, customSet } = getMergedVocabPool(vaultRoot)
+    const poolByWord = new Map<string, ServerVocabEntry>()
+    for (const w of pool) poolByWord.set(w.word.toLowerCase(), w)
+
+    const yearSet = new Set<number>()
+    const sourceSet = new Set<string>()
+    let coreSyllabusCount = 0
+    let highFreqTotal = 0
+    for (const w of pool) {
+      if (Array.isArray(w.examYears)) {
+        w.examYears.forEach((y) => yearSet.add(y))
+      }
+      if (w.sourceBook) sourceSet.add(w.sourceBook)
+      if (w.tags?.includes('beyond_ks3000')) coreSyllabusCount++
+      if (String(w.frequency).includes('高频')) highFreqTotal++
+    }
+
+    let mastered = 0
+    let learning = 0
+    let todayLearned = 0
+    let todayReviewed = 0
+    const dueReviewEntries: Array<{ entry: ServerVocabEntry; p: VocabProgress }> = []
+    const learnedLowerSet = new Set<string>()
+
+    for (const [key, p] of Object.entries(progress)) {
+      learnedLowerSet.add(key.toLowerCase())
+      if (p.lastLearnDate === todayStr || (p.addedDate === todayStr && p.reviews === 0)) {
+        todayLearned++
+      }
+      if (p.lastReviewDate === todayStr) {
+        todayReviewed++
+      }
+      if (isWordMastered(p)) {
+        mastered++
+      } else {
+        learning++
+        if (!p.nextReview || p.nextReview <= todayStr) {
+          const entry = poolByWord.get(key.toLowerCase())
+          if (entry) {
+            dueReviewEntries.push({ entry, p })
           }
-          existingSet.add(entry.word.toLowerCase())
-          autoAdded++
         }
-        writeVocabProgress(progress)
-
-        learnedWords = Object.keys(progress)
-        dueWords = learnedWords.filter(w => {
-          const p = progress[w]
-          return !p.nextReview || p.nextReview <= todayStr
-        })
       }
     }
 
-    const dueRecords = dueWords.slice(0, 30).map(w => {
-      const entry = VOCAB_POOL.find(e => e.word.toLowerCase() === w.toLowerCase())
+    // 浓缩词频掌握摘要（高频 / 中频 / 低频）
+    const freqSummary = ['高频', '中频', '低频'].map((freqLabel) => {
+      const bucket = pool.filter((w) => w.frequency === freqLabel)
+      let fMastered = 0
+      let fLearning = 0
+      for (const w of bucket) {
+        const p = findProgressEntry(progress, w.word)?.record
+        if (!p) continue
+        if (isWordMastered(p)) fMastered++
+        else fLearning++
+      }
+      return {
+        label: freqLabel,
+        total: bucket.length,
+        mastered: fMastered,
+        learning: fLearning,
+      }
+    })
+
+    // 到期复习排序：到期越久 / 遗忘越多优先
+    dueReviewEntries.sort((a, b) => {
+      const dueCmp = (a.p.nextReview || '').localeCompare(b.p.nextReview || '')
+      if (dueCmp !== 0) return dueCmp
+      return (b.p.lapses || 0) - (a.p.lapses || 0)
+    })
+
+    const reviewRemainingQuota = Math.max(0, settings.dailyReviewLimit - todayReviewed)
+    const reviewQueue = dueReviewEntries
+      .slice(0, Math.min(dueReviewEntries.length, Math.max(20, reviewRemainingQuota)))
+      .map(({ entry, p }) => {
+        const bIds = wordBookMap[entry.word.toLowerCase()] || []
+        return mapVocabRecordForClient(entry, p, bIds.length > 0, bIds)
+      })
+
+    // 严格筛选未学新词池（支持换词书作用域）
+    let unlearnedPool = pool.filter((w) => !learnedLowerSet.has(w.word.toLowerCase()))
+    const totalUnlearnedAll = unlearnedPool.length
+
+    if (settings.activeDeckScope === 'custom') {
+      unlearnedPool = unlearnedPool.filter((w) => customSet.has(w.word.toLowerCase()))
+    } else if (settings.activeDeckScope === 'core_vocab') {
+      unlearnedPool = unlearnedPool.filter((w) => w.tags?.includes('beyond_ks3000'))
+    } else if (settings.activeDeckScope === 'high') {
+      unlearnedPool = unlearnedPool.filter((w) => String(w.frequency).includes('高频'))
+    } else if (settings.activeDeckScope === 'real_years') {
+      unlearnedPool = unlearnedPool.filter((w) => Array.isArray(w.examYears) && w.examYears.length > 0)
+    }
+
+    if (settings.filterYear) {
+      unlearnedPool = unlearnedPool.filter(
+        (w) => Array.isArray(w.examYears) && w.examYears.includes(settings.filterYear!)
+      )
+    }
+    if (settings.sourceBook) {
+      unlearnedPool = unlearnedPool.filter((w) => (w.sourceBook || '内置大纲词库') === settings.sourceBook)
+    }
+
+    // 新词出词排序
+    if (settings.newWordOrder === 'recent_year') {
+      unlearnedPool.sort((a, b) => {
+        const ya = a.examYears?.[0] || 0
+        const yb = b.examYears?.[0] || 0
+        if (yb !== ya) return yb - ya
+        return (b.examCount || 0) - (a.examCount || 0)
+      })
+    } else if (settings.newWordOrder === 'exam_freq') {
+      unlearnedPool.sort((a, b) => {
+        const ca = a.examCount || a.examYears?.length || (String(a.frequency).includes('高频') ? 10 : String(a.frequency).includes('中频') ? 4 : 1)
+        const cb = b.examCount || b.examYears?.length || (String(b.frequency).includes('高频') ? 10 : String(b.frequency).includes('中频') ? 4 : 1)
+        return cb - ca
+      })
+    } else {
+      unlearnedPool.sort((a, b) => (a.unit || 99) - (b.unit || 99))
+    }
+
+    const newRemainingQuota = Math.max(0, settings.dailyNewGoal - todayLearned)
+    const learnQueue = unlearnedPool
+      .slice(0, newRemainingQuota > 0 ? newRemainingQuota : settings.dailyNewGoal)
+      .map((entry) => {
+        const bIds = wordBookMap[entry.word.toLowerCase()] || []
+        return mapVocabRecordForClient(entry, null, bIds.length > 0, bIds)
+      })
+
+    // 汇总全部单词本词汇供星标/单词本专练
+    const allBookWordsLower = new Set(Object.keys(wordBookMap))
+    const starredQueue = pool
+      .filter((w) => allBookWordsLower.has(w.word.toLowerCase()))
+      .slice(0, 80)
+      .map((entry) => {
+        const found = findProgressEntry(progress, entry.word)
+        const bIds = wordBookMap[entry.word.toLowerCase()] || []
+        return mapVocabRecordForClient(entry, found?.record, true, bIds)
+      })
+
+    const wordbookSummaries = wordbooks.map((b) => {
+      let bMastered = 0
+      for (const w of b.words) {
+        const p = findProgressEntry(progress, w)?.record
+        if (p && isWordMastered(p)) bMastered++
+      }
+      return {
+        id: b.id,
+        name: b.name,
+        description: b.description || '',
+        color: b.color || 'indigo',
+        wordCount: b.words.length,
+        masteredCount: bMastered,
+        isDefault: Boolean(b.isDefault),
+      }
+    })
+
+    const streakDays = computeVocabStreakDays(progress, todayStr)
+
+    res.json({
+      today: todayStr,
+      settings,
+      stats: {
+        totalPool: pool.length,
+        coreSyllabusCount,
+        highFreqTotal,
+        customCount: customSet.size,
+        learnedTotal: learnedLowerSet.size,
+        mastered,
+        learning,
+        dueReviewCount: dueReviewEntries.length,
+        unlearnedCount: totalUnlearnedAll,
+        scopedRemainingCount: unlearnedPool.length,
+        todayLearned,
+        todayReviewed,
+        starredCount: allBookWordsLower.size,
+        streakDays,
+        freqSummary,
+      },
+      reviewQueue,
+      learnQueue,
+      starredQueue,
+      wordbooks: wordbookSummaries,
+      wordBookMap,
+      availableYears: Array.from(yearSet).sort((a, b) => b - a),
+      availableSources: Array.from(sourceSet),
+    })
+  } catch (err: any) {
+    res.status(500).json({ error: err.message })
+  }
+})
+
+studyRouter.get('/vocab/settings', (req, res) => {
+  try {
+    const vaultRoot = getRequestVaultPath(req)
+    res.json({ settings: readVocabSettings(vaultRoot) })
+  } catch (err: any) {
+    res.status(500).json({ error: err.message })
+  }
+})
+
+studyRouter.put('/vocab/settings', (req, res) => {
+  try {
+    const vaultRoot = getRequestVaultPath(req)
+    const current = readVocabSettings(vaultRoot)
+    const body = req.body || {}
+    const next: VocabUserSettings = {
+      ...current,
+      ...body,
+      dailyNewGoal: Math.min(200, Math.max(5, Number(body.dailyNewGoal ?? current.dailyNewGoal) || 20)),
+      dailyReviewLimit: Math.min(500, Math.max(10, Number(body.dailyReviewLimit ?? current.dailyReviewLimit) || 80)),
+      filterYear: body.filterYear === null || body.filterYear === '' ? null : (Number(body.filterYear) || current.filterYear),
+      sourceBook: typeof body.sourceBook === 'string' ? body.sourceBook : current.sourceBook,
+    }
+    writeVocabSettings(vaultRoot, next)
+    res.json({ ok: true, settings: next })
+  } catch (err: any) {
+    res.status(500).json({ error: err.message })
+  }
+})
+
+studyRouter.post('/vocab/session/submit', (req, res) => {
+  try {
+    const vaultRoot = getRequestVaultPath(req)
+    const { word, sessionType, result } = req.body as {
+      word: string
+      sessionType?: 'learn' | 'review'
+      result: 'known' | 'fuzzy' | 'unknown' | 'mastered'
+    }
+    if (!word) {
+      res.status(400).json({ error: 'Missing word' })
+      return
+    }
+
+    const todayStr = toChinaDateStr()
+    const progress = readVocabProgress(vaultRoot)
+    const existing = findProgressEntry(progress, word)
+    const key = existing ? existing.key : word
+    const prev: VocabProgress = existing?.record || {
+      status: 'new',
+      nextReview: todayStr,
+      reviews: 0,
+      addedDate: todayStr,
+      lapses: 0,
+      intervalDays: 0,
+      easeFactor: 2.5,
+    }
+
+    let nextEase = prev.easeFactor ?? 2.5
+    let nextInterval = prev.intervalDays ?? 0
+    let nextReviews = prev.reviews || 0
+    let nextLapses = prev.lapses || 0
+    let nextStatus: VocabProgress['status'] = prev.status
+
+    if (result === 'mastered') {
+      nextReviews = Math.max(5, nextReviews + 1)
+      nextInterval = 30
+      nextStatus = 'mastered'
+    } else if (result === 'known') {
+      nextReviews += 1
+      nextEase = Math.min(2.8, Number((nextEase + 0.1).toFixed(2)))
+      if (sessionType === 'learn' && prev.reviews === 0) {
+        nextInterval = 1
+      } else if (nextInterval <= 0) {
+        nextInterval = 1
+      } else if (nextInterval === 1) {
+        nextInterval = 3
+      } else {
+        nextInterval = Math.min(60, Math.round(nextInterval * nextEase))
+      }
+      nextStatus = nextReviews >= 5 ? 'mastered' : 'review'
+    } else if (result === 'fuzzy') {
+      nextReviews += 1
+      nextEase = Math.max(1.3, Number((nextEase - 0.15).toFixed(2)))
+      nextInterval = nextInterval > 2 ? Math.max(1, Math.floor(nextInterval * 0.5)) : 1
+      nextStatus = 'learning'
+    } else {
+      // unknown
+      nextLapses += 1
+      nextEase = Math.max(1.3, Number((nextEase - 0.2).toFixed(2)))
+      nextInterval = 1
+      nextStatus = 'learning'
+    }
+
+    const nextReview = addDaysToDateStr(todayStr, nextInterval)
+    const updated: VocabProgress = {
+      ...prev,
+      status: nextStatus,
+      reviews: nextReviews,
+      lapses: nextLapses,
+      intervalDays: nextInterval,
+      easeFactor: nextEase,
+      nextReview,
+      lastLearnDate: sessionType === 'learn' && !prev.lastLearnDate ? todayStr : prev.lastLearnDate,
+      lastReviewDate: sessionType === 'review' ? todayStr : prev.lastReviewDate,
+    }
+
+    progress[key] = updated
+    writeVocabProgress(progress, vaultRoot)
+
+    res.json({
+      ok: true,
+      word: key,
+      status: updated.status,
+      reviews: updated.reviews,
+      intervalDays: nextInterval,
+      nextReview,
+    })
+  } catch (err: any) {
+    res.status(500).json({ error: err.message })
+  }
+})
+
+studyRouter.post('/vocab/star', (req, res) => {
+  try {
+    const vaultRoot = getRequestVaultPath(req)
+    const { word, starred, bookId } = req.body as { word: string; starred: boolean; bookId?: string }
+    if (!word) {
+      res.status(400).json({ error: 'Missing word' })
+      return
+    }
+    const targetBookId = bookId || 'default'
+    const books = readVocabWordbooks(vaultRoot)
+    const target = books.find((b) => b.id === targetBookId) || books.find((b) => b.id === 'default')!
+    const lower = word.toLowerCase()
+    const filtered = target.words.filter((w) => w.toLowerCase() !== lower)
+    target.words = starred ? [word, ...filtered] : filtered
+    target.updatedAt = toChinaDateStr()
+    writeVocabWordbooks(vaultRoot, books)
+    const map = buildWordToBookIdsMap(books)
+    res.json({
+      ok: true,
+      starredWords: books.find((b) => b.id === 'default')?.words || [],
+      bookIds: map[lower] || [],
+    })
+  } catch (err: any) {
+    res.status(500).json({ error: err.message })
+  }
+})
+
+// ===== 多单词本分类收藏管理 API =====
+
+studyRouter.get('/vocab/wordbooks', (req, res) => {
+  try {
+    const vaultRoot = getRequestVaultPath(req)
+    const books = readVocabWordbooks(vaultRoot)
+    const progress = readVocabProgress(vaultRoot)
+    const { pool } = getMergedVocabPool(vaultRoot)
+    const poolByWord = new Map<string, ServerVocabEntry>()
+    for (const w of pool) poolByWord.set(w.word.toLowerCase(), w)
+
+    const enriched = books.map((b) => {
+      let mastered = 0
+      const items = b.words.map((wordStr) => {
+        const p = findProgressEntry(progress, wordStr)?.record
+        if (p && isWordMastered(p)) mastered++
+        const entry = poolByWord.get(wordStr.toLowerCase()) || {
+          word: wordStr,
+          phonetic: '',
+          definition: '用户收录生词',
+          example: '',
+          exampleCn: '',
+          frequency: '中频',
+          unit: 1,
+        }
+        return mapVocabRecordForClient(entry, p, true, [b.id])
+      })
+      return {
+        id: b.id,
+        name: b.name,
+        description: b.description || '',
+        color: b.color || 'indigo',
+        isDefault: Boolean(b.isDefault),
+        createdAt: b.createdAt,
+        updatedAt: b.updatedAt,
+        wordCount: b.words.length,
+        masteredCount: mastered,
+        items,
+      }
+    })
+
+    res.json({ wordbooks: enriched, wordBookMap: buildWordToBookIdsMap(books) })
+  } catch (err: any) {
+    res.status(500).json({ error: err.message })
+  }
+})
+
+studyRouter.post('/vocab/wordbooks', (req, res) => {
+  try {
+    const vaultRoot = getRequestVaultPath(req)
+    const { name, description, color } = req.body as {
+      name?: string
+      description?: string
+      color?: string
+    }
+    const cleanName = String(name || '').trim()
+    if (!cleanName) {
+      res.status(400).json({ error: '请输入单词本名称' })
+      return
+    }
+    const books = readVocabWordbooks(vaultRoot)
+    if (books.some((b) => b.name.toLowerCase() === cleanName.toLowerCase())) {
+      res.status(409).json({ error: '已存在同名单词本' })
+      return
+    }
+    const todayStr = toChinaDateStr()
+    const created: VocabWordbook = {
+      id: `wb-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+      name: cleanName.slice(0, 32),
+      description: String(description || '').trim().slice(0, 100),
+      color: color || 'indigo',
+      words: [],
+      createdAt: todayStr,
+      updatedAt: todayStr,
+      isDefault: false,
+    }
+    books.push(created)
+    writeVocabWordbooks(vaultRoot, books)
+    res.json({ ok: true, wordbook: created })
+  } catch (err: any) {
+    res.status(500).json({ error: err.message })
+  }
+})
+
+studyRouter.put('/vocab/wordbooks/:id', (req, res) => {
+  try {
+    const vaultRoot = getRequestVaultPath(req)
+    const { id } = req.params
+    const { name, description, color } = req.body as {
+      name?: string
+      description?: string
+      color?: string
+    }
+    const books = readVocabWordbooks(vaultRoot)
+    const target = books.find((b) => b.id === id)
+    if (!target) {
+      res.status(404).json({ error: '单词本不存在' })
+      return
+    }
+    if (name && name.trim()) target.name = name.trim().slice(0, 32)
+    if (typeof description === 'string') target.description = description.trim().slice(0, 100)
+    if (color) target.color = color
+    target.updatedAt = toChinaDateStr()
+    writeVocabWordbooks(vaultRoot, books)
+    res.json({ ok: true, wordbook: target })
+  } catch (err: any) {
+    res.status(500).json({ error: err.message })
+  }
+})
+
+studyRouter.delete('/vocab/wordbooks/:id', (req, res) => {
+  try {
+    const vaultRoot = getRequestVaultPath(req)
+    const { id } = req.params
+    if (id === 'default') {
+      res.status(400).json({ error: '默认星标生词本不可删除' })
+      return
+    }
+    const books = readVocabWordbooks(vaultRoot)
+    const next = books.filter((b) => b.id !== id)
+    writeVocabWordbooks(vaultRoot, next)
+    res.json({ ok: true })
+  } catch (err: any) {
+    res.status(500).json({ error: err.message })
+  }
+})
+
+studyRouter.post('/vocab/wordbooks/:id/words', (req, res) => {
+  try {
+    const vaultRoot = getRequestVaultPath(req)
+    const { id } = req.params
+    const { words, action } = req.body as { words?: string[]; action?: 'add' | 'remove' }
+    const books = readVocabWordbooks(vaultRoot)
+    const target = books.find((b) => b.id === id)
+    if (!target) {
+      res.status(404).json({ error: '单词本不存在' })
+      return
+    }
+    const list = (Array.isArray(words) ? words : []).map((w) => String(w || '').trim()).filter(Boolean)
+    const lowerInputs = new Set(list.map((w) => w.toLowerCase()))
+    if (action === 'remove') {
+      target.words = target.words.filter((w) => !lowerInputs.has(w.toLowerCase()))
+    } else {
+      const existing = new Set(target.words.map((w) => w.toLowerCase()))
+      for (const w of list) {
+        if (!existing.has(w.toLowerCase())) {
+          target.words.unshift(w)
+          existing.add(w.toLowerCase())
+        }
+      }
+    }
+    target.updatedAt = toChinaDateStr()
+    writeVocabWordbooks(vaultRoot, books)
+    res.json({ ok: true, wordCount: target.words.length, wordBookMap: buildWordToBookIdsMap(books) })
+  } catch (err: any) {
+    res.status(500).json({ error: err.message })
+  }
+})
+
+studyRouter.post('/vocab/wordbooks/assign', (req, res) => {
+  try {
+    const vaultRoot = getRequestVaultPath(req)
+    const { word, bookIds } = req.body as { word?: string; bookIds?: string[] }
+    const cleanWord = String(word || '').trim()
+    if (!cleanWord) {
+      res.status(400).json({ error: '缺少单词参数' })
+      return
+    }
+    const targetIds = new Set(Array.isArray(bookIds) ? bookIds : [])
+    const books = readVocabWordbooks(vaultRoot)
+    const lower = cleanWord.toLowerCase()
+    const todayStr = toChinaDateStr()
+    for (const b of books) {
+      const has = b.words.some((w) => w.toLowerCase() === lower)
+      const shouldHave = targetIds.has(b.id)
+      if (shouldHave && !has) {
+        b.words.unshift(cleanWord)
+        b.updatedAt = todayStr
+      } else if (!shouldHave && has) {
+        b.words = b.words.filter((w) => w.toLowerCase() !== lower)
+        b.updatedAt = todayStr
+      }
+    }
+    writeVocabWordbooks(vaultRoot, books)
+    const map = buildWordToBookIdsMap(books)
+    res.json({ ok: true, bookIds: map[lower] || [], wordBookMap: map })
+  } catch (err: any) {
+    res.status(500).json({ error: err.message })
+  }
+})
+
+studyRouter.delete('/vocab/custom', (req, res) => {
+  try {
+    const vaultRoot = getRequestVaultPath(req)
+    writeCustomVocabList(vaultRoot, [])
+    const { pool } = getMergedVocabPool(vaultRoot)
+    res.json({ ok: true, total: pool.length })
+  } catch (err: any) {
+    res.status(500).json({ error: err.message })
+  }
+})
+
+studyRouter.get('/study/vocabulary', (req, res) => {
+  try {
+    const vaultRoot = getRequestVaultPath(req)
+    const progress = readVocabProgress(vaultRoot)
+    const todayStr = toChinaDateStr()
+    const { pool } = getMergedVocabPool(vaultRoot)
+    const learnedWords = Object.keys(progress)
+    const existingSet = new Set(learnedWords.map((w) => w.toLowerCase()))
+
+    const dueWords = learnedWords.filter((w) => {
+      const p = progress[w]
+      return !isWordMastered(p) && (!p.nextReview || p.nextReview <= todayStr)
+    })
+
+    const dueRecords = dueWords.slice(0, 30).map((w) => {
+      const entry = pool.find((e) => e.word.toLowerCase() === w.toLowerCase())
       const p = progress[w]
       return {
         word: entry?.word || w,
@@ -891,38 +1749,42 @@ studyRouter.get('/study/vocabulary', (_req, res) => {
         exampleCn: entry?.exampleCn || '',
         frequency: entry?.frequency || '中频',
         unit: entry?.unit || 0,
-        roots: (entry as any)?.roots || '',
-        synonyms: (entry as any)?.synonyms || '',
+        roots: entry?.roots || '',
+        synonyms: entry?.synonyms || '',
+        examYears: entry?.examYears || [],
+        examCount: entry?.examCount,
+        examMeaning: entry?.examMeaning || '',
         reviews: p.reviews,
         nextReview: p.nextReview,
       }
     })
 
-    const suggested = VOCAB_POOL
-      .filter(w => !existingSet.has(w.word.toLowerCase()))
+    const suggested = pool
+      .filter((w) => !existingSet.has(w.word.toLowerCase()))
       .slice(0, 15)
-      .map(w => ({
+      .map((w) => ({
         word: w.word,
         definition: w.definition,
         phonetic: w.phonetic,
         example: w.example,
-        exampleCn: (w as any).exampleCn || '',
+        exampleCn: w.exampleCn || '',
         frequency: w.frequency,
         unit: w.unit,
-        roots: (w as any).roots || '',
-        synonyms: (w as any).synonyms || '',
+        roots: w.roots || '',
+        synonyms: w.synonyms || '',
+        examYears: w.examYears || [],
       }))
 
-    const mastered = learnedWords.filter(w => progress[w].reviews >= 5).length
-    const learning = learnedWords.filter(w => progress[w].reviews > 0 && progress[w].reviews < 5).length
-    const newWords = learnedWords.filter(w => progress[w].reviews === 0).length
+    const mastered = learnedWords.filter((w) => isWordMastered(progress[w])).length
+    const learning = learnedWords.filter((w) => !isWordMastered(progress[w]) && progress[w].reviews > 0).length
+    const newWords = learnedWords.filter((w) => progress[w].reviews === 0).length
 
     res.json({
       totalWords: learnedWords.length,
       dueWords: dueWords.length,
       dueRecords,
       suggested,
-      autoAdded,
+      autoAdded: 0,
       stats: { mastered, learning, newWords },
     })
   } catch (err: any) {
@@ -932,25 +1794,34 @@ studyRouter.get('/study/vocabulary', (_req, res) => {
 
 studyRouter.post('/study/vocabulary/add', (req, res) => {
   try {
+    const vaultRoot = getRequestVaultPath(req)
     const { words } = req.body as { words: Array<{ word: string; definition: string; phonetic?: string }> }
     if (!words || !words.length) {
       res.status(400).json({ error: 'No words provided' })
       return
     }
 
-    const progress = readVocabProgress()
-    const todayStr = new Date().toISOString().split('T')[0]
+    const progress = readVocabProgress(vaultRoot)
+    const todayStr = toChinaDateStr()
     let addedCount = 0
 
     for (const w of words) {
-      const key = w.word.toLowerCase()
-      if (!progress[key]) {
-        progress[w.word] = { status: 'new', nextReview: todayStr, reviews: 0, addedDate: todayStr }
+      if (!w?.word) continue
+      const existing = findProgressEntry(progress, w.word)
+      if (!existing) {
+        progress[w.word] = {
+          status: 'new',
+          nextReview: todayStr,
+          reviews: 0,
+          addedDate: todayStr,
+          intervalDays: 0,
+          easeFactor: 2.5,
+        }
         addedCount++
       }
     }
 
-    writeVocabProgress(progress)
+    writeVocabProgress(progress, vaultRoot)
     res.json({ ok: true, added: addedCount, total: Object.keys(progress).length })
   } catch (err: any) {
     res.status(500).json({ error: err.message })
@@ -959,26 +1830,39 @@ studyRouter.post('/study/vocabulary/add', (req, res) => {
 
 studyRouter.post('/study/vocabulary/review', (req, res) => {
   try {
+    const vaultRoot = getRequestVaultPath(req)
     const { word, result } = req.body as { word: string; result: 'known' | 'fuzzy' | 'unknown' }
     if (!word) {
       res.status(400).json({ error: 'Missing word' })
       return
     }
 
-    const progress = readVocabProgress()
-    const key = Object.keys(progress).find(k => k.toLowerCase() === word.toLowerCase())
-    if (!key) {
-      res.status(404).json({ error: 'Word not found in progress' })
-      return
+    const todayStr = toChinaDateStr()
+    const progress = readVocabProgress(vaultRoot)
+    const existing = findProgressEntry(progress, word)
+    const key = existing ? existing.key : word
+    const prev = existing?.record || {
+      status: 'new' as const,
+      nextReview: todayStr,
+      reviews: 0,
+      addedDate: todayStr,
+      intervalDays: 0,
+      easeFactor: 2.5,
     }
 
-    progress[key].reviews++
-    progress[key].status = result
-    const days = result === 'known' ? 7 : result === 'fuzzy' ? 3 : 1
-    progress[key].nextReview = new Date(Date.now() + days * 86400000).toISOString().split('T')[0]
+    const days = result === 'known' ? Math.max(3, (prev.intervalDays || 1) * 2) : result === 'fuzzy' ? 2 : 1
+    const nextReview = addDaysToDateStr(todayStr, days)
+    progress[key] = {
+      ...prev,
+      reviews: (prev.reviews || 0) + 1,
+      status: result,
+      intervalDays: days,
+      nextReview,
+      lastReviewDate: todayStr,
+    }
 
-    writeVocabProgress(progress)
-    res.json({ ok: true, word, reviewCount: progress[key].reviews, nextReview: progress[key].nextReview })
+    writeVocabProgress(progress, vaultRoot)
+    res.json({ ok: true, word: key, reviewCount: progress[key].reviews, nextReview })
   } catch (err: any) {
     res.status(500).json({ error: err.message })
   }
@@ -986,15 +1870,17 @@ studyRouter.post('/study/vocabulary/review', (req, res) => {
 
 studyRouter.post('/study/vocabulary/generate', (req, res) => {
   try {
+    const vaultRoot = getRequestVaultPath(req)
     const { unit, frequency } = req.body as { unit?: number; frequency?: string }
-    const progress = readVocabProgress()
-    const existingSet = new Set(Object.keys(progress).map(w => w.toLowerCase()))
+    const progress = readVocabProgress(vaultRoot)
+    const existingSet = new Set(Object.keys(progress).map((w) => w.toLowerCase()))
+    const { pool } = getMergedVocabPool(vaultRoot)
 
-    let filtered = VOCAB_POOL.filter(w => !existingSet.has(w.word.toLowerCase()))
-    if (unit) filtered = filtered.filter(w => w.unit === unit)
-    if (frequency) filtered = filtered.filter(w => w.frequency === frequency)
+    let filtered = pool.filter((w) => !existingSet.has(w.word.toLowerCase()))
+    if (unit) filtered = filtered.filter((w) => w.unit === unit)
+    if (frequency) filtered = filtered.filter((w) => w.frequency === frequency)
 
-    const words = filtered.slice(0, 20).map(w => ({
+    const words = filtered.slice(0, 20).map((w) => ({
       word: w.word,
       definition: w.definition,
       phonetic: w.phonetic,
@@ -1002,6 +1888,7 @@ studyRouter.post('/study/vocabulary/generate', (req, res) => {
       exampleCn: w.exampleCn,
       frequency: w.frequency,
       unit: w.unit,
+      examYears: w.examYears || [],
     }))
 
     res.json({ words })
@@ -1014,34 +1901,82 @@ studyRouter.post('/study/vocabulary/generate', (req, res) => {
 
 studyRouter.get('/vocab/all', (req, res) => {
   try {
+    const vaultRoot = getRequestVaultPath(req)
     const page = parseInt(req.query.page as string) || 1
     const size = Math.min(parseInt(req.query.size as string) || 50, 200)
     const unitFilter = req.query.unit ? parseInt(req.query.unit as string) : null
+    const yearFilter = req.query.year ? parseInt(req.query.year as string) : null
+    const sourceFilter = ((req.query.sourceBook as string) || '').trim()
+    const bookIdFilter = ((req.query.bookId as string) || '').trim()
     const freqFilter = (req.query.frequency as string) || null
     const statusFilter = (req.query.status as string) || null
+    const sortBy = (req.query.sort as string) || 'examCount'
     const search = ((req.query.search as string) || '').toLowerCase().trim()
 
-    const progress = readVocabProgress()
+    const progress = readVocabProgress(vaultRoot)
+    const wordbooks = readVocabWordbooks(vaultRoot)
+    const wordBookMap = buildWordToBookIdsMap(wordbooks)
+    const { pool: mergedPool } = getMergedVocabPool(vaultRoot)
 
-    let pool = [...VOCAB_POOL]
+    const units = [...new Set(mergedPool.map((w) => w.unit || 1))].sort((a, b) => a - b)
+    const yearsSet = new Set<number>()
+    const sourcesSet = new Set<string>()
+    for (const w of mergedPool) {
+      w.examYears?.forEach((y) => yearsSet.add(y))
+      sourcesSet.add(w.sourceBook || '内置大纲词库')
+    }
 
-    if (unitFilter) pool = pool.filter(w => w.unit === unitFilter)
-    if (freqFilter) pool = pool.filter(w => w.frequency === freqFilter)
+    let pool = [...mergedPool]
+
+    if (unitFilter) pool = pool.filter((w) => w.unit === unitFilter)
+    if (yearFilter) pool = pool.filter((w) => Array.isArray(w.examYears) && w.examYears.includes(yearFilter))
+    if (sourceFilter) pool = pool.filter((w) => (w.sourceBook || '内置大纲词库') === sourceFilter)
+    if (bookIdFilter) {
+      const targetBook = wordbooks.find((b) => b.id === bookIdFilter)
+      const bookWordSet = new Set((targetBook?.words || []).map((x) => x.toLowerCase()))
+      pool = pool.filter((w) => bookWordSet.has(w.word.toLowerCase()))
+    }
+    if (freqFilter) pool = pool.filter((w) => w.frequency === freqFilter)
     if (search) {
-      pool = pool.filter(w =>
-        w.word.toLowerCase().includes(search) || w.definition.toLowerCase().includes(search)
+      pool = pool.filter(
+        (w) =>
+          w.word.toLowerCase().includes(search) ||
+          w.definition.toLowerCase().includes(search) ||
+          (w.examMeaning || '').toLowerCase().includes(search) ||
+          (w.examYears || []).some((y) => String(y).includes(search))
       )
     }
     if (statusFilter) {
-      pool = pool.filter(w => {
-        const key = w.word.toLowerCase()
-        const hasProgress = progress[w.word] || progress[key]
-        if (statusFilter === 'notAdded') return !hasProgress
-        if (!hasProgress) return false
-        if (statusFilter === 'mastered') return hasProgress.reviews >= 5
-        if (statusFilter === 'learning') return hasProgress.reviews > 0 && hasProgress.reviews < 5
-        if (statusFilter === 'newWords') return hasProgress.reviews === 0
+      pool = pool.filter((w) => {
+        const found = findProgressEntry(progress, w.word)
+        const p = found?.record
+        if (statusFilter === 'notAdded') return !p
+        if (!p) return false
+        if (statusFilter === 'mastered') return isWordMastered(p)
+        if (statusFilter === 'learning') return !isWordMastered(p) && p.reviews > 0
+        if (statusFilter === 'new' || statusFilter === 'newWords') return p.reviews === 0
         return true
+      })
+    }
+
+    if (sortBy === 'recentYear') {
+      pool.sort((a, b) => (b.examYears?.[0] || 0) - (a.examYears?.[0] || 0))
+    } else if (sortBy === 'examCount') {
+      pool.sort((a, b) => {
+        const ca = a.examCount || a.examYears?.length || 0
+        const cb = b.examCount || b.examYears?.length || 0
+        if (cb !== ca) return cb - ca
+        return (b.examYears?.[0] || 0) - (a.examYears?.[0] || 0)
+      })
+    } else if (sortBy === 'unit') {
+      pool.sort((a, b) => (a.unit || 99) - (b.unit || 99))
+    } else if (sortBy === 'alpha') {
+      pool.sort((a, b) => a.word.localeCompare(b.word))
+    } else if (sortBy === 'reviews') {
+      pool.sort((a, b) => {
+        const ra = findProgressEntry(progress, a.word)?.record.reviews || 0
+        const rb = findProgressEntry(progress, b.word)?.record.reviews || 0
+        return rb - ra
       })
     }
 
@@ -1049,8 +1984,8 @@ studyRouter.get('/vocab/all', (req, res) => {
     const start = (page - 1) * size
     const pagePool = pool.slice(start, start + size)
 
-    const words = pagePool.map(w => {
-      const p = progress[w.word] || progress[w.word.toLowerCase()]
+    const words = pagePool.map((w) => {
+      const p = findProgressEntry(progress, w.word)?.record
       return {
         word: w.word,
         phonetic: w.phonetic,
@@ -1059,17 +1994,26 @@ studyRouter.get('/vocab/all', (req, res) => {
         exampleCn: w.exampleCn,
         frequency: w.frequency,
         unit: w.unit,
-        roots: (w as any).roots,
-        synonyms: (w as any).synonyms,
-        progress: p ? { status: p.status, reviews: p.reviews, nextReview: p.nextReview } : null,
+        roots: w.roots,
+        synonyms: w.synonyms,
+        examAppearances: w.examAppearances || [],
+        exampleSource: w.exampleSource,
+        examYears: w.examYears || [],
+        examCount: w.examCount,
+        examMeaning: w.examMeaning || '',
+        partOfSpeech: w.partOfSpeech || '',
+        sourceBook: w.sourceBook || '内置大纲词库',
+        bookIds: wordBookMap[w.word.toLowerCase()] || [],
+        progress: p
+          ? { status: p.status, reviews: p.reviews, intervalDays: p.intervalDays, nextReview: p.nextReview }
+          : null,
       }
     })
 
-    const units = [...new Set(VOCAB_POOL.map(w => w.unit))].sort((a, b) => a - b)
     const allLearned = Object.keys(progress)
-    const mastered = allLearned.filter(w => progress[w].reviews >= 5).length
-    const learning = allLearned.filter(w => progress[w].reviews > 0 && progress[w].reviews < 5).length
-    const newWords = allLearned.filter(w => progress[w].reviews === 0).length
+    const mastered = allLearned.filter((w) => isWordMastered(progress[w])).length
+    const learning = allLearned.filter((w) => !isWordMastered(progress[w]) && progress[w].reviews > 0).length
+    const newWords = allLearned.filter((w) => progress[w].reviews === 0).length
 
     res.json({
       words,
@@ -1077,25 +2021,35 @@ studyRouter.get('/vocab/all', (req, res) => {
       page,
       size,
       units,
-      stats: { total: VOCAB_POOL.length, mastered, learning, newWords, notAdded: VOCAB_POOL.length - allLearned.length },
+      years: Array.from(yearsSet).sort((a, b) => b - a),
+      sources: Array.from(sourcesSet),
+      stats: {
+        total: mergedPool.length,
+        mastered,
+        learning,
+        newWords,
+        notAdded: Math.max(0, mergedPool.length - allLearned.length),
+      },
     })
   } catch (err: any) {
     res.status(500).json({ error: err.message })
   }
 })
 
-studyRouter.get('/vocab/stats', (_req, res) => {
+studyRouter.get('/vocab/stats', (req, res) => {
   try {
-    const progress = readVocabProgress()
-    const units = [...new Set(VOCAB_POOL.map(w => w.unit))].sort((a, b) => a - b)
+    const vaultRoot = getRequestVaultPath(req)
+    const progress = readVocabProgress(vaultRoot)
+    const { pool: mergedPool } = getMergedVocabPool(vaultRoot)
+    const units = [...new Set(mergedPool.map((w) => w.unit))].sort((a, b) => a - b)
 
-    const unitProgress = units.map(unit => {
-      const unitWords = VOCAB_POOL.filter(w => w.unit === unit)
+    const unitProgress = units.map((unit) => {
+      const unitWords = mergedPool.filter((w) => w.unit === unit)
       let mastered = 0, learning = 0, newWords = 0, notAdded = 0
       for (const w of unitWords) {
-        const p = progress[w.word] || progress[w.word.toLowerCase()]
+        const p = findProgressEntry(progress, w.word)?.record
         if (!p) { notAdded++; continue }
-        if (p.reviews >= 5) mastered++
+        if (isWordMastered(p)) mastered++
         else if (p.reviews > 0) learning++
         else newWords++
       }
@@ -1104,12 +2058,12 @@ studyRouter.get('/vocab/stats', (_req, res) => {
 
     const freqDist: Record<string, { total: number; mastered: number; learning: number; newWords: number; notAdded: number }> = {}
     for (const freq of ['高频', '中频', '低频']) {
-      const words = VOCAB_POOL.filter(w => w.frequency === freq)
+      const words = mergedPool.filter((w) => w.frequency === freq)
       let mastered = 0, learning = 0, newWords = 0, notAdded = 0
       for (const w of words) {
-        const p = progress[w.word] || progress[w.word.toLowerCase()]
+        const p = findProgressEntry(progress, w.word)?.record
         if (!p) { notAdded++; continue }
-        if (p.reviews >= 5) mastered++
+        if (isWordMastered(p)) mastered++
         else if (p.reviews > 0) learning++
         else newWords++
       }
@@ -1117,20 +2071,20 @@ studyRouter.get('/vocab/stats', (_req, res) => {
     }
 
     const allLearned = Object.keys(progress)
-    const mastered = allLearned.filter(w => progress[w].reviews >= 5).length
-    const learning = allLearned.filter(w => progress[w].reviews > 0 && progress[w].reviews < 5).length
-    const newWordsCount = allLearned.filter(w => progress[w].reviews === 0).length
+    const mastered = allLearned.filter((w) => isWordMastered(progress[w])).length
+    const learning = allLearned.filter((w) => !isWordMastered(progress[w]) && progress[w].reviews > 0).length
+    const newWordsCount = allLearned.filter((w) => progress[w].reviews === 0).length
 
     res.json({
       unitProgress,
       frequencyDistribution: freqDist,
       overall: {
-        total: VOCAB_POOL.length,
+        total: mergedPool.length,
         mastered,
         learning,
         newWords: newWordsCount,
-        notAdded: VOCAB_POOL.length - allLearned.length,
-        masteredPct: VOCAB_POOL.length > 0 ? Math.round((mastered / VOCAB_POOL.length) * 100) : 0,
+        notAdded: Math.max(0, mergedPool.length - allLearned.length),
+        masteredPct: mergedPool.length > 0 ? Math.round((mastered / mergedPool.length) * 100) : 0,
       },
     })
   } catch (err: any) {
@@ -1140,7 +2094,9 @@ studyRouter.get('/vocab/stats', (_req, res) => {
 
 studyRouter.get('/vocab/relations', (req, res) => {
   try {
+    const vaultRoot = getRequestVaultPath(req)
     const searchRoot = ((req.query.root as string) || '').toLowerCase()
+    const { pool: mergedPool } = getMergedVocabPool(vaultRoot)
 
     const rootMap = new Map<
       string,
@@ -1151,8 +2107,8 @@ studyRouter.get('/vocab/relations', (req, res) => {
       }
     >()
 
-    for (const entry of VOCAB_POOL) {
-      const roots = (entry as any).roots
+    for (const entry of mergedPool) {
+      const roots = entry.roots
       if (!roots) continue
       const matches = roots.match(/([a-zA-Z-]+)\(([^)]+)\)/g)
       if (!matches) continue
@@ -1184,8 +2140,8 @@ studyRouter.get('/vocab/relations', (req, res) => {
       .sort((a, b) => b.words.length - a.words.length)
 
     if (searchRoot) {
-      roots = roots.filter(r =>
-        r.root.includes(searchRoot) || r.words.some(w => w.word.toLowerCase().includes(searchRoot))
+      roots = roots.filter((r) =>
+        r.root.includes(searchRoot) || r.words.some((w) => w.word.toLowerCase().includes(searchRoot))
       )
     }
 
@@ -1207,94 +2163,167 @@ studyRouter.get('/vocab/relations', (req, res) => {
 
 studyRouter.post('/vocab/import', (req, res) => {
   try {
-    const { format, data } = req.body as { format: 'csv' | 'json'; data: string }
+    const vaultRoot = getRequestVaultPath(req)
+    const {
+      format,
+      data,
+      mergeMode = 'overwrite',
+      sourceBook = '',
+    } = req.body as {
+      format: 'csv' | 'json'
+      data: string
+      mergeMode?: 'overwrite' | 'skip'
+      sourceBook?: string
+    }
     if (!data) {
       res.status(400).json({ error: 'No data provided' })
       return
     }
 
-    let imported = 0, skipped = 0
+    let imported = 0
+    let updated = 0
+    let skipped = 0
     const errors: string[] = []
-    const newWords: typeof VOCAB_POOL = []
-    const existingWords = new Set(VOCAB_POOL.map(w => w.word.toLowerCase()))
+    const parsedItems: ServerVocabEntry[] = []
+
+    const normalizeIncomingItem = (raw: Record<string, any>): ServerVocabEntry | null => {
+      const word = String(raw.word || raw['单词'] || '').trim()
+      if (!word) return null
+      const examYears = parseExamYearsInput(
+        raw.examYears ?? raw.years ?? raw.appearedYears ?? raw['真题年份'] ?? raw['年份'] ?? raw['出现年份']
+      )
+      const parsedCount = Number(raw.examCount ?? raw.count ?? raw['真题次数'] ?? raw['出现次数'] ?? raw['考频次数'])
+      const examCount = Number.isFinite(parsedCount) && parsedCount > 0
+        ? parsedCount
+        : examYears.length > 0
+        ? examYears.length
+        : undefined
+      const rawFreq = String(raw.frequency ?? raw['词频'] ?? raw['频率'] ?? '').trim()
+      const frequency = rawFreq || (examCount && examCount >= 5 ? '高频' : examCount && examCount >= 2 ? '中频' : '中频')
+
+      return {
+        word,
+        phonetic: String(raw.phonetic ?? raw.ipa ?? raw['音标'] ?? '').trim(),
+        partOfSpeech: String(raw.partOfSpeech ?? raw.pos ?? raw['词性'] ?? '').trim(),
+        definition: String(raw.definition ?? raw.meaning ?? raw['释义'] ?? raw['中文释义'] ?? '').trim(),
+        examMeaning: String(raw.examMeaning ?? raw.secondaryMeaning ?? raw['熟词僻义'] ?? raw['真题考义'] ?? '').trim(),
+        example: String(raw.example ?? raw.sentence ?? raw['例句'] ?? raw['真题例句'] ?? '').trim(),
+        exampleCn: String(raw.exampleCn ?? raw.translation ?? raw['例句翻译'] ?? raw['译文'] ?? '').trim(),
+        frequency,
+        unit: Number(raw.unit ?? raw['单元']) || 99,
+        roots: String(raw.roots ?? raw['词根'] ?? raw['词根词缀'] ?? '').trim() || undefined,
+        synonyms: String(raw.synonyms ?? raw['同义词'] ?? raw['同义替换'] ?? '').trim() || undefined,
+        examYears: examYears.length > 0 ? examYears : undefined,
+        examCount,
+        sourceBook: String(raw.sourceBook ?? raw['词书'] ?? sourceBook ?? '').trim() || '自定义考纲词库',
+      }
+    }
 
     if (format === 'json') {
       let parsed: any[]
-      try { parsed = JSON.parse(data) } catch { res.status(400).json({ error: 'Invalid JSON format' }); return }
-      if (!Array.isArray(parsed)) { res.status(400).json({ error: 'JSON must be an array' }); return }
+      try {
+        const jsonObj = JSON.parse(data)
+        parsed = Array.isArray(jsonObj) ? jsonObj : Array.isArray(jsonObj?.words) ? jsonObj.words : []
+      } catch {
+        res.status(400).json({ error: 'JSON 格式解析失败，请检查是否为有效数组或包含 words 数组的对象' })
+        return
+      }
+      if (!Array.isArray(parsed) || parsed.length === 0) {
+        res.status(400).json({ error: 'JSON 必须是非空数组' })
+        return
+      }
 
       for (const item of parsed) {
-        if (!item.word) { errors.push(`Missing word field: ${JSON.stringify(item).slice(0, 50)}`); continue }
-        if (existingWords.has(item.word.toLowerCase())) { skipped++; continue }
-        newWords.push({
-          word: item.word,
-          phonetic: item.phonetic || '',
-          definition: item.definition || '',
-          example: item.example || '',
-          exampleCn: item.exampleCn || '',
-          frequency: item.frequency || '中频',
-          unit: item.unit || 99,
-          roots: item.roots,
-          synonyms: item.synonyms,
-        })
-        existingWords.add(item.word.toLowerCase())
-        imported++
+        const norm = normalizeIncomingItem(item)
+        if (!norm) {
+          errors.push(`缺少单词字段: ${JSON.stringify(item).slice(0, 50)}`)
+          continue
+        }
+        parsedItems.push(norm)
       }
     } else if (format === 'csv') {
-      const lines = data.split('\n').filter(l => l.trim())
-      const hasHeader = lines[0]?.toLowerCase().includes('word')
+      const lines = data.replace(/^\uFEFF/, '').split(/\r?\n/).filter((l) => l.trim())
+      if (lines.length === 0) {
+        res.status(400).json({ error: 'CSV 内容为空' })
+        return
+      }
+      const firstCols = parseCsvRow(lines[0]).map((c) => c.toLowerCase())
+      const hasHeader =
+        firstCols.includes('word') ||
+        firstCols.includes('单词') ||
+        firstCols.includes('definition') ||
+        firstCols.includes('释义')
+
+      const defaultCols = ['word', 'phonetic', 'definition', 'examYears', 'examCount', 'examMeaning', 'example', 'exampleCn', 'frequency']
+      const headers = hasHeader ? parseCsvRow(lines[0]) : defaultCols
       const startIdx = hasHeader ? 1 : 0
 
       for (let i = startIdx; i < lines.length; i++) {
-        const cols = lines[i].split(',').map(s => s.trim().replace(/^["']|["']$/g, ''))
-        if (cols.length < 3) { errors.push(`Line ${i + 1}: insufficient columns`); continue }
-        const [word, phonetic, definition, example, exampleCn, frequency] = cols
-        if (!word) continue
-        if (existingWords.has(word.toLowerCase())) { skipped++; continue }
-        newWords.push({
-          word,
-          phonetic: phonetic || '',
-          definition: definition || '',
-          example: example || '',
-          exampleCn: exampleCn || '',
-          frequency: frequency || '中频',
-          unit: 99,
+        const cols = parseCsvRow(lines[i])
+        if (cols.length < 2) {
+          errors.push(`第 ${i + 1} 行列数不足`)
+          continue
+        }
+        const rowObj: Record<string, string> = {}
+        headers.forEach((h, idx) => {
+          rowObj[h.trim()] = (cols[idx] || '').trim()
         })
-        existingWords.add(word.toLowerCase())
-        imported++
+        const norm = normalizeIncomingItem(rowObj)
+        if (!norm || (!norm.definition && !norm.examMeaning)) {
+          errors.push(`第 ${i + 1} 行缺少单词或释义`)
+          continue
+        }
+        parsedItems.push(norm)
       }
     } else {
       res.status(400).json({ error: 'Unsupported format. Use csv or json.' })
       return
     }
 
-    if (newWords.length > 0) {
-      const customPath = '单词本/custom-words.json'
-      let existing: any[] = []
-      try {
-        const file = getFile(config.vaultPath, customPath)
-        if (file) {
-          const { content: body } = matter(file.content)
-          const jsonMatch = body.match(/```json\s*([\s\S]*?)```/)
-          if (jsonMatch) existing = JSON.parse(jsonMatch[1])
-        }
-      } catch {
-        // ignore
-      }
-      existing = existing.concat(newWords)
-      const todayStr = new Date().toISOString().split('T')[0]
-      const content = `---\ntype: custom-vocab\nupdated: '${todayStr}'\n---\n\n\`\`\`json\n${JSON.stringify(existing, null, 2)}\n\`\`\`\n`
-      try {
-        updateFile(config.vaultPath, customPath, content, { type: 'custom-vocab', updated: todayStr })
-      } catch {
-        createFile(config.vaultPath, customPath, content, { type: 'custom-vocab', updated: todayStr })
-      }
-      markSelfWrite(customPath)
-
-      VOCAB_POOL.push(...newWords)
+    const baseSet = new Set(BASE_VOCAB_POOL.map((w) => w.word.toLowerCase()))
+    const existingCustom = readCustomVocabList(vaultRoot)
+    const customMap = new Map<string, ServerVocabEntry>()
+    for (const c of existingCustom) {
+      if (c?.word) customMap.set(c.word.toLowerCase(), c)
     }
 
-    res.json({ imported, skipped, errors: errors.slice(0, 10), total: VOCAB_POOL.length })
+    for (const entry of parsedItems) {
+      const key = entry.word.toLowerCase()
+      const existsInCustom = customMap.has(key)
+      const existsInBase = baseSet.has(key)
+
+      if (existsInCustom || existsInBase) {
+        if (mergeMode === 'skip') {
+          skipped++
+          continue
+        }
+        const prev = customMap.get(key)
+        const mergedYears = Array.from(new Set([...(prev?.examYears || []), ...(entry.examYears || [])])).sort((a, b) => b - a)
+        customMap.set(key, {
+          ...prev,
+          ...entry,
+          examYears: mergedYears.length > 0 ? mergedYears : undefined,
+          examCount: entry.examCount ?? (mergedYears.length > 0 ? mergedYears.length : prev?.examCount),
+        })
+        updated++
+      } else {
+        customMap.set(key, entry)
+        imported++
+      }
+    }
+
+    const finalCustom = Array.from(customMap.values())
+    writeCustomVocabList(vaultRoot, finalCustom)
+    const { pool } = getMergedVocabPool(vaultRoot)
+
+    res.json({
+      imported,
+      updated,
+      skipped,
+      errors: errors.slice(0, 15),
+      total: pool.length,
+      customTotal: finalCustom.length,
+    })
   } catch (err: any) {
     res.status(500).json({ error: err.message })
   }
@@ -1762,7 +2791,7 @@ studyRouter.get('/study/progress-overview', (req, res) => {
         id: 'act-vocab',
         priority: 'recommended',
         title: `背诵今日 ${vocabDueToday} 个到期考研词汇`,
-        description: `词库总池 ${VOCAB_POOL.length} 词，当前已彻底掌握 ${vocabMastered} 词，每日坚持保持语感`,
+        description: `词库总池 ${BASE_VOCAB_POOL.length} 词，当前已彻底掌握 ${vocabMastered} 词，每日坚持保持语感`,
         actionLabel: '去背单词',
         targetType: 'route',
         target: '/vocabulary',
@@ -1819,7 +2848,7 @@ studyRouter.get('/study/progress-overview', (req, res) => {
         syllabusMastered: masteredPoints,
         syllabusInProgress: inProgressPoints,
         syllabusWeak: weakPoints,
-        vocabPoolTotal: VOCAB_POOL.length,
+        vocabPoolTotal: BASE_VOCAB_POOL.length,
         vocabLearned: vocabKeys.length,
         vocabMastered,
         vocabLearning,
@@ -1974,7 +3003,7 @@ function computeTodayLiveMetrics(req: Request): StudyLiveMetrics {
     todayVocabDone,
     vocabDueToday,
     vocabMastered,
-    vocabPoolTotal: VOCAB_POOL.length,
+    vocabPoolTotal: BASE_VOCAB_POOL.length,
     flashcardsDue,
     flashcardsForgotten,
     errorPending,
@@ -2189,6 +3218,30 @@ studyRouter.post('/study/plan/ai-apply', (req, res) => {
   } catch (err: any) {
     console.error('[StudyPlan AI Apply Error]:', err)
     res.status(500).json({ error: err.message || '应用 AI 优化失败' })
+  }
+})
+
+studyRouter.get('/study/syllabus-official', (_req, res) => {
+  try {
+    const cs408Nodes = CORE_SYLLABUS.filter(n => n.domain === 'cs_408').length
+    const math1Nodes = CORE_SYLLABUS.filter(
+      n => n.domain === 'math' && (!n.examScopes || n.examScopes.includes('math_1'))
+    ).length
+    res.json({
+      version: '2027',
+      updatedAt: '2026-12-03',
+      docs: OFFICIAL_SYLLABUS_2027,
+      metadata: {
+        cs_408: SYLLABUS_METADATA.cs_408,
+        math_1: SYLLABUS_METADATA.math_1,
+      },
+      nodeCounts: {
+        cs_408: cs408Nodes,
+        math_1: math1Nodes,
+      },
+    })
+  } catch (err: any) {
+    res.status(500).json({ error: err?.message || '获取 2027 官方考纲失败' })
   }
 })
 

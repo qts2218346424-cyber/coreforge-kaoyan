@@ -1,4 +1,5 @@
-import React, { useState, useMemo, useEffect, useRef } from 'react'
+import React, { useState, useMemo, useEffect, useRef, useCallback } from 'react'
+import { createPortal } from 'react-dom'
 import {
   Clock,
   Sparkles,
@@ -14,6 +15,11 @@ import {
   BookOpen,
   ChevronDown,
   ChevronUp,
+  Search,
+  Calendar,
+  History,
+  Trash2,
+  X,
 } from 'lucide-react'
 import {
   ENGLISH_FULL_EXAM_PAPERS,
@@ -41,6 +47,81 @@ interface EnglishFullPaperViewProps {
 type SectionKey = 'cloze' | 'reading' | 'new_type' | 'translation' | 'writing'
 type PaperKind = 'modular' | 'full_raw'
 type FontScale = 'sm' | 'md' | 'lg'
+
+interface EnglishMockDraft {
+  paperId: string
+  rawUserAnswers: Record<string, string>
+  rawQuestionIndex: number
+  rawSectionFilter: string
+  rawIsSubmitted: boolean
+  timerSeconds: number
+  activeModularSection: SectionKey
+  activeReadingIndex: number
+  updatedAt: number
+}
+
+const DRAFT_STORAGE_PREFIX = 'coreforge_english_mock_draft_'
+
+function loadPaperDraft(paperId: string): EnglishMockDraft | null {
+  if (!paperId || typeof window === 'undefined') return null
+  try {
+    const raw = window.localStorage.getItem(`${DRAFT_STORAGE_PREFIX}${paperId}`)
+    if (!raw) return null
+    const parsed = JSON.parse(raw) as EnglishMockDraft
+    if (!parsed || parsed.paperId !== paperId) return null
+    return parsed
+  } catch {
+    return null
+  }
+}
+
+function savePaperDraft(draft: EnglishMockDraft): void {
+  if (!draft.paperId || typeof window === 'undefined') return
+  try {
+    window.localStorage.setItem(
+      `${DRAFT_STORAGE_PREFIX}${draft.paperId}`,
+      JSON.stringify(draft)
+    )
+  } catch {
+    // 忽略隐身模式或存储配额异常
+  }
+}
+
+function clearPaperDraft(paperId: string): void {
+  if (!paperId || typeof window === 'undefined') return
+  try {
+    window.localStorage.removeItem(`${DRAFT_STORAGE_PREFIX}${paperId}`)
+  } catch {
+    // ignore
+  }
+}
+
+function hasMeaningfulDraft(
+  draft: EnglishMockDraft | null,
+  defaultDurationSec: number
+): boolean {
+  if (!draft) return false
+  const answeredCount = Object.keys(draft.rawUserAnswers || {}).filter(
+    (k) => Boolean(draft.rawUserAnswers[k]?.trim())
+  ).length
+  return (
+    answeredCount > 0 ||
+    (draft.rawQuestionIndex || 0) > 0 ||
+    (typeof draft.timerSeconds === 'number' &&
+      draft.timerSeconds < defaultDurationSec - 5) ||
+    Boolean(draft.rawIsSubmitted)
+  )
+}
+
+function formatRelativeDateTime(ts: number): string {
+  try {
+    const d = new Date(ts)
+    const pad = (n: number) => n.toString().padStart(2, '0')
+    return `${d.getMonth() + 1}月${d.getDate()}日 ${pad(d.getHours())}:${pad(d.getMinutes())}`
+  } catch {
+    return '最近'
+  }
+}
 
 interface DisplayPaperItem {
   id: string
@@ -189,11 +270,44 @@ export default function EnglishFullPaperView({
   }, [])
 
   const [examTypeFilter, setExamTypeFilter] = useState<EnglishExamCategory | 'all'>('all')
+  const [yearFilter, setYearFilter] = useState<string>('all')
+  const [paperSearch, setPaperSearch] = useState<string>('')
+  const [isPaperListExpanded, setIsPaperListExpanded] = useState<boolean>(false)
+  const [draftVersion, setDraftVersion] = useState<number>(0)
+
+  const availableYears = useMemo(() => {
+    const ys = Array.from(new Set(allPapers.map((p) => p.year))).sort((a, b) => b - a)
+    return ys
+  }, [allPapers])
 
   const filteredPaperList = useMemo(() => {
-    if (examTypeFilter === 'all') return allPapers
-    return allPapers.filter((p) => p.examType === examTypeFilter || p.examType === 'both')
-  }, [allPapers, examTypeFilter])
+    const kw = paperSearch.trim().toLowerCase()
+    return allPapers.filter((p) => {
+      if (
+        examTypeFilter !== 'all' &&
+        p.examType !== examTypeFilter &&
+        p.examType !== 'both'
+      ) {
+        return false
+      }
+      if (yearFilter !== 'all' && String(p.year) !== yearFilter) {
+        return false
+      }
+      if (kw) {
+        const hay = `${p.year} ${p.title} ${p.categoryLabel} ${p.subtitle} ${p.hotTopics.join(' ')}`.toLowerCase()
+        if (!hay.includes(kw)) return false
+      }
+      return true
+    })
+  }, [allPapers, examTypeFilter, yearFilter, paperSearch])
+
+  const hasActiveFilters =
+    examTypeFilter !== 'all' || yearFilter !== 'all' || Boolean(paperSearch.trim())
+
+  const visiblePaperList = useMemo(() => {
+    if (isPaperListExpanded || hasActiveFilters) return filteredPaperList
+    return filteredPaperList.slice(0, 4)
+  }, [filteredPaperList, isPaperListExpanded, hasActiveFilters])
 
   const [selectedPaperId, setSelectedPaperId] = useState<string>(allPapers[0]?.id || '')
 
@@ -205,6 +319,12 @@ export default function EnglishFullPaperView({
   const [timerSeconds, setTimerSeconds] = useState<number>(180 * 60)
   const [isTimerRunning, setIsTimerRunning] = useState<boolean>(false)
   const [fontScale, setFontScale] = useState<FontScale>('md')
+
+  // 断点续考 / 重新开始 选择弹窗状态
+  const [resumeChoiceModalOpen, setResumeChoiceModalOpen] = useState<boolean>(false)
+  const [pendingStartModularSection, setPendingStartModularSection] =
+    useState<SectionKey | null>(null)
+  const [pendingDraftInfo, setPendingDraftInfo] = useState<EnglishMockDraft | null>(null)
 
   // ── 模块化套卷状态 ───────────────────────────────────────────
   const [activeModularSection, setActiveModularSection] = useState<SectionKey>('cloze')
@@ -267,7 +387,7 @@ export default function EnglishFullPaperView({
     closeLookup,
     handleWordLookupClick,
     handleWordLookupDoubleClick,
-  } = useEnglishWordLookup()
+  } = useEnglishWordLookup({ disabled: isExamMode && !rawIsSubmitted })
 
   const displayedRawQuestions = useMemo(() => {
     if (rawSectionFilter === 'all') return rawPaperQuestions
@@ -344,6 +464,93 @@ export default function EnglishFullPaperView({
     }
   }, [isExamMode, isTimerRunning, timerSeconds])
 
+  // 进入全屏模考界面时锁定底层页面滚动
+  useEffect(() => {
+    if (!isExamMode) return
+    const prevOverflow = document.body.style.overflow
+    document.body.style.overflow = 'hidden'
+    return () => {
+      document.body.style.overflow = prevOverflow
+    }
+  }, [isExamMode])
+
+  const latestTimerRef = useRef<number>(timerSeconds)
+  useEffect(() => {
+    latestTimerRef.current = timerSeconds
+  }, [timerSeconds])
+
+  const persistCurrentDraft = useCallback(
+    (overrideTimerSeconds?: number) => {
+      if (!currentPaper?.id) return
+      savePaperDraft({
+        paperId: currentPaper.id,
+        rawUserAnswers,
+        rawQuestionIndex,
+        rawSectionFilter,
+        rawIsSubmitted,
+        timerSeconds:
+          typeof overrideTimerSeconds === 'number'
+            ? overrideTimerSeconds
+            : latestTimerRef.current,
+        activeModularSection,
+        activeReadingIndex,
+        updatedAt: Date.now(),
+      })
+      setDraftVersion((v) => v + 1)
+    },
+    [
+      currentPaper?.id,
+      rawUserAnswers,
+      rawQuestionIndex,
+      rawSectionFilter,
+      rawIsSubmitted,
+      activeModularSection,
+      activeReadingIndex,
+    ]
+  )
+
+  // 做题状态变化时自动暂存到 localStorage
+  useEffect(() => {
+    if (!isExamMode || !currentPaper?.id) return
+    persistCurrentDraft()
+  }, [isExamMode, currentPaper?.id, persistCurrentDraft])
+
+  // 倒计时每 5 秒同步一次剩余时间到 localStorage
+  useEffect(() => {
+    if (!isExamMode || !currentPaper?.id) return
+    if (timerSeconds % 5 === 0) {
+      savePaperDraft({
+        paperId: currentPaper.id,
+        rawUserAnswers,
+        rawQuestionIndex,
+        rawSectionFilter,
+        rawIsSubmitted,
+        timerSeconds,
+        activeModularSection,
+        activeReadingIndex,
+        updatedAt: Date.now(),
+      })
+    }
+  }, [
+    isExamMode,
+    timerSeconds,
+    currentPaper?.id,
+    rawUserAnswers,
+    rawQuestionIndex,
+    rawSectionFilter,
+    rawIsSubmitted,
+    activeModularSection,
+    activeReadingIndex,
+  ])
+
+  const currentPaperDraft = useMemo(() => {
+    void draftVersion
+    if (!currentPaper?.id) return null
+    const draft = loadPaperDraft(currentPaper.id)
+    const defaultSec = (currentPaper.durationMinutes || 180) * 60
+    return hasMeaningfulDraft(draft, defaultSec) ? draft : null
+  }, [currentPaper?.id, currentPaper?.durationMinutes, draftVersion])
+
   const formatTime = (secs: number) => {
     const h = Math.floor(secs / 3600)
     const m = Math.floor((secs % 3600) / 60)
@@ -351,18 +558,81 @@ export default function EnglishFullPaperView({
     return `${h.toString().padStart(2, '0')}:${m.toString().padStart(2, '0')}:${s.toString().padStart(2, '0')}`
   }
 
-  const handleStartExam = () => {
-    setIsExamMode(true)
-    setIsTimerRunning(true)
-    setTimerSeconds((currentPaper?.durationMinutes || 180) * 60)
-    setActiveModularSection('cloze')
+  const resetLocalPaperViewState = useCallback(() => {
+    setRawUserAnswers({})
     setRawQuestionIndex(0)
+    setRawSectionFilter('all')
     setRawShowExplanations({})
     setRawIsSubmitted(false)
+    setRawMatrixExpanded(false)
+    setActiveModularSection('cloze')
+    setActiveReadingIndex(0)
+  }, [])
+
+  const enterFreshExam = useCallback(
+    (targetModularSection?: SectionKey) => {
+      resetLocalPaperViewState()
+      if (targetModularSection) {
+        setActiveModularSection(targetModularSection)
+      }
+      setTimerSeconds((currentPaper?.durationMinutes || 180) * 60)
+      setIsExamMode(true)
+      setIsTimerRunning(true)
+    },
+    [currentPaper?.durationMinutes, resetLocalPaperViewState]
+  )
+
+  const handleStartExam = (targetModularSection?: SectionKey) => {
+    if (!currentPaper?.id) return
+    const defaultDurationSec = (currentPaper.durationMinutes || 180) * 60
+    const draft = loadPaperDraft(currentPaper.id)
+    if (hasMeaningfulDraft(draft, defaultDurationSec) && draft) {
+      setPendingDraftInfo(draft)
+      setPendingStartModularSection(targetModularSection || null)
+      setResumeChoiceModalOpen(true)
+      return
+    }
+    enterFreshExam(targetModularSection)
+  }
+
+  const handleResumePreviousExam = () => {
+    if (!pendingDraftInfo) return
+    setRawUserAnswers(pendingDraftInfo.rawUserAnswers || {})
+    setRawQuestionIndex(pendingDraftInfo.rawQuestionIndex || 0)
+    setRawSectionFilter(pendingDraftInfo.rawSectionFilter || 'all')
+    setRawIsSubmitted(Boolean(pendingDraftInfo.rawIsSubmitted))
+    setRawShowExplanations({})
+    setActiveModularSection(
+      pendingStartModularSection || pendingDraftInfo.activeModularSection || 'cloze'
+    )
+    setActiveReadingIndex(pendingDraftInfo.activeReadingIndex || 0)
+    setTimerSeconds(
+      typeof pendingDraftInfo.timerSeconds === 'number'
+        ? pendingDraftInfo.timerSeconds
+        : (currentPaper?.durationMinutes || 180) * 60
+    )
+    setResumeChoiceModalOpen(false)
+    setPendingDraftInfo(null)
+    setPendingStartModularSection(null)
+    setIsExamMode(true)
+    setIsTimerRunning(!pendingDraftInfo.rawIsSubmitted)
+  }
+
+  const handleRestartFreshExam = () => {
+    if (currentPaper?.id) {
+      clearPaperDraft(currentPaper.id)
+      setDraftVersion((v) => v + 1)
+    }
+    const targetSec = pendingStartModularSection || undefined
+    setResumeChoiceModalOpen(false)
+    setPendingDraftInfo(null)
+    setPendingStartModularSection(null)
+    enterFreshExam(targetSec)
   }
 
   const handleExitExam = () => {
-    if (window.confirm('确定要退出当前模考模式吗？已做题记录已暂存。')) {
+    persistCurrentDraft(timerSeconds)
+    if (window.confirm('确定要退出当前全真模考吗？您的作答进度与剩余时间已自动保存，下次进入可选择继续作答或重新开始。')) {
       setIsExamMode(false)
       setIsTimerRunning(false)
     }
@@ -559,22 +829,23 @@ export default function EnglishFullPaperView({
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
+            {/* 科目切换 */}
             <div className="flex items-center rounded-xl bg-slate-100 dark:bg-slate-800 p-1 text-xs font-bold">
               <button
                 type="button"
                 onClick={() => setExamTypeFilter('all')}
-                className={`px-2.5 py-1 rounded-lg transition-all cursor-pointer ${
+                className={`px-2.5 py-1 rounded-lg transition-all cursor-pointer whitespace-nowrap ${
                   examTypeFilter === 'all'
                     ? 'bg-white dark:bg-slate-700 text-slate-900 dark:text-slate-100 shadow-2xs'
                     : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
                 }`}
               >
-                全部试卷 ({allPapers.length})
+                全部 ({allPapers.length})
               </button>
               <button
                 type="button"
                 onClick={() => setExamTypeFilter('english_1')}
-                className={`px-2.5 py-1 rounded-lg transition-all cursor-pointer ${
+                className={`px-2.5 py-1 rounded-lg transition-all cursor-pointer whitespace-nowrap ${
                   examTypeFilter === 'english_1'
                     ? 'bg-white dark:bg-slate-700 text-indigo-700 dark:text-indigo-300 shadow-2xs'
                     : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
@@ -585,7 +856,7 @@ export default function EnglishFullPaperView({
               <button
                 type="button"
                 onClick={() => setExamTypeFilter('english_2')}
-                className={`px-2.5 py-1 rounded-lg transition-all cursor-pointer ${
+                className={`px-2.5 py-1 rounded-lg transition-all cursor-pointer whitespace-nowrap ${
                   examTypeFilter === 'english_2'
                     ? 'bg-white dark:bg-slate-700 text-indigo-700 dark:text-indigo-300 shadow-2xs'
                     : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
@@ -608,119 +879,251 @@ export default function EnglishFullPaperView({
           </div>
         </div>
 
-        {/* 试卷列表网格 */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 pt-2 border-t border-slate-100 dark:border-slate-800">
-          {filteredPaperList.map((paper) => {
-            const isSelected = selectedPaperId === paper.id
-            const isRaw = paper.kind === 'full_raw'
+        {/* 紧凑筛选工具条：年份筛选 + 关键词搜索 + 快速直选下拉 + 展开收起 */}
+        <div className="flex flex-wrap items-center gap-2.5 pt-2 border-t border-slate-100 dark:border-slate-800">
+          <div className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200/80 dark:border-slate-700 text-xs">
+            <Calendar className="w-3.5 h-3.5 text-indigo-600 dark:text-indigo-400 shrink-0" />
+            <span className="text-slate-500 dark:text-slate-400 font-semibold shrink-0">年份:</span>
+            <select
+              value={yearFilter}
+              onChange={(e) => setYearFilter(e.target.value)}
+              className="bg-transparent font-bold text-slate-800 dark:text-slate-100 outline-none cursor-pointer"
+              aria-label="按年份筛选真题试卷"
+            >
+              <option value="all">全部年份</option>
+              {availableYears.map((y) => (
+                <option key={y} value={String(y)}>
+                  {y} 年真题
+                </option>
+              ))}
+            </select>
+          </div>
 
-            return (
-              <div
-                key={paper.id}
-                onClick={() => {
-                  setSelectedPaperId(paper.id)
-                  if (isExamMode) setIsExamMode(false)
-                }}
-                className={`p-4 rounded-2xl border transition-all cursor-pointer flex flex-col justify-between space-y-3 relative overflow-hidden group ${
-                  isSelected
-                    ? 'border-indigo-600 dark:border-indigo-500 bg-indigo-50/35 dark:bg-indigo-950/35 ring-2 ring-indigo-500/20 shadow-xs'
-                    : 'border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900/70 hover:border-slate-300 dark:hover:border-slate-700 hover:shadow-2xs'
-                }`}
+          <div className="relative flex-1 min-w-[180px] max-w-xs">
+            <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+            <input
+              type="text"
+              value={paperSearch}
+              onChange={(e) => setPaperSearch(e.target.value)}
+              placeholder="搜索年份、卷名或考点标签..."
+              className="w-full pl-8 pr-7 py-1.5 rounded-xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200/80 dark:border-slate-700 text-xs text-slate-800 dark:text-slate-100 placeholder:text-slate-400 outline-none focus:ring-2 focus:ring-indigo-500/30"
+            />
+            {paperSearch && (
+              <button
+                type="button"
+                onClick={() => setPaperSearch('')}
+                className="absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 cursor-pointer"
+                aria-label="清空搜索"
               >
-                <div
-                  className={`absolute top-0 left-0 right-0 h-1 ${
-                    isRaw
-                      ? 'bg-gradient-to-r from-teal-500 to-indigo-600'
-                      : 'bg-gradient-to-r from-indigo-500 to-purple-600'
-                  }`}
-                />
+                <X className="w-3.5 h-3.5" />
+              </button>
+            )}
+          </div>
 
-                <div className="space-y-1.5">
-                  <div className="flex items-center justify-between text-[11px]">
+          {/* 快速切换任意试卷下拉框 */}
+          <div className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-indigo-50/70 dark:bg-indigo-950/40 border border-indigo-200/70 dark:border-indigo-800/60 text-xs max-w-full sm:max-w-[260px]">
+            <span className="text-indigo-700 dark:text-indigo-300 font-bold shrink-0">直达:</span>
+            <select
+              value={currentPaper?.id || ''}
+              onChange={(e) => {
+                setSelectedPaperId(e.target.value)
+                resetLocalPaperViewState()
+                if (isExamMode) setIsExamMode(false)
+              }}
+              className="bg-transparent font-bold text-indigo-950 dark:text-indigo-100 outline-none cursor-pointer truncate min-w-0"
+              aria-label="快速切换历年真题试卷"
+            >
+              {allPapers.map((p) => (
+                <option key={p.id} value={p.id}>
+                  {p.year} · {p.title}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          <div className="flex items-center gap-2 ml-auto">
+            {hasActiveFilters && (
+              <button
+                type="button"
+                onClick={() => {
+                  setExamTypeFilter('all')
+                  setYearFilter('all')
+                  setPaperSearch('')
+                }}
+                className="px-2.5 py-1.5 rounded-xl text-xs font-semibold text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer"
+              >
+                重置筛选
+              </button>
+            )}
+
+            {!hasActiveFilters && filteredPaperList.length > 4 && (
+              <button
+                type="button"
+                onClick={() => setIsPaperListExpanded((v) => !v)}
+                className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-xs font-bold text-slate-700 dark:text-slate-200 transition-colors cursor-pointer shrink-0"
+              >
+                <span>
+                  {isPaperListExpanded
+                    ? '收起试卷列表'
+                    : `展开全部 ${filteredPaperList.length} 套真题`}
+                </span>
+                {isPaperListExpanded ? (
+                  <ChevronUp className="w-3.5 h-3.5" />
+                ) : (
+                  <ChevronDown className="w-3.5 h-3.5" />
+                )}
+              </button>
+            )}
+          </div>
+        </div>
+
+        {/* 试卷列表网格（默认收起仅显示精选 4 套，支持展开或筛选查看全部） */}
+        {visiblePaperList.length === 0 ? (
+          <div className="py-8 text-center text-xs text-slate-400 border-t border-slate-100 dark:border-slate-800">
+            未找到符合筛选条件的真题套卷，请尝试调整年份或关键词。
+          </div>
+        ) : (
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 pt-2 border-t border-slate-100 dark:border-slate-800">
+            {visiblePaperList.map((paper) => {
+              const isSelected = selectedPaperId === paper.id
+              const isRaw = paper.kind === 'full_raw'
+              void draftVersion
+              const paperDraft = loadPaperDraft(paper.id)
+              const paperHasDraft = hasMeaningfulDraft(
+                paperDraft,
+                (paper.durationMinutes || 180) * 60
+              )
+              const draftAnsweredCount = paperDraft
+                ? Object.keys(paperDraft.rawUserAnswers || {}).filter((k) =>
+                    Boolean(paperDraft.rawUserAnswers[k]?.trim())
+                  ).length
+                : 0
+
+              return (
+                <div
+                  key={paper.id}
+                  onClick={() => {
+                    setSelectedPaperId(paper.id)
+                    resetLocalPaperViewState()
+                    if (isExamMode) setIsExamMode(false)
+                  }}
+                  className={`p-4 rounded-2xl border transition-all cursor-pointer flex flex-col justify-between space-y-3 relative overflow-hidden group ${
+                    isSelected
+                      ? 'border-indigo-600 dark:border-indigo-500 bg-indigo-50/35 dark:bg-indigo-950/35 ring-2 ring-indigo-500/20 shadow-xs'
+                      : 'border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900/70 hover:border-slate-300 dark:hover:border-slate-700 hover:shadow-2xs'
+                  }`}
+                >
+                  <div
+                    className={`absolute top-0 left-0 right-0 h-1 ${
+                      isRaw
+                        ? 'bg-gradient-to-r from-teal-500 to-indigo-600'
+                        : 'bg-gradient-to-r from-indigo-500 to-purple-600'
+                    }`}
+                  />
+
+                  <div className="space-y-1.5">
+                    <div className="flex items-center justify-between text-[11px] gap-1">
+                      <span
+                        className={`px-2 py-0.5 rounded-md font-bold text-[10px] border truncate ${
+                          isRaw
+                            ? 'bg-teal-50 dark:bg-teal-950/50 text-teal-700 dark:text-teal-300 border-teal-200/60 dark:border-teal-800/60'
+                            : 'bg-indigo-50 dark:bg-indigo-950/50 text-indigo-700 dark:text-indigo-300 border-indigo-200/60 dark:border-indigo-800/60'
+                        }`}
+                      >
+                        {paper.year} 年 · {paper.categoryLabel}
+                      </span>
+                      <span className="text-slate-400 font-mono text-[10px] shrink-0">
+                        {paper.durationMinutes} 分钟
+                      </span>
+                    </div>
+
+                    <h3 className="text-xs font-bold text-slate-900 dark:text-slate-100 leading-snug group-hover:text-indigo-600 dark:group-hover:text-indigo-400 transition-colors">
+                      {paper.title}
+                    </h3>
+
+                    <div className="flex flex-wrap gap-1 pt-0.5">
+                      {paperHasDraft && (
+                        <span className="px-1.5 py-0.2 rounded bg-amber-50 dark:bg-amber-950/50 text-amber-700 dark:text-amber-300 border border-amber-200/70 dark:border-amber-800/60 text-[10px] font-bold">
+                          📌 已暂存{draftAnsweredCount > 0 ? ` (${draftAnsweredCount}题)` : ''}
+                        </span>
+                      )}
+                      {paper.hotTopics.slice(0, paperHasDraft ? 2 : 3).map((topic, tIdx) => (
+                        <span
+                          key={tIdx}
+                          className="px-1.5 py-0.2 rounded bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 text-[10px]"
+                        >
+                          #{topic}
+                        </span>
+                      ))}
+                    </div>
+                  </div>
+
+                  <div className="pt-2 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between text-xs">
+                    <span className="text-[10px] text-slate-400 font-medium truncate max-w-[150px]">
+                      {paper.avgScoreDesc}
+                    </span>
                     <span
-                      className={`px-2 py-0.5 rounded-md font-bold text-[10px] border ${
-                        isRaw
-                          ? 'bg-teal-50 dark:bg-teal-950/50 text-teal-700 dark:text-teal-300 border-teal-200/60 dark:border-teal-800/60'
-                          : 'bg-indigo-50 dark:bg-indigo-950/50 text-indigo-700 dark:text-indigo-300 border-indigo-200/60 dark:border-indigo-800/60'
+                      className={`font-bold text-xs shrink-0 ${
+                        isSelected
+                          ? 'text-indigo-600 dark:text-indigo-400'
+                          : 'text-slate-500 dark:text-slate-400'
                       }`}
                     >
-                      {paper.year} 年 · {paper.categoryLabel}
-                    </span>
-                    <span className="text-slate-400 font-mono text-[10px]">
-                      {paper.durationMinutes} 分钟
+                      {isSelected ? '✓ 选定' : '选择'}
                     </span>
                   </div>
-
-                  <h3 className="text-xs font-bold text-slate-900 dark:text-slate-100 leading-snug group-hover:text-indigo-600 dark:group-hover:text-indigo-400 transition-colors">
-                    {paper.title}
-                  </h3>
-
-                  <div className="flex flex-wrap gap-1 pt-0.5">
-                    {paper.hotTopics.slice(0, 3).map((topic, tIdx) => (
-                      <span
-                        key={tIdx}
-                        className="px-1.5 py-0.2 rounded bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 text-[10px]"
-                      >
-                        #{topic}
-                      </span>
-                    ))}
-                  </div>
                 </div>
-
-                <div className="pt-2 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between text-xs">
-                  <span className="text-[10px] text-slate-400 font-medium truncate max-w-[150px]">
-                    {paper.avgScoreDesc}
-                  </span>
-                  <span
-                    className={`font-bold text-xs shrink-0 ${
-                      isSelected
-                        ? 'text-indigo-600 dark:text-indigo-400'
-                        : 'text-slate-500 dark:text-slate-400'
-                    }`}
-                  >
-                    {isSelected ? '✓ 选定' : '选择'}
-                  </span>
-                </div>
-              </div>
-            )
-          })}
-        </div>
+              )
+            })}
+          </div>
+        )}
       </div>
 
-      {/* ── 模考大厅 / 实战工作台 ─────────────────────────────── */}
-      {!isExamMode ? (
-        <div className="rounded-3xl border border-slate-200/90 dark:border-slate-800 bg-white dark:bg-slate-900 p-6 sm:p-8 shadow-xs space-y-6">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-slate-100 dark:border-slate-800">
-            <div>
-              <div className="flex items-center gap-2 text-xs font-bold text-indigo-600 dark:text-indigo-400">
-                <span className="px-2 py-0.5 rounded-md bg-indigo-50 dark:bg-indigo-950/60 border border-indigo-200/60 dark:border-indigo-800/60">
-                  {currentPaper.year} 年官方真题
+      {/* ── 模考大厅 ─────────────────────────────── */}
+      <div className="rounded-3xl border border-slate-200/90 dark:border-slate-800 bg-white dark:bg-slate-900 p-6 sm:p-8 shadow-xs space-y-6">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-slate-100 dark:border-slate-800">
+          <div>
+            <div className="flex flex-wrap items-center gap-2 text-xs font-bold text-indigo-600 dark:text-indigo-400">
+              <span className="px-2 py-0.5 rounded-md bg-indigo-50 dark:bg-indigo-950/60 border border-indigo-200/60 dark:border-indigo-800/60">
+                {currentPaper.year} 年官方真题
+              </span>
+              <span>
+                {currentPaper.kind === 'full_raw'
+                  ? '全国硕士研究生统一命题 · 官方统考原卷'
+                  : currentPaper.examType === 'english_1'
+                  ? '英语(一) 权威全题型全真模考舱'
+                  : '英语(二) 权威全题型全真模考舱'}
+              </span>
+              {currentPaperDraft && (
+                <span className="px-2 py-0.5 rounded-md bg-amber-50 dark:bg-amber-950/60 text-amber-700 dark:text-amber-300 border border-amber-200/70 dark:border-amber-800/60 inline-flex items-center gap-1">
+                  <History className="w-3 h-3" />
+                  <span>
+                    已暂存进度 · 剩余 {formatTime(currentPaperDraft.timerSeconds)}
+                  </span>
                 </span>
-                <span>
-                  {currentPaper.kind === 'full_raw'
-                    ? '全国硕士研究生统一命题 · 官方统考原卷'
-                    : currentPaper.examType === 'english_1'
-                    ? '英语(一) 权威全题型全真模考舱'
-                    : '英语(二) 权威全题型全真模考舱'}
-                </span>
-              </div>
-              <h2 className="text-xl font-black text-slate-900 dark:text-slate-100 mt-2">
-                {currentPaper.title}
-              </h2>
-              <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
-                {currentPaper.subtitle}
-              </p>
+              )}
             </div>
-
-            <button
-              type="button"
-              onClick={handleStartExam}
-              className="inline-flex items-center gap-2 px-6 py-3.5 rounded-2xl bg-indigo-600 hover:bg-indigo-500 text-white font-bold text-xs shadow-md shadow-indigo-600/20 transition-all cursor-pointer shrink-0 active:scale-95"
-            >
-              <Play className="w-4 h-4" />
-              <span>进入全真模考 (180分钟全卷)</span>
-            </button>
+            <h2 className="text-xl font-black text-slate-900 dark:text-slate-100 mt-2">
+              {currentPaper.title}
+            </h2>
+            <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
+              {currentPaper.subtitle}
+            </p>
           </div>
+
+          <button
+            type="button"
+            onClick={() => handleStartExam()}
+            className="inline-flex items-center gap-2 px-6 py-3.5 rounded-2xl bg-indigo-600 hover:bg-indigo-500 text-white font-bold text-xs shadow-md shadow-indigo-600/20 transition-all cursor-pointer shrink-0 active:scale-95"
+          >
+            <Play className="w-4 h-4" />
+            <span>
+              {currentPaperDraft
+                ? '进入全真模考（可选继续上次）'
+                : '进入全真模考 (180分钟全卷)'}
+            </span>
+          </button>
+        </div>
 
           {currentPaper.kind === 'modular' ? (
             <div className="space-y-4">
@@ -743,16 +1146,13 @@ export default function EnglishFullPaperView({
                     篇目：{clozeExam.title} (约 {clozeExam.wordCount} 词，考查词汇搭配与语境连词)
                   </p>
                   <div className="pt-2">
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setIsExamMode(true)
-                        setActiveModularSection('cloze')
-                      }}
-                      className="text-xs font-bold text-indigo-600 dark:text-indigo-400 hover:text-indigo-800 cursor-pointer"
-                    >
-                      单项做题 →
-                    </button>
+                      <button
+                        type="button"
+                        onClick={() => handleStartExam('cloze')}
+                        className="text-xs font-bold text-indigo-600 dark:text-indigo-400 hover:text-indigo-800 cursor-pointer"
+                      >
+                        单项做题 →
+                      </button>
                   </div>
                 </div>
 
@@ -769,16 +1169,13 @@ export default function EnglishFullPaperView({
                     篇目：{readingExams.map((r) => r.textNumber).join(', ') || 'Text 1~4'} (考查主旨细节推理)
                   </p>
                   <div className="pt-2">
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setIsExamMode(true)
-                        setActiveModularSection('reading')
-                      }}
-                      className="text-xs font-bold text-indigo-600 dark:text-indigo-400 hover:text-indigo-800 cursor-pointer"
-                    >
-                      单项做题 →
-                    </button>
+                      <button
+                        type="button"
+                        onClick={() => handleStartExam('reading')}
+                        className="text-xs font-bold text-indigo-600 dark:text-indigo-400 hover:text-indigo-800 cursor-pointer"
+                      >
+                        单项做题 →
+                      </button>
                   </div>
                 </div>
 
@@ -795,16 +1192,13 @@ export default function EnglishFullPaperView({
                     题型：{newTypeExam.variantLabel} ({newTypeExam.title})
                   </p>
                   <div className="pt-2">
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setIsExamMode(true)
-                        setActiveModularSection('new_type')
-                      }}
-                      className="text-xs font-bold text-indigo-600 dark:text-indigo-400 hover:text-indigo-800 cursor-pointer"
-                    >
-                      单项做题 →
-                    </button>
+                      <button
+                        type="button"
+                        onClick={() => handleStartExam('new_type')}
+                        className="text-xs font-bold text-indigo-600 dark:text-indigo-400 hover:text-indigo-800 cursor-pointer"
+                      >
+                        单项做题 →
+                      </button>
                   </div>
                 </div>
 
@@ -821,16 +1215,13 @@ export default function EnglishFullPaperView({
                     考查长难句切分主干、从句转换与地道中文译文。
                   </p>
                   <div className="pt-2">
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setIsExamMode(true)
-                        setActiveModularSection('translation')
-                      }}
-                      className="text-xs font-bold text-indigo-600 dark:text-indigo-400 hover:text-indigo-800 cursor-pointer"
-                    >
-                      单项做题 →
-                    </button>
+                      <button
+                        type="button"
+                        onClick={() => handleStartExam('translation')}
+                        className="text-xs font-bold text-indigo-600 dark:text-indigo-400 hover:text-indigo-800 cursor-pointer"
+                      >
+                        单项做题 →
+                      </button>
                   </div>
                 </div>
               </div>
@@ -888,64 +1279,92 @@ export default function EnglishFullPaperView({
               )}
             </div>
           )}
-        </div>
-      ) : (
-        /* 模考进行时工作台 */
-        <div className="space-y-5">
-          {/* 模考顶栏控制条 */}
-          <div className="flex flex-wrap items-center justify-between gap-3 p-4 rounded-2xl bg-slate-900 text-white shadow-md border border-slate-800">
-            <div className="flex items-center gap-3">
-              <button
-                type="button"
-                onClick={handleExitExam}
-                className="px-2.5 py-1 rounded-xl bg-white/10 hover:bg-white/20 text-xs font-bold transition-colors cursor-pointer"
-              >
-                ← 退出模考
-              </button>
-              <div className="text-xs font-bold flex items-center gap-2 flex-wrap">
-                <span>{currentPaper.title}</span>
-                <span className="text-[10px] bg-indigo-500 px-1.5 py-0.2 rounded font-mono">
-                  {currentPaper.kind === 'full_raw' ? '原卷双栏实战模考' : '模考舱实战中'}
-                </span>
-              </div>
-            </div>
+      </div>
 
-            {/* 字号调节与倒计时器 */}
-            <div className="flex items-center gap-2.5">
-              {currentPaper.kind === 'full_raw' && (
-                <div className="inline-flex items-center rounded-xl bg-white/10 p-0.5 border border-white/10">
-                  {(['sm', 'md', 'lg'] as const).map((sz) => (
-                    <button
-                      key={sz}
-                      type="button"
-                      onClick={() => setFontScale(sz)}
-                      className={`px-2 py-0.5 rounded-lg text-[11px] font-serif font-bold transition-all cursor-pointer ${
-                        fontScale === sz ? 'bg-indigo-500 text-white' : 'text-slate-300 hover:text-white'
-                      }`}
-                    >
-                      {sz === 'sm' ? 'A-' : sz === 'md' ? 'A' : 'A+'}
-                    </button>
-                  ))}
+      {/* ── 全真模考独立全屏新界面（Portal 挂载至 document.body，沉浸无干扰） ── */}
+      {isExamMode &&
+        typeof document !== 'undefined' &&
+        createPortal(
+          <div className="fixed inset-0 z-50 bg-[#f8fafc] dark:bg-slate-950 overflow-y-auto overscroll-contain animate-fade-in">
+            {/* 模考顶栏控制条（Sticky 吸顶） */}
+            <div className="sticky top-0 z-20 bg-slate-900/95 backdrop-blur-md text-white shadow-md border-b border-slate-800">
+              <div className="max-w-[1440px] mx-auto px-3 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-3">
+                <div className="flex items-center gap-3 min-w-0">
+                  <button
+                    type="button"
+                    onClick={handleExitExam}
+                    className="px-3 py-1.5 rounded-xl bg-white/10 hover:bg-white/20 text-xs font-bold transition-colors cursor-pointer shrink-0 whitespace-nowrap"
+                  >
+                    ← 退出模考
+                  </button>
+                  <div className="text-xs font-bold flex items-center gap-2 flex-wrap min-w-0">
+                    <span className="truncate">{currentPaper.title}</span>
+                    <span className="text-[10px] bg-indigo-500 px-1.5 py-0.5 rounded font-mono shrink-0">
+                      {currentPaper.kind === 'full_raw' ? '原卷双栏实战模考' : '模考舱实战中'}
+                    </span>
+                  </div>
                 </div>
-              )}
 
-              <div className="flex items-center gap-2 font-mono text-sm font-bold bg-white/10 px-3 py-1 rounded-xl">
-                <Clock className="w-4 h-4 text-amber-400" />
-                <span className={timerSeconds < 600 ? 'text-rose-400 animate-pulse' : 'text-white'}>
-                  {formatTime(timerSeconds)}
-                </span>
+                {/* 字号调节与倒计时器 */}
+                <div className="flex items-center gap-2.5 shrink-0">
+                  {currentPaper.kind === 'full_raw' && (
+                    <div className="inline-flex items-center rounded-xl bg-white/10 p-0.5 border border-white/10">
+                      {(['sm', 'md', 'lg'] as const).map((sz) => (
+                        <button
+                          key={sz}
+                          type="button"
+                          onClick={() => setFontScale(sz)}
+                          className={`px-2 py-0.5 rounded-lg text-[11px] font-serif font-bold transition-all cursor-pointer ${
+                            fontScale === sz ? 'bg-indigo-500 text-white' : 'text-slate-300 hover:text-white'
+                          }`}
+                        >
+                          {sz === 'sm' ? 'A-' : sz === 'md' ? 'A' : 'A+'}
+                        </button>
+                      ))}
+                    </div>
+                  )}
+
+                  <div className="flex items-center gap-2 font-mono text-sm font-bold bg-white/10 px-3 py-1 rounded-xl">
+                    <Clock className="w-4 h-4 text-amber-400" />
+                    <span className={timerSeconds < 600 ? 'text-rose-400 animate-pulse' : 'text-white'}>
+                      {formatTime(timerSeconds)}
+                    </span>
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={() => setIsTimerRunning(!isTimerRunning)}
+                    className="p-1.5 rounded-lg bg-white/10 hover:bg-white/20 transition-colors cursor-pointer text-xs"
+                    title={isTimerRunning ? '暂停计时' : '继续计时'}
+                  >
+                    {isTimerRunning ? <Pause className="w-3.5 h-3.5" /> : <Play className="w-3.5 h-3.5" />}
+                  </button>
+
+                  {currentPaper.kind === 'full_raw' && (
+                    rawIsSubmitted ? (
+                      <span className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-emerald-500/20 border border-emerald-400/40 text-emerald-300 text-xs font-bold shrink-0">
+                        <CheckCircle2 className="w-3.5 h-3.5" />
+                        <span>已交卷复盘</span>
+                      </span>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setRawIsSubmitted(true)
+                          setIsTimerRunning(false)
+                        }}
+                        className="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-400 hover:to-teal-400 text-white text-xs font-extrabold shadow-md shadow-emerald-500/30 ring-1 ring-emerald-300/40 transition-all cursor-pointer active:scale-95 shrink-0"
+                      >
+                        <CheckCircle2 className="w-3.5 h-3.5" />
+                        <span>交卷结算</span>
+                      </button>
+                    )
+                  )}
+                </div>
               </div>
-
-              <button
-                type="button"
-                onClick={() => setIsTimerRunning(!isTimerRunning)}
-                className="p-1.5 rounded-lg bg-white/10 hover:bg-white/20 transition-colors cursor-pointer text-xs"
-                title={isTimerRunning ? '暂停计时' : '继续计时'}
-              >
-                {isTimerRunning ? <Pause className="w-3.5 h-3.5" /> : <Play className="w-3.5 h-3.5" />}
-              </button>
             </div>
-          </div>
+
+            <div className="max-w-[1440px] mx-auto px-3 sm:px-6 py-4 sm:py-6 space-y-5">
 
           {/* 如果是模块化套卷 */}
           {currentPaper.kind === 'modular' ? (
@@ -1013,7 +1432,11 @@ export default function EnglishFullPaperView({
 
               <div>
                 {activeModularSection === 'cloze' && (
-                  <EnglishClozeViewer exam={clozeExam} onBack={handleExitExam} />
+                  <EnglishClozeViewer
+                    exam={clozeExam}
+                    onBack={handleExitExam}
+                    disableWordLookup={isExamMode}
+                  />
                 )}
 
                 {activeModularSection === 'reading' && (
@@ -1040,17 +1463,26 @@ export default function EnglishFullPaperView({
                       <EnglishReadingViewer
                         passage={readingExams[activeReadingIndex]}
                         onBack={handleExitExam}
+                        disableWordLookup={isExamMode}
                       />
                     )}
                   </div>
                 )}
 
                 {activeModularSection === 'new_type' && (
-                  <EnglishNewTypeViewer exam={newTypeExam} onBack={handleExitExam} />
+                  <EnglishNewTypeViewer
+                    exam={newTypeExam}
+                    onBack={handleExitExam}
+                    disableWordLookup={isExamMode}
+                  />
                 )}
 
                 {activeModularSection === 'translation' && (
-                  <EnglishTranslationViewer exam={translationExam} onBack={handleExitExam} />
+                  <EnglishTranslationViewer
+                    exam={translationExam}
+                    onBack={handleExitExam}
+                    disableWordLookup={isExamMode}
+                  />
                 )}
               </div>
             </div>
@@ -1119,8 +1551,11 @@ export default function EnglishFullPaperView({
 
                     <button
                       type="button"
-                      onClick={() => setRawIsSubmitted(true)}
-                      className="px-3.5 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold transition-all shadow-xs cursor-pointer flex items-center gap-1.5"
+                      onClick={() => {
+                        setRawIsSubmitted(true)
+                        setIsTimerRunning(false)
+                      }}
+                      className="px-4 py-1.5 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white text-xs font-extrabold transition-all shadow-md shadow-emerald-600/25 ring-2 ring-emerald-500/20 cursor-pointer flex items-center gap-1.5 active:scale-95"
                     >
                       <CheckCircle2 className="w-3.5 h-3.5" />
                       <span>提交并全卷评分</span>
@@ -1190,8 +1625,16 @@ export default function EnglishFullPaperView({
                               {currentRawQ.chapter || currentRawQ.sectionName} · 篇章原文精读区
                             </span>
                           </div>
-                          <span className="text-[11px] text-indigo-600 dark:text-indigo-300 bg-indigo-50 dark:bg-indigo-950/60 px-2 py-0.5 rounded-lg border border-indigo-200/60 dark:border-indigo-800/60">
-                            💡 点词即查生词 · 切题保持阅读位置
+                          <span
+                            className={`text-[11px] px-2.5 py-0.5 rounded-lg border font-medium ${
+                              isExamMode && !rawIsSubmitted
+                                ? 'text-amber-700 dark:text-amber-300 bg-amber-50 dark:bg-amber-950/60 border-amber-200/70 dark:border-amber-800/60'
+                                : 'text-indigo-600 dark:text-indigo-300 bg-indigo-50 dark:bg-indigo-950/60 border-indigo-200/60 dark:border-indigo-800/60'
+                            }`}
+                          >
+                            {isExamMode && !rawIsSubmitted
+                              ? '🔒 模考期间禁用点词查词 · 交卷复盘后开放'
+                              : '💡 点词即查生词 · 切题保持阅读位置'}
                           </span>
                         </div>
 
@@ -1522,8 +1965,103 @@ export default function EnglishFullPaperView({
               )}
             </div>
           )}
-        </div>
-      )}
+            </div>
+          </div>,
+          document.body
+        )}
+
+      {/* ── 检测到上次模考记录：选择继续或重新开始弹窗 ── */}
+      {resumeChoiceModalOpen &&
+        pendingDraftInfo &&
+        typeof document !== 'undefined' &&
+        createPortal(
+          <div
+            className="fixed inset-0 z-[60] bg-slate-950/60 backdrop-blur-xs flex items-center justify-center p-4 animate-in fade-in"
+            onClick={(e) => {
+              if (e.target === e.currentTarget) {
+                setResumeChoiceModalOpen(false)
+              }
+            }}
+          >
+            <div className="bg-white dark:bg-slate-900 rounded-3xl border border-slate-200 dark:border-slate-800 shadow-2xl max-w-md w-full p-6 space-y-5 animate-in zoom-in-95 font-sans">
+              <div className="flex items-start justify-between gap-3">
+                <div className="flex items-center gap-3">
+                  <div className="w-10 h-10 rounded-2xl bg-indigo-50 dark:bg-indigo-950/70 text-indigo-600 dark:text-indigo-400 flex items-center justify-center shrink-0">
+                    <History className="w-5 h-5" />
+                  </div>
+                  <div>
+                    <h3 className="text-base font-black text-slate-900 dark:text-slate-100">
+                      检测到上次模考记录
+                    </h3>
+                    <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                      {currentPaper.title}
+                    </p>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setResumeChoiceModalOpen(false)}
+                  className="p-1.5 rounded-xl text-slate-400 hover:text-slate-600 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+
+              <div className="rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/80 dark:border-slate-700 p-4 space-y-2 text-xs">
+                <div className="flex items-center justify-between">
+                  <span className="text-slate-500 dark:text-slate-400">上次暂存时间</span>
+                  <span className="font-semibold text-slate-800 dark:text-slate-200">
+                    {formatRelativeDateTime(pendingDraftInfo.updatedAt)}
+                  </span>
+                </div>
+                <div className="flex items-center justify-between">
+                  <span className="text-slate-500 dark:text-slate-400">已作答进度</span>
+                  <span className="font-mono font-bold text-indigo-600 dark:text-indigo-400">
+                    {
+                      Object.keys(pendingDraftInfo.rawUserAnswers || {}).filter((k) =>
+                        Boolean(pendingDraftInfo.rawUserAnswers[k]?.trim())
+                      ).length
+                    }{' '}
+                    / {rawPaperQuestions.length || 52} 题
+                  </span>
+                </div>
+                <div className="flex items-center justify-between">
+                  <span className="text-slate-500 dark:text-slate-400">剩余倒计时</span>
+                  <span className="font-mono font-bold text-amber-600 dark:text-amber-400">
+                    {formatTime(pendingDraftInfo.timerSeconds)}
+                  </span>
+                </div>
+              </div>
+
+              <div className="flex flex-col gap-2.5">
+                <button
+                  type="button"
+                  onClick={handleResumePreviousExam}
+                  className="w-full py-3 px-4 rounded-2xl bg-indigo-600 hover:bg-indigo-500 text-white font-bold text-xs flex items-center justify-center gap-2 shadow-sm transition-all cursor-pointer active:scale-98"
+                >
+                  <Play className="w-4 h-4" />
+                  <span>读取上次记录并继续模考</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={handleRestartFreshExam}
+                  className="w-full py-3 px-4 rounded-2xl bg-rose-50 dark:bg-rose-950/40 hover:bg-rose-100 dark:hover:bg-rose-900/50 text-rose-700 dark:text-rose-300 border border-rose-200/80 dark:border-rose-800/60 font-bold text-xs flex items-center justify-center gap-2 transition-all cursor-pointer"
+                >
+                  <Trash2 className="w-4 h-4" />
+                  <span>清空记录并重新开始</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setResumeChoiceModalOpen(false)}
+                  className="w-full py-2.5 px-4 rounded-2xl text-slate-500 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 font-semibold text-xs transition-colors cursor-pointer"
+                >
+                  取消
+                </button>
+              </div>
+            </div>
+          </div>,
+          document.body
+        )}
     </div>
   )
 }

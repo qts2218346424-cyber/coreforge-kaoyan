@@ -12,7 +12,7 @@ createRoot(document.getElementById('root')!).render(
 if (typeof window !== 'undefined' && 'serviceWorker' in navigator) {
   if (import.meta.env.PROD && window.location.protocol.startsWith('http')) {
     window.addEventListener('load', () => {
-      navigator.serviceWorker.register('/sw.js').catch(() => {})
+      navigator.serviceWorker.register('/sw.js', { updateViaCache: 'none' }).catch(() => {})
     })
   } else {
     navigator.serviceWorker

@@ -12,6 +12,7 @@ import {
   ChevronRight,
   Upload,
   Inbox,
+  Calendar,
 } from 'lucide-react'
 import {
   ENGLISH_CLOZE_BANK,
@@ -24,7 +25,11 @@ import {
   type EnglishReadingPassage,
   type EnglishNewTypeExam,
   type EnglishTranslationExam,
+  type ClozeQuestionItem,
+  type ReadingQuestionItem,
 } from '../../data/englishPracticeData'
+import { ALL_ENGLISH_REAL_PAPERS } from '../../data/examPapers'
+import type { ExamPaper, ExamPaperQuestion } from '../../data/examPapers/types'
 import { authService } from '../../services/auth'
 import MarkdownRenderer from '../MarkdownRenderer'
 import EnglishClozeViewer from './EnglishClozeViewer'
@@ -57,6 +62,238 @@ export interface CustomQuestionGroup {
   hasSharedPassage: boolean
   sharedPassage?: string
   questions: CustomEnglishQuestion[]
+  badgeLabel?: string
+  year?: number
+  examType?: EnglishExamCategory
+  summary?: string
+  isRealExam?: boolean
+}
+
+function parseRealChoiceOptions(rawOpts?: string[]): {
+  A: string
+  B: string
+  C: string
+  D: string
+} {
+  const map: { A: string; B: string; C: string; D: string } = {
+    A: '',
+    B: '',
+    C: '',
+    D: '',
+  }
+  if (!Array.isArray(rawOpts)) return map
+  rawOpts.forEach((opt, idx) => {
+    const str = String(opt || '').trim()
+    const m = str.match(/^([A-D])[.、)\s]\s*([\s\S]*)$/i)
+    const key = (m ? m[1].toUpperCase() : ['A', 'B', 'C', 'D'][idx]) as
+      | 'A'
+      | 'B'
+      | 'C'
+      | 'D'
+    if (key && key in map) {
+      map[key] = m ? m[2].trim() : str
+    }
+  })
+  return map
+}
+
+function normalizeRealAnswerLetter(ans?: string): 'A' | 'B' | 'C' | 'D' {
+  const ch = String(ans || '').trim().toUpperCase().slice(0, 1)
+  if (ch === 'A' || ch === 'B' || ch === 'C' || ch === 'D') return ch
+  return 'A'
+}
+
+function stripRealStemPrefix(stem: string): string {
+  return String(stem || '')
+    .replace(/```(?:text|en|markdown)?\s*[\s\S]*?```/gi, '')
+    .replace(/^【[^】]+】\s*/, '')
+    .replace(/^\*\*题干\*\*[：:\s]*/i, '')
+    .trim()
+}
+
+function extractRealPapersBySection(): {
+  realClozes: EnglishClozeExam[]
+  realReadings: EnglishReadingPassage[]
+  realNewTypeGroups: CustomQuestionGroup[]
+  realTranslationGroups: CustomQuestionGroup[]
+} {
+  const realClozes: EnglishClozeExam[] = []
+  const realReadings: EnglishReadingPassage[] = []
+  const realNewTypeGroups: CustomQuestionGroup[] = []
+  const realTranslationGroups: CustomQuestionGroup[] = []
+
+  const sortedPapers: ExamPaper[] = [...ALL_ENGLISH_REAL_PAPERS].sort(
+    (a, b) => b.year - a.year
+  )
+
+  for (const paper of sortedPapers) {
+    const examType: EnglishExamCategory =
+      paper.category === '英语二' ? 'english_2' : 'english_1'
+    const catLabel = examType === 'english_2' ? '英语(二)' : '英语(一)'
+    const passages = paper.passages || []
+    const questions = paper.questions || []
+
+    // 1. 完形填空
+    const clozePassage = passages.find((p) => p.id === 'cloze')
+    const clozeQs = questions.filter(
+      (q) =>
+        q.passageId === 'cloze' ||
+        /Use of English|英语知识运用|完形/i.test(q.sectionName || '')
+    )
+    if (clozePassage?.text && clozeQs.length > 0) {
+      const mappedClozeQs: ClozeQuestionItem[] = clozeQs.map((q, idx) => ({
+        number: q.paperQuestionNumber || idx + 1,
+        options: parseRealChoiceOptions(q.options),
+        answer: normalizeRealAnswerLetter(q.correctAnswer),
+        type: '语境推断',
+        analysis: q.explanation || '请结合上下文语义与固定搭配作答。',
+        translation: q.chapter ? `考查考点：${q.chapter}` : '',
+      }))
+      realClozes.push({
+        id: `real-cloze-${paper.id}`,
+        year: paper.year,
+        examType,
+        title: `${paper.year} 年${catLabel}完形填空真题`,
+        source: `${paper.year} 全国统考真题`,
+        topic: clozeQs[0]?.chapter || '全国统考真题 · 完形填空',
+        wordCount: clozePassage.text.split(/\s+/).filter(Boolean).length,
+        summary: clozePassage.text.replace(/\s+/g, ' ').slice(0, 140) + '...',
+        fullArticleEn: clozePassage.text,
+        fullArticleZh: '',
+        questions: mappedClozeQs,
+      })
+    }
+
+    // 2. 传统阅读理解 (Text 1 ~ Text 4)
+    const textIds: Array<{ pid: string; label: 'Text 1' | 'Text 2' | 'Text 3' | 'Text 4' }> = [
+      { pid: 'text1', label: 'Text 1' },
+      { pid: 'text2', label: 'Text 2' },
+      { pid: 'text3', label: 'Text 3' },
+      { pid: 'text4', label: 'Text 4' },
+    ]
+    for (const { pid, label } of textIds) {
+      const pObj = passages.find((p) => p.id === pid)
+      const tQs = questions.filter((q) => q.passageId === pid)
+      if (pObj?.text && tQs.length > 0) {
+        const paras = pObj.text
+          .split(/\n{2,}|\n/)
+          .map((s) => s.trim())
+          .filter(Boolean)
+        const readingQs: ReadingQuestionItem[] = tQs.map((q, idx) => ({
+          id: q.id,
+          number: q.paperQuestionNumber || idx + 1,
+          stem: stripRealStemPrefix(q.question) || `第 ${q.paperQuestionNumber} 题`,
+          category: '事实细节',
+          targetParagraph: 1,
+          locatingKeywords: [],
+          options: parseRealChoiceOptions(q.options),
+          answer: normalizeRealAnswerLetter(q.correctAnswer),
+          analysis: q.explanation || '',
+          paraphraseDetail: q.keyPoints?.join('；') || '真题原卷解析',
+        }))
+        realReadings.push({
+          id: `real-reading-${paper.id}-${pid}`,
+          year: paper.year,
+          examType,
+          textNumber: label,
+          title: `${paper.year} 年${catLabel} ${label} 阅读理解真题`,
+          source: `${paper.year} 全国统考真题`,
+          topic: tQs[0]?.chapter || '全国统考真题',
+          summary: paras[0] ? paras[0].slice(0, 130) + '...' : `${paper.year} ${catLabel} ${label}`,
+          paragraphs: paras.map((para, pIdx) => ({
+            paraIndex: pIdx + 1,
+            sentences: [{ en: para, zh: '' }],
+          })),
+          questions: readingQs,
+          vocabularyList: [],
+        })
+      }
+    }
+
+    // 3. 新题型 (Part B)
+    const partBPassage = passages.find((p) => p.id === 'partb')
+    const partBQs: ExamPaperQuestion[] = questions.filter(
+      (q) =>
+        q.passageId === 'partb' ||
+        /Part B|新题型/i.test(q.sectionName || '')
+    )
+    if (partBQs.length > 0) {
+      const mappedPartB: CustomEnglishQuestion[] = partBQs.map((q) => ({
+        id: q.id,
+        domain: 'english',
+        subject: '新题型',
+        chapter: q.chapter || 'Section II Part B',
+        type: q.type,
+        difficulty: q.difficulty,
+        passage: partBPassage?.text || '',
+        question: stripRealStemPrefix(q.question),
+        options: q.options,
+        correctAnswer: q.correctAnswer,
+        explanation: q.explanation,
+      }))
+      realNewTypeGroups.push({
+        id: `real-newtype-${paper.id}`,
+        title: `${paper.year} 年${catLabel}新题型真题`,
+        subjectLabel: `${catLabel} · 新题型`,
+        badgeLabel: `📜 ${paper.year} ${catLabel} · 新题型`,
+        hasSharedPassage: Boolean(partBPassage?.text),
+        sharedPassage: partBPassage?.text || '',
+        questions: mappedPartB,
+        year: paper.year,
+        examType,
+        summary:
+          (partBPassage?.text || partBQs[0]?.question || '')
+            .replace(/\s+/g, ' ')
+            .slice(0, 130) + '...',
+        isRealExam: true,
+      })
+    }
+
+    // 4. 英汉翻译 (Part C / Translation)
+    const transPassage = passages.find((p) => p.id === 'translation')
+    const transQs: ExamPaperQuestion[] = questions.filter(
+      (q) =>
+        q.passageId === 'translation' ||
+        /Translation|Part C|翻译/i.test(q.sectionName || '')
+    )
+    if (transQs.length > 0) {
+      const mappedTrans: CustomEnglishQuestion[] = transQs.map((q) => ({
+        id: q.id,
+        domain: 'english',
+        subject: '英汉翻译',
+        chapter: q.chapter || '英汉翻译',
+        type: q.type,
+        difficulty: q.difficulty,
+        passage: transPassage?.text || '',
+        question: stripRealStemPrefix(q.question),
+        correctAnswer: q.correctAnswer,
+        explanation: q.explanation,
+      }))
+      realTranslationGroups.push({
+        id: `real-translation-${paper.id}`,
+        title: `${paper.year} 年${catLabel}英汉翻译真题`,
+        subjectLabel: `${catLabel} · 英汉翻译`,
+        badgeLabel: `📜 ${paper.year} ${catLabel} · 英汉翻译`,
+        hasSharedPassage: Boolean(transPassage?.text),
+        sharedPassage: transPassage?.text || '',
+        questions: mappedTrans,
+        year: paper.year,
+        examType,
+        summary:
+          (transPassage?.text || transQs[0]?.question || '')
+            .replace(/\s+/g, ' ')
+            .slice(0, 130) + '...',
+        isRealExam: true,
+      })
+    }
+  }
+
+  return {
+    realClozes,
+    realReadings,
+    realNewTypeGroups,
+    realTranslationGroups,
+  }
 }
 
 interface EnglishPracticeViewProps {
@@ -194,7 +431,7 @@ function CustomEnglishGroupViewer({
             ← 返回题库
           </button>
           <span className="px-2 py-0.5 rounded-md bg-teal-50 dark:bg-teal-950/60 border border-teal-200/80 dark:border-teal-800 text-[11px] font-bold text-teal-700 dark:text-teal-300">
-            📥 我的导入题库 · {group.subjectLabel}
+            {group.badgeLabel || `📥 我的导入题库 · ${group.subjectLabel}`}
           </span>
           <span className="text-xs font-bold text-slate-800 dark:text-slate-100">
             {group.title}
@@ -463,8 +700,67 @@ export default function EnglishPracticeView({
   const [activeItem, setActiveItem] = useState<PracticeActiveItem>(null)
   const [selectedType, setSelectedType] = useState<ExtendedQuestionType>('all')
   const [selectedExam, setSelectedExam] = useState<EnglishExamCategory>('both')
+  const [selectedYear, setSelectedYear] = useState<string>('all')
   const [searchQuery, setSearchQuery] = useState('')
   const [customQuestions, setCustomQuestions] = useState<CustomEnglishQuestion[]>([])
+
+  // 一次性从 ALL_ENGLISH_REAL_PAPERS 提取全量历年真题（完形、阅读、新题型、翻译）
+  const extractedRealData = useMemo(() => extractRealPapersBySection(), [])
+
+  const mergedClozes = useMemo<EnglishClozeExam[]>(() => {
+    const seen = new Set(ENGLISH_CLOZE_BANK.map((c) => `${c.examType}::${c.year}`))
+    const extra = extractedRealData.realClozes.filter(
+      (c) => !seen.has(`${c.examType}::${c.year}`)
+    )
+    return [...ENGLISH_CLOZE_BANK, ...extra].sort((a, b) => b.year - a.year)
+  }, [extractedRealData.realClozes])
+
+  const mergedReadings = useMemo<EnglishReadingPassage[]>(() => {
+    const seen = new Set(
+      ENGLISH_READING_BANK.map((r) => `${r.examType}::${r.year}::${r.textNumber}`)
+    )
+    const extra = extractedRealData.realReadings.filter(
+      (r) => !seen.has(`${r.examType}::${r.year}::${r.textNumber}`)
+    )
+    return [...ENGLISH_READING_BANK, ...extra].sort((a, b) => {
+      if (b.year !== a.year) return b.year - a.year
+      return a.textNumber.localeCompare(b.textNumber)
+    })
+  }, [extractedRealData.realReadings])
+
+  const mergedRealNewTypeGroups = useMemo<CustomQuestionGroup[]>(() => {
+    const seen = new Set(ENGLISH_NEW_TYPE_BANK.map((n) => `${n.examType}::${n.year}`))
+    return extractedRealData.realNewTypeGroups.filter(
+      (g) => !seen.has(`${g.examType}::${g.year}`)
+    )
+  }, [extractedRealData.realNewTypeGroups])
+
+  const mergedRealTranslationGroups = useMemo<CustomQuestionGroup[]>(() => {
+    const seen = new Set(ENGLISH_TRANSLATION_BANK.map((t) => `${t.examType}::${t.year}`))
+    return extractedRealData.realTranslationGroups.filter(
+      (g) => !seen.has(`${g.examType}::${g.year}`)
+    )
+  }, [extractedRealData.realTranslationGroups])
+
+  const availableYears = useMemo(() => {
+    const years = new Set<number>()
+    mergedClozes.forEach((c) => years.add(c.year))
+    mergedReadings.forEach((r) => years.add(r.year))
+    ENGLISH_NEW_TYPE_BANK.forEach((n) => years.add(n.year))
+    mergedRealNewTypeGroups.forEach((g) => {
+      if (g.year) years.add(g.year)
+    })
+    ENGLISH_TRANSLATION_BANK.forEach((t) => years.add(t.year))
+    mergedRealTranslationGroups.forEach((g) => {
+      if (g.year) years.add(g.year)
+    })
+    return Array.from(years).sort((a, b) => b - a)
+  }, [
+    mergedClozes,
+    mergedReadings,
+    mergedRealNewTypeGroups,
+    mergedRealTranslationGroups,
+  ])
 
   // 自动拉取用户通过 PDF 提取或手动导入的自定义英语题库
   const fetchCustomEnglishQuestions = useCallback(async () => {
@@ -553,56 +849,117 @@ export default function EnglishPracticeView({
   }, [customQuestions, searchQuery])
 
   const filteredClozes = useMemo(() => {
-    return ENGLISH_CLOZE_BANK.filter((c) => {
+    const kw = searchQuery.trim().toLowerCase()
+    return mergedClozes.filter((c) => {
       if (selectedExam !== 'both' && c.examType !== selectedExam) return false
-      if (searchQuery && !c.title.includes(searchQuery) && !c.topic.includes(searchQuery)) return false
+      if (selectedYear !== 'all' && String(c.year) !== selectedYear) return false
+      if (
+        kw &&
+        !c.title.toLowerCase().includes(kw) &&
+        !c.topic.toLowerCase().includes(kw) &&
+        !String(c.year).includes(kw)
+      ) {
+        return false
+      }
       return true
     })
-  }, [selectedExam, searchQuery])
+  }, [mergedClozes, selectedExam, selectedYear, searchQuery])
 
   const filteredReadings = useMemo(() => {
-    return ENGLISH_READING_BANK.filter((r) => {
+    const kw = searchQuery.trim().toLowerCase()
+    return mergedReadings.filter((r) => {
       if (selectedExam !== 'both' && r.examType !== selectedExam) return false
+      if (selectedYear !== 'all' && String(r.year) !== selectedYear) return false
       if (
-        searchQuery &&
-        !r.title.includes(searchQuery) &&
-        !r.topic.includes(searchQuery) &&
-        !r.summary.includes(searchQuery)
+        kw &&
+        !r.title.toLowerCase().includes(kw) &&
+        !r.topic.toLowerCase().includes(kw) &&
+        !r.summary.toLowerCase().includes(kw) &&
+        !String(r.year).includes(kw)
       ) {
         return false
       }
       return true
     })
-  }, [selectedExam, searchQuery])
+  }, [mergedReadings, selectedExam, selectedYear, searchQuery])
 
   const filteredNewTypes = useMemo(() => {
+    const kw = searchQuery.trim().toLowerCase()
     return ENGLISH_NEW_TYPE_BANK.filter((n) => {
       if (selectedExam !== 'both' && n.examType !== selectedExam) return false
+      if (selectedYear !== 'all' && String(n.year) !== selectedYear) return false
       if (
-        searchQuery &&
-        !n.title.includes(searchQuery) &&
-        !n.variantLabel.includes(searchQuery) &&
-        !n.summary.includes(searchQuery)
+        kw &&
+        !n.title.toLowerCase().includes(kw) &&
+        !n.variantLabel.toLowerCase().includes(kw) &&
+        !n.summary.toLowerCase().includes(kw) &&
+        !String(n.year).includes(kw)
       ) {
         return false
       }
       return true
     })
-  }, [selectedExam, searchQuery])
+  }, [selectedExam, selectedYear, searchQuery])
 
-  const filteredTranslations = useMemo(() => {
-    return ENGLISH_TRANSLATION_BANK.filter((t) => {
-      if (selectedExam !== 'both' && t.examType !== selectedExam) return false
-      if (searchQuery && !t.title.includes(searchQuery)) return false
+  const filteredRealNewTypeGroups = useMemo(() => {
+    const kw = searchQuery.trim().toLowerCase()
+    return mergedRealNewTypeGroups.filter((g) => {
+      if (selectedExam !== 'both' && g.examType && g.examType !== selectedExam) return false
+      if (selectedYear !== 'all' && String(g.year || '') !== selectedYear) return false
+      if (
+        kw &&
+        !g.title.toLowerCase().includes(kw) &&
+        !(g.summary || '').toLowerCase().includes(kw) &&
+        !String(g.year || '').includes(kw)
+      ) {
+        return false
+      }
       return true
     })
-  }, [selectedExam, searchQuery])
+  }, [mergedRealNewTypeGroups, selectedExam, selectedYear, searchQuery])
+
+  const filteredTranslations = useMemo(() => {
+    const kw = searchQuery.trim().toLowerCase()
+    return ENGLISH_TRANSLATION_BANK.filter((t) => {
+      if (selectedExam !== 'both' && t.examType !== selectedExam) return false
+      if (selectedYear !== 'all' && String(t.year) !== selectedYear) return false
+      if (
+        kw &&
+        !t.title.toLowerCase().includes(kw) &&
+        !String(t.year).includes(kw)
+      ) {
+        return false
+      }
+      return true
+    })
+  }, [selectedExam, selectedYear, searchQuery])
+
+  const filteredRealTranslationGroups = useMemo(() => {
+    const kw = searchQuery.trim().toLowerCase()
+    return mergedRealTranslationGroups.filter((g) => {
+      if (selectedExam !== 'both' && g.examType && g.examType !== selectedExam) return false
+      if (selectedYear !== 'all' && String(g.year || '') !== selectedYear) return false
+      if (
+        kw &&
+        !g.title.toLowerCase().includes(kw) &&
+        !(g.summary || '').toLowerCase().includes(kw) &&
+        !String(g.year || '').includes(kw)
+      ) {
+        return false
+      }
+      return true
+    })
+  }, [mergedRealTranslationGroups, selectedExam, selectedYear, searchQuery])
+
+  const totalNewTypeCount = filteredNewTypes.length + filteredRealNewTypeGroups.length
+  const totalTranslationCount =
+    filteredTranslations.length + filteredRealTranslationGroups.length
 
   const totalItemsCount =
     filteredClozes.length +
     filteredReadings.length +
-    filteredNewTypes.length +
-    filteredTranslations.length +
+    totalNewTypeCount +
+    totalTranslationCount +
     customGroups.length
 
   if (activeItem) {
@@ -630,8 +987,8 @@ export default function EnglishPracticeView({
       : []),
     { key: 'cloze', label: '完形填空 (Cloze)', count: filteredClozes.length, emoji: '🧩' },
     { key: 'reading', label: '传统阅读 (Reading)', count: filteredReadings.length, emoji: '📖' },
-    { key: 'new_type', label: '新题型 (New Types)', count: filteredNewTypes.length, emoji: '🔀' },
-    { key: 'translation', label: '英汉翻译 (Translation)', count: filteredTranslations.length, emoji: '✍️' },
+    { key: 'new_type', label: '新题型 (New Types)', count: totalNewTypeCount, emoji: '🔀' },
+    { key: 'translation', label: '英汉翻译 (Translation)', count: totalTranslationCount, emoji: '✍️' },
   ]
 
   return (
@@ -739,15 +1096,34 @@ export default function EnglishPracticeView({
             ))}
           </div>
 
-          <div className="relative">
-            <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
-            <input
-              type="text"
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="搜索真题篇目、考查话题..."
-              className="h-8 pl-8 pr-3 text-xs bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl focus:bg-white dark:focus:bg-slate-900 focus:border-indigo-500 outline-none w-48 sm:w-60 text-slate-800 dark:text-slate-100"
-            />
+          <div className="flex flex-wrap items-center gap-2">
+            <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs">
+              <Calendar className="w-3.5 h-3.5 text-indigo-600 dark:text-indigo-400 shrink-0" />
+              <select
+                value={selectedYear}
+                onChange={(e) => setSelectedYear(e.target.value)}
+                className="bg-transparent font-bold text-slate-800 dark:text-slate-100 outline-none cursor-pointer"
+                aria-label="按年份筛选分题型真题"
+              >
+                <option value="all">全部年份</option>
+                {availableYears.map((y) => (
+                  <option key={y} value={String(y)}>
+                    {y} 年真题
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div className="relative">
+              <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+              <input
+                type="text"
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                placeholder="搜索真题年份、篇目、话题..."
+                className="h-8 pl-8 pr-3 text-xs bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl focus:bg-white dark:focus:bg-slate-900 focus:border-indigo-500 outline-none w-48 sm:w-60 text-slate-800 dark:text-slate-100"
+              />
+            </div>
           </div>
         </div>
       </div>
@@ -809,16 +1185,27 @@ export default function EnglishPracticeView({
         {/* 1. 完形填空卡片区 */}
         {(selectedType === 'all' || selectedType === 'cloze') && filteredClozes.length > 0 && (
           <div className="space-y-3">
-            <div className="flex items-center justify-between">
+            <div className="flex items-center justify-between gap-2">
               <h3 className="text-xs font-bold text-slate-900 dark:text-slate-100 flex items-center gap-1.5">
                 <span className="text-base">🧩</span>
                 <span>完形填空专项 (Section I Use of English · 20空 10分)</span>
               </h3>
-              <span className="text-[11px] text-slate-400">{filteredClozes.length} 篇收录</span>
+              <div className="flex items-center gap-2 shrink-0">
+                <span className="text-[11px] text-slate-400">{filteredClozes.length} 篇收录</span>
+                {selectedType === 'all' && filteredClozes.length > 6 && (
+                  <button
+                    type="button"
+                    onClick={() => setSelectedType('cloze')}
+                    className="text-[11px] font-bold text-indigo-600 dark:text-indigo-400 hover:underline cursor-pointer"
+                  >
+                    查看全部 {filteredClozes.length} 篇 →
+                  </button>
+                )}
+              </div>
             </div>
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              {filteredClozes.map((item) => (
+              {(selectedType === 'all' ? filteredClozes.slice(0, 6) : filteredClozes).map((item) => (
                 <div
                   key={item.id}
                   onClick={() => setActiveItem({ type: 'cloze', data: item })}
@@ -859,16 +1246,27 @@ export default function EnglishPracticeView({
         {/* 2. 传统阅读卡片区 */}
         {(selectedType === 'all' || selectedType === 'reading') && filteredReadings.length > 0 && (
           <div className="space-y-3">
-            <div className="flex items-center justify-between">
+            <div className="flex items-center justify-between gap-2">
               <h3 className="text-xs font-bold text-slate-900 dark:text-slate-100 flex items-center gap-1.5">
                 <span className="text-base">📖</span>
                 <span>传统阅读理解 (Section II Part A · 四选一精读 5题 10分)</span>
               </h3>
-              <span className="text-[11px] text-slate-400">{filteredReadings.length} 篇收录</span>
+              <div className="flex items-center gap-2 shrink-0">
+                <span className="text-[11px] text-slate-400">{filteredReadings.length} 篇收录</span>
+                {selectedType === 'all' && filteredReadings.length > 6 && (
+                  <button
+                    type="button"
+                    onClick={() => setSelectedType('reading')}
+                    className="text-[11px] font-bold text-indigo-600 dark:text-indigo-400 hover:underline cursor-pointer"
+                  >
+                    查看全部 {filteredReadings.length} 篇 →
+                  </button>
+                )}
+              </div>
             </div>
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              {filteredReadings.map((item) => (
+              {(selectedType === 'all' ? filteredReadings.slice(0, 6) : filteredReadings).map((item) => (
                 <div
                   key={item.id}
                   onClick={() => setActiveItem({ type: 'reading', data: item })}
@@ -906,19 +1304,30 @@ export default function EnglishPracticeView({
           </div>
         )}
 
-        {/* 3. 新题型卡片区 */}
-        {(selectedType === 'all' || selectedType === 'new_type') && filteredNewTypes.length > 0 && (
+        {/* 3. 新题型卡片区（精讲题组 + 历年真题提取） */}
+        {(selectedType === 'all' || selectedType === 'new_type') && totalNewTypeCount > 0 && (
           <div className="space-y-3">
-            <div className="flex items-center justify-between">
+            <div className="flex items-center justify-between gap-2">
               <h3 className="text-xs font-bold text-slate-900 dark:text-slate-100 flex items-center gap-1.5">
                 <span className="text-base">🔀</span>
                 <span>新题型专项 (Section II Part B · 七选五 / 排序 / 小标题匹配 10分)</span>
               </h3>
-              <span className="text-[11px] text-slate-400">{filteredNewTypes.length} 篇收录</span>
+              <div className="flex items-center gap-2 shrink-0">
+                <span className="text-[11px] text-slate-400">{totalNewTypeCount} 篇收录</span>
+                {selectedType === 'all' && totalNewTypeCount > 6 && (
+                  <button
+                    type="button"
+                    onClick={() => setSelectedType('new_type')}
+                    className="text-[11px] font-bold text-indigo-600 dark:text-indigo-400 hover:underline cursor-pointer"
+                  >
+                    查看全部 {totalNewTypeCount} 篇 →
+                  </button>
+                )}
+              </div>
             </div>
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              {filteredNewTypes.map((item) => (
+              {(selectedType === 'all' ? filteredNewTypes.slice(0, 2) : filteredNewTypes).map((item) => (
                 <div
                   key={item.id}
                   onClick={() => setActiveItem({ type: 'new_type', data: item })}
@@ -954,23 +1363,72 @@ export default function EnglishPracticeView({
                   </div>
                 </div>
               ))}
+
+              {(selectedType === 'all'
+                ? filteredRealNewTypeGroups.slice(0, Math.max(0, 6 - Math.min(2, filteredNewTypes.length)))
+                : filteredRealNewTypeGroups
+              ).map((grp) => (
+                <div
+                  key={grp.id}
+                  onClick={() => setActiveItem({ type: 'custom_group', data: grp })}
+                  className="rounded-2xl border border-slate-200/90 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 hover:border-purple-300 dark:hover:border-purple-700 hover:shadow-sm transition-all cursor-pointer flex flex-col justify-between space-y-3 group"
+                >
+                  <div className="space-y-2">
+                    <div className="flex items-center justify-between text-[11px]">
+                      <span className="px-2 py-0.5 rounded-md bg-purple-50 dark:bg-purple-950/60 text-purple-700 dark:text-purple-300 font-bold border border-purple-200/60 dark:border-purple-800/60">
+                        {grp.year} 年 · {grp.examType === 'english_2' ? '英语(二)' : '英语(一)'}
+                      </span>
+                      <span className="text-slate-400 font-mono">{grp.questions.length} 题</span>
+                    </div>
+
+                    <h4 className="text-sm font-bold text-slate-900 dark:text-slate-100 group-hover:text-purple-600 dark:group-hover:text-purple-400 transition-colors leading-snug">
+                      {grp.title}
+                    </h4>
+
+                    <p className="text-xs text-slate-500 dark:text-slate-400 line-clamp-2 leading-relaxed">
+                      {grp.summary}
+                    </p>
+                  </div>
+
+                  <div className="pt-2 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between text-xs">
+                    <span className="text-[11px] text-slate-400 font-mono">
+                      全国统考真题 · 左文右题精练
+                    </span>
+                    <span className="inline-flex items-center gap-1 font-bold text-purple-600 dark:text-purple-400 group-hover:translate-x-0.5 transition-transform">
+                      <span>开始刷题</span>
+                      <ArrowRight className="w-3.5 h-3.5" />
+                    </span>
+                  </div>
+                </div>
+              ))}
             </div>
           </div>
         )}
 
-        {/* 4. 翻译卡片区 */}
-        {(selectedType === 'all' || selectedType === 'translation') && filteredTranslations.length > 0 && (
+        {/* 4. 翻译卡片区（精讲题组 + 历年真题提取） */}
+        {(selectedType === 'all' || selectedType === 'translation') && totalTranslationCount > 0 && (
           <div className="space-y-3">
-            <div className="flex items-center justify-between">
+            <div className="flex items-center justify-between gap-2">
               <h3 className="text-xs font-bold text-slate-900 dark:text-slate-100 flex items-center gap-1.5">
                 <span className="text-base">✍️</span>
                 <span>英汉翻译专项 (Section II Part C · 画线长难句 / 全文精译 10/15分)</span>
               </h3>
-              <span className="text-[11px] text-slate-400">{filteredTranslations.length} 篇收录</span>
+              <div className="flex items-center gap-2 shrink-0">
+                <span className="text-[11px] text-slate-400">{totalTranslationCount} 篇收录</span>
+                {selectedType === 'all' && totalTranslationCount > 6 && (
+                  <button
+                    type="button"
+                    onClick={() => setSelectedType('translation')}
+                    className="text-[11px] font-bold text-indigo-600 dark:text-indigo-400 hover:underline cursor-pointer"
+                  >
+                    查看全部 {totalTranslationCount} 篇 →
+                  </button>
+                )}
+              </div>
             </div>
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              {filteredTranslations.map((item) => (
+              {(selectedType === 'all' ? filteredTranslations.slice(0, 2) : filteredTranslations).map((item) => (
                 <div
                   key={item.id}
                   onClick={() => setActiveItem({ type: 'translation', data: item })}
@@ -1000,6 +1458,46 @@ export default function EnglishPracticeView({
                       支持 AI 对照官方采分点流式批改
                     </span>
                     <span className="inline-flex items-center gap-1 font-bold text-indigo-600 dark:text-indigo-400 group-hover:translate-x-0.5 transition-transform">
+                      <span>开始翻译</span>
+                      <ArrowRight className="w-3.5 h-3.5" />
+                    </span>
+                  </div>
+                </div>
+              ))}
+
+              {(selectedType === 'all'
+                ? filteredRealTranslationGroups.slice(0, Math.max(0, 6 - Math.min(2, filteredTranslations.length)))
+                : filteredRealTranslationGroups
+              ).map((grp) => (
+                <div
+                  key={grp.id}
+                  onClick={() => setActiveItem({ type: 'custom_group', data: grp })}
+                  className="rounded-2xl border border-slate-200/90 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 hover:border-blue-300 dark:hover:border-blue-700 hover:shadow-sm transition-all cursor-pointer flex flex-col justify-between space-y-3 group"
+                >
+                  <div className="space-y-2">
+                    <div className="flex items-center justify-between text-[11px]">
+                      <span className="px-2 py-0.5 rounded-md bg-blue-50 dark:bg-blue-950/60 text-blue-700 dark:text-blue-300 font-bold border border-blue-200/60 dark:border-blue-800/60">
+                        {grp.year} 年 · {grp.examType === 'english_2' ? '英语(二)' : '英语(一)'}
+                      </span>
+                      <span className="text-slate-400 font-mono">
+                        {grp.questions.length} 题翻译
+                      </span>
+                    </div>
+
+                    <h4 className="text-sm font-bold text-slate-900 dark:text-slate-100 group-hover:text-blue-600 dark:group-hover:text-blue-400 transition-colors leading-snug">
+                      {grp.title}
+                    </h4>
+
+                    <p className="text-xs text-slate-500 dark:text-slate-400 line-clamp-2 leading-relaxed">
+                      {grp.summary}
+                    </p>
+                  </div>
+
+                  <div className="pt-2 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between text-xs">
+                    <span className="text-[11px] text-slate-400">
+                      全国统考真题 · 含参考译文与解析
+                    </span>
+                    <span className="inline-flex items-center gap-1 font-bold text-blue-600 dark:text-blue-400 group-hover:translate-x-0.5 transition-transform">
                       <span>开始翻译</span>
                       <ArrowRight className="w-3.5 h-3.5" />
                     </span>

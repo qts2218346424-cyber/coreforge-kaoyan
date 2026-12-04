@@ -8,6 +8,7 @@ import {
 import { api } from '../../services/api'
 import { useBodyScrollLock } from '../../hooks/useBodyScrollLock'
 import StepTutorModal from './StepTutorModal'
+import { OfficialSyllabusModal } from './OfficialSyllabusModal'
 import QuickPracticeModal from '../QuickPracticeModal'
 import MasteryNodeDetailPanel, {
   StatusBadge,
@@ -112,6 +113,7 @@ export default function MasteryTopologyView({
   const isDesktop = useIsDesktop()
 
   const [activeDomain, setActiveDomain] = useState<MasteryDomain>('cs_408')
+  const [syllabusModalOpen, setSyllabusModalOpen] = useState(false)
   const [selectedSubjectChip, setSelectedSubjectChip] = useState<string>('all')
   const [summaries, setSummaries] = useState<DomainSummary[]>([])
   const [loading, setLoading] = useState(true)
@@ -517,6 +519,16 @@ export default function MasteryTopologyView({
             </div>
 
             <div className="flex items-center gap-1.5 shrink-0">
+              <button
+                type="button"
+                onClick={() => setSyllabusModalOpen(true)}
+                className="min-h-[40px] px-2.5 py-1.5 rounded-xl bg-indigo-50 hover:bg-indigo-100 text-indigo-700 text-xs font-semibold inline-flex items-center gap-1 transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-400/60"
+                title="查阅 2027 考研 408 与数学一官方考纲"
+              >
+                <BookOpen className="w-4 h-4 text-indigo-600" />
+                <span className="hidden sm:inline">2027 考纲</span>
+              </button>
+
               <button
                 type="button"
                 onClick={() => setHelpOpen(true)}
@@ -1065,6 +1077,13 @@ export default function MasteryTopologyView({
         noteTitle={practiceData.title}
         noteContent={practiceData.content}
         defaultDomain={activeDomain}
+      />
+
+      {/* 2027 官方考纲参考弹窗 */}
+      <OfficialSyllabusModal
+        open={syllabusModalOpen}
+        onClose={() => setSyllabusModalOpen(false)}
+        defaultScope={activeDomain === 'math' ? 'math_1' : 'cs_408'}
       />
     </div>
   )

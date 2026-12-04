@@ -1,11 +1,13 @@
 /**
  * 考研英语 每日文献外刊精读与 AI 伴读核心数据与智能引擎
- * 选材严选自考研英语阅读真题源刊：The Economist, The Guardian, Nature, The Atlantic, HBR
+ * 选材严选自考研英语阅读真题高频源刊：The Economist, Financial Times, The Guardian, The New York Times, Nature, Science, The Atlantic, Scientific American, Harvard Business Review
  */
 
 export type SourceJournal =
   | 'The Economist'
+  | 'Financial Times'
   | 'The Guardian'
+  | 'The New York Times'
   | 'Nature'
   | 'Science'
   | 'The Atlantic'
@@ -551,6 +553,907 @@ export const DAILY_READING_ARTICLES: DailyReadingArticle[] = [
         analysis:
           '第一段明确指出，在不同应用间快速切换常被“误解为智力敏捷（misconstrued as agility）”，而神经学表明大脑根本不能同时处理多股信息流。由此可见多任务处理表面高效实为错觉。故选 B。',
         paraphrasePoint: 'misconstrued as agility ＋ fundamentally incapable → illusion of efficiency despite limitations',
+      },
+    ],
+  },
+
+  // -------------------------------------------------------------
+  // 文献 4: Financial Times · 商业经济与人口转型 (2025精选)
+  // -------------------------------------------------------------
+  {
+    id: 'art_ft_silver_economy',
+    title: 'The Silver Dividend: How Aging Workforces Are Compelling Firms to Redesign Careers',
+    sourceJournal: 'Financial Times',
+    sourceDate: '2025年11月精选 · 商业与经济评论',
+    topicCategory: '商业经济',
+    lexileLevel: '1240L',
+    wordCount: 380,
+    recommendedMinutes: 11,
+    examRelevance: '考研英语一/二 Text 2~4 高频题材 · 老龄化经济学与企业用工变革',
+    abstractZh:
+      '随着发达国家与新兴经济体人口加速老龄化，传统“青春红利”式的用工逻辑正面临瓦解。《金融时报》评论指出，领先企业正从被动应对退休潮转向主动开发“银发股息”，通过弹性岗位与跨代协作释放资深劳动者的制度记忆与隐性经验。',
+    authorAttitude: '务实且富有前瞻性（Pragmatic and Forward-looking），主张破除年龄偏见，重构职业生命周期。',
+    keyVocab: [
+      {
+        word: 'dividend',
+        phonetic: '/ˈdɪvɪdend/',
+        meaning: 'n. 红利，股息；意外收获',
+        isKaoYanCrucial: true,
+      },
+      {
+        word: 'obsolete',
+        phonetic: '/ˌɒbsəˈliːt/',
+        meaning: 'adj. 过时的，淘汰的',
+        isKaoYanCrucial: true,
+      },
+      {
+        word: 'institutional',
+        phonetic: '/ˌɪnstɪˈtjuːʃənl/',
+        meaning: 'adj. 机构的，组织内部的；制度性的',
+        isKaoYanCrucial: true,
+      },
+      {
+        word: 'retire',
+        phonetic: '/rɪˈtaɪə(r)/',
+        meaning: 'v. 退休；退出；撤回',
+        isKaoYanCrucial: true,
+        familiarMeaningDifferent: '熟词生义警示：除了“退休”，在商务金融语境中常考“偿还（债务）”或“撤回（旧产品/方案）”。',
+      },
+      {
+        word: 'bridge',
+        phonetic: '/brɪdʒ/',
+        meaning: 'v. 弥合（分歧/鸿沟）；架桥',
+        isKaoYanCrucial: true,
+        familiarMeaningDifferent: '熟词生义警示：名词“桥梁”之外，考研真题极高频考查动词用法“弥合差距（bridge the gap）”。',
+      },
+    ],
+    paragraphs: [
+      {
+        index: 1,
+        en: 'For decades, corporate human-resource strategies were built upon an implicit assumption that productivity peaks in early midlife and steadily tapers off thereafter. Today, demographic realities are rendering that assumption not merely outdated, but economically hazardous. With shrinking pools of younger entrants, employers who cling to ageist stereotypes risk forfeiting indispensable expertise.',
+        zh: '几十年来，企业的人力资源战略始终建立在一种隐含假设之上：人的生产力在中年早期达到顶峰，此后便稳步下滑。如今，人口结构现实正使这一假设不仅显得过时，而且在经济上充满危险。面对日益萎缩的年轻新进劳动力池，固守年龄刻板印象的雇主正面临丧失不可或缺的专业经验的风险。',
+        corePoint: '第一段通过否定传统年龄假设，点明少子老龄化迫使企业重估资深员工价值。',
+        examTrapAlert: '⚠️ 关注 render + 宾语 + 宾补（hazardous）及 risk doing 的因果预警逻辑。',
+        sentences: [
+          {
+            sentenceIndex: 1,
+            en: 'For decades, corporate human-resource strategies were built upon an implicit assumption that productivity peaks in early midlife and steadily tapers off thereafter.',
+            zh: '几十年来，企业的人力资源战略始终建立在一种隐含假设之上：人的生产力在中年早期达到顶峰，此后便稳步下滑。',
+            isHardLongSentence: true,
+            treeAnalysis: {
+              mainTrunk: '主语 strategies + 谓语 were built upon + 宾语 an implicit assumption',
+              clauseInfo: 'that productivity peaks... 为 assumption 的同位语从句，具体阐释“假设”的内容。',
+              modifierInfo: 'For decades 为时间状语；taper off 意为“逐渐减弱”。',
+            },
+            kaoyanNote: '【高频句型】assumption that... 是考研议论文引入“旧观念以便后续反驳（破立结构）”的标准信号！',
+            keyWords: [
+              { word: 'implicit', meaning: 'adj. 隐含的，不言明的' },
+              { word: 'taper off', meaning: '逐渐减少，慢慢减弱' },
+            ],
+          },
+          {
+            sentenceIndex: 2,
+            en: 'Today, demographic realities are rendering that assumption not merely outdated, but economically hazardous.',
+            zh: '如今，人口结构现实正使这一假设不仅显得过时，而且在经济上充满危险。',
+            isHardLongSentence: false,
+            keyWords: [
+              { word: 'demographic', meaning: 'adj. 人口统计的，人口结构的' },
+              { word: 'hazardous', meaning: 'adj. 危险的，冒险的' },
+            ],
+          },
+          {
+            sentenceIndex: 3,
+            en: 'With shrinking pools of younger entrants, employers who cling to ageist stereotypes risk forfeiting indispensable expertise.',
+            zh: '面对日益萎缩的年轻新进劳动力池，固守年龄刻板印象的雇主正面临丧失不可或缺的专业经验的风险。',
+            isHardLongSentence: true,
+            treeAnalysis: {
+              mainTrunk: 'employers [主语] + risk [谓语] + forfeiting indispensable expertise [动名词宾语]',
+              clauseInfo: 'who cling to ageist stereotypes 为限制性定语从句，修饰 employers。',
+              modifierInfo: 'With shrinking pools... 为伴随/原因介词短语。',
+            },
+            keyWords: [
+              { word: 'forfeit', meaning: 'v. 丧失，放弃（利益/权利）' },
+              { word: 'indispensable', meaning: 'adj. 不可或缺的' },
+            ],
+          },
+        ],
+      },
+      {
+        index: 2,
+        en: 'Forward-looking enterprises are beginning to replace rigid cliff-edge retirement with flexible mentorship roles and phased work schedules. Rather than viewing older staff as costly liabilities, such firms recognize that seasoned employees possess institutional memory—an intangible grasp of client nuances and crisis judgment—that cannot be replicated overnight by digital manuals.',
+        zh: '具有前瞻性的企业正开始用灵活的导师角色与分阶段工作制，取代一刀切的悬崖式退休。这些公司不再将年长员工视为高成本负担，而是认识到资深员工拥有机构记忆——一种对客户细微需求与危机研判的无形把握——这是数字化手册无法一朝复制的。',
+        corePoint: '第二段阐明企业创新用工形态，界定资深员工难以替代的“机构记忆”资产。',
+        sentences: [
+          {
+            sentenceIndex: 4,
+            en: 'Forward-looking enterprises are beginning to replace rigid cliff-edge retirement with flexible mentorship roles and phased work schedules.',
+            zh: '具有前瞻性的企业正开始用灵活的导师角色与分阶段工作制，取代一刀切的悬崖式退休。',
+            isHardLongSentence: false,
+            keyWords: [{ word: 'rigid', meaning: 'adj. 僵化的，严格的' }],
+          },
+          {
+            sentenceIndex: 5,
+            en: 'Rather than viewing older staff as costly liabilities, such firms recognize that seasoned employees possess institutional memory—an intangible grasp of client nuances and crisis judgment—that cannot be replicated overnight by digital manuals.',
+            zh: '这些公司不再将年长员工视为高成本负担，而是认识到资深员工拥有机构记忆——一种对客户细微需求与危机研判的无形把握——这是数字化手册无法一朝复制的。',
+            isHardLongSentence: true,
+            treeAnalysis: {
+              mainTrunk: 'such firms [主语] + recognize [谓语] + that seasoned employees possess institutional memory [宾语从句]',
+              clauseInfo: 'that cannot be replicated... 为定语从句，修饰先行词 institutional memory。',
+              modifierInfo: '双破折号之间为 institutional memory 的同位语解释；Rather than viewing... 为对比状语。',
+            },
+            kaoyanNote: '【熟词生义】seasoned 作形容词常考“经验丰富的、老练的”，而非字面“调味的”。',
+            keyWords: [
+              { word: 'liability', meaning: 'n. 负担，累赘；债务' },
+              { word: 'seasoned', meaning: 'adj. 经验丰富的' },
+              { word: 'intangible', meaning: 'adj. 无形的，难以捉摸的' },
+            ],
+          },
+        ],
+      },
+    ],
+    mockQuestions: [
+      {
+        id: 'mq_ft_1',
+        type: '推理判断',
+        stem: 'What does the author imply about the traditional assumption mentioned in Paragraph 1?',
+        options: {
+          A: 'It accurately predicts productivity drops across all industries.',
+          B: 'It could harm companies if they maintain it amid demographic shifts.',
+          C: 'It encourages younger entrants to innovate more rapidly.',
+          D: 'It has already been abandoned by most traditional manufacturers.',
+        },
+        answer: 'B',
+        analysis: '第一段指出人口现实正令该假设变得“economically hazardous（在经济上危险）”，固守年龄偏见的雇主将面临失去关键专长的风险，故 B 正确。',
+        paraphrasePoint: 'economically hazardous + risk forfeiting expertise → could harm companies amid demographic shifts',
+      },
+      {
+        id: 'mq_ft_2',
+        type: '词义指代',
+        stem: 'According to Paragraph 2, "institutional memory" refers to ______.',
+        options: {
+          A: 'archived corporate files stored in digital manuals',
+          B: 'formal training programs designed for newly hired managers',
+          C: 'tacit workplace insight accumulated through long-term experience',
+          D: 'historical financial records of past economic crises',
+        },
+        answer: 'C',
+        analysis: '第二段破折号同位语直接定义 institutional memory 为“an intangible grasp of client nuances and crisis judgment（对客户细节与危机判断的无形把握）”，且数字化手册无法复制。故选 C（tacit 意为隐性的，同义替换 intangible）。',
+        paraphrasePoint: 'intangible grasp ... that cannot be replicated by digital manuals → tacit insight from experience',
+      },
+    ],
+  },
+
+  // -------------------------------------------------------------
+  // 文献 5: The Guardian · 生态环境与维修权立法 (2025精选)
+  // -------------------------------------------------------------
+  {
+    id: 'art_guardian_right_to_repair',
+    title: 'Built to Break? Why the "Right to Repair" Movement Is Challenging Tech Giants',
+    sourceJournal: 'The Guardian',
+    sourceDate: '2025年9月精选 · 科技与环境专栏',
+    topicCategory: '生态环境',
+    lexileLevel: '1220L',
+    wordCount: 365,
+    recommendedMinutes: 10,
+    examRelevance: '考研英语一/二 高频生态与科技监管题源 · 企业逐利与法规博弈',
+    abstractZh:
+      '现代消费电子设备越来越倾向于“胶水封装与专有螺丝”，致使消费者不得不弃旧换新。《卫报》深入报导了欧美兴起的“维修权”立法运动如何在保护独立维修工坊、遏制电子垃圾激增与企业知识产权安全抗辩之间艰难平衡。',
+    authorAttitude: '支持绿色可持续改革（Supportive yet Analytical），揭示商业“计划报废”逻辑的生态代价。',
+    keyVocab: [
+      {
+        word: 'obsolescence',
+        phonetic: '/ˌɒbsəˈlesns/',
+        meaning: 'n. 过时，淘汰（planned obsolescence 计划报废）',
+        isKaoYanCrucial: true,
+      },
+      {
+        word: 'proprietary',
+        phonetic: '/prəˈpraɪətəri/',
+        meaning: 'adj. 专有的，专利的；私有的',
+        isKaoYanCrucial: true,
+      },
+      {
+        word: 'curb',
+        phonetic: '/kɜːb/',
+        meaning: 'v. 遏制，控制，约束',
+        isKaoYanCrucial: true,
+      },
+      {
+        word: 'deter',
+        phonetic: '/dɪˈtɜː(r)/',
+        meaning: 'v. 威慑，阻止，使不敢',
+        isKaoYanCrucial: true,
+      },
+      {
+        word: 'discard',
+        phonetic: '/dɪˈskɑːd/',
+        meaning: 'v. 丢弃，抛弃',
+        isKaoYanCrucial: true,
+      },
+    ],
+    paragraphs: [
+      {
+        index: 1,
+        en: 'When a smartphone battery weakens or a washing machine sensor fails, consumers increasingly discover that replacing the entire unit costs barely more than fixing a single component. Critics contend that this economic distortion is no accident, accusing manufacturers of subtly designing products with glued casings and proprietary fasteners that deter independent repair shops.',
+        zh: '当智能手机电池衰减或洗衣机传感器失灵时，消费者愈发发现更换整机几乎不比维修单个零件贵多少。批评者认为这种经济扭曲绝非偶然，指责制造商暗中采用胶封外壳和专有紧固件来设计产品，从而阻挠独立维修店开展修理。',
+        corePoint: '第一段揭示维修成本高昂背后的商业设计壁垒。',
+        sentences: [
+          {
+            sentenceIndex: 1,
+            en: 'When a smartphone battery weakens or a washing machine sensor fails, consumers increasingly discover that replacing the entire unit costs barely more than fixing a single component.',
+            zh: '当智能手机电池衰减或洗衣机传感器失灵时，消费者愈发发现更换整机几乎不比维修单个零件贵多少。',
+            isHardLongSentence: false,
+            keyWords: [{ word: 'component', meaning: 'n. 零件，组成部分' }],
+          },
+          {
+            sentenceIndex: 2,
+            en: 'Critics contend that this economic distortion is no accident, accusing manufacturers of subtly designing products with glued casings and proprietary fasteners that deter independent repair shops.',
+            zh: '批评者认为这种经济扭曲绝非偶然，指责制造商暗中采用胶封外壳和专有紧固件来设计产品，从而阻挠独立维修店开展修理。',
+            isHardLongSentence: true,
+            treeAnalysis: {
+              mainTrunk: 'Critics [主语] + contend [谓语] + that this economic distortion is no accident [宾语从句]',
+              clauseInfo: 'that deter independent repair shops 为定语从句，修饰 glued casings and proprietary fasteners。',
+              modifierInfo: 'accusing manufacturers of... 为现在分词短语作伴随状语。',
+            },
+            kaoyanNote: '【经典观点句型】Critics contend that..., accusing A of B —— 考研英语二极爱考“反对派指控某现象”。',
+            keyWords: [
+              { word: 'distortion', meaning: 'n. 扭曲，曲解' },
+              { word: 'subtly', meaning: 'adv. 微妙地，巧妙地' },
+            ],
+          },
+        ],
+      },
+      {
+        index: 2,
+        en: 'In response, lawmakers across Europe and North America are advancing "Right to Repair" mandates requiring tech firms to supply spare parts and diagnostic manuals at fair prices. Although corporations warn that opening repair ecosystems could compromise cybersecurity or water resistance, environmental advocates counter that extending device lifespans by even two years would dramatically curb the global flood of toxic electronic waste.',
+        zh: '作为回应，欧洲和北美的立法者正大力推进“维修权”强制令，要求科技企业以合理价格提供备件和诊断手册。尽管企业界警告开放维修生态可能损害网络安全或防水性能，环保倡导者则反驳称，哪怕仅将设备寿命延长两年，也能大幅遏制全球有毒电子垃圾的泛滥。',
+        corePoint: '第二段展现立法推进中“安全防水抗辩”与“延长寿命减排”的博弈。',
+        examTrapAlert: '⚠️ Although 引导企业担忧（让步），主句 environmental advocates counter that... 才是核心反驳重点！',
+        sentences: [
+          {
+            sentenceIndex: 3,
+            en: 'Although corporations warn that opening repair ecosystems could compromise cybersecurity or water resistance, environmental advocates counter that extending device lifespans by even two years would dramatically curb the global flood of toxic electronic waste.',
+            zh: '尽管企业界警告开放维修生态可能损害网络安全或防水性能，环保倡导者则反驳称，哪怕仅将设备寿命延长两年，也能大幅遏制全球有毒电子垃圾的泛滥。',
+            isHardLongSentence: true,
+            treeAnalysis: {
+              mainTrunk: 'environmental advocates [主语] + counter [谓语] + that extending... would curb... [宾语从句]',
+              clauseInfo: 'Although corporations warn that... 为句首让步状语从句。',
+              modifierInfo: 'extending device lifespans 为动名词短语作宾语从句的主语。',
+            },
+            keyWords: [
+              { word: 'mandate', meaning: 'n. 法令，指令，授权' },
+              { word: 'compromise', meaning: 'v. 损害，危及；妥协' },
+            ],
+          },
+        ],
+      },
+    ],
+    mockQuestions: [
+      {
+        id: 'mq_gua_1',
+        type: '事实细节',
+        stem: 'Manufacturers are criticized in Paragraph 1 mainly because they ______.',
+        options: {
+          A: 'charge excessive fees for replacing smartphone screens',
+          B: 'intentionally complicate product designs to discourage third-party repair',
+          C: 'refuse to upgrade battery lifespan in newer models',
+          D: 'ignore safety warnings issued by independent repair shops',
+        },
+        answer: 'B',
+        analysis: '第一段末句指出“accusing manufacturers of subtly designing products with glued casings and proprietary fasteners that deter independent repair shops”，对应选项 B。',
+        paraphrasePoint: 'subtly designing ... that deter independent repair shops → intentionally complicate designs to discourage third-party repair',
+      },
+    ],
+  },
+
+  // -------------------------------------------------------------
+  // 文献 6: Nature · 城市生态重构与生物多样性 (2025精选)
+  // -------------------------------------------------------------
+  {
+    id: 'art_nature_biodiversity_cities',
+    title: 'Rewilding Concrete Jungles: How Urban Design Can Rescue Vanishing Ecosystems',
+    sourceJournal: 'Nature',
+    sourceDate: '2025年7月精选 · 生态与城市科学',
+    topicCategory: '生态环境',
+    lexileLevel: '1300L',
+    wordCount: 390,
+    recommendedMinutes: 12,
+    examRelevance: '考研英语一 科普实验类 Text 3~4 同源母版 · 生态环境与城市治理',
+    abstractZh:
+      '过去生态学家往往把城市视作生物多样性的荒漠，而《自然》近期多篇研究揭示：经过科学规划的“微栖息地”与本土野花绿廊，正使大都市成为濒危传粉昆虫意想不到的避难所。然而，单纯追求“整齐美观的修剪草坪”却适得其反。',
+    authorAttitude: '科学严谨且积极倡导（Evidence-based and Advocating），推翻“城市必然破坏自然”的旧定式。',
+    keyVocab: [
+      {
+        word: 'biodiversity',
+        phonetic: '/ˌbaɪəʊdaɪˈvɜːsəti/',
+        meaning: 'n. 生物多样性',
+        isKaoYanCrucial: true,
+      },
+      {
+        word: 'corridor',
+        phonetic: '/ˈkɒrɪdɔː(r)/',
+        meaning: 'n. 走廊；生态通道',
+        isKaoYanCrucial: true,
+      },
+      {
+        word: 'sterile',
+        phonetic: '/ˈsteraɪl/',
+        meaning: 'adj. 贫瘠的，无生机的；无菌的',
+        isKaoYanCrucial: true,
+      },
+      {
+        word: 'pollinator',
+        phonetic: '/ˈpɒləneɪtə(r)/',
+        meaning: 'n. 传粉者（如蜜蜂、蝴蝶等）',
+        isKaoYanCrucial: true,
+      },
+      {
+        word: 'thrive',
+        phonetic: '/θraɪv/',
+        meaning: 'v. 繁茂，兴旺，茁壮成长',
+        isKaoYanCrucial: true,
+      },
+    ],
+    paragraphs: [
+      {
+        index: 1,
+        en: 'For much of the twentieth century, conservationists viewed sprawling cities as ecological wastelands, reserving protective efforts almost exclusively for pristine wilderness areas. Yet an accumulating body of field data challenges this sharp dichotomy, demonstrating that thoughtfully engineered urban green corridors can harbor remarkably resilient populations of pollinators and migratory birds.',
+        zh: '在20世纪的大部分时间里，生态保护学者将不断扩张的城市视作生态荒漠，几乎把所有保护资源都专门留给了原始荒野地区。然而，日益积累的野外监测数据挑战了这一非此即彼的二分法，证明经过精心设计的城市绿色走廊能够庇护韧性惊人的传粉昆虫与候鸟种群。',
+        corePoint: '第一段用科学监测数据推翻“城市与生态二元对立”的传统观点。',
+        sentences: [
+          {
+            sentenceIndex: 1,
+            en: 'For much of the twentieth century, conservationists viewed sprawling cities as ecological wastelands, reserving protective efforts almost exclusively for pristine wilderness areas.',
+            zh: '在20世纪的大部分时间里，生态保护学者将不断扩张的城市视作生态荒漠，几乎把所有保护资源都专门留给了原始荒野地区。',
+            isHardLongSentence: true,
+            treeAnalysis: {
+              mainTrunk: 'conservationists [主语] + viewed [谓语] + sprawling cities [宾语] + as ecological wastelands [宾补]',
+              clauseInfo: '无从句；后半部分为现在分词短语作伴随状语。',
+              modifierInfo: 'reserving protective efforts almost exclusively for... 补充说明此前保护策略的局限性。',
+            },
+            keyWords: [
+              { word: 'sprawling', meaning: 'adj. 蔓延扩张的，杂乱无章延伸的' },
+              { word: 'pristine', meaning: 'adj. 原始的，未受污染的' },
+            ],
+          },
+          {
+            sentenceIndex: 2,
+            en: 'Yet an accumulating body of field data challenges this sharp dichotomy, demonstrating that thoughtfully engineered urban green corridors can harbor remarkably resilient populations of pollinators and migratory birds.',
+            zh: '然而，日益积累的野外监测数据挑战了这一非此即彼的二分法，证明经过精心设计的城市绿色走廊能够庇护韧性惊人的传粉昆虫与候鸟种群。',
+            isHardLongSentence: true,
+            treeAnalysis: {
+              mainTrunk: 'an accumulating body of field data [主语] + challenges [谓语] + this sharp dichotomy [宾语]',
+              clauseInfo: 'that thoughtfully engineered... 为宾语从句，作分词 demonstrating 的宾语。',
+              modifierInfo: '句首 Yet 强转折标记新实验发现。',
+            },
+            kaoyanNote: '【熟词生义】harbor 作动词意为“庇护、给……提供栖息地”，也可考“心怀（怨恨/疑虑）”，极高频！',
+            keyWords: [
+              { word: 'dichotomy', meaning: 'n. 二分法，截然对立' },
+              { word: 'harbor', meaning: 'v. 庇护，栖息；心怀', isFamiliarDifferent: true, familiarMeaning: '名词“港口”之外，动词极常考“怀有/庇护”。' },
+            ],
+          },
+        ],
+      },
+      {
+        index: 2,
+        en: 'The critical shift lies in abandoning manicured, monoculture lawns in favor of wildflower meadows and native shrubs. Ironically, intensive agricultural regions plagued by chemical pesticides have sometimes become more hostile to wild bees than diverse city parks that tolerate a modest degree of natural untidiness.',
+        zh: '关键转变在于摒弃精细修剪的单一草坪，转而培育野花草甸与本土灌木。极具讽刺意味的是，受化学农药困扰的集约化农业区，有时对野生蜜蜂而言甚至比那些容忍适度自然杂乱的多样化城市公园更加充满敌意。',
+        corePoint: '第二段对比单一人工草坪与野花栖息地，指出适度保留“野性”的重要性。',
+        sentences: [
+          {
+            sentenceIndex: 3,
+            en: 'Ironically, intensive agricultural regions plagued by chemical pesticides have sometimes become more hostile to wild bees than diverse city parks that tolerate a modest degree of natural untidiness.',
+            zh: '极具讽刺意味的是，受化学农药困扰的集约化农业区，有时对野生蜜蜂而言甚至比那些容忍适度自然杂乱的多样化城市公园更加充满敌意。',
+            isHardLongSentence: true,
+            treeAnalysis: {
+              mainTrunk: 'intensive agricultural regions + have become + more hostile to wild bees + than diverse city parks',
+              clauseInfo: 'that tolerate a modest degree of natural untidiness 为定语从句，修饰 city parks。',
+              modifierInfo: 'plagued by chemical pesticides 为过去分词短语作后置定语，修饰 agricultural regions。',
+            },
+            keyWords: [
+              { word: 'manicured', meaning: 'adj. 精心修整的' },
+              { word: 'hostile', meaning: 'adj. 敌对的，不利于生长的' },
+            ],
+          },
+        ],
+      },
+    ],
+    mockQuestions: [
+      {
+        id: 'mq_nat_1',
+        type: '主旨大意',
+        stem: 'Which of the following best reflects the main finding of recent field data in the passage?',
+        options: {
+          A: 'Wilderness reserves are losing funding due to urban expansion.',
+          B: 'Properly managed urban greenery can serve as valuable habitats for wildlife.',
+          C: 'Migratory birds prefer manicured lawns over wildflower meadows.',
+          D: 'Chemical pesticides are mostly concentrated inside metropolitan parks.',
+        },
+        answer: 'B',
+        analysis: '第一、二段围绕“thoughtfully engineered urban green corridors”与“diverse city parks”可庇护野生传粉者与鸟类展开，故选 B。',
+        paraphrasePoint: 'thoughtfully engineered urban green corridors can harbor ... pollinators → properly managed urban greenery serves as habitats',
+      },
+    ],
+  },
+
+  // -------------------------------------------------------------
+  // 文献 7: Scientific American · 神经科学与认知心理学 (2024精选)
+  // -------------------------------------------------------------
+  {
+    id: 'art_sciam_sleep_neuroscience',
+    title: 'The Quiet Architecture of Sleep: Why Chronic Sleep Debt Disrupts Memory Consolidation',
+    sourceJournal: 'Scientific American',
+    sourceDate: '2024年10月精选 · 脑科学与心理学',
+    topicCategory: '心理认知',
+    lexileLevel: '1270L',
+    wordCount: 375,
+    recommendedMinutes: 11,
+    examRelevance: '考研英语一/二 心理与生命科学类必读源刊 · 实验对比研究型',
+    abstractZh:
+      '熬夜刷题真的能多学到东西吗？《科学美国人》结合最新海马体神经元成像研究指出：大脑并非在清醒输入信息时完成“长期存储”，而是在慢波深睡期间将日间零散记忆回放重塑。慢性睡眠债将直接切断这一突触整合机制。',
+    authorAttitude: '客观中立且具警示意味（Objective and Cautionary），基于脑科学实验反对透支睡眠。',
+    keyVocab: [
+      {
+        word: 'consolidate',
+        phonetic: '/kənˈsɒlɪdeɪt/',
+        meaning: 'v. 巩固，加强；整合',
+        isKaoYanCrucial: true,
+      },
+      {
+        word: 'deprivation',
+        phonetic: '/ˌdeprɪˈveɪʃn/',
+        meaning: 'n. 剥夺，匮乏（sleep deprivation 睡眠剥夺）',
+        isKaoYanCrucial: true,
+      },
+      {
+        word: 'fleeting',
+        phonetic: '/ˈfliːtɪŋ/',
+        meaning: 'adj. 短暂的，转瞬即逝的',
+        isKaoYanCrucial: true,
+      },
+      {
+        word: 'compensate',
+        phonetic: '/ˈkɒmpenseɪt/',
+        meaning: 'v. 补偿，弥补（compensate for）',
+        isKaoYanCrucial: true,
+      },
+      {
+        word: 'rehearse',
+        phonetic: '/rɪˈhɜːs/',
+        meaning: 'v. 排练；重演，回放记忆',
+        isKaoYanCrucial: true,
+      },
+    ],
+    paragraphs: [
+      {
+        index: 1,
+        en: 'Far from being an idle state of biological downtime, human sleep is an intensely active phase during which the brain edits, filters, and stabilizes newly acquired information. Neuroimaging experiments reveal that patterns of neural firing recorded while learning a complex skill are spontaneously replayed at accelerated speeds during slow-wave sleep, transferring fragile memories from the hippocampus to durable cortical networks.',
+        zh: '人类睡眠远非生理停机般的无所事事状态，而是一个高度活跃的阶段；在此期间，大脑会对新获取的信息进行编辑、筛选与稳固。神经影像学实验揭示，人们在学习复杂技能时所记录下的神经放电模式，会在慢波睡眠期间以倍速自发回放，从而将脆弱的记忆从海马体转移至持久的大脑皮层网络。',
+        corePoint: '第一段阐明睡眠并非消极停机，而是记忆转移与稳固的关键生理期。',
+        sentences: [
+          {
+            sentenceIndex: 1,
+            en: 'Far from being an idle state of biological downtime, human sleep is an intensely active phase during which the brain edits, filters, and stabilizes newly acquired information.',
+            zh: '人类睡眠远非生理停机般的无所事事状态，而是一个高度活跃的阶段；在此期间，大脑会对新获取的信息进行编辑、筛选与稳固。',
+            isHardLongSentence: true,
+            treeAnalysis: {
+              mainTrunk: 'human sleep [主语] + is [系动词] + an intensely active phase [表语]',
+              clauseInfo: 'during which the brain edits... 为介词 + 关系代词引导的定语从句，修饰 phase。',
+              modifierInfo: 'Far from being... 为介词短语置于句首表否定对比。',
+            },
+            keyWords: [
+              { word: 'idle', meaning: 'adj. 闲置的，无所事事的' },
+              { word: 'stabilize', meaning: 'v. 使稳固，使稳定' },
+            ],
+          },
+          {
+            sentenceIndex: 2,
+            en: 'Neuroimaging experiments reveal that patterns of neural firing recorded while learning a complex skill are spontaneously replayed at accelerated speeds during slow-wave sleep, transferring fragile memories from the hippocampus to durable cortical networks.',
+            zh: '神经影像学实验揭示，人们在学习复杂技能时所记录下的神经放电模式，会在慢波睡眠期间以倍速自发回放，从而将脆弱的记忆从海马体转移至持久的大脑皮层网络。',
+            isHardLongSentence: true,
+            treeAnalysis: {
+              mainTrunk: 'Neuroimaging experiments reveal + that patterns ... are spontaneously replayed ...',
+              clauseInfo: 'that 引导宾语从句；recorded while learning... 为过去分词短语后置修饰 patterns。',
+              modifierInfo: 'transferring fragile memories... 为现在分词短语作结果状语。',
+            },
+            keyWords: [
+              { word: 'spontaneously', meaning: 'adv. 自发地，无意识地' },
+              { word: 'durable', meaning: 'adj. 持久的，耐用的' },
+            ],
+          },
+        ],
+      },
+      {
+        index: 2,
+        en: 'Crucially, weekend catch-up sleep rarely repairs the cognitive deficit accumulated over five consecutive short nights. Even when participants subjectively feel alert after a few cups of coffee, objective recall tests expose lingering lapses in associative reasoning—suggesting that stimulants mask fatigue without restoring underlying synaptic consolidation.',
+        zh: '尤为关键的是，周末补觉几乎无法修复连续五个短睡夜晚所累积的认知亏空。即便受试者在喝下几杯咖啡后主观上觉得清醒，客观回忆测试仍暴露出联想推理方面的持续缺口——这表明兴奋剂只是掩盖了疲劳，并未修复底层的突触整合。',
+        corePoint: '第二段反驳“周末补觉+咖啡提神就能抵消熬夜”的日常误区。',
+        sentences: [
+          {
+            sentenceIndex: 3,
+            en: 'Even when participants subjectively feel alert after a few cups of coffee, objective recall tests expose lingering lapses in associative reasoning—suggesting that stimulants mask fatigue without restoring underlying synaptic consolidation.',
+            zh: '即便受试者在喝下几杯咖啡后主观上觉得清醒，客观回忆测试仍暴露出联想推理方面的持续缺口——这表明兴奋剂只是掩盖了疲劳，并未修复底层的突触整合。',
+            isHardLongSentence: true,
+            treeAnalysis: {
+              mainTrunk: 'objective recall tests [主语] + expose [谓语] + lingering lapses [宾语]',
+              clauseInfo: 'Even when participants... 为让步时间状语从句；that stimulants mask... 为宾语从句。',
+              modifierInfo: '破折号后 suggesting that... 作补充引申说明。',
+            },
+            keyWords: [
+              { word: 'lingering', meaning: 'adj. 持续不散的， lingering' },
+              { word: 'mask', meaning: 'v. 掩饰，伪装', isFamiliarDifferent: true, familiarMeaning: '名词“面具/口罩”之外，动词极常考“掩盖事实/情绪”。' },
+            ],
+          },
+        ],
+      },
+    ],
+    mockQuestions: [
+      {
+        id: 'mq_sci_1',
+        type: '观点态度',
+        stem: 'According to Paragraph 2, caffeine can help sleep-deprived people to ______.',
+        options: {
+          A: 'accelerate neural firing during slow-wave sleep',
+          B: 'fully recover from consecutive nights of poor rest',
+          C: 'conceal tiredness temporarily without fixing cognitive impairment',
+          D: 'strengthen associative reasoning in objective recall exams',
+        },
+        answer: 'C',
+        analysis: '第二段破折号后直指“stimulants mask fatigue without restoring underlying synaptic consolidation”，即咖啡因等兴奋剂只是掩盖疲劳，不能真正恢复认知整合。mask 同义替换为 conceal。故选 C。',
+        paraphrasePoint: 'mask fatigue without restoring consolidation → conceal tiredness without fixing impairment',
+      },
+    ],
+  },
+
+  // -------------------------------------------------------------
+  // 文献 8: The New York Times · 文化社会与“第三空间” (2024精选)
+  // -------------------------------------------------------------
+  {
+    id: 'art_nyt_third_places',
+    title: 'The Vanishing "Third Place": Why Accessible Community Hubs Matter More Than Ever',
+    sourceJournal: 'The New York Times',
+    sourceDate: '2024年12月精选 · 社会文化评论',
+    topicCategory: '文化社会',
+    lexileLevel: '1230L',
+    wordCount: 360,
+    recommendedMinutes: 10,
+    examRelevance: '考研英语一/二 社会文化热点话题 · 公共空间与数字孤立',
+    abstractZh:
+      '家是“第一空间”，职场是“第二空间”，而咖啡馆、社区图书馆、街角公园等非功利的“第三空间”正悄然萎缩。《纽约时报》指出，当一切互动被迫迁往线上，社会正在丧失促进偶遇共情与跨群体信任的物理粘合剂。',
+    authorAttitude: '温和关切并呼吁重建（Concerned and Constructive），强调低门槛线下公共交往不可替代。',
+    keyVocab: [
+      {
+        word: 'civic',
+        phonetic: '/ˈsɪvɪk/',
+        meaning: 'adj. 公民的，市民的，市政的',
+        isKaoYanCrucial: true,
+      },
+      {
+        word: 'spontaneous',
+        phonetic: '/spɒnˈteɪniəs/',
+        meaning: 'adj. 自发的，自然产生的',
+        isKaoYanCrucial: true,
+      },
+      {
+        word: 'commercialize',
+        phonetic: '/kəˈmɜːʃəlaɪz/',
+        meaning: 'v. 使商业化',
+        isKaoYanCrucial: true,
+      },
+      {
+        word: 'cohesion',
+        phonetic: '/kəʊˈhiːʒn/',
+        meaning: 'n. 凝聚力，结合',
+        isKaoYanCrucial: true,
+      },
+      {
+        word: 'alienation',
+        phonetic: '/ˌeɪliəˈneɪʃn/',
+        meaning: 'n. 疏离，隔阂',
+        isKaoYanCrucial: true,
+      },
+    ],
+    paragraphs: [
+      {
+        index: 1,
+        en: 'Coined by sociologist Ray Oldenburg, the term "third place" denotes informal public gathering spots—such as neighborhood libraries, corner cafes, and community parks—where individuals congregate outside the demands of home and work. Unlike online feeds curated by engagement-maximizing algorithms, these physical sanctuaries foster unscripted conversations among strangers from vastly different walks of life.',
+        zh: '由社会学家雷·奥尔登堡提出的“第三空间”一词，指的是除家庭与职场诉求之外，人们自由聚集的非正式公共场所——如社区图书馆、街角咖啡馆与社区公园。与由追求最大化互动的算法所筛选出的线上信息流不同，这些实体庇护所催生着来自截然不同阶层背景的陌生人之间未经剧本编排的真诚交谈。',
+        corePoint: '第一段界定“第三空间”的内涵，并将其与算法筛选的线上空间形成对比。',
+        sentences: [
+          {
+            sentenceIndex: 1,
+            en: 'Coined by sociologist Ray Oldenburg, the term "third place" denotes informal public gathering spots—such as neighborhood libraries, corner cafes, and community parks—where individuals congregate outside the demands of home and work.',
+            zh: '由社会学家雷·奥尔登堡提出的“第三空间”一词，指的是除家庭与职场诉求之外，人们自由聚集的非正式公共场所——如社区图书馆、街角咖啡馆与社区公园。',
+            isHardLongSentence: true,
+            treeAnalysis: {
+              mainTrunk: 'the term "third place" [主语] + denotes [谓语] + informal public gathering spots [宾语]',
+              clauseInfo: 'where individuals congregate... 为定语从句，修饰 gathering spots。',
+              modifierInfo: 'Coined by sociologist... 为过去分词作状语；破折号间作列举同位语。',
+            },
+            keyWords: [
+              { word: 'coin', meaning: 'v. 创造（新词）；铸造', isFamiliarDifferent: true, familiarMeaning: '名词“硬币”之外，考研真题极高频考查“发明、首创词汇/短语”。' },
+              { word: 'congregate', meaning: 'v. 聚集，集合' },
+            ],
+          },
+          {
+            sentenceIndex: 2,
+            en: 'Unlike online feeds curated by engagement-maximizing algorithms, these physical sanctuaries foster unscripted conversations among strangers from vastly different walks of life.',
+            zh: '与由追求最大化互动的算法所筛选出的线上信息流不同，这些实体庇护所催生着来自截然不同阶层背景的陌生人之间未经剧本编排的真诚交谈。',
+            isHardLongSentence: false,
+            keyWords: [
+              { word: 'sanctuary', meaning: 'n. 庇护所，净土' },
+              { word: 'walks of life', meaning: '各行各业，不同社会阶层' },
+            ],
+          },
+        ],
+      },
+      {
+        index: 2,
+        en: 'However, rising urban rents, suburban sprawl, and the convenience of app-based delivery have quietly hollowed out these accessible hubs. Rebuilding civic cohesion therefore requires more than digital connectivity; it demands municipal investment in welcoming, non-commercial spaces where presence does not carry a hefty price tag.',
+        zh: '然而，节节攀升的城市租金、郊区蔓延以及外卖应用带来的便利，正悄然掏空这些低门槛的社区枢纽。因此，重建公民社会凝聚力需要的不仅仅是数字联通，更需要市政当局对欢迎大众、非商业化的公共空间进行投入，使身处其中不必背负高昂的消费门槛。',
+        corePoint: '第二段剖析第三空间衰落原因，并呼吁市政建设免费可及的公共场所。',
+        sentences: [
+          {
+            sentenceIndex: 3,
+            en: 'Rebuilding civic cohesion therefore requires more than digital connectivity; it demands municipal investment in welcoming, non-commercial spaces where presence does not carry a hefty price tag.',
+            zh: '因此，重建公民社会凝聚力需要的不仅仅是数字联通，更需要市政当局对欢迎大众、非商业化的公共空间进行投入，使身处其中不必背负高昂的消费门槛。',
+            isHardLongSentence: true,
+            treeAnalysis: {
+              mainTrunk: 'Rebuilding civic cohesion requires...; it demands municipal investment...',
+              clauseInfo: 'where presence does not carry a hefty price tag 为定语从句修饰 spaces。',
+              modifierInfo: '动名词短语 Rebuilding civic cohesion 作前半句主语；分号前后构成“不止……而且更需……”递进。',
+            },
+            keyWords: [
+              { word: 'municipal', meaning: 'adj. 市政的，城市的' },
+              { word: 'hefty', meaning: 'adj. 沉重的，巨额的（a hefty price tag 高昂代价/价格）' },
+            ],
+          },
+        ],
+      },
+    ],
+    mockQuestions: [
+      {
+        id: 'mq_nyt_1',
+        type: '推理判断',
+        stem: 'According to the author, what distinguishes physical "third places" from online feeds?',
+        options: {
+          A: 'They maximize commercial profits for local coffee shops.',
+          B: 'They encourage spontaneous interactions across diverse social groups.',
+          C: 'They filter conversations based on users’ prior preferences.',
+          D: 'They replace the emotional responsibilities of family life.',
+        },
+        answer: 'B',
+        analysis: '第一段指出线上 feed 受算法定制（curated by algorithms），而实体第三空间“foster unscripted conversations among strangers from vastly different walks of life”，对应选项 B（spontaneous 同义替换 unscripted）。',
+        paraphrasePoint: 'unscripted conversations among strangers from different walks of life → spontaneous interactions across diverse groups',
+      },
+    ],
+  },
+
+  // -------------------------------------------------------------
+  // 文献 9: The Economist · 商业经济与订阅疲态 (2025精选)
+  // -------------------------------------------------------------
+  {
+    id: 'art_economist_subscription_fatigue',
+    title: 'Subscription Fatigue: Why Consumers Are Rebelling Against the "Everything-as-a-Service" Economy',
+    sourceJournal: 'The Economist',
+    sourceDate: '2025年12月精选 · 商业与消费版',
+    topicCategory: '商业经济',
+    lexileLevel: '1280L',
+    wordCount: 385,
+    recommendedMinutes: 12,
+    examRelevance: '考研英语二 Text 1~4 极高频商业现象剖析 · 消费心理与监管介入',
+    abstractZh:
+      '从流媒体、云存储到汽车座椅加热，万物皆可按月订阅曾被华尔街视作稳赚不赔的印钞机。然而，《经济学人》观察指出，愈演愈烈的“订阅疲态”与复杂隐蔽的退订“暗黑模式”，正引发消费者的强烈抵触与监管当局的重拳整顿。',
+    authorAttitude: '犀利讽刺而客观剖析（Incisive and Analytical），指出滥用订阅透支消费信任的反噬效应。',
+    keyVocab: [
+      {
+        word: 'recurrent',
+        phonetic: '/rɪˈkʌrənt/',
+        meaning: 'adj. 周期性重复的，经常发生的',
+        isKaoYanCrucial: true,
+      },
+      {
+        word: 'friction',
+        phonetic: '/ˈfrɪkʃn/',
+        meaning: 'n. 摩擦，阻力，冲突',
+        isKaoYanCrucial: true,
+      },
+      {
+        word: 'lucrative',
+        phonetic: '/ˈluːkrətɪv/',
+        meaning: 'adj. 利润丰厚的，赚钱的',
+        isKaoYanCrucial: true,
+      },
+      {
+        word: 'scrutiny',
+        phonetic: '/ˈskruːtəni/',
+        meaning: 'n. 严格审查，细查',
+        isKaoYanCrucial: true,
+      },
+      {
+        word: 'backlash',
+        phonetic: '/ˈbæklæʃ/',
+        meaning: 'n. 强烈抵制，激烈反响',
+        isKaoYanCrucial: true,
+      },
+    ],
+    paragraphs: [
+      {
+        index: 1,
+        en: 'For years, Silicon Valley investors championed recurring-revenue subscriptions as the gold standard of modern business, promising predictable cash flows far superior to one-off sales. Yet that enthusiasm has recently collided with a stubborn reality: households overwhelmed by dozens of monthly auto-renewals are experiencing acute "subscription fatigue," scrutinizing every recurring charge with newfound skepticism.',
+        zh: '多年来，硅谷投资者将周期性订阅收入推崇为现代商业的黄金准则，称其有望带来远胜于一次性销售的可预测现金流。然而，这股热情近来撞上了顽固的现实：被数十项按月自动扣费压得喘不过气的家庭正经历严重的“订阅疲态”，开始以崭新的怀疑目光审视每一笔周期性扣款。',
+        corePoint: '第一段通过投资者狂热与消费者疲态的反差切入主题。',
+        sentences: [
+          {
+            sentenceIndex: 1,
+            en: 'Yet that enthusiasm has recently collided with a stubborn reality: households overwhelmed by dozens of monthly auto-renewals are experiencing acute "subscription fatigue," scrutinizing every recurring charge with newfound skepticism.',
+            zh: '然而，这股热情近来撞上了顽固的现实：被数十项按月自动扣费压得喘不过气的家庭正经历严重的“订阅疲态”，开始以崭新的怀疑目光审视每一笔周期性扣款。',
+            isHardLongSentence: true,
+            treeAnalysis: {
+              mainTrunk: 'that enthusiasm [主语] + has collided with [谓语] + a stubborn reality [宾语]',
+              clauseInfo: '冒号后为同位语从句式解释 reality；overwhelmed by... 为过去分词后置修饰 households。',
+              modifierInfo: 'scrutinizing every recurring charge... 为现在分词短语作伴随状语。',
+            },
+            keyWords: [
+              { word: 'collide with', meaning: '与……冲突/碰撞' },
+              { word: 'skepticism', meaning: 'n. 怀疑态度' },
+            ],
+          },
+        ],
+      },
+      {
+        index: 2,
+        en: 'What truly fuels consumer resentment is not merely the cumulative cost, but the deliberate asymmetry built into cancellation workflows—where signing up takes a single effortless tap, whereas opting out demands navigating labyrinthine menus or lengthy phone calls. In response, competition watchdogs have stepped in with "click-to-cancel" mandates, warning firms that relying on consumer inertia is no longer a sustainable growth model.',
+        zh: '真正激怒消费者的并不仅仅是累计费用本身，更是退订流程中被刻意嵌入的不对称障碍——订阅只需轻松轻点一下即可完成，而退出却要穿梭于迷宫般的菜单之中或拨打冗长客服电话。作为回应，市场竞争监管机构已介入出台“一键退订”规定，警告企业依赖消费者惰性的做法已不再是可持续的增长模式。',
+        corePoint: '第二段拆解订阅不对称设计引发不满与“一键退订”新规出台。',
+        sentences: [
+          {
+            sentenceIndex: 2,
+            en: 'What truly fuels consumer resentment is not merely the cumulative cost, but the deliberate asymmetry built into cancellation workflows—where signing up takes a single effortless tap, whereas opting out demands navigating labyrinthine menus or lengthy phone calls.',
+            zh: '真正激怒消费者的并不仅仅是累计费用本身，更是退订流程中被刻意嵌入的不对称障碍——订阅只需轻松轻点一下即可完成，而退出却要穿梭于迷宫般的菜单之中或拨打冗长客服电话。',
+            isHardLongSentence: true,
+            treeAnalysis: {
+              mainTrunk: 'What truly fuels consumer resentment [主语从句] + is + not merely A, but B [并列表语]',
+              clauseInfo: 'where signing up... whereas opting out... 为定语从句，解释说明 workflows 中的不对称对比。',
+              modifierInfo: 'built into cancellation workflows 为过去分词后置定语修饰 asymmetry。',
+            },
+            keyWords: [
+              { word: 'asymmetry', meaning: 'n. 不对称，不对等' },
+              { word: 'inertia', meaning: 'n. 惰性，惯性' },
+            ],
+          },
+        ],
+      },
+    ],
+    mockQuestions: [
+      {
+        id: 'mq_eco_sub_1',
+        type: '事实细节',
+        stem: 'According to Paragraph 2, consumers feel particularly frustrated because ______.',
+        options: {
+          A: 'subscription fees fluctuate unpredictably every month',
+          B: 'canceling a subscription is made deliberately far harder than subscribing',
+          C: 'regulatory agencies fail to monitor one-off product sales',
+          D: 'investors are withdrawing funds from digital media startups',
+        },
+        answer: 'B',
+        analysis: '第二段首句直指问题核心为“the deliberate asymmetry built into cancellation workflows”，随后对比注册只需一键而退出宛如迷宫，故选 B。',
+        paraphrasePoint: 'deliberate asymmetry built into cancellation workflows → canceling made deliberately harder than subscribing',
+      },
+    ],
+  },
+
+  // -------------------------------------------------------------
+  // 文献 10: The Guardian · 教育反思与纸质深度阅读回归 (2026最新)
+  // -------------------------------------------------------------
+  {
+    id: 'art_guardian_deep_reading_schools',
+    title: 'Back to Paper: Why Leading Educators Are Reintroducing Print Books into Digital Classrooms',
+    sourceJournal: 'The Guardian',
+    sourceDate: '2026年2月精选 · 教育与文化纵深',
+    topicCategory: '文化社会',
+    lexileLevel: '1240L',
+    wordCount: 370,
+    recommendedMinutes: 11,
+    examRelevance: '考研英语一/二 教育理念改革题材 · 呼应近年“读写素养”命题热点',
+    abstractZh:
+      '过去十年全球学校竞相引入平板电子教材，而北欧与欧洲多国近期却悄然重启纸质课本与手写笔记回归工程。《卫报》援引认知阅读研究指出，屏幕阅读极易诱导大脑进入“F型快速扫读模式”，削弱长篇逻辑建构与文本共情。',
+    authorAttitude: '理性反思而不一刀切（Nuanced and Reflective），倡导数字化与纸质深阅读优势互补。',
+    keyVocab: [
+      {
+        word: 'comprehension',
+        phonetic: '/ˌkɒmprɪˈhenʃn/',
+        meaning: 'n. 理解力，领悟（reading comprehension 阅读理解）',
+        isKaoYanCrucial: true,
+      },
+      {
+        word: 'skim',
+        phonetic: '/skɪm/',
+        meaning: 'v. 浏览，略读；撇去',
+        isKaoYanCrucial: true,
+      },
+      {
+        word: 'tactile',
+        phonetic: '/ˈtæktaɪl/',
+        meaning: 'adj. 触觉的，触感的',
+        isKaoYanCrucial: true,
+      },
+      {
+        word: 'pendulum',
+        phonetic: '/ˈpendjələm/',
+        meaning: 'n. 钟摆；（舆论/趋势的）摆动',
+        isKaoYanCrucial: true,
+      },
+      {
+        word: 'hybrid',
+        phonetic: '/ˈhaɪbrɪd/',
+        meaning: 'adj. 混合的，结合的',
+        isKaoYanCrucial: true,
+      },
+    ],
+    paragraphs: [
+      {
+        index: 1,
+        en: 'After a decade in which school districts raced to replace textbooks with glowing tablets, the educational pendulum is beginning to swing back. Several European education ministries have recently restored funding for printed books and handwritten exercises, citing mounting assessments showing that reading comprehension declines noticeably when young learners tackle complex texts exclusively on screens.',
+        zh: '在各地学区竞相用发光的平板电脑取代纸质课本的十年之后，教育的钟摆正开始回摆。欧洲多个教育部近期恢复了对纸质图书与手写练习的经费支持，他们引述的越来越多评估显示：当年轻学习者完全在屏幕上研读复杂文本时，其阅读理解能力会出现明显下滑。',
+        corePoint: '第一段指出屏幕化教学降温，多国基于评估数据重拾纸质课本。',
+        sentences: [
+          {
+            sentenceIndex: 1,
+            en: 'Several European education ministries have recently restored funding for printed books and handwritten exercises, citing mounting assessments showing that reading comprehension declines noticeably when young learners tackle complex texts exclusively on screens.',
+            zh: '欧洲多个教育部近期恢复了对纸质图书与手写练习的经费支持，他们引述的越来越多评估显示：当年轻学习者完全在屏幕上研读复杂文本时，其阅读理解能力会出现明显下滑。',
+            isHardLongSentence: true,
+            treeAnalysis: {
+              mainTrunk: 'Several European education ministries [主语] + have restored [谓语] + funding [宾语]',
+              clauseInfo: 'that reading comprehension declines... 为宾语从句，作 showing 的宾语；when 引导时间状语从句。',
+              modifierInfo: 'citing mounting assessments showing... 为多层现在分词链式后置修饰/伴随状语。',
+            },
+            keyWords: [
+              { word: 'restore', meaning: 'v. 恢复，重建，归还' },
+              { word: 'tackle', meaning: 'v. 处理，应对，钻研' },
+            ],
+          },
+        ],
+      },
+      {
+        index: 2,
+        en: 'Cognitive scientists attribute this gap not to screen glare alone, but to ingrained scrolling habits that condition readers to skim rather than absorb. Physical pages, by contrast, provide spatial landmarks—knowing roughly where an argument appeared on a left-hand sheet—that subtly anchor sequential reasoning. Rather than banishing digital tools entirely, educators increasingly champion a hybrid balance: screens for rapid exploration, and paper for sustained concentration.',
+        zh: '认知科学家将这一差距不仅归因于屏幕眩光，更归因于根深蒂固的滑屏习惯——这种习惯促使读者习惯性地略读而非沉浸吸收。相比之下，实体书页提供了空间地标——大致记得某个论点出现在左侧书页的何处——从而潜移默化地锚定线性顺序推理。教育工作者并非主张彻底驱逐数字工具，而是日益倡导一种混合平衡：用屏幕进行快速检索探索，用纸张承载持久专注深思。',
+        corePoint: '第二段分析实体书“空间地标”认知优势，并主张数字与纸质融合方案。',
+        sentences: [
+          {
+            sentenceIndex: 2,
+            en: 'Cognitive scientists attribute this gap not to screen glare alone, but to ingrained scrolling habits that condition readers to skim rather than absorb.',
+            zh: '认知科学家将这一差距不仅归因于屏幕眩光，更归因于根深蒂固的滑屏习惯——这种习惯促使读者习惯性地略读而非沉浸吸收。',
+            isHardLongSentence: true,
+            treeAnalysis: {
+              mainTrunk: 'Cognitive scientists + attribute + this gap + not to A, but to B',
+              clauseInfo: 'that condition readers to skim... 为定语从句，修饰 scrolling habits。',
+              modifierInfo: 'condition sb. to do 意为“习惯化/驯化某人去做某事”。',
+            },
+            kaoyanNote: '【熟词生义】condition 作动词考“使习惯于、训练，限制/决定”，非名词“条件”。',
+            keyWords: [
+              { word: 'ingrained', meaning: 'adj. 根深蒂固的' },
+              { word: 'condition', meaning: 'v. 使适应，使习惯于；制约', isFamiliarDifferent: true, familiarMeaning: '名词“条件”之外，动词极高频考“训练养成某种习惯”。' },
+            ],
+          },
+        ],
+      },
+    ],
+    mockQuestions: [
+      {
+        id: 'mq_gua_read_1',
+        type: '观点态度',
+        stem: 'What is the attitude of the educators mentioned at the end of Paragraph 2 toward digital tools?',
+        options: {
+          A: 'Completely hostile due to worsening comprehension gaps.',
+          B: 'Selectively appreciative when paired properly with print materials.',
+          C: 'Unconditionally supportive for all academic tasks.',
+          D: 'Indifferent to how students navigate online texts.',
+        },
+        answer: 'B',
+        analysis: '第二段尾句明确表示“Rather than banishing digital tools entirely, educators increasingly champion a hybrid balance: screens for rapid exploration, and paper for sustained concentration”，体现并非全盘否定而是与纸质优势互补，故选 B。',
+        paraphrasePoint: 'Rather than banishing... champion a hybrid balance → selectively appreciative when paired with print',
       },
     ],
   },

@@ -223,7 +223,7 @@ export default function Vocabulary() {
             <span className="h-2 w-2 rounded-full bg-emerald-500 animate-pulse" />
             <span className="text-xs font-semibold text-slate-800">考研英语词汇中心</span>
             <span className="text-slate-300">|</span>
-            <span className="text-2xs text-slate-500 font-mono">2000+ 核心真题词</span>
+            <span className="text-2xs text-slate-500 font-mono">5527 考研大纲词汇</span>
           </div>
         </div>
 

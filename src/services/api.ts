@@ -739,6 +739,106 @@ export interface VocabData {
 }
 
 // Extended Vocabulary Management Types
+export type VocabDeckScope = 'all' | 'core_vocab' | 'custom' | 'high' | 'real_years'
+export type VocabNewOrder = 'exam_freq' | 'recent_year' | 'unit'
+export type VocabStudyMode = 'card' | 'quiz' | 'spell'
+
+export interface VocabWordbookSummary {
+  id: string
+  name: string
+  description?: string
+  color?: string
+  wordCount: number
+  masteredCount?: number
+  isDefault?: boolean
+}
+
+export interface VocabWordbookDetail extends VocabWordbookSummary {
+  createdAt: string
+  updatedAt: string
+  items: VocabOverviewWord[]
+}
+
+export interface VocabUserSettings {
+  dailyNewGoal: number
+  dailyReviewLimit: number
+  activeDeckScope: VocabDeckScope
+  filterYear: number | null
+  sourceBook: string
+  newWordOrder: VocabNewOrder
+  defaultMode: VocabStudyMode
+  autoSpeak: boolean
+  accent: 'en-US' | 'en-GB'
+  speechRate: number
+  maskInExample: boolean
+  hideExampleCnDefault: boolean
+  soundFx: boolean
+}
+
+export interface VocabOverviewWord {
+  word: string
+  phonetic: string
+  definition: string
+  example: string
+  exampleCn: string
+  frequency: string
+  unit: number
+  roots?: string
+  synonyms?: string
+  examAppearances?: string[]
+  exampleSource?: '真题' | '词表'
+  examYears?: number[]
+  examCount?: number
+  examMeaning?: string
+  partOfSpeech?: string
+  sourceBook?: string
+  tags?: string[]
+  reviews: number
+  lapses?: number
+  intervalDays?: number
+  easeFactor?: number
+  nextReview?: string
+  status?: 'new' | 'learning' | 'review' | 'mastered' | 'ignored'
+  isStarred?: boolean
+  bookIds?: string[]
+}
+
+export interface VocabFreqSummaryItem {
+  label: string
+  total: number
+  mastered: number
+  learning: number
+}
+
+export interface VocabOverviewData {
+  today: string
+  settings: VocabUserSettings
+  stats: {
+    totalPool: number
+    coreSyllabusCount?: number
+    highFreqTotal?: number
+    customCount: number
+    learnedTotal: number
+    mastered: number
+    learning: number
+    dueReviewCount: number
+    unlearnedCount: number
+    scopedRemainingCount?: number
+    todayLearned: number
+    todayReviewed: number
+    starredCount: number
+    streakDays?: number
+    freqSummary?: VocabFreqSummaryItem[]
+  }
+  reviewQueue: VocabOverviewWord[]
+  learnQueue: VocabOverviewWord[]
+  starredQueue: VocabOverviewWord[]
+  wordbooks?: VocabWordbookSummary[]
+  wordBookMap?: Record<string, string[]>
+  availableYears: number[]
+  availableSources: string[]
+}
+
 export interface VocabBrowseItem {
   word: string
   phonetic: string
@@ -749,7 +849,20 @@ export interface VocabBrowseItem {
   unit: number
   roots?: string
   synonyms?: string
-  progress: { status: string; reviews: number; nextReview: string } | null
+  examAppearances?: string[]
+  exampleSource?: '真题' | '词表'
+  examYears?: number[]
+  examCount?: number
+  examMeaning?: string
+  partOfSpeech?: string
+  sourceBook?: string
+  bookIds?: string[]
+  progress: {
+    status: string
+    reviews: number
+    intervalDays?: number
+    nextReview: string
+  } | null
 }
 
 export interface VocabBrowseData {
@@ -758,6 +871,8 @@ export interface VocabBrowseData {
   page: number
   size: number
   units: number[]
+  years?: number[]
+  sources?: string[]
   stats: { total: number; mastered: number; learning: number; newWords: number; notAdded: number }
 }
 
@@ -789,9 +904,11 @@ export interface VocabRelationsData {
 
 export interface VocabImportResult {
   imported: number
+  updated?: number
   skipped: number
   errors: string[]
   total: number
+  customTotal?: number
 }
 
 export interface DefuddleResult {
@@ -1531,14 +1648,85 @@ export const api = {
   generateVocabulary: (subject?: string, notePath?: string) =>
     postJSON<{ words: Array<{ word: string; definition: string; phonetic?: string; example?: string; subject: string }> }>('/study/vocabulary/generate', { subject, notePath }),
 
-  // Vocabulary Management (Extended)
-  getAllVocab: (params?: { page?: number; size?: number; unit?: number; frequency?: string; status?: string; search?: string }) => {
+  // Vocabulary Management (Extended & Structured Learning/Review)
+  getVocabOverview: () => fetchJSON<VocabOverviewData>('/vocab/overview'),
+
+  getVocabSettings: () => fetchJSON<{ settings: VocabUserSettings }>('/vocab/settings'),
+
+  saveVocabSettings: (settings: Partial<VocabUserSettings>) =>
+    putJSON<{ ok: boolean; settings: VocabUserSettings }>('/vocab/settings', settings),
+
+  submitVocabSession: (payload: {
+    word: string
+    sessionType: 'learn' | 'review'
+    result: 'known' | 'fuzzy' | 'unknown' | 'mastered'
+  }) =>
+    postJSON<{
+      ok: boolean
+      word: string
+      status: string
+      reviews: number
+      intervalDays: number
+      nextReview: string
+    }>('/vocab/session/submit', payload),
+
+  toggleVocabStar: (word: string, starred: boolean, bookId?: string) =>
+    postJSON<{ ok: boolean; starredWords: string[]; bookIds?: string[] }>('/vocab/star', {
+      word,
+      starred,
+      ...(bookId ? { bookId } : {}),
+    }),
+
+  getVocabWordbooks: () =>
+    fetchJSON<{ wordbooks: VocabWordbookDetail[]; wordBookMap: Record<string, string[]> }>(
+      '/vocab/wordbooks'
+    ),
+
+  createVocabWordbook: (payload: { name: string; description?: string; color?: string }) =>
+    postJSON<{ ok: boolean; wordbook: VocabWordbookDetail }>('/vocab/wordbooks', payload),
+
+  updateVocabWordbook: (
+    id: string,
+    payload: { name?: string; description?: string; color?: string }
+  ) => putJSON<{ ok: boolean; wordbook: VocabWordbookDetail }>(`/vocab/wordbooks/${encodeURIComponent(id)}`, payload),
+
+  deleteVocabWordbook: (id: string) =>
+    deleteJSON<{ ok: boolean }>(`/vocab/wordbooks/${encodeURIComponent(id)}`),
+
+  updateWordbookWords: (id: string, words: string[], action: 'add' | 'remove' = 'add') =>
+    postJSON<{ ok: boolean; wordCount: number; wordBookMap: Record<string, string[]> }>(
+      `/vocab/wordbooks/${encodeURIComponent(id)}/words`,
+      { words, action }
+    ),
+
+  assignWordToWordbooks: (word: string, bookIds: string[]) =>
+    postJSON<{ ok: boolean; bookIds: string[]; wordBookMap: Record<string, string[]> }>(
+      '/vocab/wordbooks/assign',
+      { word, bookIds }
+    ),
+
+  getAllVocab: (params?: {
+    page?: number
+    size?: number
+    unit?: number
+    year?: number
+    sourceBook?: string
+    bookId?: string
+    frequency?: string
+    status?: string
+    sort?: string
+    search?: string
+  }) => {
     const q = new URLSearchParams()
     if (params?.page) q.set('page', String(params.page))
     if (params?.size) q.set('size', String(params.size))
     if (params?.unit) q.set('unit', String(params.unit))
+    if (params?.year) q.set('year', String(params.year))
+    if (params?.sourceBook) q.set('sourceBook', params.sourceBook)
+    if (params?.bookId) q.set('bookId', params.bookId)
     if (params?.frequency) q.set('frequency', params.frequency)
     if (params?.status) q.set('status', params.status)
+    if (params?.sort) q.set('sort', params.sort)
     if (params?.search) q.set('search', params.search)
     return fetchJSON<VocabBrowseData>(`/vocab/all?${q.toString()}`)
   },
@@ -1548,8 +1736,19 @@ export const api = {
   getVocabRelations: (root?: string) =>
     fetchJSON<VocabRelationsData>(`/vocab/relations${root ? `?root=${encodeURIComponent(root)}` : ''}`),
 
-  importVocab: (format: 'csv' | 'json', data: string) =>
-    postJSON<VocabImportResult>('/vocab/import', { format, data }),
+  importVocab: (
+    format: 'csv' | 'json',
+    data: string,
+    options?: { mergeMode?: 'overwrite' | 'skip'; sourceBook?: string }
+  ) =>
+    postJSON<VocabImportResult>('/vocab/import', {
+      format,
+      data,
+      mergeMode: options?.mergeMode || 'overwrite',
+      sourceBook: options?.sourceBook || '',
+    }),
+
+  clearCustomVocab: () => deleteJSON<{ ok: boolean; total: number }>('/vocab/custom'),
 
   // Music
   scanMusicFolder: (folderPath?: string) => {

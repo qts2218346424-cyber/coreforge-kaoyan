@@ -20,13 +20,18 @@ import WordLookupPopover, {
 interface EnglishTranslationViewerProps {
   exam: EnglishTranslationExam
   onBack?: () => void
+  disableWordLookup?: boolean
 }
 
 type FontScale = 'sm' | 'md' | 'lg'
 
 const STORAGE_KEY_TRANS_PREFIX = 'coreforge_english_trans_record_'
 
-export default function EnglishTranslationViewer({ exam, onBack }: EnglishTranslationViewerProps) {
+export default function EnglishTranslationViewer({
+  exam,
+  onBack,
+  disableWordLookup = false,
+}: EnglishTranslationViewerProps) {
   const [userInputs, setUserInputs] = useState<Record<number, string>>(() => {
     try {
       const saved = localStorage.getItem(`${STORAGE_KEY_TRANS_PREFIX}${exam.id}`)
@@ -44,12 +49,14 @@ export default function EnglishTranslationViewer({ exam, onBack }: EnglishTransl
   const [aiGradingText, setAiGradingText] = useState<Record<number, string>>({})
   const [aiGradingError, setAiGradingError] = useState<Record<number, string | null>>({})
 
+  const isReviewing = Object.values(revealedAnswers).some(Boolean)
+
   const {
     lookupState,
     closeLookup,
     handleWordLookupClick,
     handleWordLookupDoubleClick,
-  } = useEnglishWordLookup()
+  } = useEnglishWordLookup({ disabled: Boolean(disableWordLookup) && !isReviewing })
 
   useEffect(() => {
     try {

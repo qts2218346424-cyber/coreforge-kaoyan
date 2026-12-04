@@ -26,6 +26,7 @@ import WordLookupPopover, {
 interface EnglishReadingViewerProps {
   passage: EnglishReadingPassage
   onBack?: () => void
+  disableWordLookup?: boolean
 }
 
 type FontScale = 'sm' | 'md' | 'lg'
@@ -97,7 +98,11 @@ function extractGrammarLayers(en: string, hardGrammar: string): {
   }
 }
 
-export default function EnglishReadingViewer({ passage, onBack }: EnglishReadingViewerProps) {
+export default function EnglishReadingViewer({
+  passage,
+  onBack,
+  disableWordLookup = false,
+}: EnglishReadingViewerProps) {
   const [answers, setAnswers] = useState<Record<string, 'A' | 'B' | 'C' | 'D'>>(() => {
     try {
       const saved = localStorage.getItem(`${STORAGE_KEY_READING_PREFIX}${passage.id}`)
@@ -130,7 +135,7 @@ export default function EnglishReadingViewer({ passage, onBack }: EnglishReading
     closeLookup,
     handleWordLookupClick,
     handleWordLookupDoubleClick,
-  } = useEnglishWordLookup()
+  } = useEnglishWordLookup({ disabled: Boolean(disableWordLookup) && !isSubmitted })
 
   // 左侧段落容器引用，用于平滑滚动定位
   const paragraphRefs = useRef<Record<number, HTMLDivElement | null>>({})

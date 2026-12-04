@@ -14,6 +14,8 @@ import {
   ChevronDown
 } from 'lucide-react'
 import MarkdownRenderer from './MarkdownRenderer'
+import HandoutFloatingAiPanel from './HandoutFloatingAiPanel'
+import { applySmartClozeToContainer, clearSmartClozeFromContainer } from '../utils/handoutCloze'
 import type { HandoutItem } from '../data/handoutsData'
 
 interface HandoutReaderModalProps {
@@ -21,7 +23,7 @@ interface HandoutReaderModalProps {
   onClose: () => void
   handout: HandoutItem | null
   onPractice: (handout: HandoutItem) => void
-  onAskAI: (handout: HandoutItem) => void
+  onAskAI?: (handout: HandoutItem) => void
 }
 
 interface TocItem {
@@ -129,9 +131,17 @@ export default function HandoutReaderModal({
     }
   }, [fontSize])
 
-  // 核心词挖空背诵模式状态
+  // 语义化挖空背诵模式与悬浮 AI 伴学状态
   const [clozeMode, setClozeMode] = useState<boolean>(false)
-  const [revealedCount, setRevealedCount] = useState<number>(0)
+  const [clozeStrategy, setClozeStrategy] = useState<'core' | 'with_formulas'>('with_formulas')
+  const [revealedIndices, setRevealedIndices] = useState<Set<number>>(() => new Set())
+  const revealedIndicesRef = useRef<Set<number>>(revealedIndices)
+  revealedIndicesRef.current = revealedIndices
+  const revealedCount = revealedIndices.size
+  const [totalClozeCount, setTotalClozeCount] = useState<number>(0)
+  const [aiPanelOpen, setAiPanelOpen] = useState<boolean>(false)
+  const [aiPanelMode, setAiPanelMode] = useState<'docked' | 'floating'>('docked')
+  const [selectedExcerpt, setSelectedExcerpt] = useState<string>('')
 
   const scrollContainerRef = useRef<HTMLDivElement>(null)
   const markdownBodyRef = useRef<HTMLDivElement>(null)
@@ -159,14 +169,76 @@ export default function HandoutReaderModal({
     [handout?.content]
   )
 
-  // 切换讲义或关闭挖空模式时重置已显影词条状态
+  // 关闭弹窗时同步收起 AI 悬浮舱、清除划词片段并彻底退出挖空模式，杜绝下次打开沿用历史挖空态
   useEffect(() => {
-    setRevealedCount(0)
-    if (!markdownBodyRef.current) return
-    markdownBodyRef.current
-      .querySelectorAll('.cloze-revealed')
-      .forEach(el => el.classList.remove('cloze-revealed'))
-  }, [handout?.id, clozeMode])
+    if (!isOpen) {
+      setClozeMode(false)
+      setRevealedIndices(new Set())
+      setTotalClozeCount(0)
+      setAiPanelOpen(false)
+      setSelectedExcerpt('')
+      if (markdownBodyRef.current) {
+        clearSmartClozeFromContainer(markdownBodyRef.current)
+      }
+    }
+  }, [isOpen])
+
+  // 切换讲义/笔记时彻底退出挖空模式并清空历史翻面记录与划词选中，避免串篇保留挖空状态
+  useEffect(() => {
+    setClozeMode(false)
+    setRevealedIndices(new Set())
+    setTotalClozeCount(0)
+    setSelectedExcerpt('')
+    if (markdownBodyRef.current) {
+      clearSmartClozeFromContainer(markdownBodyRef.current)
+    }
+  }, [handout?.id])
+
+  // 切换挖空开关或挖空粒度时清空已显影索引集合
+  useEffect(() => {
+    setRevealedIndices(new Set())
+  }, [clozeMode, clozeStrategy])
+
+  // 同步 React 显影索引集合到 DOM 类名（彻底避免重渲染或点击其他块时历史翻面状态丢失）
+  const syncRevealedDomClasses = useCallback((container: HTMLElement | null, setVal: Set<number>) => {
+    if (!container) return
+    const items = container.querySelectorAll<HTMLElement>('[data-cloze-idx]')
+    items.forEach(el => {
+      const idx = Number(el.dataset.clozeIdx)
+      const isRevealed = !Number.isNaN(idx) && setVal.has(idx)
+      el.classList.toggle('cloze-revealed', isRevealed)
+      el.setAttribute('aria-pressed', isRevealed ? 'true' : 'false')
+    })
+  }, [])
+
+  // 语义化智能挖空标记：避开结构引导标签，仅遮挡核心概念与可选行内公式
+  useEffect(() => {
+    const container = markdownBodyRef.current
+    if (!isOpen || !handout || !clozeMode) {
+      if (container) clearSmartClozeFromContainer(container)
+      setTotalClozeCount(0)
+      return
+    }
+    let cancelled = false
+    const rafId = requestAnimationFrame(() => {
+      if (cancelled || !markdownBodyRef.current) return
+      const count = applySmartClozeToContainer(markdownBodyRef.current, {
+        includeFormulas: clozeStrategy === 'with_formulas',
+      })
+      setTotalClozeCount(count)
+      syncRevealedDomClasses(markdownBodyRef.current, revealedIndicesRef.current)
+    })
+    return () => {
+      cancelled = true
+      cancelAnimationFrame(rafId)
+    }
+  }, [isOpen, handout?.id, cleanContent, clozeMode, clozeStrategy, syncRevealedDomClasses])
+
+  // 当 revealedIndices 更新时即时将显影状态同步回 DOM
+  useEffect(() => {
+    if (!isOpen || !clozeMode) return
+    syncRevealedDomClasses(markdownBodyRef.current, revealedIndices)
+  }, [revealedIndices, clozeMode, isOpen, syncRevealedDomClasses])
 
   // Parse Table of Contents from cleaned markdown headings (安全过滤代码块与数学块)
   const toc = useMemo<TocItem[]>(() => {
@@ -309,35 +381,62 @@ export default function HandoutReaderModal({
     }
   }, [toc])
 
-  // 事件委托：挖空背诵模式下点击核心加粗词切换显影/遮盖
+  // 事件委托：挖空背诵模式下点击核心考点遮罩独立切换该项显影/遮盖（持久保持翻面，点击其他区域绝不翻回）
   const handleMarkdownBodyClick = useCallback(
     (e: React.MouseEvent<HTMLDivElement>) => {
       if (!clozeMode) return
       const target = e.target as HTMLElement | null
-      const strongEl = target?.closest('strong')
-      if (strongEl && markdownBodyRef.current?.contains(strongEl)) {
+      const clozeEl = target?.closest<HTMLElement>('.handout-cloze-item')
+      if (clozeEl && markdownBodyRef.current?.contains(clozeEl)) {
+        e.preventDefault()
         e.stopPropagation()
-        strongEl.classList.toggle('cloze-revealed')
-        const count = markdownBodyRef.current.querySelectorAll('strong.cloze-revealed').length
-        setRevealedCount(count)
+        const rawIdx = clozeEl.dataset.clozeIdx
+        const idx = rawIdx !== undefined ? Number(rawIdx) : Number.NaN
+        if (!Number.isNaN(idx)) {
+          const next = new Set(revealedIndicesRef.current)
+          const shouldReveal = !next.has(idx)
+          if (shouldReveal) {
+            next.add(idx)
+          } else {
+            next.delete(idx)
+          }
+          revealedIndicesRef.current = next
+          clozeEl.classList.toggle('cloze-revealed', shouldReveal)
+          clozeEl.setAttribute('aria-pressed', shouldReveal ? 'true' : 'false')
+          setRevealedIndices(next)
+        } else {
+          const nowRevealed = clozeEl.classList.toggle('cloze-revealed')
+          clozeEl.setAttribute('aria-pressed', nowRevealed ? 'true' : 'false')
+        }
       }
     },
     [clozeMode]
   )
 
+  // 划词选中讲义片段，供 AI 伴学悬浮舱直接引用追问（忽略挖空遮罩内部纯点击）
+  const handleMarkdownMouseUp = useCallback((e: React.MouseEvent<HTMLDivElement>) => {
+    if (typeof window === 'undefined') return
+    const target = e.target as HTMLElement | null
+    if (clozeMode && target?.closest('.handout-cloze-item')) return
+    const selection = window.getSelection()?.toString().trim() || ''
+    if (selection.length >= 4 && selection.length <= 300) {
+      setSelectedExcerpt(selection)
+    }
+  }, [clozeMode])
+
   const handleRevealAllCloze = () => {
     if (!markdownBodyRef.current) return
-    const allStrong = markdownBodyRef.current.querySelectorAll('strong')
-    allStrong.forEach(el => el.classList.add('cloze-revealed'))
-    setRevealedCount(allStrong.length)
+    const allItems = markdownBodyRef.current.querySelectorAll<HTMLElement>('[data-cloze-idx]')
+    const next = new Set<number>()
+    allItems.forEach(el => {
+      const idx = Number(el.dataset.clozeIdx)
+      if (!Number.isNaN(idx)) next.add(idx)
+    })
+    setRevealedIndices(next)
   }
 
   const handleResetAllCloze = () => {
-    if (!markdownBodyRef.current) return
-    markdownBodyRef.current
-      .querySelectorAll('strong.cloze-revealed')
-      .forEach(el => el.classList.remove('cloze-revealed'))
-    setRevealedCount(0)
+    setRevealedIndices(new Set())
   }
 
   if (!isOpen || !handout) return null
@@ -347,7 +446,7 @@ export default function HandoutReaderModal({
 
   // 三大纸张皮肤样式映射
   const shellStyles = isDark
-    ? 'dark bg-[#0e121d] text-slate-100 border-white/10 ring-white/10'
+    ? 'dark cinema-dark-lock handout-dark-scope bg-[#0e121d] text-slate-100 border-white/10 ring-white/10'
     : isSepia
       ? 'bg-[#f3f7ef] text-[#223127] border-[#cfe0c8] ring-[#cfe0c8]/60'
       : 'bg-white text-slate-800 border-slate-200/90 ring-slate-200/60'
@@ -425,37 +524,105 @@ export default function HandoutReaderModal({
         .heading-target-pulse {
           animation: headingPulse 1.6s ease-out forwards;
         }
-        .handout-cloze-active strong {
+        .handout-cloze-active .handout-cloze-item {
           position: relative;
           display: inline;
           border-radius: 5px;
-          padding: 1px 5px;
+          padding: 1px 6px;
           margin: 0 1px;
           cursor: pointer;
-          transition: filter 0.18s ease, background-color 0.18s ease, color 0.18s ease;
+          -webkit-tap-highlight-color: transparent;
+          touch-action: manipulation;
+          transition: background-color 0.18s ease, border-color 0.18s ease, color 0.18s ease;
         }
-        .handout-cloze-active strong:not(.cloze-revealed) {
+        .handout-cloze-active .handout-cloze-item:not(.cloze-revealed) {
           color: transparent !important;
-          background: rgba(99, 102, 241, 0.22);
-          border-bottom: 1.5px dashed rgba(99, 102, 241, 0.55);
-          filter: blur(5px);
+          background-color: rgba(99, 102, 241, 0.22) !important;
+          border: 1.5px dashed rgba(99, 102, 241, 0.72) !important;
           user-select: none;
+          box-shadow: inset 0 0 0 1px rgba(99, 102, 241, 0.08);
         }
-        .handout-cloze-active strong:not(.cloze-revealed) * {
+        .handout-cloze-active .handout-cloze-item:not(.cloze-revealed) * {
           opacity: 0 !important;
+          pointer-events: none !important;
         }
-        .handout-cloze-active strong:not(.cloze-revealed):hover {
+        .handout-cloze-active .handout-cloze-item.cloze-revealed {
           color: inherit !important;
-          filter: blur(0);
-          background: rgba(245, 158, 11, 0.2);
+          background-color: rgba(16, 185, 129, 0.16) !important;
+          border: 1.5px solid rgba(16, 185, 129, 0.55) !important;
+          user-select: text;
         }
-        .handout-cloze-active strong:not(.cloze-revealed):hover * {
+        .handout-cloze-active .handout-cloze-item.cloze-revealed * {
           opacity: 1 !important;
+          pointer-events: auto !important;
         }
-        .handout-cloze-active strong.cloze-revealed {
-          background: rgba(16, 185, 129, 0.16);
-          border-bottom: 1.5px solid rgba(16, 185, 129, 0.55);
-          filter: none;
+        .handout-cloze-active td.handout-cloze-item {
+          display: table-cell;
+          border-radius: 0;
+        }
+        .handout-cloze-active .katex-display.handout-cloze-item {
+          display: block;
+          position: relative;
+          padding: 6px 10px;
+          margin: 0.5rem 0;
+        }
+        .handout-cloze-active .katex-display.handout-cloze-item:not(.cloze-revealed)::after {
+          content: '📐 核心公式已遮挡 · 点击显影';
+          position: absolute;
+          inset: 0;
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          font-size: 12px;
+          font-weight: 600;
+          color: #4f46e5;
+          letter-spacing: 0.02em;
+          pointer-events: none;
+        }
+        .handout-dark-scope .handout-cloze-active .katex-display.handout-cloze-item:not(.cloze-revealed)::after {
+          color: #a5b4fc;
+        }
+        /* 暗夜精读高对比锁色：免疫外部护眼/极简浅色主题的 !important 覆写，杜绝白底配浅字 */
+        .handout-dark-scope .prose-math strong:not(.handout-cloze-item) {
+          color: #fde68a !important;
+          background-color: rgba(245, 158, 11, 0.2) !important;
+          border: 1px solid rgba(251, 191, 36, 0.28);
+        }
+        .handout-dark-scope .handout-cloze-active strong.handout-cloze-item:not(.cloze-revealed),
+        .handout-dark-scope .handout-cloze-active .handout-cloze-item:not(.cloze-revealed) {
+          color: transparent !important;
+          background-color: rgba(99, 102, 241, 0.26) !important;
+          border: 1px dashed rgba(129, 140, 248, 0.72) !important;
+        }
+        .handout-dark-scope .handout-cloze-active .handout-cloze-item.cloze-revealed {
+          color: #a7f3d0 !important;
+          background-color: rgba(16, 185, 129, 0.2) !important;
+          border: 1px solid rgba(52, 211, 153, 0.52) !important;
+        }
+        .handout-dark-scope .prose-math mark {
+          background-color: rgba(234, 179, 8, 0.24) !important;
+          color: #fef08a !important;
+          padding: 0.08em 0.35em;
+          border-radius: 4px;
+        }
+        .handout-dark-scope .prose-math code:not(pre code):not(.handout-cloze-item) {
+          background-color: #1e293b !important;
+          color: #fde68a !important;
+          border-color: rgba(251, 191, 36, 0.28) !important;
+        }
+        .handout-dark-scope .prose-math .katex-display:not(.handout-cloze-item) {
+          background: rgba(15, 23, 42, 0.88) !important;
+          border-color: rgba(56, 189, 248, 0.28) !important;
+          color: #f8fafc !important;
+        }
+        .handout-dark-scope .prose-math th {
+          background-color: rgba(30, 41, 59, 0.92) !important;
+          color: #f1f5f9 !important;
+          border-bottom-color: #475569 !important;
+        }
+        .handout-dark-scope .prose-math td {
+          color: #e2e8f0 !important;
+          border-bottom-color: #334155 !important;
         }
         /* 高密度阅读模式样式覆盖（优先级高于 index.css 中的 .academic-body p） */
         .handout-reader-body.reader-size-xs,
@@ -604,7 +771,7 @@ export default function HandoutReaderModal({
                         ? 'bg-white/75 hover:bg-white text-[#254632] border-[#c4d8bc]'
                         : 'bg-white hover:bg-slate-100 text-slate-700 border-slate-200'
                 }`}
-                title="开启后将遮盖讲义中的加粗核心概念词，悬停透视、点击显影，专治政治与 408 背诵"
+                title="开启后将智能识别并遮盖讲义核心考点（自动保留结构引导词），点击遮罩显影"
               >
                 {clozeMode ? <Eye className="w-3.5 h-3.5 shrink-0" /> : <EyeOff className="w-3.5 h-3.5 shrink-0" />}
                 <span className="hidden sm:inline">{clozeMode ? '退出挖空' : '🙈 挖空背诵'}</span>
@@ -640,17 +807,20 @@ export default function HandoutReaderModal({
               </button>
 
               <button
-                onClick={() => onAskAI(handout)}
-                aria-label="噜噜伴学"
+                type="button"
+                onClick={() => setAiPanelOpen(prev => !prev)}
+                aria-label="AI 伴学"
                 className={`flex items-center justify-center gap-1 h-8 w-8 sm:w-auto sm:h-auto p-0 sm:px-3 sm:py-1.5 rounded-xl border text-xs font-semibold transition-all cursor-pointer active:scale-95 ${
-                  isDark
-                    ? 'bg-purple-500/15 hover:bg-purple-500/25 text-purple-300 border-purple-500/30'
-                    : 'bg-purple-50 hover:bg-purple-100 text-purple-700 border-purple-200'
+                  aiPanelOpen
+                    ? 'bg-indigo-600 text-white border-indigo-500 shadow-sm'
+                    : isDark
+                      ? 'bg-purple-500/15 hover:bg-purple-500/25 text-purple-300 border-purple-500/30'
+                      : 'bg-purple-50 hover:bg-purple-100 text-purple-700 border-purple-200'
                 }`}
-                title="呼叫 AI 伴学助手深度讲透重难点"
+                title="在讲义上呼出 AI 伴学悬浮问答舱"
               >
                 <Sparkles className="w-3.5 h-3.5 shrink-0" />
-                <span className="hidden md:inline">噜噜伴学</span>
+                <span className="hidden md:inline">AI 伴学</span>
               </button>
 
               {/* 手机端阅读设置折叠按钮 */}
@@ -784,11 +954,24 @@ export default function HandoutReaderModal({
 
           {/* 挖空背诵辅助快捷控制条：独立一行，确保手机端偏好收起时也可见 */}
           {clozeMode && (
-            <div className="flex items-center justify-between gap-2 px-2.5 py-0.5 rounded-full bg-indigo-500/15 border border-indigo-400/30 text-[10.5px]">
+            <div className="flex flex-wrap items-center justify-between gap-2 px-3 py-1 rounded-full bg-indigo-500/15 border border-indigo-400/30 text-[10.5px]">
               <span className={isDark ? 'text-indigo-200' : 'text-indigo-800'}>
-                <span className="hidden sm:inline">悬停透视 · </span>点击显影 {revealedCount > 0 ? `(已显 ${revealedCount} 处)` : ''}
+                点击遮罩逐一显影 · 进度 {revealedCount} / {totalClozeCount}
               </span>
               <div className="flex items-center gap-2 shrink-0">
+                <button
+                  type="button"
+                  onClick={() => setClozeStrategy(prev => (prev === 'core' ? 'with_formulas' : 'core'))}
+                  className={`px-2 py-0.5 rounded-full border font-semibold transition-colors cursor-pointer ${
+                    clozeStrategy === 'with_formulas'
+                      ? 'bg-indigo-600 text-white border-indigo-500'
+                      : isDark
+                        ? 'bg-white/10 text-indigo-200 border-white/15 hover:bg-white/15'
+                        : 'bg-white/80 text-indigo-700 border-indigo-200 hover:bg-white'
+                  }`}
+                >
+                  {clozeStrategy === 'with_formulas' ? '核心+公式' : '仅遮文字'}
+                </button>
                 <button
                   type="button"
                   onClick={handleRevealAllCloze}
@@ -876,7 +1059,7 @@ export default function HandoutReaderModal({
           {/* Main Reading Text */}
           <div
             ref={scrollContainerRef}
-            className="flex-1 overflow-y-auto px-3 py-2.5 sm:px-8 sm:py-6 space-y-3 sm:space-y-5 pb-6 sm:pb-6 scroll-smooth"
+            className={`flex-1 overflow-y-auto px-3 py-2.5 sm:px-8 sm:py-6 space-y-3 sm:space-y-5 ${aiPanelOpen ? 'pb-[54dvh] sm:pb-6' : 'pb-6 sm:pb-6'} scroll-smooth`}
           >
             {/* Quick summary & stripped frontmatter tags card */}
             <div className={`p-2.5 sm:p-4 rounded-xl border ${summaryCardStyles} space-y-1.5 sm:space-y-2`}>
@@ -934,6 +1117,7 @@ export default function HandoutReaderModal({
             <div
               ref={markdownBodyRef}
               onClick={handleMarkdownBodyClick}
+              onMouseUp={handleMarkdownMouseUp}
               className={`prose max-w-none academic-body handout-reader-body reader-size-${fontSize} ${fontSizeStyles} ${
                 clozeMode ? 'handout-cloze-active' : ''
               } ${
@@ -945,11 +1129,27 @@ export default function HandoutReaderModal({
               }`}
             >
               <MarkdownRenderer
+                key={handout.id || handout.title}
                 content={cleanContent}
                 className={isDark ? 'text-slate-100' : isSepia ? 'text-[#223127]' : 'text-slate-800'}
               />
             </div>
           </div>
+
+          {aiPanelMode === 'docked' && (
+            <HandoutFloatingAiPanel
+              isOpen={aiPanelOpen}
+              onClose={() => setAiPanelOpen(false)}
+              handout={handout}
+              cleanContent={cleanContent}
+              skin={effectiveSkin}
+              mode="docked"
+              onModeChange={setAiPanelMode}
+              selectedExcerpt={selectedExcerpt}
+              onClearExcerpt={() => setSelectedExcerpt('')}
+              onOpenFullChat={onAskAI ? () => onAskAI(handout) : undefined}
+            />
+          )}
         </div>
 
         {/* Footer actions */}
@@ -987,6 +1187,21 @@ export default function HandoutReaderModal({
           </div>
         </div>
       </div>
+
+      {aiPanelMode === 'floating' && (
+        <HandoutFloatingAiPanel
+          isOpen={aiPanelOpen}
+          onClose={() => setAiPanelOpen(false)}
+          handout={handout}
+          cleanContent={cleanContent}
+          skin={effectiveSkin}
+          mode="floating"
+          onModeChange={setAiPanelMode}
+          selectedExcerpt={selectedExcerpt}
+          onClearExcerpt={() => setSelectedExcerpt('')}
+          onOpenFullChat={onAskAI ? () => onAskAI(handout) : undefined}
+        />
+      )}
     </div>
   )
 

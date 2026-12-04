@@ -14,6 +14,7 @@ import WordLookupPopover, { useEnglishWordLookup } from './WordLookupPopover'
 interface EnglishNewTypeViewerProps {
   exam: EnglishNewTypeExam
   onBack?: () => void
+  disableWordLookup?: boolean
 }
 
 type FontScale = 'sm' | 'md' | 'lg'
@@ -72,7 +73,11 @@ const BUILTIN_BILINGUAL_PACK: Record<
   },
 }
 
-export default function EnglishNewTypeViewer({ exam, onBack }: EnglishNewTypeViewerProps) {
+export default function EnglishNewTypeViewer({
+  exam,
+  onBack,
+  disableWordLookup = false,
+}: EnglishNewTypeViewerProps) {
   const [slotChoices, setSlotChoices] = useState<Record<number, string>>(() => {
     try {
       const saved = localStorage.getItem(`${STORAGE_KEY_NEWTYPE_PREFIX}${exam.id}`)
@@ -92,7 +97,7 @@ export default function EnglishNewTypeViewer({ exam, onBack }: EnglishNewTypeVie
     closeLookup,
     handleWordLookupClick,
     handleWordLookupDoubleClick,
-  } = useEnglishWordLookup()
+  } = useEnglishWordLookup({ disabled: Boolean(disableWordLookup) && !isSubmitted })
 
   useEffect(() => {
     try {

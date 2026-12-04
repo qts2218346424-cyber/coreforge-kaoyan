@@ -579,4 +579,162 @@ describe('official postgraduate syllabus completeness and guard', () => {
     assert.ok(getTopicDefsBySyllabusId('POL_XI_02').some((t: any) => t.id === 'pol-xi-thought'))
     assert.ok(getTopicDefsBySyllabusId('ENG_TRANS_01').some((t: any) => t.id === 'eng-translation'))
   })
+
+  it('2027 官方考纲元数据（数学一 56%/22%/22% 与 408 24章）及知识库脚手架同步生效', async () => {
+    const [
+      { CORE_SYLLABUS, SYLLABUS_METADATA },
+      { OFFICIAL_SYLLABUS_2027 },
+      { buildConceptPageMarkdown, scaffoldSyllabusVault },
+    ] = await Promise.all([
+      import('../data/syllabus.js'),
+      import('../data/official-syllabus-2027.js'),
+      import('../services/syllabus-wiki-scaffold.js'),
+    ])
+
+    // 验证数学一 56% / 22% / 22% 权重与分值
+    const math1Weights = SYLLABUS_METADATA.math_1.subjectWeights
+    assert.equal(math1Weights.length, 3)
+    assert.deepEqual(
+      math1Weights.map((w: any) => ({ subject: w.subject, weight: w.weight, score: w.score })),
+      [
+        { subject: '高等数学', weight: '约 56%', score: 84 },
+        { subject: '线性代数', weight: '约 22%', score: 33 },
+        { subject: '概率论与数理统计', weight: '约 22%', score: 33 },
+      ],
+    )
+
+    // 验证 2027 官方考纲文档章节数（408 共 24 章，数学一共 22 章）
+    const csChapters = OFFICIAL_SYLLABUS_2027.cs_408.subjects.reduce((sum, s) => sum + s.chapters.length, 0)
+    const mathChapters = OFFICIAL_SYLLABUS_2027.math_1.subjects.reduce((sum, s) => sum + s.chapters.length, 0)
+    assert.equal(OFFICIAL_SYLLABUS_2027.cs_408.subjects.length, 4)
+    assert.equal(csChapters, 24)
+    assert.equal(OFFICIAL_SYLLABUS_2027.math_1.subjects.length, 3)
+    assert.equal(mathChapters, 22)
+
+    // 验证脚手架自动生成 reference/2027考研考纲-408与数学一.md 与章节 _index.md 双链
+    const tmpVault = makeTempDir('cf-scaffold-2027-')
+    const result = scaffoldSyllabusVault(tmpVault, ['408', 'math1'])
+    assert.ok(result.createdCount > 0)
+    const officialMdPath = path.join(tmpVault, 'reference', '2027考研考纲-408与数学一.md')
+    assert.ok(fs.existsSync(officialMdPath), '应自动生成 2027考研考纲-408与数学一.md')
+    const officialContent = fs.readFileSync(officialMdPath, 'utf-8')
+    assert.ok(officialContent.includes('56%') && officialContent.includes('84 分'))
+
+    const dsNode = CORE_SYLLABUS.find(n => n.id === '408_DS_BASE_01')!
+    const builtDs = buildConceptPageMarkdown({
+      id: dsNode.id,
+      domain: dsNode.domain,
+      subject: dsNode.subject,
+      chapter: dsNode.level1,
+      conceptName: dsNode.level2,
+      keywords: dsNode.keywords,
+    })
+    const dsIndexPath = path.join(tmpVault, path.posix.dirname(builtDs.relPath), '_index.md')
+    assert.ok(fs.existsSync(dsIndexPath), '应生成数据结构第一章 _index.md')
+    const dsIndexContent = fs.readFileSync(dsIndexPath, 'utf-8')
+    assert.ok(dsIndexContent.includes('[[2027考研考纲-408与数学一|'))
+  })
+})
+
+
+describe('讲义智能挖空语义过滤引擎 (handoutCloze)', () => {
+  it('正确识别结构引导词、元信息导语与提问句并保留实质性考点，同时支持冒号后完整答案抽取', async () => {
+    const clozeModulePath = '../../src/utils/handoutCloze.js'
+    const { isMetaIntroLabel, isQuestionOrPromptText, isStructuralLabelText, extractColonClozePhrase } = await import(clozeModulePath)
+
+    // 纯元信息导语：不挖空自身也不挖空导语正文
+    assert.equal(isMetaIntroLabel('考情分析：'), true)
+    assert.equal(isMetaIntroLabel('痛点诊断'), true)
+    assert.equal(isMetaIntroLabel('使用指引'), true)
+    assert.equal(isMetaIntroLabel('黄金结论'), false)
+
+    // 提问句 / 题干前提 / 标注：绝不挖空
+    assert.equal(isQuestionOrPromptText('Q: 为什么不是两次握手？'), true)
+    assert.equal(isQuestionOrPromptText('什么是死锁？'), true)
+    assert.equal(isQuestionOrPromptText('【注】'), true)
+    assert.equal(isQuestionOrPromptText('若 n = m 且 a = b'), true)
+
+    // 结构引导词 / 标签：不应被挖空
+    assert.equal(isStructuralLabelText('考情分析', true), true)
+    assert.equal(isStructuralLabelText('定义', true), true)
+    assert.equal(isStructuralLabelText('LL 型（左左）', true), true)
+    assert.equal(isStructuralLabelText('⭐ 终极特权：实对称矩阵', false), true)
+    assert.equal(isStructuralLabelText('6. 曲率与常用曲线', false), true)
+    assert.equal(isStructuralLabelText('注意：', false), true)
+    assert.equal(isStructuralLabelText('一、基本概念', false), true)
+    assert.equal(isStructuralLabelText('Q: 为什么不是两次握手？', false), true)
+
+    // 实质性核心考点：应保留为挖空目标
+    assert.equal(isStructuralLabelText('前缀编码', false), false)
+    assert.equal(isStructuralLabelText('数据旁路转发 (Forwarding)', false), false)
+    assert.equal(isStructuralLabelText('先序 + 后序 无法唯一确定二叉树', false), false)
+
+    // 冒号后完整核心答案短语抽取（不被逗号截断）
+    const extracted = extractColonClozePhrase('：客观物质性（物质性活动）、自觉能动性、社会历史性。更多说明。')
+    assert.ok(extracted)
+    assert.equal(extracted.target, '客观物质性（物质性活动）、自觉能动性、社会历史性')
+    assert.equal(extracted.prefix, '：')
+    assert.equal(extracted.suffix, '。更多说明。')
+  })
+})
+
+describe('细粒度题型专项划分与选择/填空/大题过滤引擎 (questionTopics)', () => {
+  it('按数学/408细粒度考纲精确归类且概率题不被“概率论与数理统计”标题误吸，并支持选择题与大题过滤', async () => {
+    const topicsModulePath = '../../src/features/quiz/utils/questionTopics.js'
+    const {
+      buildUnifiedQuestionPool,
+      buildPopulatedTopicCategories,
+      classifyQuestionTopicId,
+      matchesQuestionFormat,
+    } = await import(topicsModulePath)
+
+    const pool = buildUnifiedQuestionPool([])
+    const populated = buildPopulatedTopicCategories(pool, 'all')
+    const mathCats = populated.filter((c: any) => c.domain === 'math')
+    assert.ok(mathCats.length >= 30, `数学细粒度专项应 >= 30 个，实际 ${mathCats.length}`)
+
+    for (const c of populated) {
+      assert.equal(c.totalCount, c.choiceCount + c.blankCount + c.analysisCount, `专题 ${c.id} 分题型数量之和应等于总题数`)
+    }
+
+    assert.equal(
+      classifyQuestionTopicId({
+        id: 't-prob-event',
+        domain: 'math',
+        subject: '概率论与数理统计',
+        chapter: '概率论与数理统计 · 第1章',
+        type: 'choice',
+        difficulty: '中等',
+        question: '已知条件概率与全概率公式求贝叶斯后验概率',
+        answer: 'A',
+        explanation: '',
+        tags: ['概率论与数理统计'],
+      }),
+      'math-prob-event'
+    )
+
+    assert.equal(
+      classifyQuestionTopicId({
+        id: 't-prob-2d',
+        domain: 'math',
+        subject: '概率论与数理统计',
+        chapter: '概率论与数理统计',
+        type: 'analysis',
+        difficulty: '困难',
+        question: '求二维随机变量 (X,Y) 的边缘密度与 Z=X+Y 的分布',
+        answer: '见解析',
+        explanation: '',
+        tags: ['概率论与数理统计'],
+      }),
+      'math-prob-2d'
+    )
+
+    const baseMock = { id: 'fmt-1', domain: 'math' as const, subject: '高等数学', difficulty: '中等' as const, question: 'q', answer: 'a', explanation: '', tags: [] }
+    assert.equal(matchesQuestionFormat({ ...baseMock, type: 'choice' }, 'choice'), true)
+    assert.equal(matchesQuestionFormat({ ...baseMock, type: 'multiple' }, 'choice'), true)
+    assert.equal(matchesQuestionFormat({ ...baseMock, type: 'analysis' }, 'choice'), false)
+    assert.equal(matchesQuestionFormat({ ...baseMock, type: 'analysis' }, 'analysis'), true)
+    assert.equal(matchesQuestionFormat({ ...baseMock, type: 'blank' }, 'blank'), true)
+    assert.equal(matchesQuestionFormat({ ...baseMock, type: 'choice' }, 'analysis'), false)
+  })
 })

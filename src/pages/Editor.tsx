@@ -28,6 +28,7 @@ import ObsidianSyncModal from '../components/ObsidianSyncModal'
 import HandwritingModal from '../components/HandwritingModal'
 import InteractiveAnnotationOverlay from '../components/InteractiveAnnotationOverlay'
 import EditorTourGuide from '../components/EditorTourGuide'
+import { OfficialSyllabusModal } from '../components/study/OfficialSyllabusModal'
 
 
 type NoteTemplateKey = 'blank' | 'learning' | 'wrong-question' | 'idea'
@@ -423,6 +424,7 @@ export default function Editor() {
   const [slashMenuOpen, setSlashMenuOpen] = useState(false)
   const [slashLinkMode, setSlashLinkMode] = useState(false)
   const [scaffoldModalOpen, setScaffoldModalOpen] = useState(false)
+  const [officialSyllabusOpen, setOfficialSyllabusOpen] = useState(false)
   const [scaffoldTracks, setScaffoldTracks] = useState<string[]>(['408', 'math1', 'english1', 'politics'])
   const [customSubjectInput, setCustomSubjectInput] = useState('')
   const [scaffolding, setScaffolding] = useState(false)
@@ -2843,10 +2845,10 @@ export default function Editor() {
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/50 backdrop-blur-xs p-4" onClick={() => setScaffoldModalOpen(false)}>
           <div className="w-full max-w-md rounded-2xl bg-white border border-slate-200 shadow-2xl p-5 space-y-4" onClick={e => e.stopPropagation()}>
             <div className="flex items-center justify-between">
-              <h3 className="text-base font-bold text-slate-900">一键按考纲预建「一考点一页」骨架</h3>
+              <h3 className="text-base font-bold text-slate-900">按 2027 官方考纲一键预建「一考点一页」骨架</h3>
               <button onClick={() => setScaffoldModalOpen(false)} className="text-slate-400 hover:text-slate-700">✕</button>
             </div>
-            <p className="text-xs text-slate-500">仅按考纲考点名称创建空页，绝不覆盖您已有的笔记。知识图谱将自动呈考纲树形。</p>
+            <p className="text-xs text-slate-500">按 2027 考纲（408 共 24 章 / 数学一 56%·22%·22%）创建空页并同步写入 <code className="text-indigo-600">reference/2027考研考纲-408与数学一.md</code>，绝不覆盖已有笔记。</p>
             <div className="grid grid-cols-2 gap-2 text-xs">
               {[
                 { id: '408', label: '408 计算机综合' },
@@ -2878,7 +2880,16 @@ export default function Editor() {
                 className="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs outline-none focus:border-indigo-500"
               />
             </div>
-            <div className="flex justify-end gap-2">
+            <div className="flex items-center justify-between gap-2">
+              <button
+                type="button"
+                onClick={() => setOfficialSyllabusOpen(true)}
+                className="px-3 py-2 rounded-xl border border-indigo-200 bg-indigo-50/70 hover:bg-indigo-100/80 text-xs font-semibold text-indigo-700 inline-flex items-center gap-1.5 cursor-pointer"
+              >
+                <BookOpen className="w-3.5 h-3.5" />
+                查阅 2027 考纲
+              </button>
+              <div className="flex items-center gap-2">
               <button onClick={() => setScaffoldModalOpen(false)} className="px-3.5 py-2 rounded-xl border border-slate-200 text-xs font-semibold text-slate-600">取消</button>
               <button
                 disabled={scaffolding || (scaffoldTracks.length === 0 && !customSubjectInput.trim())}
@@ -2905,11 +2916,17 @@ export default function Editor() {
               >
                 {scaffolding ? '生成中...' : '立即生成骨架'}
               </button>
+              </div>
             </div>
           </div>
         </div>,
         document.body
       )}
+
+      <OfficialSyllabusModal
+        open={officialSyllabusOpen}
+        onClose={() => setOfficialSyllabusOpen(false)}
+      />
 
       {/* 导入资料后立即弹出 5 道即时检测题（打破“收藏即学会”） */}
       {ingestQuizOpen && importResult && Array.isArray((importResult as any).questions) && (importResult as any).questions.length > 0 && createPortal(

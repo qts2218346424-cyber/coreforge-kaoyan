@@ -10,7 +10,7 @@ import {
   BookOpen,
   Quote,
 } from 'lucide-react'
-import { api } from '../../services/api'
+import { api, type VocabWordbookSummary } from '../../services/api'
 import { authService } from '../../services/auth'
 
 const SAVED_WORDS_STORAGE_KEY = 'coreforge_english_saved_reading_words_v1'
@@ -45,6 +45,7 @@ export interface SaveVocabPayload {
   definition: string
   example?: string
   exampleCn?: string
+  bookId?: string
 }
 
 // ── 模块级异步大纲词库单例缓存（按需懒加载，零首屏同步体积负担） ──
@@ -380,7 +381,7 @@ export async function saveWordToEbbinghaus(payload: SaveVocabPayload): Promise<v
     // ignore storage errors
   }
 
-  // 2. 真实写入后端大纲扩展词池 + 艾宾浩斯今日待复习进度表
+  // 2. 真实写入后端大纲扩展词池 + 艾宾浩斯今日待复习进度表 + 用户指定单词本
   const [importRes, addRes] = await Promise.allSettled([
     api.importVocab(
       'json',
@@ -404,6 +405,7 @@ export async function saveWordToEbbinghaus(payload: SaveVocabPayload): Promise<v
         subject: '考研英语',
       },
     ]),
+    api.toggleVocabStar(cleanWord, true, payload.bookId),
   ])
 
   if (importRes.status === 'rejected' && addRes.status === 'rejected') {
@@ -562,26 +564,41 @@ function resolveWordFromMouseEvent(
 /**
  * 通用即点即查状态管理 Hook，供所有英语阅读器复用
  */
-export function useEnglishWordLookup() {
+export function useEnglishWordLookup(options?: { disabled?: boolean }) {
+  const disabled = Boolean(options?.disabled)
   const [lookupState, setLookupState] = useState<WordLookupState | null>(null)
+
+  useEffect(() => {
+    if (disabled) {
+      setLookupState(null)
+    }
+  }, [disabled])
 
   const closeLookup = useCallback(() => {
     setLookupState(null)
   }, [])
 
-  const handleWordLookupClick = useCallback((e: React.MouseEvent<HTMLElement>) => {
-    const hit = resolveWordFromMouseEvent(e, false)
-    if (hit) {
-      setLookupState(hit)
-    }
-  }, [])
+  const handleWordLookupClick = useCallback(
+    (e: React.MouseEvent<HTMLElement>) => {
+      if (disabled) return
+      const hit = resolveWordFromMouseEvent(e, false)
+      if (hit) {
+        setLookupState(hit)
+      }
+    },
+    [disabled]
+  )
 
-  const handleWordLookupDoubleClick = useCallback((e: React.MouseEvent<HTMLElement>) => {
-    const hit = resolveWordFromMouseEvent(e, true)
-    if (hit) {
-      setLookupState(hit)
-    }
-  }, [])
+  const handleWordLookupDoubleClick = useCallback(
+    (e: React.MouseEvent<HTMLElement>) => {
+      if (disabled) return
+      const hit = resolveWordFromMouseEvent(e, true)
+      if (hit) {
+        setLookupState(hit)
+      }
+    },
+    [disabled]
+  )
 
   return {
     lookupState,
@@ -612,10 +629,31 @@ export default function WordLookupPopover({
   const [aiContextResult, setAiContextResult] = useState('')
   const [aiError, setAiError] = useState<string | null>(null)
 
-  // 加入艾宾浩斯生词库状态
+  // 加入艾宾浩斯生词库状态与目标单词本
   const [isSaving, setIsSaving] = useState(false)
   const [isSaved, setIsSaved] = useState(false)
   const [saveMessage, setSaveMessage] = useState<string | null>(null)
+  const [wordbooks, setWordbooks] = useState<VocabWordbookSummary[]>([])
+  const [selectedBookId, setSelectedBookId] = useState<string>('default')
+
+  useEffect(() => {
+    if (!state) return
+    api
+      .getVocabWordbooks()
+      .then((res) => {
+        if (res.wordbooks && res.wordbooks.length > 0) {
+          setWordbooks(
+            res.wordbooks.map((b) => ({
+              id: b.id,
+              name: b.name,
+              wordCount: b.wordCount,
+              isDefault: b.isDefault,
+            }))
+          )
+        }
+      })
+      .catch(() => {})
+  }, [Boolean(state)])
 
   // 触发 AI 语境秒查
   const fetchAiContextualMeaning = useCallback(
@@ -823,6 +861,7 @@ export default function WordLookupPopover({
         definition: effectiveDefinition,
         example: state.contextSentence || matchedEntry?.example || '',
         exampleCn: matchedEntry?.exampleCn || '',
+        bookId: selectedBookId,
       })
       setIsSaved(true)
       setSaveMessage('已入库艾宾浩斯复习队列！')
@@ -1009,8 +1048,25 @@ export default function WordLookupPopover({
         </div>
       )}
 
-      {/* 核心闭环：真实写入艾宾浩斯背单词词库 */}
-      <div className="pt-1 border-t border-slate-100 dark:border-slate-800 space-y-1">
+      {/* 核心闭环：真实写入艾宾浩斯背单词词库 & 用户指定单词本 */}
+      <div className="pt-1 border-t border-slate-100 dark:border-slate-800 space-y-1.5">
+        {wordbooks.length > 0 && (
+          <div className="flex items-center justify-between gap-2 text-[11px]">
+            <span className="text-slate-400 shrink-0">存入单词本：</span>
+            <select
+              value={selectedBookId}
+              onChange={(e) => setSelectedBookId(e.target.value)}
+              className="flex-1 h-7 px-2 rounded-lg bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 text-[11px] font-semibold outline-none truncate"
+            >
+              {wordbooks.map((wb) => (
+                <option key={wb.id} value={wb.id}>
+                  {wb.name} ({wb.wordCount})
+                </option>
+              ))}
+            </select>
+          </div>
+        )}
+
         <button
           type="button"
           disabled={isSaving}

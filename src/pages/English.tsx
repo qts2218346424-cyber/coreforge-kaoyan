@@ -9,7 +9,9 @@ import {
   Check,
   Search,
   Filter,
+  ArrowLeft,
   ArrowRight,
+  ChevronLeft,
   TrendingUp,
   Award,
   Layers,
@@ -35,8 +37,6 @@ import {
 import { authService } from '../services/auth'
 import { api, type BookItem } from '../services/api'
 import { lazyWithRetry } from '../utils/lazyWithRetry'
-import ChunkErrorBoundary from '../components/ChunkErrorBoundary'
-import SuspenseTimeoutFallback from '../components/ui/SuspenseTimeoutFallback'
 import HorizontalScrollRail from '../components/ui/HorizontalScrollRail'
 import MarkdownRenderer from '../components/MarkdownRenderer'
 import {
@@ -54,8 +54,7 @@ import { gradeEssayLocally, type EssayGradingResult } from '../services/essayGra
 import { getEssayMaxScore, formatRubricForPrompt } from '../../shared/data/englishEssays'
 import VocabTab from '../components/study/VocabTab'
 import WordBrowser from '../components/vocab/WordBrowser'
-import VocabStats from '../components/vocab/VocabStats'
-import VocabMasteryPalette from '../components/vocab/VocabMasteryPalette'
+import WordbooksTab from '../components/vocab/WordbooksTab'
 import ImportPanel from '../components/vocab/ImportPanel'
 import DailyReadingTab from '../components/english/DailyReadingTab'
 import EnglishPracticeView from '../components/english/EnglishPracticeView'
@@ -63,7 +62,6 @@ import EnglishFullPaperView from '../components/english/EnglishFullPaperView'
 import LongSentenceLab from '../components/english/LongSentenceLab'
 import WordLookupPopover, { useEnglishWordLookup } from '../components/english/WordLookupPopover'
 
-const WordRelations = lazyWithRetry(() => import('../components/vocab/WordRelations'), 'wordRelations')
 const ImportResourceModal = lazyWithRetry(
   () => import('../components/ImportResourceModal'),
   'englishImportModal'
@@ -91,7 +89,22 @@ type GradingEngineMode = 'local' | 'ai_standard' | 'mojuan'
 
 export default function English() {
   const [searchParams] = useSearchParams()
-  const [activeTab, setActiveTab] = useState<EnglishMainTab>('practice')
+  const [activeTab, setActiveTab] = useState<EnglishMainTab>(() => {
+    const tab = searchParams.get('tab')
+    if (
+      tab === 'papers' ||
+      tab === 'practice' ||
+      tab === 'dailyReading' ||
+      tab === 'longSentence' ||
+      tab === 'grading' ||
+      tab === 'templates' ||
+      tab === 'vocab' ||
+      tab === 'materials'
+    ) {
+      return tab
+    }
+    return 'papers'
+  })
 
   useEffect(() => {
     const tab = searchParams.get('tab')
@@ -108,15 +121,14 @@ export default function English() {
       setActiveTab(tab)
     }
     const subtab = searchParams.get('subtab')
-    if (
-      subtab === 'review' ||
-      subtab === 'palette' ||
-      subtab === 'browse' ||
-      subtab === 'stats' ||
-      subtab === 'relations' ||
-      subtab === 'import'
-    ) {
-      setVocabSubTab(subtab)
+    if (subtab === 'today' || subtab === 'review' || subtab === 'stats') {
+      setVocabSubTab('today')
+    } else if (subtab === 'wordbooks' || subtab === 'books') {
+      setVocabSubTab('wordbooks')
+    } else if (subtab === 'library' || subtab === 'browse' || subtab === 'palette' || subtab === 'relations') {
+      setVocabSubTab('library')
+    } else if (subtab === 'import') {
+      setVocabSubTab('import')
     }
   }, [searchParams])
 
@@ -224,20 +236,23 @@ export default function English() {
   }, [englishBooks, bookScopeFilter, materialSearch])
 
   // -------------------------------------------------------------
-  // 1. 词汇子选项卡
+  // 1. 词汇子选项卡（今日背词 / 我的单词本 / 大纲真题词库 / 导入考纲）
   // -------------------------------------------------------------
-  const [vocabSubTab, setVocabSubTab] = useState<
-    'review' | 'palette' | 'browse' | 'stats' | 'relations' | 'import'
-  >('review')
+  const [vocabSubTab, setVocabSubTab] = useState<'today' | 'wordbooks' | 'library' | 'import'>('today')
+  const [pendingWordbookId, setPendingWordbookId] = useState<string | null>(null)
 
   // -------------------------------------------------------------
-  // 2. 作文模板与万能金句状态
+  // 2. 作文模板与万能金句状态（支持列表总览 -> 点击进入独立模板详情视图）
   // -------------------------------------------------------------
   const [templateFilterExam, setTemplateFilterExam] = useState<EnglishExamType | 'all'>('all')
   const [templateFilterCategory, setTemplateFilterCategory] = useState<EssayCategory | 'all'>('all')
-  const [selectedTemplateId, setSelectedTemplateId] = useState<string>(ESSAY_TEMPLATES[0].id)
+  const [templateSearch, setTemplateSearch] = useState('')
+  const [templateSubMode, setTemplateSubMode] = useState<'templates' | 'golden'>('templates')
+  const [selectedTemplateId, setSelectedTemplateId] = useState<string | null>(null)
+  const [showSampleEssay, setShowSampleEssay] = useState(false)
   const [copiedSectionIdx, setCopiedSectionIdx] = useState<number | null>(null)
   const [copiedFullTemplate, setCopiedFullTemplate] = useState(false)
+  const templateWorkspaceRef = useRef<HTMLDivElement>(null)
 
   const [goldenSearch, setGoldenSearch] = useState('')
   const [goldenCategory, setGoldenCategory] = useState<string>('all')
@@ -483,6 +498,9 @@ ${essayInput.trim()}
       })
 
       if (!res.ok) {
+        if (res.status === 402) {
+          throw new Error('伴学积分不足（单次批改消耗 0.1 积分），请签到领积分或联系管理员。')
+        }
         throw new Error(`服务连接异常 (HTTP ${res.status})`)
       }
 
@@ -508,6 +526,14 @@ ${essayInput.trim()}
             if (data.type === 'delta' && data.text) {
               accumulated += data.text
               setMojuanStreamingText(accumulated)
+            } else if (data.type === 'points_updated') {
+              if (data.deducted > 0) {
+                setMojuanStatusNotice(
+                  `批改完成，已扣除 ${data.deducted} 伴学积分 (剩余 ${data.remainingPoints?.toFixed(1)} 分)`
+                )
+              } else {
+                setMojuanStatusNotice('由于本次返回未达标或超时，系统已自动保留您的伴学积分，未扣除费用。')
+              }
             } else if (data.type === 'error') {
               setMojuanError(data.message || '批改过程遇到异常')
             }
@@ -517,7 +543,7 @@ ${essayInput.trim()}
         }
       }
     } catch (err: any) {
-      setMojuanError(err.message || '网络连接超时，请重试。')
+      setMojuanError(err.message || '网络连接超时，已为您免除积分扣除，请重试。')
     } finally {
       setIsMojuanGrading(false)
     }
@@ -533,17 +559,40 @@ ${essayInput.trim()}
   }
 
   const activeTemplate = useMemo(() => {
-    return ESSAY_TEMPLATES.find((t) => t.id === selectedTemplateId) || ESSAY_TEMPLATES[0]
+    if (!selectedTemplateId) return null
+    return ESSAY_TEMPLATES.find((t) => t.id === selectedTemplateId) || null
   }, [selectedTemplateId])
 
   const filteredTemplates = useMemo(() => {
+    const kw = templateSearch.trim().toLowerCase()
     return ESSAY_TEMPLATES.filter((t) => {
       if (templateFilterExam !== 'all' && t.examType !== templateFilterExam && t.examType !== 'both')
         return false
       if (templateFilterCategory !== 'all' && t.category !== templateFilterCategory) return false
+      if (kw) {
+        const hay = `${t.title} ${t.typeLabel} ${t.topic} ${t.description} ${(t.keyTags || []).join(' ')}`.toLowerCase()
+        if (!hay.includes(kw)) return false
+      }
       return true
     })
-  }, [templateFilterExam, templateFilterCategory])
+  }, [templateFilterExam, templateFilterCategory, templateSearch])
+
+  const handleOpenTemplateDetail = (id: string) => {
+    setSelectedTemplateId(id)
+    setShowSampleEssay(false)
+    setCopiedSectionIdx(null)
+    requestAnimationFrame(() => {
+      templateWorkspaceRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+    })
+  }
+
+  const handleCloseTemplateDetail = () => {
+    setSelectedTemplateId(null)
+    setShowSampleEssay(false)
+    requestAnimationFrame(() => {
+      templateWorkspaceRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+    })
+  }
 
   const filteredGoldenSentences = useMemo(() => {
     return ESSAY_GOLDEN_SENTENCES.filter((g) => {
@@ -671,143 +720,162 @@ ${essayInput.trim()}
           </div>
         </div>
 
-        {/* 主功能导航切换药丸 */}
-        <HorizontalScrollRail
-          className="mt-5 sm:mt-6 border-t border-slate-200/60 dark:border-slate-800 pt-3 sm:pt-4"
-          railClassName="flex items-center gap-1.5 sm:gap-2 pb-0.5"
-          leftLabel="向左滑动查看功能栏"
-          rightLabel="向右滑动查看功能栏"
-          buttonSize="sm"
-        >
+        {/* 主功能导航切换网格（2×4 常用优先，告别单行左右滑动） */}
+        <div className="mt-5 sm:mt-6 border-t border-slate-200/60 dark:border-slate-800 pt-3.5 sm:pt-4 grid grid-cols-2 sm:grid-cols-4 gap-2 sm:gap-2.5">
+          {/* 第 1 位：历年真题套卷模考 */}
+          <button
+            type="button"
+            onClick={() => setActiveTab('papers')}
+            className={`flex items-center justify-between gap-1.5 px-3 py-2.5 rounded-xl text-xs font-bold transition-all cursor-pointer ${
+              activeTab === 'papers'
+                ? 'bg-indigo-600 text-white shadow-md shadow-indigo-600/20'
+                : 'bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 border border-slate-200/80 dark:border-slate-700'
+            }`}
+          >
+            <span className="inline-flex items-center gap-1.5 min-w-0 truncate">
+              <FileEdit className={`w-3.5 h-3.5 shrink-0 ${activeTab === 'papers' ? 'text-white' : 'text-indigo-500 dark:text-indigo-400'}`} />
+              <span className="truncate">历年真题模考</span>
+            </span>
+            <span className={`text-[10px] px-1.5 py-0.2 rounded-md font-bold shrink-0 ${
+              activeTab === 'papers'
+                ? 'bg-white/20 text-white'
+                : 'bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300'
+            }`}>
+              180分
+            </span>
+          </button>
+
+          {/* 第 2 位：分题型专项刷题 */}
+          <button
+            type="button"
+            onClick={() => setActiveTab('practice')}
+            className={`flex items-center justify-between gap-1.5 px-3 py-2.5 rounded-xl text-xs font-bold transition-all cursor-pointer ${
+              activeTab === 'practice'
+                ? 'bg-indigo-600 text-white shadow-md shadow-indigo-600/20'
+                : 'bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 border border-slate-200/80 dark:border-slate-700'
+            }`}
+          >
+            <span className="inline-flex items-center gap-1.5 min-w-0 truncate">
+              <Layers className={`w-3.5 h-3.5 shrink-0 ${activeTab === 'practice' ? 'text-white' : 'text-amber-500'}`} />
+              <span className="truncate">分题型刷题</span>
+            </span>
+            <span className="text-[10px] px-1.5 py-0.2 rounded-md bg-amber-400 text-slate-950 font-black shrink-0">
+              专项
+            </span>
+          </button>
+
+          {/* 第 3 位：核心词汇背单词 */}
           <button
             type="button"
             onClick={() => setActiveTab('vocab')}
-            className={`inline-flex items-center gap-1.5 px-3 sm:px-4 py-1.5 sm:py-2 rounded-xl text-xs font-bold transition-all shrink-0 cursor-pointer ${
+            className={`flex items-center justify-between gap-1.5 px-3 py-2.5 rounded-xl text-xs font-bold transition-all cursor-pointer ${
               activeTab === 'vocab'
                 ? 'bg-indigo-600 text-white shadow-md shadow-indigo-600/20'
                 : 'bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 border border-slate-200/80 dark:border-slate-700 ring-1 ring-amber-400/40'
             }`}
           >
-            <BookOpen className="w-3.5 h-3.5 text-amber-400 shrink-0" />
-            <span className="sm:hidden">背单词</span>
-            <span className="hidden sm:inline">核心词汇背单词 (艾宾浩斯)</span>
-            <span className="text-[10px] px-1.5 py-0.2 rounded-md bg-amber-400 text-slate-950 font-black">
-              每日必刷
+            <span className="inline-flex items-center gap-1.5 min-w-0 truncate">
+              <BookOpen className={`w-3.5 h-3.5 shrink-0 ${activeTab === 'vocab' ? 'text-white' : 'text-amber-500'}`} />
+              <span className="truncate">核心背单词</span>
+            </span>
+            <span className="text-[10px] px-1.5 py-0.2 rounded-md bg-amber-400 text-slate-950 font-black shrink-0">
+              必刷
             </span>
           </button>
 
-          <button
-            type="button"
-            onClick={() => setActiveTab('practice')}
-            className={`inline-flex items-center gap-1.5 px-3 sm:px-4 py-1.5 sm:py-2 rounded-xl text-xs font-bold transition-all shrink-0 cursor-pointer ${
-              activeTab === 'practice'
-                ? 'bg-indigo-600 text-white shadow-md shadow-indigo-600/20'
-                : 'bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 border border-slate-200/80 dark:border-slate-700'
-            }`}
-          >
-            <Layers className="w-3.5 h-3.5 text-amber-400 shrink-0" />
-            <span className="sm:hidden">分题型刷题</span>
-            <span className="hidden sm:inline">分题型刷题 (完型/阅读/新题型)</span>
-            <span className="hidden sm:inline text-[10px] px-1.5 py-0.2 rounded-md bg-amber-400 text-slate-950 font-black">
-              专项突破
-            </span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setActiveTab('papers')}
-            className={`inline-flex items-center gap-1.5 px-3 sm:px-4 py-1.5 sm:py-2 rounded-xl text-xs font-bold transition-all shrink-0 cursor-pointer ${
-              activeTab === 'papers'
-                ? 'bg-indigo-600 text-white shadow-md shadow-indigo-600/20'
-                : 'bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 border border-slate-200/80 dark:border-slate-700'
-            }`}
-          >
-            <FileEdit className="w-3.5 h-3.5 text-indigo-500 dark:text-indigo-400 shrink-0" />
-            <span className="sm:hidden">真题套卷</span>
-            <span className="hidden sm:inline">历年真题套卷模考</span>
-            <span className="hidden sm:inline text-[10px] px-1.5 py-0.2 rounded-md bg-slate-200/70 dark:bg-slate-800 text-slate-700 dark:text-slate-300">
-              180分钟
-            </span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setActiveTab('dailyReading')}
-            className={`inline-flex items-center gap-1.5 px-3 sm:px-4 py-1.5 sm:py-2 rounded-xl text-xs font-bold transition-all shrink-0 cursor-pointer ${
-              activeTab === 'dailyReading'
-                ? 'bg-indigo-600 text-white shadow-md shadow-indigo-600/20'
-                : 'bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 border border-slate-200/80 dark:border-slate-700'
-            }`}
-          >
-            <Sparkles className="w-3.5 h-3.5 text-amber-400 shrink-0" />
-            <span className="sm:hidden">每日精读</span>
-            <span className="hidden sm:inline">每日文献精读 (AI伴读)</span>
-            <span className="hidden sm:inline text-2xs px-1.5 py-0.2 rounded-md bg-amber-400 text-slate-950 font-black">
-              外刊题源
-            </span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setActiveTab('longSentence')}
-            className={`inline-flex items-center gap-1.5 px-3 sm:px-4 py-1.5 sm:py-2 rounded-xl text-xs font-bold transition-all shrink-0 cursor-pointer ${
-              activeTab === 'longSentence'
-                ? 'bg-emerald-600 text-white shadow-md shadow-emerald-600/20'
-                : 'bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 border border-slate-200/80 dark:border-slate-700'
-            }`}
-          >
-            <BookOpen className="w-3.5 h-3.5 shrink-0" />
-            <span>长难句拆解</span>
-          </button>
-
+          {/* 第 4 位：作文智能批改舱 */}
           <button
             type="button"
             onClick={() => setActiveTab('grading')}
-            className={`inline-flex items-center gap-1.5 px-3 sm:px-4 py-1.5 sm:py-2 rounded-xl text-xs font-bold transition-all shrink-0 cursor-pointer ${
+            className={`flex items-center justify-between gap-1.5 px-3 py-2.5 rounded-xl text-xs font-bold transition-all cursor-pointer ${
               activeTab === 'grading'
                 ? 'bg-indigo-600 text-white shadow-md shadow-indigo-600/20'
-                : 'bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 border border-slate-200/80 dark:border-slate-700'
+                : 'bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 border border-slate-200/80 dark:border-slate-700'
             }`}
           >
-            <PenTool className="w-3.5 h-3.5 text-rose-400 shrink-0" />
-            <span className="sm:hidden">作文批改</span>
-            <span className="hidden sm:inline">作文批改舱 (20分制)</span>
-            <span className="hidden sm:inline text-2xs px-1.5 py-0.2 rounded-md bg-amber-400 text-slate-950 font-black">
-              三核精批
+            <span className="inline-flex items-center gap-1.5 min-w-0 truncate">
+              <PenTool className={`w-3.5 h-3.5 shrink-0 ${activeTab === 'grading' ? 'text-white' : 'text-rose-500'}`} />
+              <span className="truncate">作文智能批改</span>
+            </span>
+            <span className="text-[10px] px-1.5 py-0.2 rounded-md bg-amber-400 text-slate-950 font-black shrink-0">
+              精批
             </span>
           </button>
 
+          {/* 第 5 位：每日文献精读 */}
+          <button
+            type="button"
+            onClick={() => setActiveTab('dailyReading')}
+            className={`flex items-center justify-between gap-1.5 px-3 py-2.5 rounded-xl text-xs font-bold transition-all cursor-pointer ${
+              activeTab === 'dailyReading'
+                ? 'bg-indigo-600 text-white shadow-md shadow-indigo-600/20'
+                : 'bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 border border-slate-200/80 dark:border-slate-700'
+            }`}
+          >
+            <span className="inline-flex items-center gap-1.5 min-w-0 truncate">
+              <Sparkles className={`w-3.5 h-3.5 shrink-0 ${activeTab === 'dailyReading' ? 'text-white' : 'text-amber-500'}`} />
+              <span className="truncate">每日文献精读</span>
+            </span>
+            <span className={`text-[10px] px-1.5 py-0.2 rounded-md font-bold shrink-0 ${
+              activeTab === 'dailyReading'
+                ? 'bg-white/20 text-white'
+                : 'bg-amber-100 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300'
+            }`}>
+              外刊
+            </span>
+          </button>
+
+          {/* 第 6 位：长难句拆解 */}
+          <button
+            type="button"
+            onClick={() => setActiveTab('longSentence')}
+            className={`flex items-center justify-between gap-1.5 px-3 py-2.5 rounded-xl text-xs font-bold transition-all cursor-pointer ${
+              activeTab === 'longSentence'
+                ? 'bg-emerald-600 text-white shadow-md shadow-emerald-600/20'
+                : 'bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 border border-slate-200/80 dark:border-slate-700'
+            }`}
+          >
+            <span className="inline-flex items-center gap-1.5 min-w-0 truncate">
+              <BookOpen className={`w-3.5 h-3.5 shrink-0 ${activeTab === 'longSentence' ? 'text-white' : 'text-emerald-600'}`} />
+              <span className="truncate">长难句拆解</span>
+            </span>
+          </button>
+
+          {/* 第 7 位：作文高分模板库 */}
           <button
             type="button"
             onClick={() => setActiveTab('templates')}
-            className={`inline-flex items-center gap-1.5 px-3 sm:px-4 py-1.5 sm:py-2 rounded-xl text-xs font-bold transition-all shrink-0 cursor-pointer ${
+            className={`flex items-center justify-between gap-1.5 px-3 py-2.5 rounded-xl text-xs font-bold transition-all cursor-pointer ${
               activeTab === 'templates'
                 ? 'bg-indigo-600 text-white shadow-md shadow-indigo-600/20'
-                : 'bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 border border-slate-200/80 dark:border-slate-700'
+                : 'bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 border border-slate-200/80 dark:border-slate-700'
             }`}
           >
-            <ScrollText className="w-3.5 h-3.5 shrink-0" />
-            <span className="sm:hidden">高分模板</span>
-            <span className="hidden sm:inline">作文高分模板库</span>
+            <span className="inline-flex items-center gap-1.5 min-w-0 truncate">
+              <ScrollText className="w-3.5 h-3.5 shrink-0" />
+              <span className="truncate">作文高分模板</span>
+            </span>
           </button>
 
+          {/* 第 8 位：讲义与真题资料库 */}
           <button
             type="button"
             onClick={() => setActiveTab('materials')}
-            className={`inline-flex items-center gap-1.5 px-3 sm:px-4 py-1.5 sm:py-2 rounded-xl text-xs font-bold transition-all shrink-0 cursor-pointer ${
+            className={`flex items-center justify-between gap-1.5 px-3 py-2.5 rounded-xl text-xs font-bold transition-all cursor-pointer ${
               activeTab === 'materials'
                 ? 'bg-indigo-600 text-white shadow-md shadow-indigo-600/20'
-                : 'bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 border border-slate-200/80 dark:border-slate-700 ring-1 ring-emerald-500/25'
+                : 'bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 border border-slate-200/80 dark:border-slate-700 ring-1 ring-emerald-500/25'
             }`}
           >
-            <Library className="w-3.5 h-3.5 text-emerald-500 shrink-0" />
-            <span className="sm:hidden">讲义资料</span>
-            <span className="hidden sm:inline">📚 讲义与真题资料库</span>
-            <span className="hidden sm:inline text-2xs px-1.5 py-0.2 rounded-md bg-emerald-500 text-white font-bold">
-              NEW
+            <span className="inline-flex items-center gap-1.5 min-w-0 truncate">
+              <Library className={`w-3.5 h-3.5 shrink-0 ${activeTab === 'materials' ? 'text-white' : 'text-emerald-500'}`} />
+              <span className="truncate">讲义与资料库</span>
+            </span>
+            <span className="text-[10px] px-1.5 py-0.2 rounded-md bg-emerald-500 text-white font-bold shrink-0">
+              资料
             </span>
           </button>
-        </HorizontalScrollRail>
+        </div>
       </section>
 
       {/* ─────────────────────────────────────────────────────────────
@@ -833,150 +901,169 @@ ${essayInput.trim()}
       )}
 
       {/* ─────────────────────────────────────────────────────────────
-          板块 1: 作文高分模板库 & 万能金句
+          板块 1: 作文高分模板库 & 万能金句（双屏独立视图：目录总览 <-> 模板精研新界面）
           ───────────────────────────────────────────────────────────── */}
       {activeTab === 'templates' && (
         <div
+          ref={templateWorkspaceRef}
           onClick={handleWordLookupClick}
           onDoubleClick={handleWordLookupDoubleClick}
-          className="space-y-6"
+          className="space-y-5 scroll-mt-4"
         >
-          {/* 筛选控制器 */}
-          <div className="flex flex-wrap items-center justify-between gap-3 p-4 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 shadow-xs">
-            <div className="flex flex-wrap items-center gap-2 text-xs">
-              <span className="font-bold text-slate-400 mr-1 flex items-center gap-1">
-                <Filter className="w-3.5 h-3.5" />
-                <span>科目筛选:</span>
-              </span>
-              {(['all', 'english_1', 'english_2'] as const).map((mode) => (
-                <button
-                  key={mode}
-                  type="button"
-                  onClick={() => setTemplateFilterExam(mode)}
-                  className={`px-3 py-1.5 rounded-lg font-medium transition-all cursor-pointer ${
-                    templateFilterExam === mode
-                      ? 'bg-indigo-600 text-white font-bold shadow-xs'
-                      : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700'
-                  }`}
-                >
-                  {mode === 'all' ? '全部卷别' : mode === 'english_1' ? '英语一专属' : '英语二专属'}
-                </button>
-              ))}
-
-              <div className="h-4 w-[1px] bg-slate-200 dark:bg-slate-700 mx-1 hidden sm:block" />
-
-              <span className="font-bold text-slate-400 mr-1 hidden sm:inline">题型类型:</span>
-              {(['all', 'small_letter', 'small_notice', 'big_picture', 'big_chart'] as const).map(
-                (cat) => (
+          {activeTemplate ? (
+            /* ═══ 视图 B：点击模板后进入的全新专注详情界面 ═══ */
+            <div className="space-y-5 animate-fade-in">
+              {/* 顶部悬浮返回与切换导航条 */}
+              <div className="flex flex-wrap items-center justify-between gap-3 p-3.5 sm:p-4 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 shadow-xs">
+                <div className="flex items-center gap-2 sm:gap-3 min-w-0">
                   <button
-                    key={cat}
                     type="button"
-                    onClick={() => setTemplateFilterCategory(cat)}
-                    className={`px-3 py-1.5 rounded-lg font-medium transition-all cursor-pointer ${
-                      templateFilterCategory === cat
-                        ? 'bg-slate-900 dark:bg-indigo-600 text-white font-bold shadow-xs'
-                        : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700'
-                    }`}
+                    onClick={handleCloseTemplateDetail}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-100 text-xs font-bold transition-all cursor-pointer shrink-0"
                   >
-                    {cat === 'all'
-                      ? '全部题型'
-                      : cat === 'small_letter'
-                      ? '应用文 · 书信'
-                      : cat === 'small_notice'
-                      ? '应用文 · 告示通知'
-                      : cat === 'big_picture'
-                      ? '图画议论文 (英一)'
-                      : '图表分析文 (英二)'}
+                    <ArrowLeft className="w-3.5 h-3.5" />
+                    <span>返回全部模板 ({filteredTemplates.length})</span>
                   </button>
-                )
-              )}
-            </div>
 
-            <button
-              type="button"
-              onClick={() => handleCopyFullTemplate(activeTemplate)}
-              className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold transition-all shadow-sm active:scale-95 cursor-pointer ml-auto"
-            >
-              {copiedFullTemplate ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
-              <span>{copiedFullTemplate ? '已复制全篇模板！' : '一键复制全篇模板'}</span>
-            </button>
-          </div>
+                  {/* 同批模板上/下篇快捷切换 */}
+                  {(() => {
+                    const pool = filteredTemplates.length > 0 ? filteredTemplates : ESSAY_TEMPLATES
+                    const curIdx = pool.findIndex((t) => t.id === activeTemplate.id)
+                    const prevItem = curIdx > 0 ? pool[curIdx - 1] : null
+                    const nextItem = curIdx >= 0 && curIdx < pool.length - 1 ? pool[curIdx + 1] : null
+                    return (
+                      <div className="hidden sm:flex items-center gap-1">
+                        <button
+                          type="button"
+                          disabled={!prevItem}
+                          onClick={() => prevItem && handleOpenTemplateDetail(prevItem.id)}
+                          className="p-1.5 rounded-lg border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 disabled:opacity-35 disabled:cursor-not-allowed cursor-pointer"
+                          title={prevItem ? `上一篇：${prevItem.title}` : '已是第一篇'}
+                        >
+                          <ChevronLeft className="w-3.5 h-3.5" />
+                        </button>
+                        <span className="text-2xs font-mono text-slate-400 px-1">
+                          {curIdx >= 0 ? `${curIdx + 1}/${pool.length}` : ''}
+                        </span>
+                        <button
+                          type="button"
+                          disabled={!nextItem}
+                          onClick={() => nextItem && handleOpenTemplateDetail(nextItem.id)}
+                          className="p-1.5 rounded-lg border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 disabled:opacity-35 disabled:cursor-not-allowed cursor-pointer"
+                          title={nextItem ? `下一篇：${nextItem.title}` : '已是最后一篇'}
+                        >
+                          <ChevronRight className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
+                    )
+                  })()}
+                </div>
 
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
-            {/* 左侧：模板目录列表 (4列) */}
-            <div className="lg:col-span-4 space-y-3">
-              <div className="text-xs font-bold text-slate-400 px-1">
-                可选范式模板 ({filteredTemplates.length})
-              </div>
-              <div className="space-y-2.5 max-h-[700px] overflow-y-auto no-scrollbar pr-1">
-                {filteredTemplates.map((item) => {
-                  const isSelected = item.id === selectedTemplateId
-                  return (
-                    <div
-                      key={item.id}
-                      onClick={() => setSelectedTemplateId(item.id)}
-                      className={`p-4 rounded-2xl border transition-all cursor-pointer relative overflow-hidden ${
-                        isSelected
-                          ? 'border-indigo-600 dark:border-indigo-500 bg-white dark:bg-slate-900 shadow-sm ring-2 ring-indigo-500/20'
-                          : 'border-slate-200/90 dark:border-slate-800 bg-white/80 dark:bg-slate-900/70 hover:bg-white dark:hover:bg-slate-900 hover:border-slate-300 dark:hover:border-slate-700 shadow-xs'
+                <div className="flex flex-wrap items-center gap-2">
+                  {activeTemplate.fullSample && (
+                    <button
+                      type="button"
+                      onClick={() => setShowSampleEssay((v) => !v)}
+                      className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer border ${
+                        showSampleEssay
+                          ? 'bg-indigo-600 text-white border-indigo-600 shadow-xs'
+                          : 'bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 border-indigo-200 dark:border-indigo-800 hover:bg-indigo-100'
                       }`}
                     >
-                      <div className="flex items-center justify-between gap-2 mb-1.5">
-                        <span className="text-2xs font-bold px-2 py-0.5 rounded-md bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 border border-indigo-200/60 dark:border-indigo-800/60">
-                          {item.typeLabel}
-                        </span>
-                        <span className="text-2xs font-mono text-slate-400">
-                          {item.examType === 'both'
-                            ? '英一/英二通用'
-                            : item.examType === 'english_1'
-                            ? '英语(一)'
-                            : '英语(二)'}
-                        </span>
-                      </div>
+                      <BookOpen className="w-3.5 h-3.5" />
+                      <span>{showSampleEssay ? '收起示范范文' : '查看高分范文'}</span>
+                    </button>
+                  )}
 
-                      <h3 className="text-xs font-bold text-slate-900 dark:text-slate-100 line-clamp-1">
-                        {item.title}
-                      </h3>
-                      <p className="text-2xs text-slate-500 dark:text-slate-400 line-clamp-2 mt-1 leading-relaxed">
-                        {item.description}
-                      </p>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const full = activeTemplate.structure.map((s) => s.templateText).join('\n\n')
+                      setEssayInput(full)
+                      setGradingEssayType(
+                        activeTemplate.category.startsWith('big_') ? 'big_essay' : 'small_essay'
+                      )
+                      setActiveTab('grading')
+                    }}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-amber-50 dark:bg-amber-950/50 border border-amber-200 dark:border-amber-800 text-amber-800 dark:text-amber-300 hover:bg-amber-100 text-xs font-bold transition-all cursor-pointer"
+                  >
+                    <PenTool className="w-3.5 h-3.5" />
+                    <span>去 AI 批改舱套写</span>
+                  </button>
 
-                      <div className="mt-2.5 pt-2 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between text-2xs text-slate-400">
-                        <span>含 {item.structure.length} 个结构段落</span>
-                        <span className="text-indigo-600 dark:text-indigo-400 font-semibold flex items-center gap-0.5">
-                          <span>查看详情</span>
-                          <ChevronRight className="w-3 h-3" />
-                        </span>
-                      </div>
-                    </div>
-                  )
-                })}
+                  <button
+                    type="button"
+                    onClick={() => handleCopyFullTemplate(activeTemplate)}
+                    className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold transition-all shadow-sm active:scale-95 cursor-pointer"
+                  >
+                    {copiedFullTemplate ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
+                    <span>{copiedFullTemplate ? '已复制全篇！' : '复制全篇模板'}</span>
+                  </button>
+                </div>
               </div>
-            </div>
 
-            {/* 右侧：当前模板深度拆解与填空指引 (8列) */}
-            <div className="lg:col-span-8 space-y-4">
-              <div className="rounded-3xl border border-slate-200/90 dark:border-slate-800 bg-white dark:bg-slate-900 p-6 shadow-xs space-y-6">
-                <div>
+              {/* 模板主体详情卡 */}
+              <div className="rounded-3xl border border-slate-200/90 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 sm:p-7 shadow-xs space-y-6">
+                <div className="space-y-2 pb-4 border-b border-slate-100 dark:border-slate-800">
                   <div className="flex flex-wrap items-center justify-between gap-2">
-                    <span className="text-xs font-bold text-indigo-600 dark:text-indigo-300 bg-indigo-50 dark:bg-indigo-950/60 px-2.5 py-1 rounded-lg">
-                      {activeTemplate.typeLabel} · 核心高分模板
-                    </span>
-                    <span className="text-xs text-slate-400">
-                      适用话题：
-                      <strong className="text-slate-700 dark:text-slate-200">
-                        {activeTemplate.topic}
-                      </strong>
-                    </span>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="text-xs font-bold text-indigo-600 dark:text-indigo-300 bg-indigo-50 dark:bg-indigo-950/60 px-2.5 py-1 rounded-lg">
+                        {activeTemplate.typeLabel} · 核心高分模板
+                      </span>
+                      <span className="text-2xs font-mono px-2 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300">
+                        {activeTemplate.examType === 'both'
+                          ? '英语一 / 英语二通用'
+                          : activeTemplate.examType === 'english_1'
+                          ? '英语(一) 专属'
+                          : '英语(二) 专属'}
+                      </span>
+                      {activeTemplate.keyTags?.map((tag) => (
+                        <span
+                          key={tag}
+                          className="text-2xs font-semibold px-2 py-0.5 rounded-md bg-amber-50 dark:bg-amber-950/50 text-amber-800 dark:text-amber-300 border border-amber-200/60 dark:border-amber-800/60"
+                        >
+                          {tag}
+                        </span>
+                      ))}
+                    </div>
                   </div>
-                  <h2 className="text-lg font-black text-slate-900 dark:text-slate-100 mt-2">
+
+                  <h2 className="text-lg sm:text-xl font-black text-slate-900 dark:text-slate-100">
                     {activeTemplate.title}
                   </h2>
-                  <p className="text-xs text-slate-500 dark:text-slate-400 mt-1 leading-relaxed">
+                  <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
+                    <span className="font-bold text-slate-800 dark:text-slate-100">适用话题：</span>
+                    {activeTemplate.topic}
+                  </p>
+                  <p className="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
                     {activeTemplate.description}
                   </p>
                 </div>
 
+                {/* 可选展开：真题级完整示范范文 */}
+                {showSampleEssay && activeTemplate.fullSample && (
+                  <div className="rounded-2xl border border-indigo-200 dark:border-indigo-800/70 bg-indigo-50/40 dark:bg-indigo-950/25 p-5 space-y-3 animate-fade-in">
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="text-xs font-black text-indigo-900 dark:text-indigo-200 flex items-center gap-1.5">
+                        <Award className="w-4 h-4 text-indigo-600 dark:text-indigo-400" />
+                        <span>{activeTemplate.sampleTitle || '完整考场高分示范范文（点击任意词即点即查）'}</span>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => navigator.clipboard?.writeText?.(activeTemplate.fullSample || '')}
+                        className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-white dark:bg-slate-800 border border-indigo-200 dark:border-indigo-700 text-2xs font-bold text-indigo-700 dark:text-indigo-300 cursor-pointer"
+                      >
+                        <Copy className="w-3 h-3" />
+                        <span>复制范文</span>
+                      </button>
+                    </div>
+                    <div className="p-4 rounded-xl bg-white dark:bg-slate-900 border border-indigo-100 dark:border-indigo-900 font-serif text-[15px] text-slate-800 dark:text-slate-100 leading-[1.85] whitespace-pre-wrap select-text">
+                      {activeTemplate.fullSample}
+                    </div>
+                  </div>
+                )}
+
+                {/* 三段式深度结构拆解 */}
                 <div className="space-y-4">
                   {activeTemplate.structure.map((sec, idx) => (
                     <div
@@ -984,18 +1071,21 @@ ${essayInput.trim()}
                       className="rounded-2xl border border-slate-200/80 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-800/40 p-4 sm:p-5 space-y-3 hover:border-indigo-200 dark:hover:border-indigo-800 transition-colors"
                     >
                       <div className="flex items-center justify-between gap-2">
-                        <div className="flex items-center gap-2">
-                          <span className="w-5 h-5 rounded-full bg-slate-900 dark:bg-indigo-600 text-white flex items-center justify-center text-2xs font-mono font-bold">
+                        <div className="flex items-center gap-2 min-w-0">
+                          <span className="w-5 h-5 rounded-full bg-slate-900 dark:bg-indigo-600 text-white flex items-center justify-center text-2xs font-mono font-bold shrink-0">
                             {idx + 1}
                           </span>
-                          <h4 className="text-xs font-bold text-slate-900 dark:text-slate-100">
-                            {sec.sectionName}
-                          </h4>
+                          <div className="min-w-0">
+                            <h4 className="text-xs font-bold text-slate-900 dark:text-slate-100">
+                              {sec.sectionName}
+                            </h4>
+                            <p className="text-2xs text-slate-400 truncate">{sec.purpose}</p>
+                          </div>
                         </div>
                         <button
                           type="button"
                           onClick={() => handleCopySection(sec.templateText, idx)}
-                          className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-2xs font-semibold text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white transition-all cursor-pointer shadow-xs active:scale-95"
+                          className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-2xs font-semibold text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white transition-all cursor-pointer shadow-xs active:scale-95 shrink-0"
                         >
                           {copiedSectionIdx === idx ? (
                             <Check className="w-3 h-3 text-emerald-600" />
@@ -1006,7 +1096,7 @@ ${essayInput.trim()}
                         </button>
                       </div>
 
-                      <div className="p-4 rounded-xl bg-white dark:bg-slate-900 border border-slate-200/70 dark:border-slate-700 font-serif text-[15px] text-slate-800 dark:text-slate-100 leading-[1.82] whitespace-pre-wrap select-text">
+                      <div className="p-4 rounded-xl bg-white dark:bg-slate-900 border border-slate-200/70 dark:border-slate-700 font-serif text-[15px] text-slate-800 dark:text-slate-100 leading-[1.85] whitespace-pre-wrap select-text">
                         {sec.templateText}
                       </div>
 
@@ -1030,6 +1120,7 @@ ${essayInput.trim()}
                   ))}
                 </div>
 
+                {/* 闪光表达汇总 */}
                 <div className="rounded-2xl border border-indigo-100 dark:border-indigo-800/60 bg-indigo-50/45 dark:bg-indigo-950/30 p-4">
                   <div className="text-xs font-bold text-indigo-900 dark:text-indigo-200 mb-2 flex items-center gap-1.5">
                     <Sparkles className="w-3.5 h-3.5 text-indigo-600 dark:text-indigo-400" />
@@ -1047,105 +1138,286 @@ ${essayInput.trim()}
                   </div>
                 </div>
               </div>
-
-              {/* 万能高分金句速查库 */}
-              <div className="rounded-3xl border border-slate-200/90 dark:border-slate-800 bg-white dark:bg-slate-900 p-6 shadow-xs space-y-4">
+            </div>
+          ) : (
+            /* ═══ 视图 A：模板目录总览卡片库 + 万能金句库切换 ═══ */
+            <div className="space-y-5">
+              {/* 顶部控制栏：模板库 vs 万能金句 + 筛选与检索 */}
+              <div className="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 shadow-xs p-4 space-y-3">
                 <div className="flex flex-wrap items-center justify-between gap-3">
-                  <div>
-                    <h3 className="text-sm font-bold text-slate-900 dark:text-slate-100 flex items-center gap-2">
-                      <Flame className="w-4 h-4 text-amber-500" />
-                      <span>万能高分句型库 (即查即背即拷)</span>
-                    </h3>
-                    <p className="text-2xs text-slate-500 dark:text-slate-400 mt-0.5">
-                      覆盖首段名言引出、图表极值分析、深度归因与结尾倒装升华句
-                    </p>
-                  </div>
-
-                  <div className="relative">
-                    <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
-                    <input
-                      type="text"
-                      placeholder="检索金句/语法结构..."
-                      value={goldenSearch}
-                      onChange={(e) => setGoldenSearch(e.target.value)}
-                      className="h-8 pl-8 pr-3 text-xs bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl focus:bg-white dark:focus:bg-slate-900 focus:border-indigo-500 outline-none w-44 sm:w-56 text-slate-800 dark:text-slate-100"
-                    />
-                  </div>
-                </div>
-
-                <div className="flex flex-wrap items-center gap-1.5 text-xs pb-1">
-                  {(
-                    ['all', 'opening', 'data_analysis', 'cause_effect', 'solution', 'conclusion'] as const
-                  ).map((c) => (
+                  <div className="inline-flex rounded-xl bg-slate-100 dark:bg-slate-800 p-1 text-xs font-bold">
                     <button
-                      key={c}
                       type="button"
-                      onClick={() => setGoldenCategory(c)}
-                      className={`px-3 py-1 rounded-lg transition-all cursor-pointer ${
-                        goldenCategory === c
-                          ? 'bg-slate-900 dark:bg-indigo-600 text-white font-bold'
-                          : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700'
+                      onClick={() => setTemplateSubMode('templates')}
+                      className={`px-3.5 py-1.5 rounded-lg transition-all cursor-pointer inline-flex items-center gap-1.5 ${
+                        templateSubMode === 'templates'
+                          ? 'bg-white dark:bg-slate-700 text-slate-900 dark:text-white shadow-xs'
+                          : 'text-slate-500 dark:text-slate-400 hover:text-slate-800'
                       }`}
                     >
-                      {c === 'all'
-                        ? '全部金句'
-                        : c === 'opening'
-                        ? '首段引出'
-                        : c === 'data_analysis'
-                        ? '数据描摹'
-                        : c === 'cause_effect'
-                        ? '多维归因'
-                        : c === 'solution'
-                        ? '对策建议'
-                        : '升华尾句'}
+                      <ScrollText className="w-3.5 h-3.5 text-indigo-600 dark:text-indigo-400" />
+                      <span>写作母版库 ({ESSAY_TEMPLATES.length})</span>
                     </button>
-                  ))}
-                </div>
-
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-3 max-h-[380px] overflow-y-auto no-scrollbar">
-                  {filteredGoldenSentences.map((g) => (
-                    <div
-                      key={g.id}
-                      className="p-3.5 rounded-xl border border-slate-200/80 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-800/40 hover:bg-white dark:hover:bg-slate-800 hover:border-slate-300 dark:hover:border-slate-700 transition-all flex flex-col justify-between space-y-2 group shadow-xs"
+                    <button
+                      type="button"
+                      onClick={() => setTemplateSubMode('golden')}
+                      className={`px-3.5 py-1.5 rounded-lg transition-all cursor-pointer inline-flex items-center gap-1.5 ${
+                        templateSubMode === 'golden'
+                          ? 'bg-white dark:bg-slate-700 text-slate-900 dark:text-white shadow-xs'
+                          : 'text-slate-500 dark:text-slate-400 hover:text-slate-800'
+                      }`}
                     >
-                      <div>
-                        <div className="flex items-center justify-between text-2xs font-bold mb-1">
-                          <span className="text-indigo-600 dark:text-indigo-300 bg-indigo-50 dark:bg-indigo-950/60 px-1.5 py-0.5 rounded">
-                            {g.categoryLabel}
-                          </span>
-                          <span className="text-amber-700 dark:text-amber-300 bg-amber-50 dark:bg-amber-950/50 px-1.5 py-0.5 rounded">
-                            {g.difficulty}
-                          </span>
-                        </div>
-                        <p className="text-[14px] font-serif font-medium text-slate-900 dark:text-slate-100 leading-relaxed">
-                          {g.sentence}
-                        </p>
-                        <p className="text-2xs text-slate-500 dark:text-slate-400 mt-1">
-                          {g.translation}
-                        </p>
-                      </div>
+                      <Flame className="w-3.5 h-3.5 text-amber-500" />
+                      <span>万能高分金句 ({ESSAY_GOLDEN_SENTENCES.length})</span>
+                    </button>
+                  </div>
 
-                      <div className="pt-2 border-t border-slate-100 dark:border-slate-700/70 flex items-center justify-between text-2xs text-slate-400">
-                        <span className="truncate max-w-[200px]">亮点：{g.grammarHighlight}</span>
-                        <button
-                          type="button"
-                          onClick={() => handleCopySentence(g.sentence, g.id)}
-                          className="text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white font-semibold inline-flex items-center gap-1 cursor-pointer"
-                        >
-                          {copiedSentenceId === g.id ? (
-                            <Check className="w-3 h-3 text-emerald-600" />
-                          ) : (
-                            <Copy className="w-3 h-3" />
-                          )}
-                          <span>{copiedSentenceId === g.id ? '已复制' : '复制'}</span>
-                        </button>
-                      </div>
+                  {templateSubMode === 'templates' && (
+                    <div className="relative">
+                      <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                      <input
+                        type="text"
+                        placeholder="搜索模板类型/话题（如 道歉/邀请/饼图）..."
+                        value={templateSearch}
+                        onChange={(e) => setTemplateSearch(e.target.value)}
+                        className="h-8 pl-8 pr-3 text-xs bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl focus:bg-white dark:focus:bg-slate-900 focus:border-indigo-500 outline-none w-56 sm:w-64 text-slate-800 dark:text-slate-100"
+                      />
                     </div>
-                  ))}
+                  )}
                 </div>
+
+                {templateSubMode === 'templates' && (
+                  <div className="flex flex-wrap items-center gap-2 text-xs pt-2 border-t border-slate-100 dark:border-slate-800">
+                    <span className="font-bold text-slate-400 mr-0.5 flex items-center gap-1">
+                      <Filter className="w-3.5 h-3.5" />
+                      <span>科目:</span>
+                    </span>
+                    {(['all', 'english_1', 'english_2'] as const).map((mode) => (
+                      <button
+                        key={mode}
+                        type="button"
+                        onClick={() => setTemplateFilterExam(mode)}
+                        className={`px-2.5 py-1 rounded-lg font-medium transition-all cursor-pointer ${
+                          templateFilterExam === mode
+                            ? 'bg-indigo-600 text-white font-bold shadow-xs'
+                            : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700'
+                        }`}
+                      >
+                        {mode === 'all' ? '全部卷别' : mode === 'english_1' ? '英语(一)' : '英语(二)'}
+                      </button>
+                    ))}
+
+                    <div className="h-4 w-[1px] bg-slate-200 dark:bg-slate-700 mx-1 hidden sm:block" />
+
+                    <span className="font-bold text-slate-400 mr-0.5 hidden sm:inline">文体分类:</span>
+                    {(
+                      ['all', 'small_letter', 'small_notice', 'big_picture', 'big_chart', 'big_material'] as const
+                    ).map((cat) => (
+                      <button
+                        key={cat}
+                        type="button"
+                        onClick={() => setTemplateFilterCategory(cat)}
+                        className={`px-2.5 py-1 rounded-lg font-medium transition-all cursor-pointer ${
+                          templateFilterCategory === cat
+                            ? 'bg-slate-900 dark:bg-indigo-600 text-white font-bold shadow-xs'
+                            : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700'
+                        }`}
+                      >
+                        {cat === 'all'
+                          ? '全部文体'
+                          : cat === 'small_letter'
+                          ? '小作文 · 各类书信 (10)'
+                          : cat === 'small_notice'
+                          ? '小作文 · 告示与纪要'
+                          : cat === 'big_picture'
+                          ? '英一 · 图画议论文'
+                          : cat === 'big_chart'
+                          ? '英二 · 图表分析文'
+                          : '大作文 · 材料与观点'}
+                      </button>
+                    ))}
+                  </div>
+                )}
               </div>
+
+              {templateSubMode === 'templates' ? (
+                filteredTemplates.length > 0 ? (
+                  <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                    {filteredTemplates.map((item) => {
+                      const isBig = item.category.startsWith('big_')
+                      return (
+                        <div
+                          key={item.id}
+                          onClick={() => handleOpenTemplateDetail(item.id)}
+                          className="group p-5 rounded-2xl border border-slate-200/90 dark:border-slate-800 bg-white dark:bg-slate-900 hover:border-indigo-500/70 dark:hover:border-indigo-500/60 hover:shadow-md transition-all cursor-pointer flex flex-col justify-between space-y-3"
+                        >
+                          <div className="space-y-2.5">
+                            <div className="flex items-center justify-between gap-2">
+                              <span
+                                className={`text-2xs font-bold px-2.5 py-0.5 rounded-md border ${
+                                  isBig
+                                    ? 'bg-amber-50 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300 border-amber-200/70 dark:border-amber-800/60'
+                                    : 'bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 border-indigo-200/60 dark:border-indigo-800/60'
+                                }`}
+                              >
+                                {item.typeLabel}
+                              </span>
+                              <span className="text-2xs font-mono text-slate-400">
+                                {item.examType === 'both'
+                                  ? '英一/英二通用'
+                                  : item.examType === 'english_1'
+                                  ? '英语(一)'
+                                  : '英语(二)'}
+                              </span>
+                            </div>
+
+                            <h3 className="text-sm font-black text-slate-900 dark:text-slate-100 group-hover:text-indigo-600 dark:group-hover:text-indigo-400 transition-colors leading-snug">
+                              {item.title}
+                            </h3>
+
+                            <p className="text-xs text-slate-600 dark:text-slate-300 line-clamp-2 leading-relaxed">
+                              <span className="font-semibold text-slate-700 dark:text-slate-200">适用：</span>
+                              {item.topic}
+                            </p>
+
+                            <p className="text-2xs text-slate-400 line-clamp-2 leading-relaxed">
+                              {item.description}
+                            </p>
+
+                            {item.keyTags && item.keyTags.length > 0 && (
+                              <div className="flex flex-wrap gap-1 pt-0.5">
+                                {item.keyTags.slice(0, 3).map((tag) => (
+                                  <span
+                                    key={tag}
+                                    className="text-[10px] px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400"
+                                  >
+                                    #{tag}
+                                  </span>
+                                ))}
+                              </div>
+                            )}
+                          </div>
+
+                          <div className="pt-3 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between text-xs">
+                            <span className="text-2xs text-slate-400">
+                              {item.structure.length} 段精讲{item.fullSample ? ' · 含范文' : ''}
+                            </span>
+                            <span className="text-indigo-600 dark:text-indigo-400 font-bold inline-flex items-center gap-1 group-hover:translate-x-0.5 transition-transform">
+                              <span>进入模板精研</span>
+                              <ChevronRight className="w-3.5 h-3.5" />
+                            </span>
+                          </div>
+                        </div>
+                      )
+                    })}
+                  </div>
+                ) : (
+                  <div className="rounded-2xl border border-dashed border-slate-200 dark:border-slate-700 p-10 text-center text-xs text-slate-400">
+                    未找到匹配的作文模板，请清空搜索词或切换文体筛选。
+                  </div>
+                )
+              ) : (
+                /* 万能高分金句速查库 */
+                <div className="rounded-3xl border border-slate-200/90 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 sm:p-6 shadow-xs space-y-4">
+                  <div className="flex flex-wrap items-center justify-between gap-3">
+                    <div>
+                      <h3 className="text-sm font-bold text-slate-900 dark:text-slate-100 flex items-center gap-2">
+                        <Flame className="w-4 h-4 text-amber-500" />
+                        <span>万能高分句型库 (即查即背即拷)</span>
+                      </h3>
+                      <p className="text-2xs text-slate-500 dark:text-slate-400 mt-0.5">
+                        覆盖首段名言引出、图表极值分析、正反论证驳斥、多维归因、对策建议与结尾倒装升华句
+                      </p>
+                    </div>
+
+                    <div className="relative">
+                      <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                      <input
+                        type="text"
+                        placeholder="检索金句/语法结构..."
+                        value={goldenSearch}
+                        onChange={(e) => setGoldenSearch(e.target.value)}
+                        className="h-8 pl-8 pr-3 text-xs bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl focus:bg-white dark:focus:bg-slate-900 focus:border-indigo-500 outline-none w-44 sm:w-56 text-slate-800 dark:text-slate-100"
+                      />
+                    </div>
+                  </div>
+
+                  <div className="flex flex-wrap items-center gap-1.5 text-xs pb-1">
+                    {(
+                      ['all', 'opening', 'data_analysis', 'argumentation', 'cause_effect', 'solution', 'conclusion'] as const
+                    ).map((c) => (
+                      <button
+                        key={c}
+                        type="button"
+                        onClick={() => setGoldenCategory(c)}
+                        className={`px-3 py-1 rounded-lg transition-all cursor-pointer ${
+                          goldenCategory === c
+                            ? 'bg-slate-900 dark:bg-indigo-600 text-white font-bold'
+                            : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700'
+                        }`}
+                      >
+                        {c === 'all'
+                          ? '全部金句'
+                          : c === 'opening'
+                          ? '首段引出'
+                          : c === 'data_analysis'
+                          ? '数据描摹'
+                          : c === 'argumentation'
+                          ? '正反论证'
+                          : c === 'cause_effect'
+                          ? '多维归因'
+                          : c === 'solution'
+                          ? '对策建议'
+                          : '升华尾句'}
+                      </button>
+                    ))}
+                  </div>
+
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                    {filteredGoldenSentences.map((g) => (
+                      <div
+                        key={g.id}
+                        className="p-4 rounded-xl border border-slate-200/80 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-800/40 hover:bg-white dark:hover:bg-slate-800 hover:border-slate-300 dark:hover:border-slate-700 transition-all flex flex-col justify-between space-y-2 group shadow-xs"
+                      >
+                        <div>
+                          <div className="flex items-center justify-between text-2xs font-bold mb-1">
+                            <span className="text-indigo-600 dark:text-indigo-300 bg-indigo-50 dark:bg-indigo-950/60 px-1.5 py-0.5 rounded">
+                              {g.categoryLabel}
+                            </span>
+                            <span className="text-amber-700 dark:text-amber-300 bg-amber-50 dark:bg-amber-950/50 px-1.5 py-0.5 rounded">
+                              {g.difficulty}
+                            </span>
+                          </div>
+                          <p className="text-[14px] font-serif font-medium text-slate-900 dark:text-slate-100 leading-relaxed">
+                            {g.sentence}
+                          </p>
+                          <p className="text-2xs text-slate-500 dark:text-slate-400 mt-1">
+                            {g.translation}
+                          </p>
+                        </div>
+
+                        <div className="pt-2 border-t border-slate-100 dark:border-slate-700/70 flex items-center justify-between text-2xs text-slate-400">
+                          <span className="truncate max-w-[220px]">亮点：{g.grammarHighlight}</span>
+                          <button
+                            type="button"
+                            onClick={() => handleCopySentence(g.sentence, g.id)}
+                            className="text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white font-semibold inline-flex items-center gap-1 cursor-pointer"
+                          >
+                            {copiedSentenceId === g.id ? (
+                              <Check className="w-3 h-3 text-emerald-600" />
+                            ) : (
+                              <Copy className="w-3 h-3" />
+                            )}
+                            <span>{copiedSentenceId === g.id ? '已复制' : '复制'}</span>
+                          </button>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
             </div>
-          </div>
+          )}
         </div>
       )}
 
@@ -1498,7 +1770,7 @@ ${essayInput.trim()}
                       disabled={anyGradingBusy || !essayInput.trim()}
                       onClick={handleStartLocalGrading}
                       className="inline-flex items-center justify-center gap-1.5 px-3 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-100 text-xs font-bold transition-all disabled:opacity-50 cursor-pointer active:scale-98"
-                      title="离线毫秒级检测词数、复合句比、平庸词升级与常见语法缺陷"
+                      title="离线零积分毫秒级检测词数、复合句比、平庸词升级与常见语法缺陷"
                     >
                       {isLocalGrading ? (
                         <RefreshCw className="w-3.5 h-3.5 animate-spin text-amber-500" />
@@ -1553,8 +1825,8 @@ ${essayInput.trim()}
                       </span>
                     </div>
 
-                    <div className="space-y-2">
-                      {ESSAY_TEMPLATES.slice(0, 3).map((tpl) => (
+                    <div className="space-y-2 max-h-[300px] overflow-y-auto no-scrollbar pr-1">
+                      {ESSAY_TEMPLATES.map((tpl) => (
                         <div
                           key={tpl.id}
                           className="p-3 rounded-xl bg-white dark:bg-slate-900 border border-amber-100 dark:border-amber-800/60 shadow-xs space-y-1.5"
@@ -2211,58 +2483,58 @@ ${essayInput.trim()}
       )}
 
       {/* ─────────────────────────────────────────────────────────────
-          板块 4: 大纲核心背单词中心
+          板块 4: 考研英语核心背单词中心（今日背词 / 我的单词本 / 2026大纲真题词库 / 导入考纲）
           ───────────────────────────────────────────────────────────── */}
       {activeTab === 'vocab' && (
         <div className="space-y-4 sm:space-y-5">
-          <HorizontalScrollRail
-            railClassName="flex items-center gap-1.5 pb-1"
-            leftLabel="向左滑动词库标签"
-            rightLabel="向右滑动词库标签"
-            buttonSize="sm"
-          >
+          <div className="inline-flex flex-wrap items-center gap-1.5 p-1.5 rounded-2xl bg-slate-100/90 dark:bg-slate-800/80 border border-slate-200/80 dark:border-slate-700">
             {[
-              { key: 'review', label: '艾宾浩斯真题刷词' },
-              { key: 'palette', label: '五阶词根色谱' },
-              { key: 'browse', label: '2000+大纲词库' },
-              { key: 'stats', label: '记忆掌握度统计' },
-              { key: 'relations', label: '词根词缀图谱' },
-              { key: 'import', label: '词表批量导入' },
+              { key: 'today' as const, label: '📘 今日背词（学习 / 复习）' },
+              { key: 'wordbooks' as const, label: '📒 我的单词本' },
+              { key: 'library' as const, label: '📚 2026 大纲与真题词库' },
+              { key: 'import' as const, label: '📥 导入新考纲词汇' },
             ].map((st) => (
               <button
                 key={st.key}
                 type="button"
-                onClick={() => setVocabSubTab(st.key as any)}
-                className={`shrink-0 whitespace-nowrap px-3.5 sm:px-4 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer ${
+                onClick={() => setVocabSubTab(st.key)}
+                className={`px-3.5 sm:px-4 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer whitespace-nowrap ${
                   vocabSubTab === st.key
-                    ? 'bg-indigo-600 text-white shadow-xs'
-                    : 'bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800'
+                    ? 'bg-white dark:bg-slate-900 text-indigo-700 dark:text-indigo-300 shadow-xs'
+                    : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
                 }`}
               >
                 {st.label}
               </button>
             ))}
-          </HorizontalScrollRail>
+          </div>
 
-          <div
-            className={`rounded-2xl sm:rounded-3xl border border-slate-200/90 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-xs ${
-              vocabSubTab === 'relations' ? 'p-2 sm:p-4 overflow-hidden' : 'p-3.5 sm:p-6'
-            }`}
-          >
-            {vocabSubTab === 'review' && <VocabTab />}
-            {vocabSubTab === 'palette' && <VocabMasteryPalette />}
-            {vocabSubTab === 'browse' && <WordBrowser />}
-            {vocabSubTab === 'stats' && <VocabStats />}
-            {vocabSubTab === 'relations' && (
-              <ChunkErrorBoundary title="词根词缀衍生树加载失败">
-                <Suspense fallback={<SuspenseTimeoutFallback label="正在装载词根词缀衍生树..." />}>
-                  <div className="h-[62dvh] min-h-[440px] max-h-[620px] md:h-[640px] w-full">
-                    <WordRelations />
-                  </div>
-                </Suspense>
-              </ChunkErrorBoundary>
+          <div className="rounded-2xl sm:rounded-3xl border border-slate-200/90 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-xs p-4 sm:p-6">
+            {vocabSubTab === 'today' && (
+              <VocabTab
+                onGoToWordbooks={() => setVocabSubTab('wordbooks')}
+                onGoToLibrary={() => setVocabSubTab('library')}
+                onGoToImport={() => setVocabSubTab('import')}
+                pendingWordbookId={pendingWordbookId}
+                onClearPendingWordbook={() => setPendingWordbookId(null)}
+              />
             )}
-            {vocabSubTab === 'import' && <ImportPanel />}
+            {vocabSubTab === 'wordbooks' && (
+              <WordbooksTab
+                onGoToLibrary={() => setVocabSubTab('library')}
+                onStudyWordbook={(bookId) => {
+                  setPendingWordbookId(bookId)
+                  setVocabSubTab('today')
+                }}
+              />
+            )}
+            {vocabSubTab === 'library' && <WordBrowser />}
+            {vocabSubTab === 'import' && (
+              <ImportPanel
+                onGoToLibrary={() => setVocabSubTab('library')}
+                onGoToStudy={() => setVocabSubTab('today')}
+              />
+            )}
           </div>
         </div>
       )}

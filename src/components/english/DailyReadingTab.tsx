@@ -27,8 +27,21 @@ import {
   type DailyReadingArticle,
   type ReadingSentence,
   type ReadingParagraph,
+  type SourceJournal,
   analyzeSentenceGrammarTree,
 } from '../../data/dailyReadingData'
+
+const JOURNAL_META: Record<SourceJournal, { icon: string; shortLabel: string }> = {
+  'The Economist': { icon: '📊', shortLabel: '经济学人' },
+  'Financial Times': { icon: '💹', shortLabel: 'FT 金融时报' },
+  'The Guardian': { icon: '🗞️', shortLabel: '卫报' },
+  'The New York Times': { icon: '🗽', shortLabel: '纽约时报' },
+  Nature: { icon: '🌿', shortLabel: 'Nature 自然' },
+  Science: { icon: '🔬', shortLabel: 'Science' },
+  'The Atlantic': { icon: '🧠', shortLabel: '大西洋月刊' },
+  'Scientific American': { icon: '🧬', shortLabel: '科学美国人' },
+  'Harvard Business Review': { icon: '💼', shortLabel: '哈佛商业评论' },
+}
 import { api, type BookItem } from '../../services/api'
 import { authService } from '../../services/auth'
 import MarkdownRenderer from '../MarkdownRenderer'
@@ -148,6 +161,16 @@ export default function DailyReadingTab() {
   const [selectedArticleId, setSelectedArticleId] = useState<string>(
     () => allArticles[0]?.id || DAILY_READING_ARTICLES[0].id
   )
+  const [journalFilter, setJournalFilter] = useState<'all' | SourceJournal>('all')
+
+  const availableJournals = useMemo(
+    () => Array.from(new Set(DAILY_READING_ARTICLES.map((a) => a.sourceJournal))),
+    []
+  )
+  const filteredBuiltInArticles = useMemo(() => {
+    if (journalFilter === 'all') return DAILY_READING_ARTICLES
+    return DAILY_READING_ARTICLES.filter((a) => a.sourceJournal === journalFilter)
+  }, [journalFilter])
 
   // 自定义贴入抽屉状态与英语书架讲义导入支持
   const [isCustomDrawerOpen, setIsCustomDrawerOpen] = useState(false)
@@ -1027,81 +1050,132 @@ ${systemPromptText}
         </div>
       </div>
 
-      {/* ── 筛选栏：内置与自选文献切换、贴入自选外刊、中英对照开关 ── */}
-      <div className="bento-card rounded-2xl p-3 flex flex-wrap items-center justify-between gap-3 bg-white/95 dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 shadow-xs">
-        <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar">
-          {/* 用户自定义导入的外刊胶囊 */}
-          {customArticles.map((art) => {
-            const isSelected = art.id === currentArticle.id && !isCustomDrawerOpen
-            return (
-              <div
-                key={art.id}
-                onClick={() => handleSelectArticle(art)}
-                className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold transition-all shrink-0 cursor-pointer border ${
-                  isSelected
-                    ? 'bg-indigo-600 border-indigo-600 text-white shadow-xs'
-                    : 'bg-indigo-50/70 dark:bg-indigo-950/50 border-indigo-200 dark:border-indigo-800 text-indigo-700 dark:text-indigo-300 hover:bg-indigo-100'
-                }`}
-              >
-                <span>📝</span>
-                <span className="max-w-[130px] truncate">{art.title}</span>
+      {/* ── 筛选栏：源刊筛选 + 文献切换、贴入自选外刊、中英对照开关 ── */}
+      <div className="bento-card rounded-2xl p-3 space-y-2.5 bg-white/95 dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 shadow-xs">
+        {/* 源刊筛选小胶囊 + 快速定位下拉 */}
+        <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-slate-100 dark:border-slate-800">
+          <div className="flex flex-wrap items-center gap-1.5 text-2xs">
+            <span className="font-bold text-slate-400 mr-0.5">考研高频源刊 ({DAILY_READING_ARTICLES.length}篇):</span>
+            <button
+              type="button"
+              onClick={() => setJournalFilter('all')}
+              className={`px-2 py-0.5 rounded-lg font-bold transition-all cursor-pointer ${
+                journalFilter === 'all'
+                  ? 'bg-indigo-600 text-white'
+                  : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200'
+              }`}
+            >
+              全部源刊
+            </button>
+            {availableJournals.map((j) => {
+              const meta = JOURNAL_META[j]
+              return (
                 <button
+                  key={j}
                   type="button"
-                  onClick={(e) => handleDeleteCustomArticle(art.id, e)}
-                  className="p-0.5 rounded hover:bg-black/15 opacity-75 hover:opacity-100 cursor-pointer"
-                  title="移除此自选篇章"
+                  onClick={() => setJournalFilter(j)}
+                  className={`px-2 py-0.5 rounded-lg font-bold transition-all cursor-pointer inline-flex items-center gap-1 ${
+                    journalFilter === j
+                      ? 'bg-indigo-600 text-white'
+                      : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200'
+                  }`}
                 >
-                  <Trash2 className="w-3 h-3" />
+                  <span>{meta?.icon}</span>
+                  <span>{meta?.shortLabel || j}</span>
                 </button>
-              </div>
-            )
-          })}
+              )
+            })}
+          </div>
 
-          {/* 内置权威外刊列表 */}
-          {DAILY_READING_ARTICLES.map((art) => {
-            const isSelected = art.id === currentArticle.id && !isCustomDrawerOpen
-            return (
-              <button
-                key={art.id}
-                type="button"
-                onClick={() => handleSelectArticle(art)}
-                className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold transition-all shrink-0 cursor-pointer ${
-                  isSelected
-                    ? 'bg-slate-900 dark:bg-indigo-600 text-white shadow-xs'
-                    : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200/80 dark:hover:bg-slate-700'
-                }`}
-              >
-                <span>
-                  {art.sourceJournal === 'The Economist'
-                    ? '📊'
-                    : art.sourceJournal === 'Harvard Business Review'
-                    ? '💼'
-                    : '🧠'}
-                </span>
-                <span>{art.topicCategory}</span>
-                <span className="opacity-70 text-2xs font-mono">
-                  ({art.sourceJournal.split(' ')[0]})
-                </span>
-              </button>
-            )
-          })}
-
-          <button
-            type="button"
-            onClick={() => setIsCustomDrawerOpen((v) => !v)}
-            className={`inline-flex items-center gap-1 px-3 py-1.5 rounded-xl text-xs font-bold transition-all shrink-0 cursor-pointer border ${
-              isCustomDrawerOpen
-                ? 'bg-indigo-600 text-white border-indigo-600 shadow-xs'
-                : 'bg-white dark:bg-slate-900 text-indigo-700 dark:text-indigo-300 border-indigo-200 dark:border-indigo-800 hover:bg-indigo-50 dark:hover:bg-indigo-950/40'
-            }`}
+          <select
+            value={currentArticle.id}
+            onChange={(e) => {
+              const hit = allArticles.find((a) => a.id === e.target.value)
+              if (hit) handleSelectArticle(hit)
+            }}
+            className="h-7 px-2 rounded-lg bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-2xs font-bold text-slate-700 dark:text-slate-200 max-w-[260px] truncate outline-none"
           >
-            <PlusCircle className="w-3.5 h-3.5" />
-            <span>贴入自选外刊</span>
-          </button>
+            {allArticles.map((a) => {
+              const meta = JOURNAL_META[a.sourceJournal]
+              return (
+                <option key={a.id} value={a.id}>
+                  [{meta?.shortLabel || a.sourceJournal}] {a.title.slice(0, 42)}
+                </option>
+              )
+            })}
+          </select>
         </div>
 
-        {/* 视图调节工具 */}
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar max-w-full">
+            {/* 用户自定义导入的外刊胶囊 */}
+            {customArticles.map((art) => {
+              const isSelected = art.id === currentArticle.id && !isCustomDrawerOpen
+              return (
+                <div
+                  key={art.id}
+                  onClick={() => handleSelectArticle(art)}
+                  className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold transition-all shrink-0 cursor-pointer border ${
+                    isSelected
+                      ? 'bg-indigo-600 border-indigo-600 text-white shadow-xs'
+                      : 'bg-indigo-50/70 dark:bg-indigo-950/50 border-indigo-200 dark:border-indigo-800 text-indigo-700 dark:text-indigo-300 hover:bg-indigo-100'
+                  }`}
+                >
+                  <span>📝</span>
+                  <span className="max-w-[130px] truncate">{art.title}</span>
+                  <button
+                    type="button"
+                    onClick={(e) => handleDeleteCustomArticle(art.id, e)}
+                    className="p-0.5 rounded hover:bg-black/15 opacity-75 hover:opacity-100 cursor-pointer"
+                    title="移除此自选篇章"
+                  >
+                    <Trash2 className="w-3 h-3" />
+                  </button>
+                </div>
+              )
+            })}
+
+            {/* 内置权威外刊列表 */}
+            {filteredBuiltInArticles.map((art) => {
+              const isSelected = art.id === currentArticle.id && !isCustomDrawerOpen
+              const meta = JOURNAL_META[art.sourceJournal] || { icon: '📰', shortLabel: art.sourceJournal }
+              return (
+                <button
+                  key={art.id}
+                  type="button"
+                  onClick={() => handleSelectArticle(art)}
+                  title={`${art.sourceJournal} · ${art.title}`}
+                  className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold transition-all shrink-0 cursor-pointer ${
+                    isSelected
+                      ? 'bg-slate-900 dark:bg-indigo-600 text-white shadow-xs'
+                      : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200/80 dark:hover:bg-slate-700'
+                  }`}
+                >
+                  <span>{meta.icon}</span>
+                  <span>{meta.shortLabel}</span>
+                  <span className="opacity-70 text-2xs font-mono">
+                    · {art.topicCategory}
+                  </span>
+                </button>
+              )
+            })}
+
+            <button
+              type="button"
+              onClick={() => setIsCustomDrawerOpen((v) => !v)}
+              className={`inline-flex items-center gap-1 px-3 py-1.5 rounded-xl text-xs font-bold transition-all shrink-0 cursor-pointer border ${
+                isCustomDrawerOpen
+                  ? 'bg-indigo-600 text-white border-indigo-600 shadow-xs'
+                  : 'bg-white dark:bg-slate-900 text-indigo-700 dark:text-indigo-300 border-indigo-200 dark:border-indigo-800 hover:bg-indigo-50 dark:hover:bg-indigo-950/40'
+              }`}
+            >
+              <PlusCircle className="w-3.5 h-3.5" />
+              <span>贴入自选外刊</span>
+            </button>
+          </div>
+
+          {/* 视图调节工具 */}
+          <div className="flex items-center gap-2 ml-auto">
           <button
             type="button"
             onClick={() => setMobileCompanionOpen(true)}
@@ -1142,6 +1216,7 @@ ${systemPromptText}
             <span className="sm:hidden">长难句</span>
             <span className="hidden sm:inline">只看长难句</span>
           </button>
+          </div>
         </div>
       </div>
 
