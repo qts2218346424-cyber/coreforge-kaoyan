@@ -1,3 +1,7 @@
+import { POLITICS_REAL_EXAM_SUBJECTIVE } from './politicsRealExamQuestions'
+import { POLITICS_SUBJECTIVE_TEMPLATES_EXTRA } from './politicsSubjectiveTemplates'
+import { EXTRA_POLITICS_HAT_ITEMS } from './politicsKeyPoints'
+
 export type HatSubject = '马原' | '毛中特' | '习思想' | '史纲' | '思修法治'
 
 export type HatCategoryTag =
@@ -372,6 +376,7 @@ export const POLITICS_HAT_ITEMS: PoliticsHatItem[] = [
     contrastTip: '区分：全面依法治国的总目标是“建设中国特色社会主义法治体系、建设社会主义法治国家”；根本目的是“依法保障人民权益”。',
     frequency: '★★☆ 高频',
   },
+  ...EXTRA_POLITICS_HAT_ITEMS,
 ]
 
 // ============================================================================
@@ -636,4 +641,6 @@ export const POLITICS_SUBJECTIVE_QUESTIONS: PoliticsSubjectiveTemplate[] = [
     examinerTip:
       '当代第 38 题被考生称为“万能金句高分题”！只要把“真正的多边主义”“平等有序的世界多极化和普惠包容的经济全球化”“三大全球倡议”“世界和平的建设者、全球发展的贡献者、国际秩序的维护者”写上卷面，基本保底 8 分以上！',
   },
+  ...POLITICS_REAL_EXAM_SUBJECTIVE,
+  ...POLITICS_SUBJECTIVE_TEMPLATES_EXTRA,
 ]
