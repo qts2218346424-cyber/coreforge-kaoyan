@@ -92,6 +92,7 @@ type QuizResult = Omit<BaseQuizResult, 'wrongQuestions'> & {
 import { ALL_SUBJECTS, ERROR_REASONS } from '../features/quiz/constants'
 import { shuffleArray, formatTime, playExamAlertSound } from '../features/quiz/utils'
 import QuizTimerControl from '../features/quiz/components/QuizTimerControl'
+import SolutionToggle from '../features/quiz/components/SolutionToggle'
 
 /** 若纯数学答案串含 LaTeX 命令但缺失定界符，自动补齐 $...$ 以免渲染成源码 */
 function formatMathInline(raw?: string): string {
@@ -916,6 +917,7 @@ export default function Quiz() {
         options: optionsObj,
         answer: q.correctAnswer || '见标准分步推导',
         explanation: q.explanation,
+        ownSolution: q.ownSolution,
         steps: q.steps,
         keyPoints: q.keyPoints,
         tags: q.tags,
@@ -3838,34 +3840,14 @@ export default function Quiz() {
                   </span>
                 </div>
 
-                {/* Main Explanation */}
-                <div className="text-sm sm:text-[14.5px] text-slate-800 leading-[1.75] pl-1 academic-body ai-explanation min-w-0 max-w-full quiz-stem-scroll">
-                  <MarkdownRenderer content={currentQ.explanation} />
-                </div>
-
-                {/* Brilliant-style Collapsible Step-by-Step Derivation */}
-                {currentQ.steps && currentQ.steps.length > 0 && (
-                  <div className="pt-3 border-t border-slate-200/80 min-w-0">
-                    <button
-                      onClick={() => setShowSteps(!showSteps)}
-                      className="flex items-center gap-1.5 text-xs font-bold text-accent-orange hover:opacity-85 transition-opacity"
-                    >
-                      {showSteps ? <ChevronDown size={15} /> : <ChevronRight size={15} />}
-                      <span>展开分步严谨推导与定理引用 ({currentQ.steps.length} 步)</span>
-                    </button>
-
-                    {showSteps && (
-                      <div className="mt-3 space-y-2 pl-2 border-l-2 border-accent-orange/40 min-w-0">
-                        {currentQ.steps.map((step, idx) => (
-                          <div key={idx} className="bg-slate-50/90 rounded-xl p-3 border border-slate-100 text-xs text-slate-800 min-w-0 overflow-x-auto">
-                            <span className="font-bold text-accent-orange mr-1.5">步骤 {idx + 1}.</span>
-                            <MarkdownRenderer content={step} inline />
-                          </div>
-                        ))}
-                      </div>
-                    )}
-                  </div>
-                )}
+                {/* Main Explanation（双题解：参考题解 / 自写解析可切换，无自写解析时只显示参考题解） */}
+                <SolutionToggle
+                  key={currentQ.id}
+                  explanation={currentQ.explanation}
+                  ownSolution={currentQ.ownSolution}
+                  steps={currentQ.steps}
+                  contentClassName="text-sm sm:text-[14.5px] text-slate-800 leading-[1.75] pl-1 academic-body ai-explanation min-w-0 max-w-full quiz-stem-scroll"
+                />
 
                 {/* 举一反三：跨年份同考点历年真题串联 */}
                 {relatedRealQuestions.length > 0 && (
@@ -4808,7 +4790,11 @@ export default function Quiz() {
 
                     <div className="bg-white/80 rounded-xl p-3 border border-slate-200 text-xs text-slate-700 leading-relaxed min-w-0 max-w-full quiz-stem-scroll">
                       <div className="font-bold text-slate-800 mb-1">真题解析：</div>
-                      <MarkdownRenderer content={q.explanation} />
+                      <SolutionToggle
+                        key={q.id}
+                        explanation={q.explanation}
+                        ownSolution={q.ownSolution}
+                      />
                     </div>
 
                     {/* 手机错题归因标签与心得速记 */}
@@ -5012,17 +4998,14 @@ export default function Quiz() {
                           </div>
                         )}
                         <div className="font-bold text-slate-800">真题解析：</div>
-                        <MarkdownRenderer content={q.explanation} />
-                        {q.steps && q.steps.length > 0 && (
-                          <div className="pt-2 border-t border-slate-100 space-y-1.5">
-                            <div className="font-semibold text-slate-700">分步推导与评分细则：</div>
-                            {q.steps.map((step, sIdx) => (
-                              <div key={sIdx} className="pl-2 border-l-2 border-indigo-200">
-                                <MarkdownRenderer content={step} />
-                              </div>
-                            ))}
-                          </div>
-                        )}
+                        <SolutionToggle
+                          key={q.id}
+                          explanation={q.explanation}
+                          ownSolution={q.ownSolution}
+                          steps={q.steps}
+                          stepsLabel="分步推导与评分细则"
+                          stepsCollapsible={false}
+                        />
                       </div>
                     )}
                   </div>

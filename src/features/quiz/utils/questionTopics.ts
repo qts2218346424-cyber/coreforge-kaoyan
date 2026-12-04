@@ -21,6 +21,8 @@ export interface ActiveQuizQuestion {
   options?: { A: string; B: string; C: string; D: string; [key: string]: string | undefined }
   answer: string
   explanation: string
+  /** 自写解析（双题解试点）：与 explanation（参考题解）并列，页面可切换 */
+  ownSolution?: string
   steps?: string[]
   keyPoints?: string[]
   tags: string[]
@@ -164,6 +166,7 @@ export function convertMathQuestion(q: UnifiedQuestion): ActiveQuizQuestion {
     options: optionsObj,
     answer: ansStr,
     explanation: q.explanation,
+    ownSolution: q.ownSolution,
     steps: q.steps,
     keyPoints: q.keyPoints,
     tags: q.tags || [],
@@ -209,6 +212,7 @@ export function convertExamPaperQuestion(
     options: optionsObj,
     answer: ansStr,
     explanation: q.explanation,
+    ownSolution: q.ownSolution,
     steps: q.steps,
     keyPoints: q.keyPoints,
     tags: q.tags || [],

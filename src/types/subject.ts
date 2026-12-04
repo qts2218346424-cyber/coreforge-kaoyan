@@ -53,6 +53,8 @@ export interface UnifiedQuestion {
   correctAnswer: string
   /** 详细解析（支持 LaTeX） */
   explanation: string
+  /** 自写解析（双题解试点）：与 explanation（参考题解）并列，页面可切换；无此字段时只显示参考题解 */
+  ownSolution?: string
   /** 分步推导步骤（数学解答题核心） */
   steps?: string[]
   /** 核心考点与关联定理（如 "洛必达法则", "施密特正交化"） */

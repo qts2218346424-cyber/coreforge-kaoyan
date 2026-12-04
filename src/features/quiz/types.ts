@@ -18,6 +18,8 @@ export interface ActiveQuizQuestion {
   options?: { A: string; B: string; C: string; D: string }
   answer: string
   explanation: string
+  /** 自写解析（双题解试点）：与 explanation（参考题解）并列，页面可切换 */
+  ownSolution?: string
   steps?: string[]
   keyPoints?: string[]
   tags: string[]
