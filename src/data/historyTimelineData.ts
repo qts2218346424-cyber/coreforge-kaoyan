@@ -1,4 +1,5 @@
 import { EXTRA_HISTORY_TIMELINE_ITEMS } from './historyTimelineExtra'
+import { EXTRA2_HISTORY_TIMELINE_ITEMS } from './historyTimelineExtra2'
 
 export type EraKey = 'old_democratic' | 'new_democratic' | 'socialist_revolution' | 'reform_new_era'
 export type ItemCategory = 'meeting' | 'event' | 'work' | 'policy' | 'civic_current'
@@ -1365,7 +1366,7 @@ const BASE_HISTORY_TIMELINE_ITEMS: HistoryItem[] = [
 
 /** 横向易混专题对比矩阵（史纲抢分速查表） */
 /** 全部考点：原有条目 + 补充条目，按年份排序（同年保持原顺序） */
-export const HISTORY_TIMELINE_ITEMS: HistoryItem[] = [...BASE_HISTORY_TIMELINE_ITEMS, ...EXTRA_HISTORY_TIMELINE_ITEMS].sort(
+export const HISTORY_TIMELINE_ITEMS: HistoryItem[] = [...BASE_HISTORY_TIMELINE_ITEMS, ...EXTRA_HISTORY_TIMELINE_ITEMS, ...EXTRA2_HISTORY_TIMELINE_ITEMS].sort(
   (a, b) => a.year - b.year
 )
 
