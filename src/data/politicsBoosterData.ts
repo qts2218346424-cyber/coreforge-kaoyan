@@ -1,4 +1,5 @@
 import { POLITICS_REAL_EXAM_SUBJECTIVE } from './politicsRealExamQuestions'
+import { POLITICS_SUBJECTIVE_TEMPLATES_EXTRA } from './politicsSubjectiveTemplates'
 
 export type HatSubject = '马原' | '毛中特' | '习思想' | '史纲' | '思修法治'
 
@@ -639,4 +640,5 @@ export const POLITICS_SUBJECTIVE_QUESTIONS: PoliticsSubjectiveTemplate[] = [
       '当代第 38 题被考生称为“万能金句高分题”！只要把“真正的多边主义”“平等有序的世界多极化和普惠包容的经济全球化”“三大全球倡议”“世界和平的建设者、全球发展的贡献者、国际秩序的维护者”写上卷面，基本保底 8 分以上！',
   },
   ...POLITICS_REAL_EXAM_SUBJECTIVE,
+  ...POLITICS_SUBJECTIVE_TEMPLATES_EXTRA,
 ]
