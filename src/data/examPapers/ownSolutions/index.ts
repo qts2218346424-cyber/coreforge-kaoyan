@@ -1,0 +1,9 @@
+import { MATH1_2026_OWN_SOLUTIONS } from './math1-2026'
+
+/**
+ * 数一真题自写解析覆盖表：题号 id -> ownSolution。
+ * 按年分文件存放（math1-YYYY.ts），这里汇总；试卷数据层在 examPapers/index.ts 按题号合并进试卷。
+ */
+export const MATH1_OWN_SOLUTIONS: Record<string, string> = {
+  ...MATH1_2026_OWN_SOLUTIONS,
+}

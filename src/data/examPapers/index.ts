@@ -1,13 +1,33 @@
 import type { ExamPaper, ExamPaperQuestion, PaperCategory, PaperType, PaperFilterSection } from './types'
-import { MATH1_MATURE_2004_2015_EXAM_PAPERS } from './math1Mature2004_2015'
-import { CLASSIC_MATH_EXAM_PAPERS } from './classicMathPapers'
+import { MATH1_MATURE_2004_2015_EXAM_PAPERS as MATH1_MATURE_RAW } from './math1Mature2004_2015'
+import { CLASSIC_MATH_EXAM_PAPERS as CLASSIC_RAW } from './classicMathPapers'
 import { LILIN6_EXAM_PAPERS } from './lilin6Papers'
 import { ENGLISH_EXAM_PAPERS } from './englishPapers'
 import { CS408_REAL_EXAM_PAPERS } from './real/cs408Real'
 import { MATH2_REAL_EXAM_PAPERS } from './real/math2Real'
-import { MATH1_EXTRA_EXAM_PAPERS } from './real/math1Extra'
+import { MATH1_EXTRA_EXAM_PAPERS as MATH1_EXTRA_RAW } from './real/math1Extra'
 import { ENGLISH1_REAL_EXAM_PAPERS } from './real/english1Real'
 import { ENGLISH2_REAL_EXAM_PAPERS } from './real/english2Real'
+import { MATH1_OWN_SOLUTIONS } from './ownSolutions'
+
+/**
+ * 自写解析覆盖表：math1Extra.ts 等试卷文件是自动生成的（请勿手改），
+ * ownSolution 统一放在 ./ownSolutions/ 按年存放的覆盖表里，这里按题号合并进来，
+ * 重新生成试卷文件不会丢失自写解析。
+ */
+function attachOwnSolutions(papers: ExamPaper[]): ExamPaper[] {
+  return papers.map((p) => ({
+    ...p,
+    questions: p.questions.map((q) => {
+      const own = MATH1_OWN_SOLUTIONS[q.id]
+      return own ? { ...q, ownSolution: own } : q
+    }),
+  }))
+}
+
+export const MATH1_EXTRA_EXAM_PAPERS = attachOwnSolutions(MATH1_EXTRA_RAW)
+export const MATH1_MATURE_2004_2015_EXAM_PAPERS = attachOwnSolutions(MATH1_MATURE_RAW)
+export const CLASSIC_MATH_EXAM_PAPERS = attachOwnSolutions(CLASSIC_RAW)
 
 export * from './types'
 export { computeExamPaperAnalytics, type ExamPaperAnalytics, type ExamTopicStat, type ExamSubjectStat } from './analytics'
@@ -18,15 +38,12 @@ export const MATH1_RECENT_EXAM_PAPERS = MATH1_EXTRA_EXAM_PAPERS.filter(
 export const MATH1_MATURE_2016_2020_EXAM_PAPERS = MATH1_EXTRA_EXAM_PAPERS.filter(
   (p) => p.year >= 2016 && p.year <= 2020
 )
-export { MATH1_MATURE_2004_2015_EXAM_PAPERS } from './math1Mature2004_2015'
-export { CLASSIC_MATH_EXAM_PAPERS } from './classicMathPapers'
 export { LILIN6_EXAM_PAPERS } from './lilin6Papers'
 export { CS408_REAL_EXAM_PAPERS as CS408_EXAM_PAPERS } from './real/cs408Real'
 export { ENGLISH_EXAM_PAPERS } from './englishPapers'
 export {
   CS408_REAL_EXAM_PAPERS,
   MATH2_REAL_EXAM_PAPERS,
-  MATH1_EXTRA_EXAM_PAPERS,
   ENGLISH1_REAL_EXAM_PAPERS,
   ENGLISH2_REAL_EXAM_PAPERS,
 }
