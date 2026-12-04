@@ -10,6 +10,7 @@ export const VOCAB_PART4: VocabEntry[] = [
     exampleCn: '这位年轻的企业家为她的科技初创公司获得了资金。',
     frequency: '低频',
     unit: 31,
+    examAppearances: ['2026 英二 Text 1', '2023 英二 完形填空', '2019 英一 Text 4', '2018 英一 Text 1', '2014 英一 Text 3', '2013 英二 Text 2', '2012 英一 新题型']
   },
   {
     word: 'conglomerate',
@@ -19,6 +20,7 @@ export const VOCAB_PART4: VocabEntry[] = [
     exampleCn: '这家媒体企业集团拥有报纸、电视台和出版社。',
     frequency: '低频',
     unit: 31,
+    examAppearances: ['2021 英一 Text 4']
   },
   {
     word: 'acquisition',
@@ -28,6 +30,7 @@ export const VOCAB_PART4: VocabEntry[] = [
     exampleCn: '收购这家竞争公司花费了超过二十亿美元。',
     frequency: '低频',
     unit: 31,
+    examAppearances: ['2021 英二 Text 3', '2020 英一 Text 2', '2019 英一 Text 1', '2012 英一 新题型']
   },
   {
     word: 'portfolio',
@@ -55,6 +58,7 @@ export const VOCAB_PART4: VocabEntry[] = [
     exampleCn: '该公司利用财务杠杆扩展海外业务。',
     frequency: '低频',
     unit: 31,
+    examAppearances: ['2026 英二 Text 2']
   },
   {
     word: 'stakeholder',
@@ -64,6 +68,7 @@ export const VOCAB_PART4: VocabEntry[] = [
     exampleCn: '所有利益相关者都被邀请参加年度股东大会。',
     frequency: '低频',
     unit: 31,
+    examAppearances: ['2025 英一 Text 3', '2025 英二 新题型', '2019 英一 Text 1']
   },
   {
     word: 'monopoly',
@@ -73,6 +78,7 @@ export const VOCAB_PART4: VocabEntry[] = [
     exampleCn: '政府通过立法防止行业中的垄断行为。',
     frequency: '低频',
     unit: 31,
+    examAppearances: ['2018 英一 Text 3', '2012 英二 Text 3']
   },
   {
     word: 'franchise',
@@ -91,6 +97,7 @@ export const VOCAB_PART4: VocabEntry[] = [
     exampleCn: '石油仍然是全球市场上交易量最大的商品之一。',
     frequency: '低频',
     unit: 31,
+    examAppearances: ['2023 英一 完形填空']
   },
   {
     word: 'subsidiary',
@@ -136,6 +143,7 @@ export const VOCAB_PART4: VocabEntry[] = [
     exampleCn: '该指数作为衡量基金业绩的基准。',
     frequency: '低频',
     unit: 31,
+    examAppearances: ['2023 英一 Text 1']
   },
   {
     word: 'blueprint',
@@ -145,6 +153,7 @@ export const VOCAB_PART4: VocabEntry[] = [
     exampleCn: '首席执行官提出了公司五年增长战略的蓝图。',
     frequency: '低频',
     unit: 31,
+    examAppearances: ['2010 英二 新题型']
   },
   {
     word: 'cartel',
@@ -154,6 +163,7 @@ export const VOCAB_PART4: VocabEntry[] = [
     exampleCn: '该石油卡特尔被指控操纵全球能源价格。',
     frequency: '低频',
     unit: 31,
+    examAppearances: ['2023 英一 Text 4']
   },
   {
     word: 'collateral',
@@ -172,6 +182,7 @@ export const VOCAB_PART4: VocabEntry[] = [
     exampleCn: '该公司计划将三个地区办事处合并为一个总部。',
     frequency: '低频',
     unit: 31,
+    examAppearances: ['2022 英一 Text 1', '2017 英一 新题型']
   },
   {
     word: 'consortium',
@@ -208,6 +219,7 @@ export const VOCAB_PART4: VocabEntry[] = [
     exampleCn: '政府连续第三年出现预算赤字。',
     frequency: '低频',
     unit: 31,
+    examAppearances: ['2026 英一 Text 4', '2025 英二 新题型', '2024 英一 Text 2']
   },
   {
     word: 'depreciation',
@@ -271,6 +283,7 @@ export const VOCAB_PART4: VocabEntry[] = [
     exampleCn: '该私募股权公司大力投资医疗初创企业。',
     frequency: '低频',
     unit: 31,
+    examAppearances: ['2020 英一 Text 3', '2019 英一 Text 1']
   },
   {
     word: 'escrow',
@@ -289,6 +302,7 @@ export const VOCAB_PART4: VocabEntry[] = [
     exampleCn: '政府出台了新的财政政策以刺激经济增长。',
     frequency: '低频',
     unit: 31,
+    examAppearances: ['2018 英一 Text 4', '2011 英二 Text 4']
   },
   {
     word: 'float',
@@ -298,6 +312,7 @@ export const VOCAB_PART4: VocabEntry[] = [
     exampleCn: '该科技公司计划下季度在证券交易所上市。',
     frequency: '低频',
     unit: 31,
+    examAppearances: ['2024 英二 翻译', '2013 英二 完形填空']
   },
   {
     word: 'hedge',
@@ -316,6 +331,7 @@ export const VOCAB_PART4: VocabEntry[] = [
     exampleCn: '该控股公司控制着亚洲各地的多种业务。',
     frequency: '低频',
     unit: 31,
+    examAppearances: ['2025 英一 Text 4', '2022 英二 完形填空', '2021 英一 Text 3', '2019 英一 Text 1', '2018 英一 完形填空', '2017 英一 Text 4']
   },
   {
     word: 'incentive',
@@ -325,6 +341,7 @@ export const VOCAB_PART4: VocabEntry[] = [
     exampleCn: '提供了税收激励以吸引外资进入该地区。',
     frequency: '低频',
     unit: 31,
+    examAppearances: ['2026 英一 Text 2', '2025 英二 Text 1', '2024 英二 Text 2', '2021 英一 Text 4', '2019 英一 Text 1', '2019 英一 Text 2', '2019 英二 Text 4', '2018 英一 翻译', '2016 英一 Text 4', '2014 英二 Text 1']
   },
   {
     word: 'incorporate',
@@ -334,6 +351,7 @@ export const VOCAB_PART4: VocabEntry[] = [
     exampleCn: '客户的反馈被纳入了新产品设计中。',
     frequency: '低频',
     unit: 31,
+    examAppearances: ['2024 英一 Text 2', '2019 英一 翻译']
   },
   {
     word: 'indemnity',
@@ -361,6 +379,7 @@ export const VOCAB_PART4: VocabEntry[] = [
     exampleCn: '品牌声誉在资产负债表上被视为无形资产。',
     frequency: '低频',
     unit: 31,
+    examAppearances: ['2025 英一 Text 4', '2016 英一 Text 1']
   },
   {
     word: 'inventory',
@@ -370,6 +389,7 @@ export const VOCAB_PART4: VocabEntry[] = [
     exampleCn: '仓库管理系统实时跟踪库存水平。',
     frequency: '低频',
     unit: 31,
+    examAppearances: ['2023 英一 Text 2', '2013 英一 Text 1']
   },
   {
     word: 'invoice',
@@ -406,6 +426,7 @@ export const VOCAB_PART4: VocabEntry[] = [
     exampleCn: '尽管成本上升，该公司仍保持了百分之十五的利润率。',
     frequency: '低频',
     unit: 31,
+    examAppearances: ['2025 英一 Text 3', '2020 英一 Text 2', '2015 英一 Text 4', '2011 英二 Text 2']
   },
   {
     word: 'merger',
@@ -415,6 +436,7 @@ export const VOCAB_PART4: VocabEntry[] = [
     exampleCn: '这两家制药公司的合并创建了该行业最大的企业。',
     frequency: '低频',
     unit: 31,
+    examAppearances: ['2023 英一 Text 3']
   },
   {
     word: 'mortgage',
@@ -424,6 +446,7 @@ export const VOCAB_PART4: VocabEntry[] = [
     exampleCn: '他们申请了三十年的抵押贷款来购买第一套住房。',
     frequency: '低频',
     unit: 31,
+    examAppearances: ['2016 英二 Text 4', '2016 英二 新题型']
   },
   {
     word: 'negotiate',
@@ -433,6 +456,7 @@ export const VOCAB_PART4: VocabEntry[] = [
     exampleCn: '工会与管理层协商达成了新的集体协议。',
     frequency: '低频',
     unit: 31,
+    examAppearances: ['2016 英二 Text 2']
   },
   {
     word: 'oligopoly',
@@ -451,6 +475,7 @@ export const VOCAB_PART4: VocabEntry[] = [
     exampleCn: '许多公司使用外包来降低运营成本并提高效率。',
     frequency: '低频',
     unit: 31,
+    examAppearances: ['2017 英一 翻译', '2017 英二 新题型']
   },
   // ==================== Unit 32: Communication/Media ====================
   {
@@ -461,6 +486,7 @@ export const VOCAB_PART4: VocabEntry[] = [
     exampleCn: '近几十年来，学术话语变得越来越专业化。',
     frequency: '低频',
     unit: 32,
+    examAppearances: ['2026 英一 翻译']
   },
   {
     word: 'rhetoric',
@@ -470,6 +496,7 @@ export const VOCAB_PART4: VocabEntry[] = [
     exampleCn: '那位政治家的演讲充满了空洞的花言巧语，没有具体建议。',
     frequency: '低频',
     unit: 32,
+    examAppearances: ['2016 英二 Text 2']
   },
   {
     word: 'propaganda',
@@ -479,6 +506,7 @@ export const VOCAB_PART4: VocabEntry[] = [
     exampleCn: '该政权在战争期间利用宣传来控制舆论。',
     frequency: '低频',
     unit: 32,
+    examAppearances: ['2014 英一 Text 4']
   },
   {
     word: 'censorship',
@@ -497,6 +525,7 @@ export const VOCAB_PART4: VocabEntry[] = [
     exampleCn: '这部纪录片在四十多个国家同时播出。',
     frequency: '低频',
     unit: 32,
+    examAppearances: ['2026 英一 Text 3', '2025 英二 完形填空']
   },
   {
     word: 'disseminate',
@@ -524,6 +553,7 @@ export const VOCAB_PART4: VocabEntry[] = [
     exampleCn: '她是一位口齿清晰的发言人，能够清楚地解释复杂的政策。',
     frequency: '低频',
     unit: 32,
+    examAppearances: ['2026 英一 翻译', '2014 英一 新题型']
   },
   {
     word: 'narrative',
@@ -533,6 +563,7 @@ export const VOCAB_PART4: VocabEntry[] = [
     exampleCn: '这部电影使用非线性叙事来探索主人公的记忆。',
     frequency: '低频',
     unit: 32,
+    examAppearances: ['2026 英一 新题型', '2024 英一 Text 2', '2023 英一 翻译']
   },
   {
     word: 'journalism',
@@ -542,6 +573,7 @@ export const VOCAB_PART4: VocabEntry[] = [
     exampleCn: '调查性新闻在监督权力方面发挥着关键作用。',
     frequency: '低频',
     unit: 32,
+    examAppearances: ['2017 英二 翻译', '2014 英一 Text 2', '2014 英一 Text 4', '2007 英一 新题型']
   },
   {
     word: 'editorial',
@@ -551,6 +583,7 @@ export const VOCAB_PART4: VocabEntry[] = [
     exampleCn: '该报发表了一篇社论，批评拟议中的立法。',
     frequency: '低频',
     unit: 32,
+    examAppearances: ['2023 英一 Text 4', '2015 英一 Text 3']
   },
   {
     word: 'circulation',
@@ -560,6 +593,7 @@ export const VOCAB_PART4: VocabEntry[] = [
     exampleCn: '该杂志的发行量在数字时代急剧下降。',
     frequency: '低频',
     unit: 32,
+    examAppearances: ['2016 英一 Text 4', '2015 英一 Text 4']
   },
   {
     word: 'satire',
@@ -632,6 +666,7 @@ export const VOCAB_PART4: VocabEntry[] = [
     exampleCn: '随着年轻一代越来越少使用少数民族语言，语言多样性正在下降。',
     frequency: '低频',
     unit: 32,
+    examAppearances: ['2012 英一 新题型']
   },
   {
     word: 'syntax',
@@ -686,6 +721,7 @@ export const VOCAB_PART4: VocabEntry[] = [
     exampleCn: '良好的人际沟通技巧在任何工作场所都是必不可少的。',
     frequency: '低频',
     unit: 32,
+    examAppearances: ['2023 英一 翻译', '2013 英二 Text 3', '2008 英一 Text 1']
   },
   {
     word: 'mass media',
@@ -812,6 +848,7 @@ export const VOCAB_PART4: VocabEntry[] = [
     exampleCn: '该政党发表了宣言，概述了大选的关键政策。',
     frequency: '低频',
     unit: 32,
+    examAppearances: ['2012 英二 新题型']
   },
   {
     word: 'press release',
@@ -839,6 +876,7 @@ export const VOCAB_PART4: VocabEntry[] = [
     exampleCn: '驻外记者从冲突地区进行现场报道。',
     frequency: '低频',
     unit: 32,
+    examAppearances: ['2012 英二 完形填空']
   },
   {
     word: 'dispatch',
@@ -848,6 +886,7 @@ export const VOCAB_PART4: VocabEntry[] = [
     exampleCn: '战地记者发回了一篇描述前线状况的通讯报道。',
     frequency: '低频',
     unit: 32,
+    examAppearances: ['2022 英一 翻译']
   },
   {
     word: 'subtext',
@@ -875,6 +914,7 @@ export const VOCAB_PART4: VocabEntry[] = [
     exampleCn: '这个教育播客吸引了全球数百万听众。',
     frequency: '低频',
     unit: 32,
+    examAppearances: ['2026 英一 Text 3']
   },
   {
     word: 'syndicate',
@@ -912,6 +952,7 @@ export const VOCAB_PART4: VocabEntry[] = [
     exampleCn: '国家课程经过修订，增加了更多与技术相关的科目。',
     frequency: '低频',
     unit: 33,
+    examAppearances: ['2026 英一 翻译', '2018 英一 Text 1', '2017 英二 Text 3', '2017 英一 翻译', '2016 英二 Text 1']
   },
   {
     word: 'pedagogy',
@@ -921,6 +962,7 @@ export const VOCAB_PART4: VocabEntry[] = [
     exampleCn: '进步教育法强调以学生为中心的学习而非死记硬背。',
     frequency: '低频',
     unit: 33,
+    examAppearances: ['2025 英一 Text 1']
   },
   {
     word: 'syllabus',
@@ -957,6 +999,7 @@ export const VOCAB_PART4: VocabEntry[] = [
     exampleCn: '该理论得到了课堂研究的大量实证证据的支持。',
     frequency: '低频',
     unit: 33,
+    examAppearances: ['2014 英二 Text 2', '2012 英一 新题型']
   },
   {
     word: 'vocational',
@@ -966,6 +1009,7 @@ export const VOCAB_PART4: VocabEntry[] = [
     exampleCn: '职业培训项目为学生从事特定行业和职业做好准备。',
     frequency: '低频',
     unit: 33,
+    examAppearances: ['2018 英一 Text 1', '2018 英二 Text 1']
   },
   {
     word: 'enrollment',
@@ -975,6 +1019,7 @@ export const VOCAB_PART4: VocabEntry[] = [
     exampleCn: '过去十年间大学入学人数大幅增加。',
     frequency: '低频',
     unit: 33,
+    examAppearances: ['2021 英一 翻译', '2017 英一 Text 1']
   },
   {
     word: 'tuition',
@@ -984,6 +1029,7 @@ export const VOCAB_PART4: VocabEntry[] = [
     exampleCn: '不断上涨的学费使得低收入家庭越来越难以接受高等教育。',
     frequency: '低频',
     unit: 33,
+    examAppearances: ['2019 英一 Text 2', '2009 英一 新题型']
   },
   {
     word: 'scholarship',
@@ -993,6 +1039,7 @@ export const VOCAB_PART4: VocabEntry[] = [
     exampleCn: '她获得了全额奖学金到国外一所名牌大学学习。',
     frequency: '低频',
     unit: 33,
+    examAppearances: ['2024 英二 新题型', '2014 英一 Text 4']
   },
   {
     word: 'dissertation',
@@ -1011,6 +1058,7 @@ export const VOCAB_PART4: VocabEntry[] = [
     exampleCn: '该论文的中心论点是经济不平等损害了社会凝聚力。',
     frequency: '低频',
     unit: 33,
+    examAppearances: ['2015 英二 Text 2', '2008 英一 新题型']
   },
   {
     word: 'truancy',
@@ -1047,6 +1095,7 @@ export const VOCAB_PART4: VocabEntry[] = [
     exampleCn: '儿童早期的认知发展受遗传和环境的双重影响。',
     frequency: '低频',
     unit: 33,
+    examAppearances: ['2024 英一 翻译', '2023 英二 Text 3', '2014 英一 完形填空', '2012 英一 新题型', '2007 英一 Text 1']
   },
   {
     word: 'literacy',
@@ -1056,6 +1105,7 @@ export const VOCAB_PART4: VocabEntry[] = [
     exampleCn: '数字素养已成为现代劳动力市场的一项基本技能。',
     frequency: '低频',
     unit: 33,
+    examAppearances: ['2026 英一 翻译', '2025 英一 Text 1', '2018 英一 Text 2', '2015 英一 新题型', '2014 英一 Text 4', '2010 英二 Text 4']
   },
   {
     word: 'numeracy',
@@ -1128,6 +1178,7 @@ export const VOCAB_PART4: VocabEntry[] = [
     exampleCn: '参加课外活动有助于学生培养领导能力。',
     frequency: '低频',
     unit: 33,
+    examAppearances: ['2024 英二 新题型']
   },
   {
     word: 'matriculate',
@@ -1209,6 +1260,7 @@ export const VOCAB_PART4: VocabEntry[] = [
     exampleCn: '商学院院长批准了新的MBA项目。',
     frequency: '低频',
     unit: 33,
+    examAppearances: ['2022 英一 新题型', '2016 英二 Text 1']
   },
   {
     word: 'faculty',
@@ -1218,6 +1270,7 @@ export const VOCAB_PART4: VocabEntry[] = [
     exampleCn: '全体教职员工投票通过了研究生课程的新评分政策。',
     frequency: '低频',
     unit: 33,
+    examAppearances: ['2022 英二 新题型', '2021 英一 翻译']
   },
   {
     word: 'symposium',
@@ -1263,6 +1316,7 @@ export const VOCAB_PART4: VocabEntry[] = [
     exampleCn: '形成性评估提供持续的反馈以改善教学和学习。',
     frequency: '低频',
     unit: 33,
+    examAppearances: ['2022 英一 新题型']
   },
   {
     word: 'autodidact',
@@ -1290,6 +1344,7 @@ export const VOCAB_PART4: VocabEntry[] = [
     exampleCn: '这位音乐天才只需听一遍就能演奏复杂的乐曲。',
     frequency: '低频',
     unit: 33,
+    examAppearances: ['2007 英一 Text 2']
   },
   {
     word: 'prodigy',
@@ -1353,6 +1408,7 @@ export const VOCAB_PART4: VocabEntry[] = [
     exampleCn: '研究生学习需要更高水平的独立研究能力。',
     frequency: '低频',
     unit: 33,
+    examAppearances: ['2022 英一 Text 2', '2021 英一 翻译']
   },
   // ==================== Unit 34: Sociology ====================
   {
@@ -1363,6 +1419,7 @@ export const VOCAB_PART4: VocabEntry[] = [
     exampleCn: '人口结构变化正在给全球养老金体系带来压力。',
     frequency: '中频',
     unit: 34,
+    examAppearances: ['2007 英一 Text 3']
   },
   {
     word: 'stratification',
@@ -1381,6 +1438,7 @@ export const VOCAB_PART4: VocabEntry[] = [
     exampleCn: '文化同化发生在少数群体采纳主流文化习俗时。',
     frequency: '低频',
     unit: 34,
+    examAppearances: ['2015 英一 新题型']
   },
   {
     word: 'ethnicity',
@@ -1399,6 +1457,7 @@ export const VOCAB_PART4: VocabEntry[] = [
     exampleCn: '媒体表现常常强化对少数群体的负面刻板印象。',
     frequency: '中频',
     unit: 34,
+    examAppearances: ['2022 英一 Text 3', '2018 英二 Text 1', '2014 英二 Text 2', '2014 英二 完形填空']
   },
   {
     word: 'prejudice',
@@ -1408,6 +1467,7 @@ export const VOCAB_PART4: VocabEntry[] = [
     exampleCn: '教育是对抗偏见和不宽容最有效的工具之一。',
     frequency: '中频',
     unit: 34,
+    examAppearances: ['2018 英二 Text 1', '2016 英一 完形填空', '2014 英二 Text 4']
   },
   {
     word: 'segregation',
@@ -1417,6 +1477,7 @@ export const VOCAB_PART4: VocabEntry[] = [
     exampleCn: '学校的种族隔离被最高法院宣布为违宪。',
     frequency: '低频',
     unit: 34,
+    examAppearances: ['2026 英二 Text 3']
   },
   {
     word: 'marginalization',
@@ -1444,6 +1505,7 @@ export const VOCAB_PART4: VocabEntry[] = [
     exampleCn: '工人们通过组织全国性罢工来展示团结。',
     frequency: '低频',
     unit: 34,
+    examAppearances: ['2009 英一 新题型']
   },
   {
     word: 'kinship',
@@ -1453,6 +1515,7 @@ export const VOCAB_PART4: VocabEntry[] = [
     exampleCn: '在传统社会中，亲属网络在社会支持系统中发挥着重要作用。',
     frequency: '低频',
     unit: 34,
+    examAppearances: ['2015 英一 完形填空', '2009 英一 Text 2']
   },
   {
     word: 'lineage',
@@ -1462,6 +1525,7 @@ export const VOCAB_PART4: VocabEntry[] = [
     exampleCn: '皇室家族可以将其血统追溯到一千多年前。',
     frequency: '低频',
     unit: 34,
+    examAppearances: ['2012 英一 新题型', '2009 英一 Text 2']
   },
   {
     word: 'patriarchy',
@@ -1489,6 +1553,7 @@ export const VOCAB_PART4: VocabEntry[] = [
     exampleCn: '平等主义社会旨在在所有成员之间平等分配资源。',
     frequency: '低频',
     unit: 34,
+    examAppearances: ['2007 英一 完形填空']
   },
   {
     word: 'disparity',
@@ -1498,6 +1563,7 @@ export const VOCAB_PART4: VocabEntry[] = [
     exampleCn: '近几十年来，最富和最穷之间的收入差距扩大了。',
     frequency: '中频',
     unit: 34,
+    examAppearances: ['2024 英二 Text 1']
   },
   {
     word: 'inequality',
@@ -1507,6 +1573,7 @@ export const VOCAB_PART4: VocabEntry[] = [
     exampleCn: '职场中的性别不平等仍然是一个长期存在的挑战。',
     frequency: '中频',
     unit: 34,
+    examAppearances: ['2024 英二 Text 1', '2021 英一 Text 2', '2019 英二 Text 1', '2018 英一 Text 1', '2016 英二 完形填空', '2015 英一 Text 1', '2012 英二 Text 4']
   },
   {
     word: 'gentrification',
@@ -1624,6 +1691,7 @@ export const VOCAB_PART4: VocabEntry[] = [
     exampleCn: '儿童时期的社会化塑造了个人的价值观、信仰和行为。',
     frequency: '低频',
     unit: 34,
+    examAppearances: ['2021 英一 翻译']
   },
   {
     word: 'enculturation',
@@ -1768,6 +1836,7 @@ export const VOCAB_PART4: VocabEntry[] = [
     exampleCn: '她利他的天性使她每个周末都在无家可归者收容所做志愿者。',
     frequency: '低频',
     unit: 34,
+    examAppearances: ['2023 英二 Text 4']
   },
   {
     word: 'reciprocity',
@@ -1777,6 +1846,7 @@ export const VOCAB_PART4: VocabEntry[] = [
     exampleCn: '互惠是支配所有文化中社会交换的基本原则。',
     frequency: '低频',
     unit: 34,
+    examAppearances: ['2020 英二 Text 1']
   },
   {
     word: 'mobility',
@@ -1786,6 +1856,7 @@ export const VOCAB_PART4: VocabEntry[] = [
     exampleCn: '在收入不平等程度较高的社会中，社会流动性较低。',
     frequency: '中频',
     unit: 34,
+    examAppearances: ['2022 英一 Text 2']
   },
   {
     word: 'underclass',
@@ -1814,6 +1885,7 @@ export const VOCAB_PART4: VocabEntry[] = [
     exampleCn: '基础设施投资对可持续经济发展至关重要。',
     frequency: '中频',
     unit: 35,
+    examAppearances: ['2026 英二 Text 3', '2026 英二 新题型', '2023 英二 Text 2', '2021 英一 Text 1', '2021 英一 新题型', '2017 英二 Text 4', '2016 英一 Text 2', '2016 英一 Text 4', '2014 英二 Text 4', '2011 英二 完形填空']
   },
   {
     word: 'metropolitan',
@@ -1832,6 +1904,7 @@ export const VOCAB_PART4: VocabEntry[] = [
     exampleCn: '可持续城市规划旨在平衡发展与环境保护。',
     frequency: '中频',
     unit: 35,
+    examAppearances: ['2025 英一 Text 2', '2024 英二 Text 1', '2023 英二 Text 1', '2022 英二 Text 1', '2016 英一 Text 2', '2013 英一 新题型']
   },
   {
     word: 'urbanization',
@@ -1859,6 +1932,7 @@ export const VOCAB_PART4: VocabEntry[] = [
     exampleCn: '这座历史建筑的翻新保留了其原始的建筑特色。',
     frequency: '低频',
     unit: 35,
+    examAppearances: ['2016 英一 Text 2']
   },
   {
     word: 'facade',
@@ -1895,6 +1969,7 @@ export const VOCAB_PART4: VocabEntry[] = [
     exampleCn: '城市扩张破坏了许多野生动物物种的自然栖息地。',
     frequency: '中频',
     unit: 35,
+    examAppearances: ['2025 英一 新题型', '2024 英一 翻译', '2023 英二 Text 1', '2022 英一 新题型', '2016 英二 Text 2']
   },
   {
     word: 'dwell',
@@ -1913,6 +1988,7 @@ export const VOCAB_PART4: VocabEntry[] = [
     exampleCn: '该地区的传统住宅使用当地材料建造。',
     frequency: '低频',
     unit: 35,
+    examAppearances: ['2025 英二 Text 3', '2014 英一 新题型']
   },
   {
     word: 'suburb',
@@ -1922,6 +1998,7 @@ export const VOCAB_PART4: VocabEntry[] = [
     exampleCn: '许多家庭搬到郊区以逃避市中心的噪音和拥挤。',
     frequency: '中频',
     unit: 35,
+    examAppearances: ['2020 英一 Text 1', '2016 英二 Text 4', '2011 英二 Text 2']
   },
   {
     word: 'outskirts',
@@ -1958,6 +2035,7 @@ export const VOCAB_PART4: VocabEntry[] = [
     exampleCn: '建筑物内良好的通风有助于减少空气传播疾病的扩散。',
     frequency: '低频',
     unit: 35,
+    examAppearances: ['2023 英二 新题型']
   },
   {
     word: 'insulation',
@@ -1967,6 +2045,7 @@ export const VOCAB_PART4: VocabEntry[] = [
     exampleCn: '更好的隔热性能可以显著降低住宅建筑的能耗。',
     frequency: '低频',
     unit: 35,
+    examAppearances: ['2023 英二 新题型']
   },
   {
     word: 'foundation',
@@ -1976,6 +2055,7 @@ export const VOCAB_PART4: VocabEntry[] = [
     exampleCn: '工程师们发现这座建筑的地基不够坚固。',
     frequency: '中频',
     unit: 35,
+    examAppearances: ['2024 英一 翻译', '2018 英一 Text 2', '2018 英一 新题型', '2017 英一 新题型', '2014 英一 Text 4', '2013 英一 Text 3']
   },
   {
     word: 'scaffold',
@@ -1994,6 +2074,7 @@ export const VOCAB_PART4: VocabEntry[] = [
     exampleCn: '建筑师绘制了正立面图以展示建筑的外观。',
     frequency: '低频',
     unit: 35,
+    examAppearances: ['2014 英一 新题型']
   },
   {
     word: 'topography',
@@ -2012,6 +2093,7 @@ export const VOCAB_PART4: VocabEntry[] = [
     exampleCn: '城市景观设计将绿色空间融入建筑环境。',
     frequency: '中频',
     unit: 35,
+    examAppearances: ['2026 英一 Text 4', '2026 英二 Text 2', '2025 英二 Text 4', '2025 英一 新题型', '2024 英一 Text 3', '2023 英一 新题型', '2019 英二 Text 2', '2019 英一 完形填空', '2017 英二 Text 4', '2016 英一 Text 2']
   },
   {
     word: 'pedestrian',
@@ -2021,6 +2103,7 @@ export const VOCAB_PART4: VocabEntry[] = [
     exampleCn: '新的步行区使市中心更加便利和宜人。',
     frequency: '中频',
     unit: 35,
+    examAppearances: ['2025 英二 Text 4']
   },
   {
     word: 'congestion',
@@ -2030,6 +2113,7 @@ export const VOCAB_PART4: VocabEntry[] = [
     exampleCn: '大城市的交通拥堵每年因生产力损失而造成数十亿的代价。',
     frequency: '中频',
     unit: 35,
+    examAppearances: ['2026 英二 Text 3']
   },
   {
     word: 'commute',
@@ -2039,6 +2123,7 @@ export const VOCAB_PART4: VocabEntry[] = [
     exampleCn: '大都市区的平均每日通勤时间超过一小时。',
     frequency: '中频',
     unit: 35,
+    examAppearances: ['2021 英一 Text 1', '2015 英二 翻译', '2015 英二 完形填空', '2014 英二 Text 1']
   },
   {
     word: 'transit',
@@ -2066,6 +2151,7 @@ export const VOCAB_PART4: VocabEntry[] = [
     exampleCn: '拆除不安全建筑是城市更新计划的一部分。',
     frequency: '低频',
     unit: 35,
+    examAppearances: ['2018 英一 新题型']
   },
   {
     word: 'aesthetic',
@@ -2075,6 +2161,7 @@ export const VOCAB_PART4: VocabEntry[] = [
     exampleCn: '这座建筑的美学魅力在于新旧风格的和谐融合。',
     frequency: '中频',
     unit: 35,
+    examAppearances: ['2025 英二 Text 4', '2011 英二 Text 3']
   },
   {
     word: 'monumental',
@@ -2084,6 +2171,7 @@ export const VOCAB_PART4: VocabEntry[] = [
     exampleCn: '古罗马的纪念性建筑继续激励着现代设计师。',
     frequency: '低频',
     unit: 35,
+    examAppearances: ['2018 英一 新题型']
   },
   {
     word: 'vernacular architecture',
@@ -2102,6 +2190,7 @@ export const VOCAB_PART4: VocabEntry[] = [
     exampleCn: '这座摩天大楼以其独特的玻璃幕墙主导了城市天际线。',
     frequency: '低频',
     unit: 35,
+    examAppearances: ['2014 英一 Text 2']
   },
   {
     word: 'high-rise',
@@ -2147,6 +2236,7 @@ export const VOCAB_PART4: VocabEntry[] = [
     exampleCn: '政府提供补贴，为旧建筑加装节能系统。',
     frequency: '低频',
     unit: 35,
+    examAppearances: ['2025 英二 Text 3']
   },
   {
     word: 'amenity',
@@ -2246,6 +2336,7 @@ export const VOCAB_PART4: VocabEntry[] = [
     exampleCn: '传统的庭院设计促进了自然通风和社区生活。',
     frequency: '低频',
     unit: 35,
+    examAppearances: ['2025 英一 完形填空']
   },
   {
     word: 'pavilion',
@@ -2265,6 +2356,7 @@ export const VOCAB_PART4: VocabEntry[] = [
     exampleCn: '具象艺术描绘可辨认的物体或人物，与抽象艺术不同。',
     frequency: '低频',
     unit: 36,
+    examAppearances: ['2025 英二 新题型']
   },
   {
     word: 'renaissance',
@@ -2274,6 +2366,7 @@ export const VOCAB_PART4: VocabEntry[] = [
     exampleCn: '文艺复兴标志着艺术和科学领域取得非凡成就的时期。',
     frequency: '中频',
     unit: 36,
+    examAppearances: ['2020 英一 翻译', '2017 英一 Text 2', '2012 英二 新题型']
   },
   {
     word: 'avant-garde',
@@ -2283,6 +2376,7 @@ export const VOCAB_PART4: VocabEntry[] = [
     exampleCn: '前卫艺术展挑战了传统的美和形式的概念。',
     frequency: '低频',
     unit: 36,
+    examAppearances: ['2022 英一 Text 1']
   },
   {
     word: 'baroque',
@@ -2319,6 +2413,7 @@ export const VOCAB_PART4: VocabEntry[] = [
     exampleCn: '文学中的浪漫主义强调情感、个人主义和自然之美。',
     frequency: '低频',
     unit: 36,
+    examAppearances: ['2023 英二 翻译']
   },
   {
     word: 'impressionism',
@@ -2481,6 +2576,7 @@ export const VOCAB_PART4: VocabEntry[] = [
     exampleCn: '这幅画的构图引导观众的视线穿过整个场景。',
     frequency: '中频',
     unit: 36,
+    examAppearances: ['2014 英一 新题型', '2013 英一 新题型', '2009 英一 Text 4']
   },
   {
     word: 'patronage',
@@ -2544,6 +2640,7 @@ export const VOCAB_PART4: VocabEntry[] = [
     exampleCn: '这幅画被揭露是一件精心制作的赝品，而非原作。',
     frequency: '低频',
     unit: 36,
+    examAppearances: ['2024 英一 新题型']
   },
   {
     word: 'kitsch',
@@ -2607,6 +2704,7 @@ export const VOCAB_PART4: VocabEntry[] = [
     exampleCn: '行为艺术本质上是短暂的，只存在于创作的瞬间。',
     frequency: '低频',
     unit: 36,
+    examAppearances: ['2025 英一 Text 4']
   },
   {
     word: 'polychrome',
@@ -2679,6 +2777,7 @@ export const VOCAB_PART4: VocabEntry[] = [
     exampleCn: '山顶提供了俯瞰整个山谷的壮丽全景。',
     frequency: '低频',
     unit: 36,
+    examAppearances: ['2017 英一 新题型']
   },
   {
     word: 'kinetic',
@@ -2697,6 +2796,7 @@ export const VOCAB_PART4: VocabEntry[] = [
     exampleCn: '艺术家最新的装置艺术用悬挂的玻璃雕塑填满了整个画廊。',
     frequency: '低频',
     unit: 36,
+    examAppearances: ['2014 英二 新题型']
   },
   {
     word: 'curatorial',
@@ -2716,6 +2816,7 @@ export const VOCAB_PART4: VocabEntry[] = [
     exampleCn: '水稻种植需要特定的水和温度条件。',
     frequency: '低频',
     unit: 37,
+    examAppearances: ['2013 英一 新题型']
   },
   {
     word: 'ecosystem',
@@ -2725,6 +2826,7 @@ export const VOCAB_PART4: VocabEntry[] = [
     exampleCn: '湿地的破坏威胁着整个当地生态系统。',
     frequency: '中频',
     unit: 37,
+    examAppearances: ['2026 英一 Text 4', '2020 英一 Text 2', '2017 英一 Text 2', '2011 英二 完形填空']
   },
   {
     word: 'irrigation',
@@ -2743,6 +2845,7 @@ export const VOCAB_PART4: VocabEntry[] = [
     exampleCn: '过量使用化学肥料会污染地下水供应。',
     frequency: '低频',
     unit: 37,
+    examAppearances: ['2013 英一 新题型']
   },
   {
     word: 'pesticide',
@@ -2752,6 +2855,7 @@ export const VOCAB_PART4: VocabEntry[] = [
     exampleCn: '有机农业避免使用合成杀虫剂和除草剂。',
     frequency: '低频',
     unit: 37,
+    examAppearances: ['2025 英一 新题型']
   },
   {
     word: 'deforestation',
@@ -2761,6 +2865,7 @@ export const VOCAB_PART4: VocabEntry[] = [
     exampleCn: '热带地区的森林砍伐对全球碳排放有重大影响。',
     frequency: '中频',
     unit: 37,
+    examAppearances: ['2021 英一 Text 2']
   },
   {
     word: 'biodiversity',
@@ -2770,6 +2875,7 @@ export const VOCAB_PART4: VocabEntry[] = [
     exampleCn: '珊瑚礁是地球上生物多样性最丰富的生态系统之一。',
     frequency: '中频',
     unit: 37,
+    examAppearances: ['2026 英二 新题型', '2024 英二 Text 2', '2023 英二 Text 1']
   },
   {
     word: 'conservation',
@@ -2779,6 +2885,7 @@ export const VOCAB_PART4: VocabEntry[] = [
     exampleCn: '野生动物保护项目帮助恢复了一些濒危物种。',
     frequency: '中频',
     unit: 37,
+    examAppearances: ['2026 英二 新题型', '2023 英一 新题型', '2022 英一 Text 1', '2022 英一 新题型', '2017 英二 Text 4', '2016 英一 Text 2', '2016 英二 Text 2', '2013 英一 Text 3']
   },
   {
     word: 'organic',
@@ -2788,6 +2895,7 @@ export const VOCAB_PART4: VocabEntry[] = [
     exampleCn: '有机农业避免使用合成化学品和转基因生物。',
     frequency: '中频',
     unit: 37,
+    examAppearances: ['2025 英二 Text 4', '2022 英二 Text 1']
   },
   {
     word: 'horticulture',
@@ -2815,6 +2923,7 @@ export const VOCAB_PART4: VocabEntry[] = [
     exampleCn: '该国只有很小比例的土地适合耕种。',
     frequency: '低频',
     unit: 37,
+    examAppearances: ['2021 英二 Text 2']
   },
   {
     word: 'pastoral',
@@ -2878,6 +2987,7 @@ export const VOCAB_PART4: VocabEntry[] = [
     exampleCn: '可生物降解的包装材料自然分解而不损害环境。',
     frequency: '低频',
     unit: 37,
+    examAppearances: ['2022 英一 Text 1']
   },
   {
     word: 'carbon footprint',
@@ -2923,6 +3033,7 @@ export const VOCAB_PART4: VocabEntry[] = [
     exampleCn: '食物链中某一环节的破坏可能影响整个生态系统。',
     frequency: '低频',
     unit: 37,
+    examAppearances: ['2022 英二 Text 1']
   },
   {
     word: 'desertification',
@@ -2950,6 +3061,7 @@ export const VOCAB_PART4: VocabEntry[] = [
     exampleCn: '这一发现标志着我们对海洋生态系统理解的一个转折点。',
     frequency: '低频',
     unit: 37,
+    examAppearances: ['2024 英一 Text 4', '2021 英一 翻译', '2019 英二 Text 2', '2017 英二 Text 4']
   },
   {
     word: 'biome',
@@ -3185,6 +3297,7 @@ export const VOCAB_PART4: VocabEntry[] = [
     exampleCn: '电磁光谱包括可见光、无线电波和X射线。',
     frequency: '中频',
     unit: 38,
+    examAppearances: ['2020 英一 新题型', '2016 英一 Text 2']
   },
   {
     word: 'asteroid',
@@ -3194,6 +3307,7 @@ export const VOCAB_PART4: VocabEntry[] = [
     exampleCn: '科学家们正在追踪一颗明年将近距离掠过地球的小行星。',
     frequency: '低频',
     unit: 38,
+    examAppearances: ['2013 英一 Text 3']
   },
   {
     word: 'constellation',
@@ -3257,6 +3371,7 @@ export const VOCAB_PART4: VocabEntry[] = [
     exampleCn: '航天器的轨道经过精心计算以到达火星。',
     frequency: '低频',
     unit: 38,
+    examAppearances: ['2022 英一 Text 2']
   },
   {
     word: 'magnitude',
@@ -3284,6 +3399,7 @@ export const VOCAB_PART4: VocabEntry[] = [
     exampleCn: '日全食发生在月球完全遮住太阳时。',
     frequency: '低频',
     unit: 38,
+    examAppearances: ['2020 英一 翻译']
   },
   {
     word: 'orbit',
@@ -3428,6 +3544,7 @@ export const VOCAB_PART4: VocabEntry[] = [
     exampleCn: '地球上的重力加速度约为每秒平方9.8米。',
     frequency: '中频',
     unit: 38,
+    examAppearances: ['2013 英二 Text 1', '2007 英一 Text 3']
   },
   {
     word: 'friction',
@@ -3446,6 +3563,7 @@ export const VOCAB_PART4: VocabEntry[] = [
     exampleCn: '动量守恒是物理学中的一个基本原理。',
     frequency: '中频',
     unit: 38,
+    examAppearances: ['2021 英二 Text 3', '2018 英二 Text 2', '2010 英二 Text 1']
   },
   {
     word: 'inertia',
@@ -3500,6 +3618,7 @@ export const VOCAB_PART4: VocabEntry[] = [
     exampleCn: '高频无线电波比低频电波能携带更多数据。',
     frequency: '中频',
     unit: 38,
+    examAppearances: ['2025 英二 翻译', '2023 英一 翻译', '2017 英二 Text 4']
   },
   {
     word: 'gravity',
@@ -3518,6 +3637,7 @@ export const VOCAB_PART4: VocabEntry[] = [
     exampleCn: '弦理论提出宇宙有超过三个空间维度。',
     frequency: '中频',
     unit: 38,
+    examAppearances: ['2021 英二 完形填空', '2020 英一 新题型', '2015 英一 新题型', '2012 英一 新题型']
   },
   {
     word: 'singularity',
@@ -3581,6 +3701,7 @@ export const VOCAB_PART4: VocabEntry[] = [
     exampleCn: '詹姆斯·韦伯太空望远镜提供了前所未有的遥远星系图像。',
     frequency: '中频',
     unit: 38,
+    examAppearances: ['2025 英一 翻译', '2017 英一 Text 2']
   },
   {
     word: 'plasma',
@@ -3618,6 +3739,7 @@ export const VOCAB_PART4: VocabEntry[] = [
     exampleCn: '酶作为生物催化剂加速体内的化学反应。',
     frequency: '中频',
     unit: 39,
+    examAppearances: ['2020 英一 Text 3']
   },
   {
     word: 'synthesis',
@@ -3636,6 +3758,7 @@ export const VOCAB_PART4: VocabEntry[] = [
     exampleCn: '水是由氢原子和氧原子组成的化合物。',
     frequency: '中频',
     unit: 39,
+    examAppearances: ['2020 英一 完形填空', '2019 英二 Text 3']
   },
   {
     word: 'solvent',
@@ -3699,6 +3822,7 @@ export const VOCAB_PART4: VocabEntry[] = [
     exampleCn: '在氧化还原反应中，一种物质被氧化而另一种物质被还原。',
     frequency: '中频',
     unit: 39,
+    examAppearances: ['2026 英二 Text 3', '2024 英二 Text 3', '2023 英一 Text 3', '2021 英一 Text 2', '2011 英二 翻译', '2010 英二 新题型']
   },
   {
     word: 'polymer',
@@ -3708,6 +3832,7 @@ export const VOCAB_PART4: VocabEntry[] = [
     exampleCn: '塑料是由重复分子单元长链组成的合成聚合物。',
     frequency: '低频',
     unit: 39,
+    examAppearances: ['2022 英一 Text 1']
   },
   {
     word: 'monomer',
@@ -3807,6 +3932,7 @@ export const VOCAB_PART4: VocabEntry[] = [
     exampleCn: '挥发性有机化合物容易蒸发并造成空气污染。',
     frequency: '中频',
     unit: 39,
+    examAppearances: ['2024 英一 翻译', '2023 英二 新题型']
   },
   {
     word: 'aqueous',
@@ -3861,6 +3987,7 @@ export const VOCAB_PART4: VocabEntry[] = [
     exampleCn: '一个水分子由两个氢原子和一个氧原子组成。',
     frequency: '中频',
     unit: 39,
+    examAppearances: ['2012 英二 Text 3']
   },
   {
     word: 'bond',
@@ -3870,6 +3997,7 @@ export const VOCAB_PART4: VocabEntry[] = [
     exampleCn: '当原子共享电子对时形成共价键。',
     frequency: '中频',
     unit: 39,
+    examAppearances: ['2020 英二 Text 1', '2017 英一 完形填空']
   },
   {
     word: 'ion',
@@ -3969,6 +4097,7 @@ export const VOCAB_PART4: VocabEntry[] = [
     exampleCn: '碳纤维复合材料重量轻但比许多金属更强。',
     frequency: '低频',
     unit: 39,
+    examAppearances: ['2010 英二 新题型']
   },
   {
     word: 'tensile',
@@ -4023,6 +4152,7 @@ export const VOCAB_PART4: VocabEntry[] = [
     exampleCn: '悬浮液含有分散在液体中的固体颗粒，最终会沉淀。',
     frequency: '低频',
     unit: 39,
+    examAppearances: ['2011 英二 Text 4']
   },
   {
     word: 'effervescence',
@@ -4096,6 +4226,7 @@ export const VOCAB_PART4: VocabEntry[] = [
     exampleCn: '青霉素的发现是机缘巧合的一个显著案例。',
     frequency: '低频',
     unit: 40,
+    examAppearances: ['2026 英一 Text 3']
   },
   {
     word: 'inchoate',

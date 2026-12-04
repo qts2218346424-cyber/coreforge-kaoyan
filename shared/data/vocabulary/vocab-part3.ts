@@ -13,6 +13,7 @@ export const VOCAB_PART3: VocabEntry[] = [
     unit: 21,
     roots: 'juris(法律) + dict(说) + ion → 法律上的裁决权',
     synonyms: 'authority, control, power',
+    examAppearances: ['2024 英一 Text 4', '2023 英二 Text 2', '2013 英二 Text 2']
   },
   {
     word: 'litigation',
@@ -46,6 +47,7 @@ export const VOCAB_PART3: VocabEntry[] = [
     unit: 21,
     roots: 'stat(站立，确立) + ute → 确立的规则',
     synonyms: 'law, legislation, act',
+    examAppearances: ['2013 英一 Text 4']
   },
   {
     word: 'verdict',
@@ -57,6 +59,7 @@ export const VOCAB_PART3: VocabEntry[] = [
     unit: 21,
     roots: 'ver(真实) + dict(说) → 说出真相',
     synonyms: 'judgment, ruling, decision',
+    examAppearances: ['2018 英一 Text 3', '2010 英二 Text 4']
   },
   {
     word: 'plaintiff',
@@ -79,6 +82,7 @@ export const VOCAB_PART3: VocabEntry[] = [
     unit: 21,
     roots: 'de(向下) + fend(打击) + ant → 需要辩护的人',
     synonyms: 'accused, respondent',
+    examAppearances: ['2015 英一 Text 2', '2013 英一 完形填空', '2010 英二 Text 4']
   },
   {
     word: 'tribunal',
@@ -101,6 +105,7 @@ export const VOCAB_PART3: VocabEntry[] = [
     unit: 21,
     roots: 'in(进入) + dict(说) + ment → 正式宣布指控',
     synonyms: 'charge, accusation, prosecution',
+    examAppearances: ['2013 英一 Text 1']
   },
   {
     word: 'appellate',
@@ -178,6 +183,7 @@ export const VOCAB_PART3: VocabEntry[] = [
     unit: 21,
     roots: '拉丁语 tortus(扭曲，错误)',
     synonyms: 'wrong, civil wrong, injury',
+    examAppearances: ['2014 英一 Text 2']
   },
   {
     word: 'precedent',
@@ -189,6 +195,7 @@ export const VOCAB_PART3: VocabEntry[] = [
     unit: 21,
     roots: 'pre(在前) + ced(走) + ent → 走在前面的案例',
     synonyms: 'example, model, standard',
+    examAppearances: ['2012 英一 Text 2']
   },
   {
     word: 'mandate',
@@ -200,6 +207,7 @@ export const VOCAB_PART3: VocabEntry[] = [
     unit: 21,
     roots: 'man(手) + date(给予) → 交到手中的权力',
     synonyms: 'order, directive, authorization',
+    examAppearances: ['2026 英一 Text 4', '2024 英二 Text 3', '2023 英一 Text 2', '2020 英一 Text 3', '2014 英二 Text 1', '2013 英二 Text 4', '2012 英二 Text 1']
   },
   {
     word: 'legislature',
@@ -211,6 +219,7 @@ export const VOCAB_PART3: VocabEntry[] = [
     unit: 21,
     roots: 'leg(法律) + islat(制定) + ure → 制定法律的机构',
     synonyms: 'parliament, congress, assembly',
+    examAppearances: ['2023 英一 Text 2']
   },
   {
     word: 'prosecution',
@@ -222,6 +231,7 @@ export const VOCAB_PART3: VocabEntry[] = [
     unit: 21,
     roots: 'pro(向前) + secut(跟随) + ion → 追究到底',
     synonyms: 'legal action, trial, suit',
+    examAppearances: ['2017 英一 Text 4', '2016 英一 Text 3']
   },
   {
     word: 'acquittal',
@@ -354,6 +364,7 @@ export const VOCAB_PART3: VocabEntry[] = [
     unit: 21,
     roots: 'com(完全) + pli(顺从) + ance → 完全顺从',
     synonyms: 'conformity, adherence, observance',
+    examAppearances: ['2022 英二 Text 3', '2020 英二 Text 3', '2016 英一 Text 1', '2007 英一 Text 4']
   },
   {
     word: 'ratify',
@@ -387,6 +398,7 @@ export const VOCAB_PART3: VocabEntry[] = [
     unit: 21,
     roots: 'sovereign(最高统治者) + ty',
     synonyms: 'autonomy, independence, supremacy',
+    examAppearances: ['2021 英二 Text 2']
   },
   {
     word: 'stipulate',
@@ -409,6 +421,7 @@ export const VOCAB_PART3: VocabEntry[] = [
     unit: 21,
     roots: 'war(保证) + r + ant → 保证性的文件',
     synonyms: 'authorization, permit, order',
+    examAppearances: ['2015 英一 Text 2']
   },
   {
     word: 'testimony',
@@ -420,6 +433,7 @@ export const VOCAB_PART3: VocabEntry[] = [
     unit: 21,
     roots: 'test(证人) + imony → 证人的陈述',
     synonyms: 'evidence, statement, declaration',
+    examAppearances: ['2026 英一 Text 1', '2026 英一 Text 3']
   },
   {
     word: 'covenant',
@@ -453,6 +467,7 @@ export const VOCAB_PART3: VocabEntry[] = [
     unit: 21,
     roots: 'en(使) + act(行动) → 使成为法律行动',
     synonyms: 'pass, establish, legislate',
+    examAppearances: ['2021 英一 Text 4', '2019 英二 Text 4', '2013 英一 新题型']
   },
   {
     word: 'liable',
@@ -475,6 +490,7 @@ export const VOCAB_PART3: VocabEntry[] = [
     unit: 21,
     roots: 're(再) + med(治疗) + y → 再次治疗',
     synonyms: 'cure, solution, redress',
+    examAppearances: ['2025 英二 新题型', '2018 英二 Text 3']
   },
   {
     word: 'parole',
@@ -507,6 +523,7 @@ export const VOCAB_PART3: VocabEntry[] = [
     unit: 21,
     roots: 'con(共同) + sel(坐) → 坐在一起商量的人',
     synonyms: 'lawyer, attorney, adviser',
+    examAppearances: ['2024 英二 Text 3', '2012 英二 Text 2']
   },
   {
     word: 'clause',
@@ -518,6 +535,7 @@ export const VOCAB_PART3: VocabEntry[] = [
     unit: 21,
     roots: 'claus(关闭) + e → 一个封闭的段落',
     synonyms: 'provision, article, stipulation',
+    examAppearances: ['2008 英一 Text 4']
   },
   {
     word: 'penalty',
@@ -529,6 +547,7 @@ export const VOCAB_PART3: VocabEntry[] = [
     unit: 21,
     roots: 'pen(痛苦) + alty → 带来痛苦的后果',
     synonyms: 'punishment, fine, sanction',
+    examAppearances: ['2024 英二 Text 3', '2019 英一 Text 2', '2016 英一 Text 3', '2007 英一 Text 4']
   },
   {
     word: 'sovereign',
@@ -540,6 +559,7 @@ export const VOCAB_PART3: VocabEntry[] = [
     unit: 21,
     roots: 'sover(在上) + eign → 在最高位置的人',
     synonyms: 'monarch, ruler; independent, supreme',
+    examAppearances: ['2017 英一 Text 2', '2007 英一 完形填空']
   },
   {
     word: 'arbitrate',
@@ -597,6 +617,7 @@ export const VOCAB_PART3: VocabEntry[] = [
     unit: 22,
     roots: 'dia(穿过) + gno(知道) + sis → 透过表象了解病因',
     synonyms: 'identification, detection, analysis',
+    examAppearances: ['2007 英一 Text 3']
   },
   {
     word: 'epidemic',
@@ -608,6 +629,7 @@ export const VOCAB_PART3: VocabEntry[] = [
     unit: 22,
     roots: 'epi(在…之中) + dem(人民) + ic → 在人群中传播的',
     synonyms: 'outbreak, plague; widespread, prevalent',
+    examAppearances: ['2013 英一 Text 3', '2010 英二 Text 2', '2010 英二 完形填空']
   },
   {
     word: 'chronic',
@@ -619,6 +641,7 @@ export const VOCAB_PART3: VocabEntry[] = [
     unit: 22,
     roots: 'chron(时间) + ic → 持续很长时间的',
     synonyms: 'persistent, long-term, lingering',
+    examAppearances: ['2023 英二 Text 2', '2011 英二 Text 4', '2008 英一 Text 1']
   },
   {
     word: 'benign',
@@ -630,6 +653,7 @@ export const VOCAB_PART3: VocabEntry[] = [
     unit: 22,
     roots: 'ben(好) + ign → 性质好的',
     synonyms: 'harmless, non-malignant; gentle, kind',
+    examAppearances: ['2025 英二 新题型', '2011 英二 Text 4']
   },
   {
     word: 'malignant',
@@ -663,6 +687,7 @@ export const VOCAB_PART3: VocabEntry[] = [
     unit: 22,
     roots: 'therap(治疗) + y',
     synonyms: 'treatment, cure, remediation',
+    examAppearances: ['2016 英二 新题型']
   },
   {
     word: 'symptom',
@@ -674,6 +699,7 @@ export const VOCAB_PART3: VocabEntry[] = [
     unit: 22,
     roots: 'sym(共同) + ptom(落下) → 伴随疾病出现的表现',
     synonyms: 'sign, indication, manifestation',
+    examAppearances: ['2022 英二 新题型', '2020 英一 新题型', '2010 英二 完形填空']
   },
   {
     word: 'immune',
@@ -685,6 +711,7 @@ export const VOCAB_PART3: VocabEntry[] = [
     unit: 22,
     roots: 'im(不) + mun(义务) + e → 免除义务，不受影响',
     synonyms: 'resistant, protected; exempt',
+    examAppearances: ['2022 英一 Text 4', '2021 英一 完形填空', '2016 英一 新题型', '2014 英二 Text 3']
   },
   {
     word: 'antibody',
@@ -740,6 +767,7 @@ export const VOCAB_PART3: VocabEntry[] = [
     unit: 22,
     roots: 'physio(自然，生理) + logy(学科)',
     synonyms: 'biological function, life processes',
+    examAppearances: ['2017 英一 完形填空']
   },
   {
     word: 'clinical',
@@ -751,6 +779,7 @@ export const VOCAB_PART3: VocabEntry[] = [
     unit: 22,
     roots: 'clinic(诊所) + al',
     synonyms: 'medical, practical; detached, objective',
+    examAppearances: ['2019 英二 新题型', '2015 英二 Text 1']
   },
   {
     word: 'remission',
@@ -795,6 +824,7 @@ export const VOCAB_PART3: VocabEntry[] = [
     unit: 22,
     roots: 'pan(全部) + dem(人民) + ic → 影响所有人群的',
     synonyms: 'epidemic, plague; widespread',
+    examAppearances: ['2022 英二 新题型', '2021 英二 Text 1']
   },
   {
     word: 'vaccine',
@@ -806,6 +836,7 @@ export const VOCAB_PART3: VocabEntry[] = [
     unit: 22,
     roots: 'vacc(牛) + ine → 源自牛痘接种',
     synonyms: 'immunization, inoculation',
+    examAppearances: ['2010 英二 完形填空']
   },
   {
     word: 'genetic',
@@ -817,6 +848,7 @@ export const VOCAB_PART3: VocabEntry[] = [
     unit: 22,
     roots: 'gen(出生) + etic → 与出生时携带的信息有关',
     synonyms: 'hereditary, inherited, genomic',
+    examAppearances: ['2026 英一 Text 1', '2026 英二 新题型', '2015 英一 完形填空', '2012 英二 Text 3', '2009 英一 Text 2', '2008 英一 Text 3', '2008 英一 完形填空', '2007 英一 Text 2']
   },
   {
     word: 'mutation',
@@ -839,6 +871,7 @@ export const VOCAB_PART3: VocabEntry[] = [
     unit: 22,
     roots: 'organ(器官) + ism → 有器官系统的实体',
     synonyms: 'creature, life form, being',
+    examAppearances: ['2008 英一 Text 3']
   },
   {
     word: 'neuron',
@@ -850,6 +883,7 @@ export const VOCAB_PART3: VocabEntry[] = [
     unit: 22,
     roots: 'neur(神经) + on',
     synonyms: 'nerve cell',
+    examAppearances: ['2022 英一 完形填空']
   },
   {
     word: 'enzyme',
@@ -872,6 +906,7 @@ export const VOCAB_PART3: VocabEntry[] = [
     unit: 22,
     roots: 'horm(激发) + one → 激发身体活动的物质',
     synonyms: 'chemical messenger',
+    examAppearances: ['2022 英一 完形填空', '2020 英一 新题型', '2018 英一 完形填空', '2017 英一 完形填空', '2016 英二 新题型', '2008 英一 Text 1']
   },
   {
     word: 'placebo',
@@ -927,6 +962,7 @@ export const VOCAB_PART3: VocabEntry[] = [
     unit: 22,
     roots: 'mort(死亡) + ality',
     synonyms: 'death rate, fatality',
+    examAppearances: ['2025 英二 Text 2', '2017 英二 完形填空']
   },
   {
     word: 'therapeutic',
@@ -949,6 +985,7 @@ export const VOCAB_PART3: VocabEntry[] = [
     unit: 22,
     roots: 'neuro(神经) + logy(学科) + ical',
     synonyms: 'nervous system, brain-related',
+    examAppearances: ['2020 英一 完形填空']
   },
   {
     word: 'metastasis',
@@ -1105,6 +1142,7 @@ export const VOCAB_PART3: VocabEntry[] = [
     unit: 23,
     roots: 'sus(在下面) + tain(持有) + ability → 能持续支撑的能力',
     synonyms: 'viability, endurance, renewability',
+    examAppearances: ['2023 英二 Text 1', '2022 英二 Text 1', '2013 英一 Text 1', '2010 英二 翻译']
   },
   {
     word: 'biodiversity',
@@ -1116,6 +1154,7 @@ export const VOCAB_PART3: VocabEntry[] = [
     unit: 23,
     roots: 'bio(生命) + diversity(多样性)',
     synonyms: 'species diversity, ecological variety',
+    examAppearances: ['2026 英二 新题型', '2024 英二 Text 2', '2023 英二 Text 1']
   },
   {
     word: 'emission',
@@ -1127,6 +1166,7 @@ export const VOCAB_PART3: VocabEntry[] = [
     unit: 23,
     roots: 'e(出) + miss(发送) + ion → 向外释放',
     synonyms: 'discharge, release, output',
+    examAppearances: ['2025 英一 Text 2', '2023 英二 新题型', '2021 英一 Text 2', '2020 英二 Text 3', '2019 英二 Text 2', '2011 英二 翻译', '2010 英二 新题型']
   },
   {
     word: 'ecosystem',
@@ -1138,6 +1178,7 @@ export const VOCAB_PART3: VocabEntry[] = [
     unit: 23,
     roots: 'eco(环境) + system(系统)',
     synonyms: 'ecological system, biome',
+    examAppearances: ['2026 英一 Text 4', '2020 英一 Text 2', '2017 英一 Text 2', '2011 英二 完形填空']
   },
   {
     word: 'deforestation',
@@ -1149,6 +1190,7 @@ export const VOCAB_PART3: VocabEntry[] = [
     unit: 23,
     roots: 'de(去除) + forest(森林) + ation → 去除森林',
     synonyms: 'logging, clearing, denudation',
+    examAppearances: ['2021 英一 Text 2']
   },
   {
     word: 'conservation',
@@ -1160,6 +1202,7 @@ export const VOCAB_PART3: VocabEntry[] = [
     unit: 23,
     roots: 'con(共同) + serv(保存) + ation → 共同保存',
     synonyms: 'preservation, protection, maintenance',
+    examAppearances: ['2026 英二 新题型', '2023 英一 新题型', '2022 英一 Text 1', '2022 英一 新题型', '2017 英二 Text 4', '2016 英一 Text 2', '2016 英二 Text 2', '2013 英一 Text 3']
   },
   {
     word: 'renewable',
@@ -1171,6 +1214,7 @@ export const VOCAB_PART3: VocabEntry[] = [
     unit: 23,
     roots: 're(再) + new(新) + able → 能够再次变新的',
     synonyms: 'sustainable, green, inexhaustible',
+    examAppearances: ['2025 英一 Text 2', '2018 英二 Text 2']
   },
   {
     word: 'greenhouse',
@@ -1181,6 +1225,7 @@ export const VOCAB_PART3: VocabEntry[] = [
     frequency: '中频',
     unit: 23,
     synonyms: 'hothouse, glasshouse',
+    examAppearances: ['2022 英二 Text 1', '2017 英二 Text 4', '2011 英二 翻译']
   },
   {
     word: 'drought',
@@ -1192,6 +1237,7 @@ export const VOCAB_PART3: VocabEntry[] = [
     unit: 23,
     roots: 'dry(干燥) + 名词化',
     synonyms: 'aridity, dry spell, water shortage',
+    examAppearances: ['2019 英二 Text 2']
   },
   {
     word: 'erosion',
@@ -1214,6 +1260,7 @@ export const VOCAB_PART3: VocabEntry[] = [
     unit: 23,
     roots: 'habit(居住) + at → 居住的地方',
     synonyms: 'environment, home, dwelling',
+    examAppearances: ['2025 英一 新题型', '2024 英一 翻译', '2023 英二 Text 1', '2022 英一 新题型', '2016 英二 Text 2']
   },
   {
     word: 'endangered',
@@ -1225,6 +1272,7 @@ export const VOCAB_PART3: VocabEntry[] = [
     unit: 23,
     roots: 'en(使) + danger(危险) + ed → 处于危险中的',
     synonyms: 'threatened, at risk, vulnerable',
+    examAppearances: ['2026 英一 Text 3', '2016 英二 Text 2']
   },
   {
     word: 'depletion',
@@ -1258,6 +1306,7 @@ export const VOCAB_PART3: VocabEntry[] = [
     unit: 23,
     roots: 'eco(环境) + logy(学科) + ical',
     synonyms: 'environmental, biological, natural',
+    examAppearances: ['2023 英二 Text 1']
   },
   {
     word: 'recycle',
@@ -1269,6 +1318,7 @@ export const VOCAB_PART3: VocabEntry[] = [
     unit: 23,
     roots: 're(再) + cycle(循环)',
     synonyms: 'reuse, reclaim, reprocess',
+    examAppearances: ['2019 英二 Text 4']
   },
   {
     word: 'degradation',
@@ -1280,6 +1330,7 @@ export const VOCAB_PART3: VocabEntry[] = [
     unit: 23,
     roots: 'de(向下) + grad(步) + ation → 一步步向下',
     synonyms: 'deterioration, decline, decomposition',
+    examAppearances: ['2021 英一 Text 2']
   },
   {
     word: 'fossil',
@@ -1291,6 +1342,7 @@ export const VOCAB_PART3: VocabEntry[] = [
     unit: 23,
     roots: 'foss(挖掘) + il → 从地下挖出的',
     synonyms: 'relic, remnant',
+    examAppearances: ['2019 英二 Text 2', '2018 英二 Text 2', '2013 英一 Text 3']
   },
   {
     word: 'carbon',
@@ -1301,6 +1353,7 @@ export const VOCAB_PART3: VocabEntry[] = [
     frequency: '中频',
     unit: 23,
     synonyms: 'C (chemical element)',
+    examAppearances: ['2026 英二 新题型', '2025 英一 Text 2', '2024 英二 Text 2', '2023 英二 Text 2', '2023 英二 新题型', '2021 英一 Text 2', '2019 英二 Text 2', '2010 英二 新题型']
   },
   {
     word: 'ozone',
@@ -1333,6 +1386,7 @@ export const VOCAB_PART3: VocabEntry[] = [
     unit: 23,
     roots: 'tox(毒) + ic',
     synonyms: 'poisonous, harmful, noxious',
+    examAppearances: ['2020 英二 Text 3']
   },
   {
     word: 'biodegradable',
@@ -1344,6 +1398,7 @@ export const VOCAB_PART3: VocabEntry[] = [
     unit: 23,
     roots: 'bio(生物) + degradable(可降解的)',
     synonyms: 'compostable, eco-friendly',
+    examAppearances: ['2022 英一 Text 1']
   },
   {
     word: 'extinction',
@@ -1355,6 +1410,7 @@ export const VOCAB_PART3: VocabEntry[] = [
     unit: 23,
     roots: 'ex(出) + stinct(刺灭) + ion → 完全熄灭',
     synonyms: 'elimination, annihilation, disappearance',
+    examAppearances: ['2016 英二 Text 2']
   },
   {
     word: 'reservoir',
@@ -1377,6 +1433,7 @@ export const VOCAB_PART3: VocabEntry[] = [
     unit: 23,
     roots: 'sol(太阳) + ar',
     synonyms: 'sun-related, photovoltaic',
+    examAppearances: ['2025 英一 Text 2', '2024 英一 Text 1', '2018 英二 Text 2']
   },
   {
     word: 'organic',
@@ -1388,6 +1445,7 @@ export const VOCAB_PART3: VocabEntry[] = [
     unit: 23,
     roots: 'organ(器官) + ic → 与生命器官有关的',
     synonyms: 'natural, chemical-free, biological',
+    examAppearances: ['2025 英二 Text 4', '2022 英二 Text 1']
   },
   {
     word: 'arid',
@@ -1421,6 +1479,7 @@ export const VOCAB_PART3: VocabEntry[] = [
     unit: 23,
     roots: 'pest(害虫) + cide(杀) → 杀害虫的物质',
     synonyms: 'insecticide, herbicide, chemical spray',
+    examAppearances: ['2025 英一 新题型']
   },
   {
     word: 'effluent',
@@ -1465,6 +1524,7 @@ export const VOCAB_PART3: VocabEntry[] = [
     unit: 23,
     roots: 'sus(在下面) + tain(持有) + able → 能持续支撑的',
     synonyms: 'viable, eco-friendly, renewable',
+    examAppearances: ['2025 英一 Text 2', '2024 英二 Text 1', '2023 英二 Text 1', '2022 英二 Text 1', '2016 英一 Text 2', '2013 英一 新题型']
   },
   {
     word: 'wetland',
@@ -1475,6 +1535,7 @@ export const VOCAB_PART3: VocabEntry[] = [
     frequency: '中频',
     unit: 23,
     synonyms: 'marsh, swamp, bog',
+    examAppearances: ['2024 英一 Text 4', '2024 英一 翻译']
   },
   {
     word: 'particulate',
@@ -1541,6 +1602,7 @@ export const VOCAB_PART3: VocabEntry[] = [
     unit: 23,
     roots: 'aqua(水) + tic → 与水有关的',
     synonyms: 'marine, water-dwelling, oceanic',
+    examAppearances: ['2024 英一 Text 4']
   },
   {
     word: 'mitigation',
@@ -1574,6 +1636,7 @@ export const VOCAB_PART3: VocabEntry[] = [
     unit: 23,
     roots: 'dis(分开) + pos(放置) + able → 可以放置不管的',
     synonyms: 'single-use, throwaway',
+    examAppearances: ['2013 英一 Text 1']
   },
   {
     word: 'decompose',
@@ -1596,6 +1659,7 @@ export const VOCAB_PART3: VocabEntry[] = [
     unit: 23,
     roots: 'pollut(弄脏) + ant → 弄脏环境的东西',
     synonyms: 'contaminant, toxin, impurity',
+    examAppearances: ['2024 英一 Text 4']
   },
   {
     word: 'permafrost',
@@ -1653,6 +1717,7 @@ export const VOCAB_PART3: VocabEntry[] = [
     unit: 24,
     roots: 'ex(出) + sist(站立) + ential → 站出来存在的',
     synonyms: 'ontological, being-related',
+    examAppearances: ['2020 英一 Text 2']
   },
   {
     word: 'dialectic',
@@ -1675,6 +1740,7 @@ export const VOCAB_PART3: VocabEntry[] = [
     unit: 24,
     roots: 'em(在…中) + pir(尝试) + ical → 基于尝试和经验的',
     synonyms: 'observational, experimental, practical',
+    examAppearances: ['2014 英二 Text 2', '2012 英一 新题型']
   },
   {
     word: 'paradigm',
@@ -1708,6 +1774,7 @@ export const VOCAB_PART3: VocabEntry[] = [
     unit: 24,
     roots: 'aesthet(感觉) + ic → 与感觉、美感有关的',
     synonyms: 'artistic, beautiful, tasteful',
+    examAppearances: ['2025 英二 Text 4', '2011 英二 Text 3']
   },
   {
     word: 'ontology',
@@ -1884,6 +1951,7 @@ export const VOCAB_PART3: VocabEntry[] = [
     unit: 24,
     roots: 'trans(跨越) + scend(攀登) → 攀登跨越',
     synonyms: 'surpass, exceed, go beyond',
+    examAppearances: ['2024 英一 Text 4']
   },
   {
     word: 'postulate',
@@ -1906,6 +1974,7 @@ export const VOCAB_PART3: VocabEntry[] = [
     unit: 24,
     roots: '希腊语 dogma(意见，信条)',
     synonyms: 'doctrine, creed, tenet',
+    examAppearances: ['2020 英一 翻译']
   },
   {
     word: 'fallacy',
@@ -1950,6 +2019,7 @@ export const VOCAB_PART3: VocabEntry[] = [
     unit: 24,
     roots: 'ideal(理想) + ism(主义)',
     synonyms: 'utopianism, romanticism',
+    examAppearances: ['2013 英一 Text 1']
   },
   {
     word: 'categorical',
@@ -1972,6 +2042,7 @@ export const VOCAB_PART3: VocabEntry[] = [
     unit: 24,
     roots: 'con(共同) + ting(接触) + ent → 接触在一起偶然发生的',
     synonyms: 'conditional, dependent; accidental',
+    examAppearances: ['2019 英二 新题型']
   },
   {
     word: 'substantive',
@@ -1994,6 +2065,7 @@ export const VOCAB_PART3: VocabEntry[] = [
     unit: 24,
     roots: 'in(在…内) + her(粘附) + ent → 粘附在内部的',
     synonyms: 'intrinsic, innate, built-in',
+    examAppearances: ['2025 英二 Text 4', '2022 英一 Text 1', '2018 英二 完形填空', '2017 英一 Text 4', '2017 英二 Text 3', '2016 英一 Text 1', '2015 英二 完形填空', '2012 英二 Text 2', '2009 英一 Text 1']
   },
   {
     word: 'paradox',
@@ -2005,6 +2077,7 @@ export const VOCAB_PART3: VocabEntry[] = [
     unit: 24,
     roots: 'para(旁边) + dox(观点) → 偏离常规的观点',
     synonyms: 'contradiction, anomaly, puzzle',
+    examAppearances: ['2023 英二 Text 4', '2022 英一 Text 4', '2016 英一 新题型', '2015 英二 Text 2', '2012 英一 Text 3']
   },
   {
     word: 'deduce',
@@ -2016,6 +2089,7 @@ export const VOCAB_PART3: VocabEntry[] = [
     unit: 24,
     roots: 'de(从) + duc(引导) + e → 从已知引导出结论',
     synonyms: 'infer, conclude, derive',
+    examAppearances: ['2007 英一 Text 2']
   },
   {
     word: 'postmodern',
@@ -2082,6 +2156,7 @@ export const VOCAB_PART3: VocabEntry[] = [
     unit: 24,
     roots: 'pre(前) + mise(放置) → 放在前面的命题',
     synonyms: 'assumption, proposition, hypothesis',
+    examAppearances: ['2022 英一 Text 4', '2017 英一 Text 4', '2016 英一 Text 3']
   },
   {
     word: 'metaphorical',
@@ -2104,6 +2179,7 @@ export const VOCAB_PART3: VocabEntry[] = [
     unit: 24,
     roots: 'co(共同) + her(粘附) + ent → 粘在一起的',
     synonyms: 'logical, consistent, unified',
+    examAppearances: ['2014 英一 Text 4']
   },
   {
     word: 'discourse',
@@ -2115,6 +2191,7 @@ export const VOCAB_PART3: VocabEntry[] = [
     unit: 24,
     roots: 'dis(分开) + course(跑) → 思想展开的过程',
     synonyms: 'discussion, dialogue, treatise',
+    examAppearances: ['2026 英一 翻译']
   },
   {
     word: 'tenet',
@@ -2172,6 +2249,7 @@ export const VOCAB_PART3: VocabEntry[] = [
     unit: 25,
     roots: 'cognit(认知) + ive → 与认知有关的',
     synonyms: 'mental, intellectual, perceptual',
+    examAppearances: ['2024 英一 翻译', '2023 英二 Text 3', '2014 英一 完形填空', '2012 英一 新题型', '2007 英一 Text 1']
   },
   {
     word: 'subconscious',
@@ -2194,6 +2272,7 @@ export const VOCAB_PART3: VocabEntry[] = [
     unit: 25,
     roots: 'stimul(刺激) + us → 刺激物',
     synonyms: 'trigger, provocation, impetus',
+    examAppearances: ['2011 英二 Text 3']
   },
   {
     word: 'perception',
@@ -2205,6 +2284,7 @@ export const VOCAB_PART3: VocabEntry[] = [
     unit: 25,
     roots: 'per(完全) + cept(抓住) + ion → 完全抓住信息',
     synonyms: 'awareness, impression, understanding',
+    examAppearances: ['2026 英二 翻译', '2026 英一 完形填空', '2024 英二 Text 2', '2017 英一 Text 4', '2017 英二 Text 4', '2012 英二 Text 2', '2010 英二 新题型']
   },
   {
     word: 'conditioning',
@@ -2216,6 +2296,7 @@ export const VOCAB_PART3: VocabEntry[] = [
     unit: 25,
     roots: 'condition(条件) + ing',
     synonyms: 'training, habituation, learning',
+    examAppearances: ['2009 英一 完形填空']
   },
   {
     word: 'reinforcement',
@@ -2271,6 +2352,7 @@ export const VOCAB_PART3: VocabEntry[] = [
     unit: 25,
     roots: 'em(进入) + path(感受) + y → 进入他人的感受',
     synonyms: 'compassion, understanding, sympathy',
+    examAppearances: ['2012 英二 新题型']
   },
   {
     word: 'psychosis',
@@ -2315,6 +2397,7 @@ export const VOCAB_PART3: VocabEntry[] = [
     unit: 25,
     roots: 'intra(在内部) + 变化 → 在内部的',
     synonyms: 'inherent, innate, essential',
+    examAppearances: ['2024 英一 新题型', '2013 英一 新题型']
   },
   {
     word: 'extrinsic',
@@ -2337,6 +2420,7 @@ export const VOCAB_PART3: VocabEntry[] = [
     unit: 25,
     roots: 'cognit(认知) + ion',
     synonyms: 'thinking, understanding, perception',
+    examAppearances: ['2022 英二 Text 4']
   },
   {
     word: 'anxiety',
@@ -2348,6 +2432,7 @@ export const VOCAB_PART3: VocabEntry[] = [
     unit: 25,
     roots: 'anx(紧缩) + iety → 心理紧缩的感觉',
     synonyms: 'worry, nervousness, apprehension',
+    examAppearances: ['2026 英一 完形填空', '2024 英一 Text 2', '2022 英二 新题型', '2021 英二 翻译', '2021 英二 新题型', '2020 英一 新题型', '2010 英二 翻译', '2008 英一 Text 1']
   },
   {
     word: 'compulsion',
@@ -2381,6 +2466,7 @@ export const VOCAB_PART3: VocabEntry[] = [
     unit: 25,
     roots: 'pro(向前) + ject(投) + ion → 向前投射',
     synonyms: 'attribution, externalization',
+    examAppearances: ['2018 英一 Text 2', '2015 英一 新题型']
   },
   {
     word: 'displacement',
@@ -2458,6 +2544,7 @@ export const VOCAB_PART3: VocabEntry[] = [
     unit: 25,
     roots: 'neuro(神经) + transmitter(传递者)',
     synonyms: 'chemical messenger',
+    examAppearances: ['2022 英一 完形填空']
   },
   {
     word: 'psychosomatic',
@@ -2490,6 +2577,7 @@ export const VOCAB_PART3: VocabEntry[] = [
     frequency: '中频',
     unit: 25,
     synonyms: 'self-worth, self-confidence, self-respect',
+    examAppearances: ['2026 英二 翻译', '2026 英一 完形填空', '2025 英二 完形填空', '2020 英二 完形填空', '2016 英一 新题型', '2014 英二 Text 2']
   },
   {
     word: 'dissociation',
@@ -2534,6 +2622,7 @@ export const VOCAB_PART3: VocabEntry[] = [
     unit: 25,
     roots: 'at(向) + tach(钉) + ment → 被钉在一起的联系',
     synonyms: 'bond, connection, affection',
+    examAppearances: ['2020 英一 新题型', '2017 英一 完形填空']
   },
   {
     word: 'narcissism',
@@ -2685,6 +2774,7 @@ export const VOCAB_PART3: VocabEntry[] = [
     frequency: '中频',
     unit: 25,
     synonyms: 'dealing, managing, handling',
+    examAppearances: ['2019 英二 新题型', '2018 英一 Text 1', '2008 英一 Text 1']
   },
 
   // ==================== Unit 26: Literary/Rhetorical Vocabulary (中频) ====================
@@ -2720,6 +2810,7 @@ export const VOCAB_PART3: VocabEntry[] = [
     unit: 26,
     roots: 'narr(讲述) + ative → 讲述的内容',
     synonyms: 'story, account, tale',
+    examAppearances: ['2026 英一 新题型', '2024 英一 Text 2', '2023 英一 翻译']
   },
   {
     word: 'irony',
@@ -2731,6 +2822,7 @@ export const VOCAB_PART3: VocabEntry[] = [
     unit: 26,
     roots: 'eironeia(希腊语：假装无知)',
     synonyms: 'sarcasm, satire, paradox',
+    examAppearances: ['2015 英二 Text 3', '2010 英二 Text 2']
   },
   {
     word: 'satire',
@@ -2775,6 +2867,7 @@ export const VOCAB_PART3: VocabEntry[] = [
     unit: 26,
     roots: 'rhetor(演说家) + ic → 演说家的技艺',
     synonyms: 'eloquence, oratory, persuasion',
+    examAppearances: ['2016 英二 Text 2']
   },
   {
     word: 'allusion',
@@ -2907,6 +3000,7 @@ export const VOCAB_PART3: VocabEntry[] = [
     unit: 26,
     roots: 'ana(反) + chron(时间) + ism → 与时间不符',
     synonyms: 'historical error, misplacement',
+    examAppearances: ['2021 英一 Text 4']
   },
   {
     word: 'elegy',
@@ -3227,6 +3321,7 @@ export const VOCAB_PART3: VocabEntry[] = [
     unit: 22,
     roots: 'gen(基因) + ome(全部) → 全部基因',
     synonyms: 'genetic material, DNA sequence',
+    examAppearances: ['2026 英一 Text 1', '2026 英二 新题型', '2015 英一 完形填空', '2012 英二 Text 3']
   },
 
   // Unit 23 extra entries
@@ -3240,6 +3335,7 @@ export const VOCAB_PART3: VocabEntry[] = [
     unit: 23,
     roots: 'se(分开) + questr(放置) + ation → 隔离放置',
     synonyms: 'isolation, capture, storage',
+    examAppearances: ['2023 英二 Text 2']
   },
 
   // Unit 24 extra entries
@@ -3266,6 +3362,7 @@ export const VOCAB_PART3: VocabEntry[] = [
     unit: 25,
     roots: 'oper(工作) + ant → 通过操作产生的',
     synonyms: 'instrumental, behavioral',
+    examAppearances: ['2009 英一 完形填空']
   },
   {
     word: 'gestalt',
@@ -3303,6 +3400,7 @@ export const VOCAB_PART3: VocabEntry[] = [
     unit: 27,
     roots: 'co(共同) + relat(关联) + ion → 相互关联',
     synonyms: 'association, relationship, connection',
+    examAppearances: ['2023 英二 Text 4', '2021 英一 Text 2', '2016 英二 完形填空', '2012 英二 Text 3', '2011 英二 Text 1']
   },
   {
     word: 'regression',
@@ -3424,6 +3522,7 @@ export const VOCAB_PART3: VocabEntry[] = [
     unit: 27,
     roots: 'integr(完整) + al → 使完整的运算',
     synonyms: 'antiderivative; essential, necessary',
+    examAppearances: ['2025 英一 Text 4']
   },
   {
     word: 'algorithm',
@@ -3435,6 +3534,7 @@ export const VOCAB_PART3: VocabEntry[] = [
     unit: 27,
     roots: 'Al-Khwarizmi(数学家名)',
     synonyms: 'procedure, method, formula',
+    examAppearances: ['2026 英一 新题型', '2026 英一 完形填空', '2024 英二 Text 3', '2023 英一 Text 4', '2023 英一 翻译', '2021 英一 新题型', '2018 英一 Text 3']
   },
   {
     word: 'stochastic',
@@ -3633,6 +3733,7 @@ export const VOCAB_PART3: VocabEntry[] = [
     unit: 27,
     roots: 'con(共同) + tinu(持有) + ous → 一直持有的',
     synonyms: 'unbroken, uninterrupted, smooth',
+    examAppearances: ['2024 英一 Text 4']
   },
   {
     word: 'scalar',
@@ -3765,6 +3866,7 @@ export const VOCAB_PART3: VocabEntry[] = [
     unit: 27,
     roots: 'prob(证明) + ability → 可以证明的可能性',
     synonyms: 'likelihood, chance, odds',
+    examAppearances: ['2011 英二 Text 1']
   },
   {
     word: 'extrapolation',
@@ -3833,6 +3935,7 @@ export const VOCAB_PART3: VocabEntry[] = [
     unit: 28,
     roots: 're(再) + naiss(出生) + ance → 再次出生',
     synonyms: 'revival, rebirth, renewal',
+    examAppearances: ['2020 英一 翻译', '2017 英一 Text 2', '2012 英二 新题型']
   },
   {
     word: 'medieval',
@@ -3844,6 +3947,7 @@ export const VOCAB_PART3: VocabEntry[] = [
     unit: 28,
     roots: 'medi(中间) + ev(时代) + al → 中间时代的',
     synonyms: 'Middle Ages, feudal, pre-modern',
+    examAppearances: ['2020 英一 翻译', '2018 英一 翻译']
   },
   {
     word: 'indigenous',
@@ -3855,6 +3959,7 @@ export const VOCAB_PART3: VocabEntry[] = [
     unit: 28,
     roots: 'indi(在内) + gen(出生) + ous → 在此地出生的',
     synonyms: 'native, aboriginal, autochthonous',
+    examAppearances: ['2026 英二 新题型']
   },
   {
     word: 'colonial',
@@ -3866,6 +3971,7 @@ export const VOCAB_PART3: VocabEntry[] = [
     unit: 28,
     roots: 'colon(殖民) + ial',
     synonyms: 'imperial, settler, overseas',
+    examAppearances: ['2015 英一 新题型', '2009 英一 Text 4']
   },
   {
     word: 'antiquity',
@@ -3877,6 +3983,7 @@ export const VOCAB_PART3: VocabEntry[] = [
     unit: 28,
     roots: 'antiq(古老) + uity',
     synonyms: 'ancient times, oldness, relics',
+    examAppearances: ['2024 英一 新题型']
   },
   {
     word: 'dynasty',
@@ -3932,6 +4039,7 @@ export const VOCAB_PART3: VocabEntry[] = [
     unit: 28,
     roots: 'en(使) + light(光) + en + ment → 使之有光',
     synonyms: 'awakening, illumination, education',
+    examAppearances: ['2020 英一 翻译']
   },
   {
     word: 'revolution',
@@ -3943,6 +4051,7 @@ export const VOCAB_PART3: VocabEntry[] = [
     unit: 28,
     roots: 're(回) + volut(滚动) + ion → 滚回来，彻底改变',
     synonyms: 'uprising, rebellion, transformation',
+    examAppearances: ['2018 英一 Text 1', '2018 英一 Text 3', '2014 英二 Text 3', '2013 英一 Text 1', '2013 英二 Text 1', '2011 英二 Text 3']
   },
   {
     word: 'reformation',
@@ -3976,6 +4085,7 @@ export const VOCAB_PART3: VocabEntry[] = [
     unit: 28,
     roots: 'arti(技术) + fact(制作) → 用技术制作的东西',
     synonyms: 'relic, object, antiquity',
+    examAppearances: ['2025 英一 Text 4', '2024 英一 新题型', '2022 英一 Text 1', '2014 英一 新题型']
   },
   {
     word: 'chronicle',
@@ -3987,6 +4097,7 @@ export const VOCAB_PART3: VocabEntry[] = [
     unit: 28,
     roots: 'chron(时间) + icle(小) → 按时间记录',
     synonyms: 'annals, record, history',
+    examAppearances: ['2017 英一 新题型', '2013 英二 新题型', '2011 英二 Text 2']
   },
   {
     word: 'diaspora',
@@ -4009,6 +4120,7 @@ export const VOCAB_PART3: VocabEntry[] = [
     unit: 28,
     roots: '希腊语 epoche(暂停，时代)',
     synonyms: 'era, period, age',
+    examAppearances: ['2012 英二 新题型']
   },
   {
     word: 'iconography',
@@ -4064,6 +4176,7 @@ export const VOCAB_PART3: VocabEntry[] = [
     unit: 28,
     roots: 'herit(继承) + age → 继承下来的东西',
     synonyms: 'legacy, inheritance, tradition',
+    examAppearances: ['2024 英一 新题型', '2022 英一 Text 1', '2018 英一 新题型', '2017 英一 Text 2']
   },
   {
     word: 'archaeology',
@@ -4075,6 +4188,7 @@ export const VOCAB_PART3: VocabEntry[] = [
     unit: 28,
     roots: 'archaeo(古老) + logy(学科)',
     synonyms: 'excavation study, antiquities',
+    examAppearances: ['2025 英一 完形填空']
   },
   {
     word: 'relic',
@@ -4086,6 +4200,7 @@ export const VOCAB_PART3: VocabEntry[] = [
     unit: 28,
     roots: 'reliqu(留下) → 留下来的东西',
     synonyms: 'remnant, artifact, remains',
+    examAppearances: ['2017 英一 Text 2']
   },
   {
     word: 'paganism',
@@ -4185,6 +4300,7 @@ export const VOCAB_PART3: VocabEntry[] = [
     unit: 28,
     roots: 'propag(传播) + anda → 需要传播的信息',
     synonyms: 'publicity, promotion, indoctrination',
+    examAppearances: ['2014 英一 Text 4']
   },
   {
     word: 'assimilation',
@@ -4196,6 +4312,7 @@ export const VOCAB_PART3: VocabEntry[] = [
     unit: 28,
     roots: 'as(向) + simil(相似) + ation → 使变得相似',
     synonyms: 'absorption, integration, acculturation',
+    examAppearances: ['2015 英一 新题型']
   },
   {
     word: 'ethnocentrism',
@@ -4317,6 +4434,7 @@ export const VOCAB_PART3: VocabEntry[] = [
     unit: 28,
     roots: 'egal(平等) + itarian → 追求平等的人',
     synonyms: 'equalitarian, democratic, fair',
+    examAppearances: ['2007 英一 完形填空']
   },
   {
     word: 'suzerainty',
@@ -4352,6 +4470,7 @@ export const VOCAB_PART3: VocabEntry[] = [
     unit: 29,
     roots: 'auto(自我) + nom(法则) + ous → 自我制定法则的',
     synonyms: 'self-governing, independent, self-driving',
+    examAppearances: ['2019 英一 Text 3']
   },
   {
     word: 'encryption',
@@ -4374,6 +4493,7 @@ export const VOCAB_PART3: VocabEntry[] = [
     unit: 29,
     roots: 'band(频带) + width(宽度)',
     synonyms: 'capacity, throughput, data rate',
+    examAppearances: ['2025 英二 新题型', '2015 英二 Text 3']
   },
   {
     word: 'latency',
@@ -4396,6 +4516,7 @@ export const VOCAB_PART3: VocabEntry[] = [
     unit: 29,
     roots: 'proto(第一) + col(粘) → 首先粘在一起的规则',
     synonyms: 'standard, convention, procedure',
+    examAppearances: ['2025 英二 新题型']
   },
   {
     word: 'interface',
@@ -4407,6 +4528,7 @@ export const VOCAB_PART3: VocabEntry[] = [
     unit: 29,
     roots: 'inter(之间) + face(面) → 两个系统之间的面',
     synonyms: 'connection, boundary, interaction point',
+    examAppearances: ['2022 英二 Text 3']
   },
   {
     word: 'middleware',
@@ -4583,6 +4705,7 @@ export const VOCAB_PART3: VocabEntry[] = [
     unit: 29,
     roots: 'crypto(隐藏) + graphic(书写)',
     synonyms: 'encoded, secure, ciphered',
+    examAppearances: ['2022 英一 翻译']
   },
   {
     word: 'redundancy',
@@ -4594,6 +4717,7 @@ export const VOCAB_PART3: VocabEntry[] = [
     unit: 29,
     roots: 're(再) + und(波浪) + ancy → 多余的波浪',
     synonyms: 'backup, surplus, excess',
+    examAppearances: ['2007 英一 Text 4']
   },
   {
     word: 'asynchronous',
@@ -4627,6 +4751,7 @@ export const VOCAB_PART3: VocabEntry[] = [
     unit: 29,
     roots: 're(回) + posit(放置) + ory → 放回去的地方',
     synonyms: 'store, archive, database',
+    examAppearances: ['2008 英一 Text 2']
   },
   {
     word: 'compilation',
@@ -4649,6 +4774,7 @@ export const VOCAB_PART3: VocabEntry[] = [
     unit: 29,
     roots: 'virtu(效力) + al → 具有效力的，近似真实的',
     synonyms: 'simulated, digital, artificial',
+    examAppearances: ['2026 英一 完形填空', '2025 英二 Text 4', '2020 英二 Text 2', '2018 英一 Text 1', '2018 英二 Text 3', '2016 英二 Text 4', '2015 英一 Text 2', '2015 英二 完形填空', '2010 英二 Text 2', '2010 英二 完形填空']
   },
   {
     word: 'authentication',
@@ -4737,6 +4863,7 @@ export const VOCAB_PART3: VocabEntry[] = [
     unit: 29,
     roots: 'com(共同) + pile(堆积) → 堆积到一起',
     synonyms: 'build, translate, assemble',
+    examAppearances: ['2026 英一 Text 4']
   },
   {
     word: 'deploy',
@@ -4748,6 +4875,7 @@ export const VOCAB_PART3: VocabEntry[] = [
     unit: 29,
     roots: 'de(展开) + ploy(折叠) → 展开',
     synonyms: 'release, launch, implement',
+    examAppearances: ['2024 英二 Text 1', '2019 英一 Text 3', '2011 英二 新题型', '2007 英一 新题型']
   },
   {
     word: 'iterate',
@@ -4814,6 +4942,7 @@ export const VOCAB_PART3: VocabEntry[] = [
     unit: 29,
     roots: 'bench(长凳) + mark(标记) → 作为参考的标记',
     synonyms: 'standard, reference, test',
+    examAppearances: ['2023 英一 Text 1']
   },
   {
     word: 'codec',
@@ -4893,6 +5022,7 @@ export const VOCAB_PART3: VocabEntry[] = [
     unit: 30,
     roots: 'epi(在…上) + hemer(日) + al → 只有一天的',
     synonyms: 'transient, fleeting, short-lived',
+    examAppearances: ['2025 英一 Text 4']
   },
   {
     word: 'surreptitious',
@@ -4915,6 +5045,7 @@ export const VOCAB_PART3: VocabEntry[] = [
     unit: 30,
     roots: 'Serendip(斯里兰卡旧名) + ity → 意外发现的幸运',
     synonyms: 'luck, chance, happy accident',
+    examAppearances: ['2026 英一 Text 3']
   },
   {
     word: 'iconoclastic',
@@ -5179,6 +5310,7 @@ export const VOCAB_PART3: VocabEntry[] = [
     unit: 30,
     roots: 'pro(向前) + cliv(倾斜) + ity → 向前倾斜的倾向',
     synonyms: 'inclination, tendency, propensity',
+    examAppearances: ['2019 英二 新题型']
   },
   {
     word: 'exacerbate',
@@ -5190,6 +5322,7 @@ export const VOCAB_PART3: VocabEntry[] = [
     unit: 30,
     roots: 'ex(加强) + acerb(尖酸) + ate → 使之更尖锐',
     synonyms: 'worsen, aggravate, intensify',
+    examAppearances: ['2022 英一 翻译']
   },
   {
     word: 'ameliorate',
@@ -5267,6 +5400,7 @@ export const VOCAB_PART3: VocabEntry[] = [
     unit: 30,
     roots: 'per(完全) + nic(毁灭) + ious → 完全毁灭性的',
     synonyms: 'harmful, destructive, damaging',
+    examAppearances: ['2019 英一 翻译']
   },
   {
     word: 'salubrious',
@@ -5369,11 +5503,11 @@ export const VOCAB_PART3: VocabEntry[] = [
   },
   { word: 'palimpsest', phonetic: "/'pælɪmpsest/", definition: 'n. 重写本；留有旧迹的新作', example: 'The city is a palimpsest of different architectural styles.', exampleCn: '这座城市是不同建筑风格层叠交融的重写本。', frequency: '中频', unit: 26, roots: 'palin (再次) + psest (刮擦)', synonyms: 'overwrite, revision' },
   { word: 'eigenvalue', phonetic: "/'aɪɡənˌvæljuː/", definition: 'n. 特征值', example: 'The eigenvalues of the matrix determine its stability.', exampleCn: '矩阵的特征值决定了其稳定性。', frequency: '低频', unit: 27, roots: 'eigen (自身的，德语) + value (值)' },
-  { word: 'feudalism', phonetic: "/'fjuːdəlɪzəm/", definition: 'n. 封建制度', example: 'Feudalism dominated European society throughout the Middle Ages.', exampleCn: '封建制度在整个中世纪主导了欧洲社会。', frequency: '低频', unit: 28, roots: 'feud (封地) + -al + -ism (制度)', synonyms: 'feudal system, manorialism' },
+  { word: 'feudalism', phonetic: "/'fjuːdəlɪzəm/", definition: 'n. 封建制度', example: 'Feudalism dominated European society throughout the Middle Ages.', exampleCn: '封建制度在整个中世纪主导了欧洲社会。', frequency: '低频', unit: 28, roots: 'feud (封地) + -al + -ism (制度)', synonyms: 'feudal system, manorialism', examAppearances: ['2018 英一 Text 3'] },
   { word: 'cuneiform', phonetic: "/'kjuːnɪfɔːrm/", definition: 'n./adj. 楔形文字（的）', example: 'Cuneiform is one of the earliest known writing systems.', exampleCn: '楔形文字是已知最早的书写系统之一。', frequency: '低频', unit: 28, roots: 'cuneus (楔子) + form (形状)' },
   { word: 'sesquipedalian', phonetic: "/ˌseskwɪpɪ'deɪliən/", definition: 'adj. 冗长的；使用长词的', example: 'His sesquipedalian writing style alienated casual readers.', exampleCn: '他冗长的写作风格疏远了普通读者。', frequency: '低频', unit: 30, roots: 'sesqui (一又半) + ped (脚)，指一英尺半长的词' },
   { word: 'mellifluous', phonetic: "/me'lɪfluəs/", definition: 'adj. 甜美的；流畅动听的', example: 'Her mellifluous voice captivated the entire audience.', exampleCn: '她甜美流畅的声音吸引了全场观众。', frequency: '低频', unit: 30, roots: 'melli (蜜) + flu (流) + -ous', synonyms: 'dulcet, euphonious, melodious' },
-  { word: 'watershed', phonetic: "/'wɔːtərʃed/", definition: 'n. 分水岭；流域；转折点', example: 'The treaty marked a watershed in international environmental policy.', exampleCn: '该条约标志着国际环境政策的转折点。', frequency: '中频', unit: 23, roots: 'water (水) + shed (分水)', synonyms: 'turning point, basin' },
+  { word: 'watershed', phonetic: "/'wɔːtərʃed/", definition: 'n. 分水岭；流域；转折点', example: 'The treaty marked a watershed in international environmental policy.', exampleCn: '该条约标志着国际环境政策的转折点。', frequency: '中频', unit: 23, roots: 'water (水) + shed (分水)', synonyms: 'turning point, basin', examAppearances: ['2024 英一 Text 4', '2021 英一 翻译', '2019 英二 Text 2', '2017 英二 Text 4'] },
   { word: 'bijection', phonetic: "/baɪ'dʒekʃən/", definition: 'n. 双射；一一对应', example: 'A bijection between two sets proves they have the same cardinality.', exampleCn: '两个集合之间的双射证明它们具有相同的基数。', frequency: '低频', unit: 27, roots: 'bi- (双) + jection (映射)', synonyms: 'one-to-one correspondence' },
   { word: 'heliocentric', phonetic: "/ˌhiːlioʊ'sentrɪk/", definition: 'adj. 日心说的；以太阳为中心的', example: 'The heliocentric model replaced the geocentric view of the universe.', exampleCn: '日心说模型取代了宇宙的地心说观点。', frequency: '低频', unit: 28, roots: 'helio (太阳) + centr (中心) + -ic', synonyms: 'sun-centered' },
   { word: 'microkernel', phonetic: "/'maɪkroʊˌkɜːrnl/", definition: 'n. 微内核', example: 'A microkernel architecture minimizes the code running in kernel mode.', exampleCn: '微内核架构将内核模式下运行的代码减到最少。', frequency: '低频', unit: 29, roots: 'micro- (微小) + kernel (内核)' },
