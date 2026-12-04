@@ -1,5 +1,6 @@
 import { POLITICS_REAL_EXAM_SUBJECTIVE } from './politicsRealExamQuestions'
 import { POLITICS_SUBJECTIVE_TEMPLATES_EXTRA } from './politicsSubjectiveTemplates'
+import { EXTRA_POLITICS_HAT_ITEMS } from './politicsKeyPoints'
 
 export type HatSubject = '马原' | '毛中特' | '习思想' | '史纲' | '思修法治'
 
@@ -375,6 +376,7 @@ export const POLITICS_HAT_ITEMS: PoliticsHatItem[] = [
     contrastTip: '区分：全面依法治国的总目标是“建设中国特色社会主义法治体系、建设社会主义法治国家”；根本目的是“依法保障人民权益”。',
     frequency: '★★☆ 高频',
   },
+  ...EXTRA_POLITICS_HAT_ITEMS,
 ]
 
 // ============================================================================
