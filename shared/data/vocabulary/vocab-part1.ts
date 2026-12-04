@@ -10,6 +10,8 @@ export interface VocabEntry {
   synonyms?: string
   examAppearances?: string[]
   exampleSource?: '真题' | '词表'
+  // 2026 考纲删减词标记：true 表示该词已不在 2026 年考研英语大纲词汇表内（仅 coke 一词），词条保留在库中不删除
+  removedFromSyllabus2026?: boolean
 }
 
 export const VOCAB_PART1: VocabEntry[] = [
