@@ -19,6 +19,7 @@ import {
 } from '../data/historyTimelineData'
 import {
   XIAO_1000_POLITICS_QUESTIONS,
+  POLITICS_QUESTIONS,
   POLITICS_SUBJECT_META,
   type PoliticsQuestion,
   type PoliticsSubject,
@@ -434,7 +435,7 @@ export default function Politics() {
   }, [fetchCustomPoliticsQuestions])
 
   const allPoliticsQuestions = useMemo(() => {
-    return [...XIAO_1000_POLITICS_QUESTIONS, ...customPoliticsQuestions]
+    return [...POLITICS_QUESTIONS, ...customPoliticsQuestions]
   }, [customPoliticsQuestions])
 
   // -------------------------------------------------------------
@@ -2969,7 +2970,7 @@ export default function Politics() {
                 {(
                   [
                     { k: 'all', label: `全部题库 (${allPoliticsQuestions.length})` },
-                    { k: 'builtin', label: `内置母题精选 (${XIAO_1000_POLITICS_QUESTIONS.length})` },
+                    { k: 'builtin', label: `内置题库 (${POLITICS_QUESTIONS.length})` },
                     { k: 'custom', label: `📥 我的导入题库 (${customPoliticsQuestions.length})` },
                   ] as const
                 ).map((src) => (

@@ -1116,4 +1116,9 @@ export const XIAO_1000_POLITICS_QUESTIONS: PoliticsQuestion[] = [
   },
 ]
 
-export const POLITICS_QUESTIONS = XIAO_1000_POLITICS_QUESTIONS
+import { POLITICS_REAL_EXAM_CHOICE } from './politicsRealExamQuestions'
+
+export const POLITICS_QUESTIONS: PoliticsQuestion[] = [
+  ...XIAO_1000_POLITICS_QUESTIONS,
+  ...POLITICS_REAL_EXAM_CHOICE,
+]
