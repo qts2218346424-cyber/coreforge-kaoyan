@@ -1,11 +1,7 @@
 import type { ExamPaper, ExamPaperQuestion, PaperCategory, PaperType, PaperFilterSection } from './types'
-import { MATH_EXAM_PAPERS } from './mathPapers'
-import { MATH1_RECENT_EXAM_PAPERS } from './math1RecentPapers'
-import { MATH1_MATURE_2016_2020_EXAM_PAPERS } from './math1Mature2016_2020'
 import { MATH1_MATURE_2004_2015_EXAM_PAPERS } from './math1Mature2004_2015'
 import { CLASSIC_MATH_EXAM_PAPERS } from './classicMathPapers'
 import { LILIN6_EXAM_PAPERS } from './lilin6Papers'
-import { CS408_EXAM_PAPERS } from './cs408Papers'
 import { ENGLISH_EXAM_PAPERS } from './englishPapers'
 import { CS408_REAL_EXAM_PAPERS } from './real/cs408Real'
 import { MATH2_REAL_EXAM_PAPERS } from './real/math2Real'
@@ -14,14 +10,26 @@ import { ENGLISH1_REAL_EXAM_PAPERS } from './real/english1Real'
 import { ENGLISH2_REAL_EXAM_PAPERS } from './real/english2Real'
 
 export * from './types'
-export { MATH_EXAM_PAPERS } from './mathPapers'
-export { MATH1_RECENT_EXAM_PAPERS } from './math1RecentPapers'
-export { MATH1_MATURE_2016_2020_EXAM_PAPERS } from './math1Mature2016_2020'
+export { computeExamPaperAnalytics, type ExamPaperAnalytics, type ExamTopicStat, type ExamSubjectStat } from './analytics'
+export { MATH2_REAL_EXAM_PAPERS as MATH_EXAM_PAPERS } from './real/math2Real'
+export const MATH1_RECENT_EXAM_PAPERS = MATH1_EXTRA_EXAM_PAPERS.filter(
+  (p) => p.year >= 2021 && p.year <= 2024
+)
+export const MATH1_MATURE_2016_2020_EXAM_PAPERS = MATH1_EXTRA_EXAM_PAPERS.filter(
+  (p) => p.year >= 2016 && p.year <= 2020
+)
 export { MATH1_MATURE_2004_2015_EXAM_PAPERS } from './math1Mature2004_2015'
 export { CLASSIC_MATH_EXAM_PAPERS } from './classicMathPapers'
 export { LILIN6_EXAM_PAPERS } from './lilin6Papers'
-export { CS408_EXAM_PAPERS } from './cs408Papers'
+export { CS408_REAL_EXAM_PAPERS as CS408_EXAM_PAPERS } from './real/cs408Real'
 export { ENGLISH_EXAM_PAPERS } from './englishPapers'
+export {
+  CS408_REAL_EXAM_PAPERS,
+  MATH2_REAL_EXAM_PAPERS,
+  MATH1_EXTRA_EXAM_PAPERS,
+  ENGLISH1_REAL_EXAM_PAPERS,
+  ENGLISH2_REAL_EXAM_PAPERS,
+}
 
 /**
  * 合并试卷：同一卷种同一年份的真题以 preferred（新整理的完整整卷）为准，
@@ -42,12 +50,8 @@ function mergeRealPapers(base: ExamPaper[], preferred: ExamPaper[]): ExamPaper[]
 export const ALL_EXAM_PAPERS: ExamPaper[] = mergeRealPapers(
   [
     ...LILIN6_EXAM_PAPERS,
-    ...MATH1_RECENT_EXAM_PAPERS,
-    ...MATH1_MATURE_2016_2020_EXAM_PAPERS,
     ...MATH1_MATURE_2004_2015_EXAM_PAPERS,
-    ...MATH_EXAM_PAPERS,
     ...CLASSIC_MATH_EXAM_PAPERS,
-    ...CS408_EXAM_PAPERS,
   ],
   [...CS408_REAL_EXAM_PAPERS, ...MATH2_REAL_EXAM_PAPERS, ...MATH1_EXTRA_EXAM_PAPERS]
 ).sort((a, b) => b.year - a.year)

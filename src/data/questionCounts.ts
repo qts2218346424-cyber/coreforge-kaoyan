@@ -9,8 +9,8 @@ export const STATIC_QUESTION_COUNTS = {
   cs: 228,
   math: 974,
   politics: 15,
-  papers: 43,
-  paperQuestions: 864,
+  papers: 69,
+  paperQuestions: 2002,
 } as const
 
 // 内存中缓存的动态计数（当用户进入刷题页自然加载题库后可无感同步最新计数）

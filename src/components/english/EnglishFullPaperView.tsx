@@ -143,8 +143,14 @@ export default function EnglishFullPaperView({
 }: EnglishFullPaperViewProps) {
   const allPapers = useMemo<DisplayPaperItem[]>(() => {
     const list: DisplayPaperItem[] = []
+    const coveredRealKeys = new Set(
+      ALL_ENGLISH_REAL_PAPERS.map(
+        (p) => `${p.category === '英语二' ? 'english_2' : 'english_1'}::${p.year}`
+      )
+    )
 
     for (const p of ENGLISH_FULL_EXAM_PAPERS) {
+      if (coveredRealKeys.has(`${p.examType}::${p.year}`)) continue
       list.push({
         id: p.id,
         year: p.year,

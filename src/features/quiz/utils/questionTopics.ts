@@ -231,6 +231,14 @@ function ensureStaticBasePool(): StaticBasePoolCache {
     }
   }
 
+  // 优先注入最新核对的近 20 年真题整卷（real 优先于 mock），再合入常规题库，确保权威真题解析与 keyPoints 不被旧简略题遮蔽
+  const realPapers = ALL_EXAM_PAPERS.filter(p => p.paperType !== 'mock')
+  const mockPapers = ALL_EXAM_PAPERS.filter(p => p.paperType === 'mock')
+  for (const paper of [...realPapers, ...mockPapers]) {
+    for (const pq of paper.questions) {
+      upsert(convertExamPaperQuestion(pq, paper.title, paper.paperType))
+    }
+  }
   for (const q of QUESTION_BANK) {
     upsert(convertCsQuestion(q))
   }
@@ -239,11 +247,6 @@ function ensureStaticBasePool(): StaticBasePoolCache {
   }
   for (const q of SYLLABUS_PRESET_QUESTIONS) {
     upsert(q)
-  }
-  for (const paper of ALL_EXAM_PAPERS) {
-    for (const pq of paper.questions) {
-      upsert(convertExamPaperQuestion(pq, paper.title, paper.paperType))
-    }
   }
 
   const list = Array.from(byId.values())
