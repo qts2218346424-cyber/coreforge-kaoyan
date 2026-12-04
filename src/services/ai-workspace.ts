@@ -95,7 +95,8 @@ export function createInitialWorkspace(): AIWorkspaceState {
     createdAt: now,
     updatedAt: now,
     skillIds: ['knowledge'],
-    provider: 'web',
+    provider: 'antigravity',
+    model: 'gemini-4-hydrogen-medium',
     messages: [],
   }
   return {
@@ -173,7 +174,8 @@ export function normalizeWorkspace(value: unknown): AIWorkspaceState {
         createdAt: new Date().toISOString(),
         updatedAt: new Date().toISOString(),
         skillIds: ['knowledge'],
-        provider: 'web',
+        provider: 'antigravity',
+        model: 'gemini-4-hydrogen-medium',
         messages: [],
       }
       safeSessions.push(newSession)
@@ -221,6 +223,8 @@ export function createProject(workspace: AIWorkspaceState, name: string, descrip
     createdAt: now,
     updatedAt: now,
     skillIds: ['knowledge'],
+    provider: 'antigravity',
+    model: 'gemini-4-hydrogen-medium',
     messages: [],
   }
   return {
@@ -236,8 +240,8 @@ export function createSession(
   workspace: AIWorkspaceState,
   projectId: string,
   skillIds = ['knowledge'],
-  provider: AISession['provider'] = 'web',
-  model = '',
+  provider: AISession['provider'] = 'antigravity',
+  model = 'gemini-4-hydrogen-medium',
 ): AIWorkspaceState {
   const now = new Date().toISOString()
   const session: AISession = {

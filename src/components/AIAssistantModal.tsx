@@ -108,6 +108,7 @@ export default function AIAssistantModal({ isOpen, onClose, pagePath, initialCon
   const [skillsOpen, setSkillsOpen] = useState(false)
   const [localAgents, setLocalAgents] = useState<LocalAgentStatus[]>([])
   const [localStatusLoading, setLocalStatusLoading] = useState(false)
+  const [defaultBuiltinProvider, setDefaultBuiltinProvider] = useState<string>('antigravity')
   const inputRef = useRef<HTMLTextAreaElement>(null)
   const messagesEndRef = useRef<HTMLDivElement>(null)
   const messagesScrollRef = useRef<HTMLDivElement>(null)
@@ -299,8 +300,9 @@ export default function AIAssistantModal({ isOpen, onClose, pagePath, initialCon
     }, 200)
   }
   const activeSkills = useMemo(() => getSkills(activeSession?.skillIds || ['knowledge']), [activeSession])
-  const activeProvider = activeSession?.provider || 'web'
+  const activeProvider = activeSession?.provider || 'antigravity'
   const activeLocalStatus = localAgents.find(agent => agent.provider === activeProvider)
+  const hasAutoSelectedAntigravityRef = useRef(false)
   const projectSessions = useMemo(
     () => workspace.sessions
       .filter(session => session.projectId === activeProject?.id)
@@ -321,7 +323,20 @@ export default function AIAssistantModal({ isOpen, onClose, pagePath, initialCon
     window.setTimeout(() => inputRef.current?.focus(), 80)
     setLocalStatusLoading(true)
     api.getLocalAgentStatus()
-      .then(data => setLocalAgents(data.agents))
+      .then(data => {
+        setLocalAgents(data.agents)
+        const adminProv = (data as any)?.defaultBuiltinAi?.provider || 'antigravity'
+        setDefaultBuiltinProvider(adminProv)
+        const ag = data.agents.find(a => a.provider === 'antigravity')
+        if (!hasAutoSelectedAntigravityRef.current && (ag?.available || adminProv === 'antigravity') && activeSession && activeSession.messages.length === 0 && activeSession.provider === 'web') {
+          hasAutoSelectedAntigravityRef.current = true
+          updateSession(activeSession.id, session => ({
+            ...session,
+            provider: 'antigravity',
+            model: 'gemini-4-hydrogen-medium',
+          }))
+        }
+      })
       .catch(() => setLocalAgents([]))
       .finally(() => setLocalStatusLoading(false))
   }, [isOpen])
@@ -401,14 +416,16 @@ export default function AIAssistantModal({ isOpen, onClose, pagePath, initialCon
 
     const userMessage = createWorkspaceMessage('user', rawText)
     const effectiveModel =
-      activeSession.model ||
-      (activeProvider === 'antigravity'
-        ? 'gemini-4-hydrogen'
-        : activeProvider === 'codex'
-          ? 'gpt-5.6-luna'
-          : activeProvider === 'claude-code'
-            ? 'deepseek-flash'
-            : '')
+      activeProvider === 'antigravity'
+        ? (!activeSession.model || activeSession.model === 'gemini-3.8-flash' || activeSession.model.startsWith('gemini-4-hydrogen'))
+          ? (deepThink ? 'gemini-4-hydrogen-high' : 'gemini-4-hydrogen-medium')
+          : activeSession.model
+        : activeSession.model ||
+          (activeProvider === 'codex'
+            ? 'gpt-5.6-luna'
+            : activeProvider === 'claude-code'
+              ? 'deepseek-flash'
+              : '')
     const proxySubject = detectCrossSubjectProxy(rawText, activeStudyAgent.id)
     const assistantMessage = createWorkspaceMessage('assistant', '', {
       streaming: true,
@@ -485,6 +502,10 @@ export default function AIAssistantModal({ isOpen, onClose, pagePath, initialCon
                 }
               : {
                   provider: activeProvider,
+                  useAdminDefault:
+                    activeProvider === 'antigravity' &&
+                    defaultBuiltinProvider === 'antigravity' &&
+                    effectiveModel.startsWith('gemini-4-hydrogen'),
                   prompt: text,
                   mode: modeValue,
                   isFollowUp: isFollowUpMode,
@@ -727,102 +748,116 @@ export default function AIAssistantModal({ isOpen, onClose, pagePath, initialCon
           </aside>
 
           <main className="flex min-w-0 flex-1 flex-col">
-            <div className="flex items-center gap-2 border-b border-slate-200 px-3 py-2 sm:px-5 sm:py-2.5 overflow-x-auto no-scrollbar">
-              <div className="flex items-center gap-1 rounded-full border border-slate-200 bg-slate-50 p-1 shrink-0">
-                {([
-                  ['web', '网页 AI'],
-                  ['antigravity', 'Antigravity · Gemini 3.8 Flash'],
-                  ['claude-code', 'Claude Code'],
-                  ['codex', 'Codex'],
-                ] as const).map(([provider, label]) => {
-                  const status = localAgents.find(agent => agent.provider === provider)
-                  const selected = activeProvider === provider
-                  const disabled = provider !== 'web' && (!status?.available || localStatusLoading)
-                  return (
-                    <button
-                      key={provider}
-                      type="button"
-                      disabled={disabled}
-                      onClick={() => selectProvider(provider)}
-                      className={`rounded-full px-2.5 py-1.5 text-2xs font-medium transition flex items-center gap-1.5 ${
-                        selected
-                          ? provider === 'antigravity'
-                            ? 'bg-gradient-to-r from-indigo-600 to-violet-600 text-white shadow-sm ring-1 ring-white/20'
-                            : 'bg-warm-900 text-white shadow-sm'
-                          : disabled
-                            ? 'cursor-not-allowed text-warm-300'
-                            : provider === 'antigravity' && status?.available
-                              ? 'text-indigo-600 bg-indigo-50/80 hover:bg-indigo-100 font-semibold border border-indigo-200/60'
-                              : 'text-warm-500 hover:bg-white hover:text-warm-900'
-                      }`}
-                      title={provider === 'web'
-                        ? '使用已配置的网页 AI'
-                        : status?.available
-                          ? `${label}：${status.version || '已就绪'} (${status.detail || '运行中'})`
-                          : `${label}：${status?.detail || '本机未检测到'}`}
-                    >
-                      {label}
-                      {provider === 'antigravity' && status?.available && (
-                        <span className={`inline-block h-1.5 w-1.5 rounded-full ${selected ? 'bg-emerald-300' : 'bg-emerald-500 animate-pulse'}`} />
-                      )}
-                    </button>
-                  )
-                })}
+            <div className="border-b border-slate-200 px-3 py-2 sm:px-5 sm:py-2.5 space-y-2 bg-white">
+              {/* 第一排：推理引擎切换 + 连接状态 + 刷新 */}
+              <div className="flex items-center justify-between gap-2 flex-wrap">
+                <div className="flex items-center gap-1 rounded-full border border-slate-200 bg-slate-50 p-1 shrink-0 overflow-x-auto no-scrollbar max-w-full">
+                  {([
+                    ['web', '网页 AI'],
+                    ['antigravity', 'antigravity'],
+                    ['claude-code', 'Claude Code'],
+                    ['codex', 'Codex'],
+                  ] as const).map(([provider, label]) => {
+                    const status = localAgents.find(agent => agent.provider === provider)
+                    const selected = activeProvider === provider
+                    const isDefaultBuiltin = provider === defaultBuiltinProvider && provider === 'antigravity'
+                    const disabled = provider !== 'web' && !isDefaultBuiltin && (!status?.available || localStatusLoading)
+                    return (
+                      <button
+                        key={provider}
+                        type="button"
+                        disabled={disabled}
+                        onClick={() => selectProvider(provider)}
+                        className={`rounded-full px-2.5 py-1 text-2xs font-medium transition flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer ${
+                          selected
+                            ? provider === 'antigravity'
+                              ? 'bg-gradient-to-r from-indigo-600 to-violet-600 text-white shadow-sm ring-1 ring-white/20'
+                              : 'bg-warm-900 text-white shadow-sm'
+                            : disabled
+                              ? 'cursor-not-allowed text-warm-300'
+                              : provider === 'antigravity' && status?.available
+                                ? 'text-indigo-600 bg-indigo-50/80 hover:bg-indigo-100 font-semibold border border-indigo-200/60'
+                                : 'text-warm-500 hover:bg-white hover:text-warm-900'
+                        }`}
+                        title={provider === 'web'
+                          ? '使用已配置的网页 AI'
+                          : status?.available
+                            ? `${label}：${status.version || '已就绪'} (${status.detail || '运行中'})`
+                            : `${label}：${status?.detail || '本机未检测到'}`}
+                      >
+                        <span>{label}</span>
+                        {provider === 'antigravity' && status?.available && (
+                          <span className={`inline-block h-1.5 w-1.5 rounded-full ${selected ? 'bg-emerald-300' : 'bg-emerald-500 animate-pulse'}`} />
+                        )}
+                      </button>
+                    )
+                  })}
+                </div>
+
+                <div className="flex items-center gap-1.5 shrink-0 ml-auto">
+                  <span className="hidden sm:inline-flex items-center gap-1 text-2xs text-warm-400 whitespace-nowrap">
+                    <Cpu className="h-3 w-3 shrink-0" />
+                    {localStatusLoading
+                      ? '正在检测…'
+                      : activeProvider === 'web'
+                        ? '网页模式'
+                        : activeLocalStatus?.available
+                          ? `${formatUnifiedModelName(activeProvider, (activeProvider === 'antigravity' && (!activeSession.model || activeSession.model === 'gemini-3.8-flash' || activeSession.model.startsWith('gemini-4-hydrogen'))) ? (deepThink ? 'gemini-4-hydrogen-high' : 'gemini-4-hydrogen-medium') : (activeSession.model || ''))} (${deepThink ? '高思考' : '中思考'})`
+                          : '本机引擎未开启'}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setLocalStatusLoading(true)
+                      api.getLocalAgentStatus()
+                        .then(data => setLocalAgents(data.agents))
+                        .catch(() => setLocalAgents([]))
+                        .finally(() => setLocalStatusLoading(false))
+                    }}
+                    className="rounded-lg p-1.5 text-warm-400 hover:bg-slate-100 hover:text-warm-900 shrink-0 cursor-pointer"
+                    aria-label="刷新本机 Agent 状态"
+                    title="刷新本机 Agent 状态"
+                  >
+                    <RefreshCw className={`h-3.5 w-3.5 ${localStatusLoading ? 'animate-spin' : ''}`} />
+                  </button>
+                  <button onClick={() => setMobilePanel('projects')} className="rounded-lg p-1.5 text-warm-400 hover:bg-slate-100 md:hidden shrink-0" aria-label="会话管理">
+                    <Settings2 className="h-4 w-4" />
+                  </button>
+                </div>
               </div>
-              <div className="flex items-center gap-1 rounded-full border border-slate-200 bg-white px-2.5 py-1 text-xs shrink-0">
-                <span className="text-2xs text-warm-400">导师:</span>
-                <select
-                  value={selectedAgentId}
-                  onChange={e => setSelectedAgentId(e.target.value)}
-                  className="bg-transparent text-xs font-semibold text-warm-800 outline-none cursor-pointer"
-                  title="切换专职学科导师（含政治政小原、英语英小研、规划规小航）"
+
+              {/* 第二排：专职导师选择 + Skill(知识库问答，永不竖排溢出) + 页面上下文 */}
+              <div className="flex items-center gap-2 flex-wrap">
+                <div className="flex items-center gap-1 rounded-full border border-slate-200 bg-slate-50/70 px-2.5 py-1 text-xs shrink-0 whitespace-nowrap">
+                  <span className="text-2xs text-warm-400 shrink-0">导师:</span>
+                  <select
+                    value={selectedAgentId}
+                    onChange={e => setSelectedAgentId(e.target.value)}
+                    className="bg-transparent text-xs font-semibold text-warm-800 outline-none cursor-pointer max-w-[160px] truncate"
+                    title="切换专职学科导师（含政治政小原、英语英小研、规划规小航）"
+                  >
+                    {STUDY_AGENTS.map(agent => (
+                      <option key={agent.id} value={agent.id}>
+                        {agent.icon} {agent.name} · {agent.title}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setSkillsOpen(value => !value)}
+                  className="inline-flex shrink-0 whitespace-nowrap items-center gap-1.5 rounded-full border border-slate-200 bg-slate-50 px-3 py-1 text-xs font-medium text-warm-600 hover:border-accent-orange/40 cursor-pointer"
                 >
-                  {STUDY_AGENTS.map(agent => (
-                    <option key={agent.id} value={agent.id}>
-                      {agent.icon} {agent.name} · {agent.title}
-                    </option>
-                  ))}
-                </select>
-              </div>
-              <span className="hidden items-center gap-1 text-2xs text-warm-400 lg:flex">
-                <Cpu className="h-3 w-3" />
-                {localStatusLoading
-                  ? '正在检测本机 Agent…'
-                  : activeProvider === 'web'
-                    ? '网页模式'
-                    : activeLocalStatus?.available
-                      ? `${formatUnifiedModelName(activeProvider, activeSession.model || (activeProvider === 'antigravity' ? 'gemini-3.8-flash' : ''))} 已连接`
-                      : '本机 AI 引擎未开启'}
-              </span>
-              <button onClick={() => setSkillsOpen(value => !value)} className="flex min-w-0 items-center gap-2 rounded-full border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-xs text-warm-600 hover:border-accent-orange/40">
-                <Sparkles className="h-3.5 w-3.5 text-accent-orange" />
-                <span>{activeSkills.length ? activeSkills.map(skill => skill.name).join('、') : '选择 Skill'}</span>
-                <ChevronDown className="h-3 w-3 text-warm-400" />
-              </button>
-              <span className="hidden truncate text-2xs text-warm-400 sm:inline">{context.description}</span>
-              {activeProvider !== 'web' && activeProject.cwd && (
-                <span className="hidden max-w-[220px] truncate text-2xs text-warm-400 xl:inline" title={activeProject.cwd}>
-                  {activeProject.cwd}
+                  <Sparkles className="h-3.5 w-3.5 text-accent-orange shrink-0" />
+                  <span className="whitespace-nowrap">
+                    {activeSkills.length ? activeSkills.map(skill => skill.name).join('、') : '选择 Skill'}
+                  </span>
+                  <ChevronDown className="h-3 w-3 text-warm-400 shrink-0" />
+                </button>
+                <span className="hidden truncate text-2xs text-warm-400 sm:inline min-w-0 flex-1">
+                  {context.description}
                 </span>
-              )}
-              <button
-                type="button"
-                onClick={() => {
-                  setLocalStatusLoading(true)
-                  api.getLocalAgentStatus()
-                    .then(data => setLocalAgents(data.agents))
-                    .catch(() => setLocalAgents([]))
-                    .finally(() => setLocalStatusLoading(false))
-                }}
-                className="rounded-lg p-1.5 text-warm-400 hover:bg-slate-100 hover:text-warm-900"
-                aria-label="刷新本机 Agent 状态"
-                title="刷新本机 Agent 状态"
-              >
-                <RefreshCw className={`h-3.5 w-3.5 ${localStatusLoading ? 'animate-spin' : ''}`} />
-              </button>
-              <button onClick={() => setMobilePanel('projects')} className="ml-auto rounded-lg p-1.5 text-warm-400 hover:bg-slate-100 md:hidden" aria-label="会话管理">
-                <Settings2 className="h-4 w-4" />
-              </button>
+              </div>
             </div>
 
             {skillsOpen && (
@@ -944,7 +979,7 @@ export default function AIAssistantModal({ isOpen, onClose, pagePath, initialCon
                     }
                   >
                     <Brain className="h-3.5 w-3.5" />
-                    <span>{deepThink ? '深度思考·高' : '深度思考'}</span>
+                    <span>{deepThink ? '思考 · 高' : '思考 · 中(默认)'}</span>
                   </button>
                 </div>
 

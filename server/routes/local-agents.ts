@@ -607,12 +607,12 @@ localAgentsRouter.post('/local-agents/chat', async (req, res) => {
       cleanModel === 'gemini-3.8-pro'
     ) {
       const mLabel =
-        cleanModel === 'gemini-4-hydrogen' || cleanModel.startsWith('gemini-4-hydrogen-')
-          ? 'Gemini 4 Hydrogen'
+        cleanModel === 'gemini-3.8-flash'
+          ? 'Gemini 3.8 Flash'
           : cleanModel === 'gemini-3.8-pro'
             ? 'Gemini 3.8 Pro'
-            : 'Gemini 3.8 Flash'
-      return `Antigravity · ${mLabel}`
+            : 'Gemini 4 Hydrogen'
+      return `antigravity · ${mLabel}`
     }
     const provMap: Record<string, string> = {
       codex: 'Codex',

@@ -93,6 +93,7 @@ import { ALL_SUBJECTS, ERROR_REASONS } from '../features/quiz/constants'
 import { shuffleArray, formatTime, playExamAlertSound } from '../features/quiz/utils'
 import QuizTimerControl from '../features/quiz/components/QuizTimerControl'
 import SolutionToggle from '../features/quiz/components/SolutionToggle'
+import RelatedChainQuizModal from '../features/quiz/components/RelatedChainQuizModal'
 
 /** 若纯数学答案串含 LaTeX 命令但缺失定界符，自动补齐 $...$ 以免渲染成源码 */
 function formatMathInline(raw?: string): string {
@@ -343,6 +344,17 @@ export default function Quiz() {
 
   // ── 历年真题整卷库 & 题型归纳专题 & 错题攻克中心状态 ─────────────────────────────────────────
   const [hubTab, setHubTab] = useState<'papers' | 'categories' | 'topics' | 'errors'>('papers')
+  const [relatedModalState, setRelatedModalState] = useState<{
+    isOpen: boolean
+    title: string
+    questions: ActiveQuizQuestion[]
+    initialIndex: number
+  }>({
+    isOpen: false,
+    title: '',
+    questions: [],
+    initialIndex: 0,
+  })
   const [errorStats, setErrorStats] = useState<ErrorNotebookStats | null>(null)
   const [activeTopicLabel, setActiveTopicLabel] = useState<string | null>(null)
   const [activePaperContext, setActivePaperContext] = useState<{
@@ -1129,8 +1141,15 @@ export default function Quiz() {
     for (const q of chain) {
       if (!dedup.has(q.id)) dedup.set(q.id, q)
     }
-    startErrorRetestQuiz(Array.from(dedup.values()), label)
-  }, [startErrorRetestQuiz])
+    const list = Array.from(dedup.values())
+    if (list.length === 0) return
+    setRelatedModalState({
+      isOpen: true,
+      title: label,
+      questions: list,
+      initialIndex: 0,
+    })
+  }, [])
 
   const goToQuestion = useCallback((index: number) => {
     if (index < 0 || index >= questions.length) return
@@ -4582,6 +4601,18 @@ export default function Quiz() {
           </div>,
           document.body
         )}
+
+        <RelatedChainQuizModal
+          isOpen={relatedModalState.isOpen}
+          title={relatedModalState.title}
+          questions={relatedModalState.questions}
+          initialIndex={relatedModalState.initialIndex}
+          onClose={() =>
+            setRelatedModalState((prev) => ({ ...prev, isOpen: false }))
+          }
+          onSaveToErrorBook={handleSaveToErrorBook}
+          onAskAI={handleAskAI}
+        />
 
       </div>
     )

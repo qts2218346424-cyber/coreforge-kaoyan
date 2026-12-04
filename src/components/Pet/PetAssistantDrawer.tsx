@@ -86,7 +86,7 @@ const RECT_STORAGE_KEY = 'coreforge_pet_drawer_rect_v1'
 const CHAT_CACHE_KEY = 'coreforge_pet_drawer_msgs_v1'
 
 const PROVIDER_INFO: Record<ProviderType, { label: string; short: string; defaultModel: string }> = {
-  antigravity: { label: '✨ Antigravity (Gemini 3.8 Flash)', short: '✨ Antigravity', defaultModel: 'gemini-3.8-flash' },
+  antigravity: { label: '✨ antigravity', short: '✨ antigravity', defaultModel: 'gemini-4-hydrogen-medium' },
   codex: { label: '🤖 Codex', short: '🤖 Codex', defaultModel: 'gpt-5.6-luna' },
   'claude-code': { label: '⚡ Claude', short: '⚡ Claude', defaultModel: 'deepseek-v4-flash' },
   web: { label: '☁️ 云端双核', short: '☁️ 云端', defaultModel: 'deepseek-v4-pro' },

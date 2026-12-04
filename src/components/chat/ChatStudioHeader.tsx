@@ -364,7 +364,7 @@ export const ChatStudioHeader = memo(function ChatStudioHeader({
             title="快速切换伴学模型"
           >
             {effectiveProviders.includes('antigravity') && (
-              <optgroup label="✨ Antigravity (Gemini 3.8 Flash)">
+              <optgroup label="✨ antigravity">
                 {(
                   agents.find(a => a.provider === 'antigravity')?.models ||
                   PROVIDER_PRESET_MODELS.antigravity
@@ -1387,7 +1387,7 @@ export const ChatStudioHeader = memo(function ChatStudioHeader({
                 )}
                 {effectiveProviders.includes('web') && <option value="web">☁️ 云端</option>}
                 {effectiveProviders.includes('antigravity') && (
-                  <option value="antigravity">✨ Antigravity (Gemini 3.8 Flash)</option>
+                  <option value="antigravity">✨ antigravity</option>
                 )}
               </select>
 

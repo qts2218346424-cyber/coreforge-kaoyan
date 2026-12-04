@@ -162,7 +162,7 @@ export default function ChatSessionSidebar({ activeConvId, activeProject, worksp
                           <div className="flex items-center gap-1 mt-0.5 text-2xs text-slate-400 font-normal">
                             <span>
                               {conv.provider === 'antigravity'
-                                ? '✨ 研核官方 (Gemini 3.8 Flash)'
+                                ? '✨ antigravity'
                                 : conv.provider === 'codex'
                                 ? '🤖 Codex'
                                 : conv.provider === 'claude-code'
