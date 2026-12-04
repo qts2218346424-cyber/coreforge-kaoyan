@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { CheckCircle2, Eye, EyeOff, RotateCcw, Sparkles } from 'lucide-react'
 import { POLITICS_SUBJECTIVE_QUESTIONS } from '../../data/politicsBoosterData'
 
@@ -64,17 +64,57 @@ function buildClozeTokens(
   return { paragraphs, totalBlanks: blankCounter }
 }
 
-export default function SubjectiveClozePractice() {
+function parseRealSubjYear(id: string): number | null {
+  const m = id.match(/^real-subj-(\d{4})-\d+/)
+  return m ? Number(m[1]) : null
+}
+
+interface SubjectiveClozePracticeProps {
+  externalQuestionId?: string
+}
+
+export default function SubjectiveClozePractice({
+  externalQuestionId,
+}: SubjectiveClozePracticeProps) {
+  const realYears = useMemo(() => {
+    const set = new Set<number>()
+    POLITICS_SUBJECTIVE_QUESTIONS.forEach((q) => {
+      const y = parseRealSubjYear(q.id)
+      if (y) set.add(y)
+    })
+    return Array.from(set).sort((a, b) => b - a)
+  }, [])
+
+  const [sourceGroup, setSourceGroup] = useState<'templates' | number>('templates')
   const [questionId, setQuestionId] = useState(POLITICS_SUBJECTIVE_QUESTIONS[0].id)
   const [answers, setAnswers] = useState<Record<number, string>>({})
   const [revealed, setRevealed] = useState(false)
 
-  const current = useMemo(
-    () =>
-      POLITICS_SUBJECTIVE_QUESTIONS.find((q) => q.id === questionId) ||
-      POLITICS_SUBJECTIVE_QUESTIONS[0],
-    [questionId]
-  )
+  useEffect(() => {
+    if (!externalQuestionId) return
+    const y = parseRealSubjYear(externalQuestionId)
+    setSourceGroup(y ?? 'templates')
+    setQuestionId(externalQuestionId)
+    setAnswers({})
+    setRevealed(false)
+  }, [externalQuestionId])
+
+  const scopedQuestions = useMemo(() => {
+    if (sourceGroup === 'templates') {
+      return POLITICS_SUBJECTIVE_QUESTIONS.filter((q) => !parseRealSubjYear(q.id))
+    }
+    return POLITICS_SUBJECTIVE_QUESTIONS.filter(
+      (q) => parseRealSubjYear(q.id) === sourceGroup
+    )
+  }, [sourceGroup])
+
+  const current = useMemo(() => {
+    return (
+      scopedQuestions.find((q) => q.id === questionId) ||
+      scopedQuestions[0] ||
+      POLITICS_SUBJECTIVE_QUESTIONS[0]
+    )
+  }, [scopedQuestions, questionId])
 
   const { paragraphs, totalBlanks } = useMemo(
     () => buildClozeTokens(current.segments, current.scoringPoints),
@@ -88,7 +128,16 @@ export default function SubjectiveClozePractice() {
         if (tk.kind !== 'blank' || tk.blankIdx === undefined) continue
         const val = (answers[tk.blankIdx] || '').trim()
         const validSet = [tk.text, tk.keyword || '', ...(tk.aliases || [])].filter(Boolean)
-        if (val && validSet.some((v) => v === val || (val.length >= 2 && v.includes(val) && val.length >= Math.floor(v.length * 0.7)))) {
+        if (
+          val &&
+          validSet.some(
+            (v) =>
+              v === val ||
+              (val.length >= 2 &&
+                v.includes(val) &&
+                val.length >= Math.floor(v.length * 0.7))
+          )
+        ) {
           correct++
         }
       }
@@ -107,15 +156,15 @@ export default function SubjectiveClozePractice() {
   }
 
   return (
-    <div className="rounded-2xl border border-slate-200/80 dark:border-white/10 bg-white dark:bg-[#12141a] p-4 sm:p-5 space-y-4">
+    <div className="rounded-3xl border border-slate-200/80 dark:border-slate-700/70 bg-white dark:bg-slate-900/90 p-4 sm:p-5 space-y-4">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
         <div>
           <h3 className="text-base font-extrabold text-slate-900 dark:text-zinc-100 flex items-center gap-2">
             <Sparkles className="w-4 h-4 text-rose-500" />
-            <span>冲刺期主观题「关键词挖空默写」</span>
+            <span>主观大题「官方采分关键词」挖空速记</span>
           </h3>
           <p className="text-xs text-slate-500 dark:text-zinc-400 mt-0.5">
-            不死记整段废话，只填阅卷给分的官方关键词，390px 手机竖屏单手就能练。
+            不死记整段废话，只填阅卷给分的核心词眼，支持模板与 2017–2026 真题大题快速切换。
           </p>
         </div>
 
@@ -126,7 +175,7 @@ export default function SubjectiveClozePractice() {
           <button
             type="button"
             onClick={() => setRevealed((v) => !v)}
-            className="min-h-[36px] px-3 rounded-xl border border-slate-200 dark:border-white/15 text-xs font-bold inline-flex items-center gap-1"
+            className="min-h-[36px] px-3 rounded-xl border border-slate-200 dark:border-white/15 text-xs font-bold inline-flex items-center gap-1 cursor-pointer"
           >
             {revealed ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
             <span>{revealed ? '遮住答案' : '看标准词'}</span>
@@ -137,7 +186,7 @@ export default function SubjectiveClozePractice() {
               setAnswers({})
               setRevealed(false)
             }}
-            className="min-h-[36px] px-2.5 rounded-xl border border-slate-200 dark:border-white/15 text-xs font-bold inline-flex items-center gap-1"
+            className="min-h-[36px] px-2.5 rounded-xl border border-slate-200 dark:border-white/15 text-xs font-bold inline-flex items-center gap-1 cursor-pointer"
           >
             <RotateCcw className="w-3.5 h-3.5" />
             <span>重默</span>
@@ -145,17 +194,59 @@ export default function SubjectiveClozePractice() {
         </div>
       </div>
 
-      {/* 题号选择 */}
-      <div className="flex gap-2 overflow-x-auto pb-1">
-        {POLITICS_SUBJECTIVE_QUESTIONS.map((q) => (
+      {/* 套卷来源分段控制（不再把 65 题硬塞一行） */}
+      <div className="flex flex-wrap items-center gap-2">
+        <button
+          type="button"
+          onClick={() => {
+            setSourceGroup('templates')
+            setAnswers({})
+            setRevealed(false)
+          }}
+          className={`px-3 py-1.5 rounded-xl text-xs font-bold cursor-pointer ${
+            sourceGroup === 'templates'
+              ? 'bg-indigo-600 text-white'
+              : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300'
+          }`}
+        >
+          冲刺必背模板 (15)
+        </button>
+
+        <select
+          value={typeof sourceGroup === 'number' ? sourceGroup : ''}
+          onChange={(e) => {
+            const val = e.target.value
+            if (!val) return
+            setSourceGroup(Number(val))
+            setAnswers({})
+            setRevealed(false)
+          }}
+          className={`px-3 py-1.5 rounded-xl border text-xs font-bold cursor-pointer ${
+            typeof sourceGroup === 'number'
+              ? 'bg-rose-600 text-white border-rose-600'
+              : 'bg-white dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200'
+          }`}
+        >
+          <option value="">切换 2017–2026 真题年份...</option>
+          {realYears.map((y) => (
+            <option key={y} value={y} className="text-slate-900 bg-white">
+              {y} 年考研政治真题大题 (34–38)
+            </option>
+          ))}
+        </select>
+      </div>
+
+      {/* 当前分组下的第 34-38 题简洁切换 */}
+      <div className="flex flex-wrap gap-1.5">
+        {scopedQuestions.map((q) => (
           <button
             key={q.id}
             type="button"
             onClick={() => handleSwitchQuestion(q.id)}
-            className={`px-3 py-1.5 rounded-xl text-xs font-bold whitespace-nowrap border transition-all ${
+            className={`px-3 py-1.5 rounded-xl text-xs font-bold border transition-all cursor-pointer ${
               q.id === current.id
                 ? 'bg-rose-600 text-white border-rose-600'
-                : 'bg-slate-50 dark:bg-white/[0.04] border-slate-200 dark:border-white/10 text-slate-600 dark:text-zinc-300'
+                : 'bg-slate-50 dark:bg-white/[0.04] border-slate-200 dark:border-white/10 text-slate-600 dark:text-zinc-300 hover:border-rose-300'
             }`}
           >
             {q.questionNo} · {q.topicBadge}
@@ -165,7 +256,9 @@ export default function SubjectiveClozePractice() {
 
       {/* 设问 */}
       <div className="rounded-xl bg-slate-50 dark:bg-white/[0.03] border border-slate-200/80 dark:border-white/10 p-3 space-y-1">
-        <div className="text-xs font-extrabold text-slate-900 dark:text-zinc-100">{current.title}</div>
+        <div className="text-xs font-extrabold text-slate-900 dark:text-zinc-100">
+          {current.title}
+        </div>
         {current.subQuestions.map((sq, i) => (
           <div key={i} className="text-xs text-slate-600 dark:text-zinc-300">
             {sq}
@@ -180,17 +273,25 @@ export default function SubjectiveClozePractice() {
             key={pIdx}
             className="rounded-xl border border-slate-200/80 dark:border-white/10 p-3.5 space-y-2"
           >
-            <div className="text-xs font-extrabold text-slate-700 dark:text-zinc-200">{para.label}</div>
+            <div className="text-xs font-extrabold text-slate-700 dark:text-zinc-200">
+              {para.label}
+            </div>
             <div className="text-sm leading-8 text-slate-800 dark:text-zinc-200">
               {para.tokens.map((tk, tIdx) => {
                 if (tk.kind === 'text') return <span key={tIdx}>{tk.text}</span>
                 const bIdx = tk.blankIdx ?? 0
                 const val = (answers[bIdx] || '').trim()
-                const validSet = [tk.text, tk.keyword || '', ...(tk.aliases || [])].filter(Boolean)
+                const validSet = [tk.text, tk.keyword || '', ...(tk.aliases || [])].filter(
+                  Boolean
+                )
                 const isOk = Boolean(
                   val &&
                     validSet.some(
-                      (v) => v === val || (val.length >= 2 && v.includes(val) && val.length >= Math.floor(v.length * 0.7))
+                      (v) =>
+                        v === val ||
+                        (val.length >= 2 &&
+                          v.includes(val) &&
+                          val.length >= Math.floor(v.length * 0.7))
                     )
                 )
                 return (
@@ -203,7 +304,9 @@ export default function SubjectiveClozePractice() {
                         setAnswers((prev) => ({ ...prev, [bIdx]: e.target.value }))
                       }
                       placeholder={`填关键词 (${tk.text.length}字)`}
-                      style={{ width: `${Math.max(110, Math.min(240, tk.text.length * 16 + 28))}px` }}
+                      style={{
+                        width: `${Math.max(110, Math.min(240, tk.text.length * 16 + 28))}px`,
+                      }}
                       className={`h-8 px-2 rounded-lg border text-xs font-bold text-center focus:outline-none transition-all ${
                         revealed
                           ? 'bg-amber-50 dark:bg-amber-500/20 border-amber-400 text-amber-800 dark:text-amber-200'

@@ -18,21 +18,23 @@ import {
   type ItemCategory,
 } from '../data/historyTimelineData'
 import {
-  XIAO_1000_POLITICS_QUESTIONS,
   POLITICS_QUESTIONS,
-  POLITICS_SUBJECT_META,
   type PoliticsQuestion,
   type PoliticsSubject,
-  type PoliticsQuestionType,
 } from '../data/politicsQuestions'
+import type { BoosterSubTab } from '../components/politics/PoliticsBoosterView'
+import type {
+  PoliticsLaunchRequest,
+  PoliticsQuizHubTab,
+} from '../components/politics/PoliticsQuizWorkspace'
 import {
-  POLITICS_HAT_ITEMS,
-  HAT_CATEGORY_TAGS,
-  HAT_SUBJECT_LIST,
-  POLITICS_SUBJECTIVE_QUESTIONS,
-  type HatCategoryTag,
-  type HatSubject,
-} from '../data/politicsBoosterData'
+  cleanPoliticsStem,
+  evaluatePoliticsAnswer,
+  formatPoliticsAnswer,
+  type PoliticsActiveDraft,
+  type PoliticsQuestionMeta,
+  type PoliticsSessionRecord,
+} from '../components/politics/politicsQuizTypes'
 import {
   Landmark,
   MapPin,
@@ -62,15 +64,11 @@ import {
   Library,
   FileText,
   Target,
-  PenTool,
-  Bot,
   RefreshCw,
   ChevronDown,
   ChevronUp,
   Layers,
   ExternalLink,
-  CheckCircle2,
-  Square,
   Loader2,
   Sun,
   Moon,
@@ -82,18 +80,27 @@ const ChinaHistoricalMap = lazyWithRetry(() => import('../components/ChinaHistor
 const ImportResourceModal = lazyWithRetry(() => import('../components/ImportResourceModal'), 'importResourceModal')
 const HandoutReaderModal = lazyWithRetry(() => import('../components/HandoutReaderModal'), 'handoutReaderModal')
 const PdfViewerModal = lazyWithRetry(() => import('../components/PdfViewerModal'), 'pdfViewerModal')
-const MarkdownRenderer = lazyWithRetry(() => import('../components/MarkdownRenderer'), 'markdownRenderer')
-const SubjectiveClozePractice = lazyWithRetry(() => import('../components/politics/SubjectiveClozePractice'), 'subjectiveCloze')
+const PoliticsQuizWorkspace = lazyWithRetry(() => import('../components/politics/PoliticsQuizWorkspace'), 'politicsQuizWorkspace')
+const PoliticsBoosterView = lazyWithRetry(() => import('../components/politics/PoliticsBoosterView'), 'politicsBoosterView')
 
-type PoliticsTab = 'timeline' | 'library' | 'xiao1000' | 'booster' | 'matrices' | 'favorites'
+type PoliticsTab =
+  | 'real_papers'
+  | 'practice'
+  | 'mistakes'
+  | 'booster'
+  | 'timeline'
+  | 'matrices'
+  | 'library'
+  | 'favorites'
 type AnniversaryMode = 'both' | '2027' | '2026'
 type MapThemeMode = 'adaptive' | 'cinema'
-type QuizSourceFilter = 'all' | 'builtin' | 'custom'
-type BoosterSubTab = 'hats' | 'subjective'
 
 const STORAGE_KEY_FAV_ITEMS = 'coreforge_politics_fav_items_v1'
 const STORAGE_KEY_FAV_QUESTIONS = 'coreforge_politics_fav_questions_v1'
 const STORAGE_KEY_QUIZ_HISTORY = 'coreforge_politics_quiz_history_v1'
+const STORAGE_KEY_QUIZ_META = 'coreforge_politics_quiz_meta_v1'
+const STORAGE_KEY_QUIZ_SESSIONS = 'coreforge_politics_quiz_sessions_v1'
+const STORAGE_KEY_QUIZ_DRAFT = 'coreforge_politics_quiz_draft_v1'
 
 const CIRCLED_NUMBERS = ['①', '②', '③', '④', '⑤', '⑥', '⑦', '⑧']
 
@@ -242,12 +249,19 @@ export default function Politics() {
 
   const [showMobileMap, setShowMobileMap] = useState(true)
   const [isScrubbingMobileRail, setIsScrubbingMobileRail] = useState(false)
-  const [activeTab, setActiveTab] = useState<PoliticsTab>('timeline')
+  const [activeTab, setActiveTab] = useState<PoliticsTab>('real_papers')
+  const [boosterSubTab, setBoosterSubTab] = useState<BoosterSubTab>('subjective')
+  const [targetSubjectiveYear, setTargetSubjectiveYear] = useState<number | null>(null)
+  const [pendingLaunchRequest, setPendingLaunchRequest] = useState<PoliticsLaunchRequest | null>(null)
 
   useEffect(() => {
     const tab = searchParams.get('tab')
-    if (tab === 'xiao1000' || tab === 'quiz' || tab === 'practice') {
-      setActiveTab('xiao1000')
+    if (tab === 'real_papers' || tab === 'papers') {
+      setActiveTab('real_papers')
+    } else if (tab === 'xiao1000' || tab === 'quiz' || tab === 'practice') {
+      setActiveTab('practice')
+    } else if (tab === 'mistakes' || tab === 'errors' || tab === 'history') {
+      setActiveTab('mistakes')
     } else if (tab === 'library' || tab === 'handouts' || tab === 'books') {
       setActiveTab('library')
     } else if (tab === 'booster' || tab === 'hats' || tab === 'subjective') {
@@ -378,15 +392,6 @@ export default function Politics() {
     []
   )
 
-  const handlePracticeFromHandout = useCallback((handout: HandoutItem) => {
-    setActiveHandout(null)
-    const tagText = `${handout.title} ${handout.tags.join(' ')}`
-    const matchedSubject = mapToPoliticsSubject(handout.subject, tagText)
-    setXiaoSubjectFilter(matchedSubject)
-    setActiveQuestionIdx(0)
-    setActiveTab('xiao1000')
-  }, [])
-
   const handleAskAIFromHandout = useCallback(
     (handout: HandoutItem) => {
       setActiveHandout(null)
@@ -403,7 +408,6 @@ export default function Politics() {
   // 3. 用户上传提取的自定义政治题库接入 (/api/quiz/custom?domain=politics)
   // -------------------------------------------------------------
   const [customPoliticsQuestions, setCustomPoliticsQuestions] = useState<PoliticsQuestion[]>([])
-  const [quizSourceFilter, setQuizSourceFilter] = useState<QuizSourceFilter>('all')
 
   const fetchCustomPoliticsQuestions = useCallback(async () => {
     try {
@@ -439,11 +443,14 @@ export default function Politics() {
   }, [customPoliticsQuestions])
 
   // -------------------------------------------------------------
-  // 4. 用户级隔离：收藏夹与刷题记录持久化
+  // 4. 用户级隔离：收藏夹、刷题记录、错题本元数据、交卷历史与断点记忆
   // -------------------------------------------------------------
   const { user } = useAuth()
   const userSuffix = user?.id ? `_u_${user.id}` : '_guest'
   const quizHistoryKey = `${STORAGE_KEY_QUIZ_HISTORY}${userSuffix}`
+  const quizMetaKey = `${STORAGE_KEY_QUIZ_META}${userSuffix}`
+  const quizSessionsKey = `${STORAGE_KEY_QUIZ_SESSIONS}${userSuffix}`
+  const quizDraftKey = `${STORAGE_KEY_QUIZ_DRAFT}${userSuffix}`
   const favItemsKey = `${STORAGE_KEY_FAV_ITEMS}${userSuffix}`
   const favQuestionsKey = `${STORAGE_KEY_FAV_QUESTIONS}${userSuffix}`
 
@@ -474,6 +481,33 @@ export default function Politics() {
     }
   })
 
+  const [questionMeta, setQuestionMeta] = useState<Record<string, PoliticsQuestionMeta>>(() => {
+    try {
+      const raw = localStorage.getItem(quizMetaKey)
+      return raw ? JSON.parse(raw) : {}
+    } catch {
+      return {}
+    }
+  })
+
+  const [sessions, setSessions] = useState<PoliticsSessionRecord[]>(() => {
+    try {
+      const raw = localStorage.getItem(quizSessionsKey)
+      return raw ? JSON.parse(raw) : []
+    } catch {
+      return []
+    }
+  })
+
+  const [activeDraft, setActiveDraft] = useState<PoliticsActiveDraft | null>(() => {
+    try {
+      const raw = localStorage.getItem(quizDraftKey)
+      return raw ? JSON.parse(raw) : null
+    } catch {
+      return null
+    }
+  })
+
   const prevHistoryKeyRef = useRef<string>(quizHistoryKey)
   const skipNextHistorySaveRef = useRef<boolean>(false)
 
@@ -483,12 +517,25 @@ export default function Politics() {
       skipNextHistorySaveRef.current = true
     }
     try {
-      const raw = localStorage.getItem(quizHistoryKey)
-      setQuizAnswers(raw ? JSON.parse(raw) : {})
+      const rawAns = localStorage.getItem(quizHistoryKey)
+      setQuizAnswers(rawAns ? JSON.parse(rawAns) : {})
+      const rawMeta = localStorage.getItem(quizMetaKey)
+      setQuestionMeta(rawMeta ? JSON.parse(rawMeta) : {})
+      const rawSess = localStorage.getItem(quizSessionsKey)
+      setSessions(rawSess ? JSON.parse(rawSess) : [])
+      const rawDraft = localStorage.getItem(quizDraftKey)
+      setActiveDraft(rawDraft ? JSON.parse(rawDraft) : null)
+      const rawFavI = localStorage.getItem(favItemsKey)
+      setFavItemIds(rawFavI ? JSON.parse(rawFavI) : {})
+      const rawFavQ = localStorage.getItem(favQuestionsKey)
+      setFavQuestionIds(rawFavQ ? JSON.parse(rawFavQ) : {})
     } catch {
       setQuizAnswers({})
+      setQuestionMeta({})
+      setSessions([])
+      setActiveDraft(null)
     }
-  }, [quizHistoryKey])
+  }, [quizHistoryKey, quizMetaKey, quizSessionsKey, quizDraftKey, favItemsKey, favQuestionsKey])
 
   useEffect(() => {
     try {
@@ -512,256 +559,122 @@ export default function Politics() {
     } catch {}
   }, [quizAnswers, quizHistoryKey])
 
+  useEffect(() => {
+    try {
+      localStorage.setItem(quizMetaKey, JSON.stringify(questionMeta))
+    } catch {}
+  }, [questionMeta, quizMetaKey])
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(quizSessionsKey, JSON.stringify(sessions.slice(0, 40)))
+    } catch {}
+  }, [sessions, quizSessionsKey])
+
+  useEffect(() => {
+    try {
+      if (activeDraft) {
+        localStorage.setItem(quizDraftKey, JSON.stringify(activeDraft))
+      } else {
+        localStorage.removeItem(quizDraftKey)
+      }
+    } catch {}
+  }, [activeDraft, quizDraftKey])
+
+  const handleSaveSession = useCallback((record: PoliticsSessionRecord) => {
+    setSessions((prev) => [record, ...prev].slice(0, 40))
+  }, [])
+
+  const handleDeleteSession = useCallback((id: string) => {
+    setSessions((prev) => prev.filter((s) => s.id !== id))
+  }, [])
+
+  const handleSaveErrorToVault = useCallback(
+    async (
+      q: PoliticsQuestion,
+      userAnswer: string,
+      errorType: string,
+      notes: string
+    ) => {
+      const stdAns = formatPoliticsAnswer(q.answer)
+      await api.saveErrorQuestion({
+        question: {
+          id: q.id,
+          domain: 'politics',
+          subject: q.subject,
+          chapter: q.chapter,
+          type: 'choice',
+          difficulty: q.difficulty,
+          question: cleanPoliticsStem(q.question),
+          options: q.options,
+          answer: stdAns,
+          explanation: `${q.analysis.corePoint}\n\n【选项剖析】${q.analysis.optionBreakdown}${
+            q.analysis.pitfallWarning ? `\n\n【陷阱排雷】${q.analysis.pitfallWarning}` : ''
+          }`,
+          tags: [q.subject, q.type === 'multiple' ? '多选题' : '单选题'],
+        },
+        userAnswer,
+        errorType,
+        notes,
+      })
+    },
+    []
+  )
+
+  const handleSubmitSessionToServer = useCallback(
+    async (params: {
+      mode: 'practice' | 'exam'
+      questions: PoliticsQuestion[]
+      answers: Record<string, string | string[]>
+      timeTakenSec: number
+    }) => {
+      try {
+        const normalizedAnswers: Record<string, string> = {}
+        Object.entries(params.answers).forEach(([qid, rawAns]) => {
+          const formatted = formatPoliticsAnswer(rawAns)
+          if (formatted) normalizedAnswers[qid] = formatted
+        })
+        await fetch('/api/quiz/submit', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            ...authService.getAuthHeaders(),
+          },
+          body: JSON.stringify({
+            mode: params.mode,
+            answers: normalizedAnswers,
+            questions: params.questions.map((q) => ({
+              id: q.id,
+              domain: 'politics',
+              subject: q.subject,
+              chapter: q.chapter,
+              type: 'choice',
+              difficulty: q.difficulty,
+              question: cleanPoliticsStem(q.question),
+              options: q.options,
+              answer: formatPoliticsAnswer(q.answer),
+              explanation: `${q.analysis.corePoint}\n${q.analysis.optionBreakdown}`,
+              tags: [q.subject, q.type === 'multiple' ? '多选' : '单选'],
+            })),
+            timeTaken: params.timeTakenSec,
+          }),
+        })
+      } catch {}
+    },
+    []
+  )
+
   const handleResetQuizHistory = () => {
-    if (window.confirm('确定要清空当前的政治刷题记录吗？清空后将从第一题重新开始自测。')) {
+    if (window.confirm('确定要清空当前的政治刷题作答记录吗？（不会删除个人笔记与收藏）')) {
       setQuizAnswers({})
+      setActiveDraft(null)
       try {
         localStorage.removeItem(quizHistoryKey)
         localStorage.removeItem(STORAGE_KEY_QUIZ_HISTORY)
+        localStorage.removeItem(quizDraftKey)
       } catch {}
     }
   }
-
-  // -------------------------------------------------------------
-  // 5. 核心刷题过滤状态
-  // -------------------------------------------------------------
-  const [xiaoSubjectFilter, setXiaoSubjectFilter] = useState<PoliticsSubject | 'all'>('all')
-  const [xiaoTypeFilter, setXiaoTypeFilter] = useState<PoliticsQuestionType | 'all'>('all')
-  const [xiaoSearchQuery, setXiaoSearchQuery] = useState('')
-  const [activeQuestionIdx, setActiveQuestionIdx] = useState<number>(0)
-  const [multiSelectBuffer, setMultiSelectBuffer] = useState<Record<string, string[]>>({})
-
-  // -------------------------------------------------------------
-  // 6. 提分王牌：帽子题速查挖空 + 34–38 主观大题踩点默写 & AI 阅卷状态
-  // -------------------------------------------------------------
-  const [boosterSubTab, setBoosterSubTab] = useState<BoosterSubTab>('hats')
-
-  // 6.1 帽子题状态
-  const [hatSubjectFilter, setHatSubjectFilter] = useState<HatSubject | 'all'>('all')
-  const [hatTagFilter, setHatTagFilter] = useState<HatCategoryTag | 'all'>('all')
-  const [hatSearchQuery, setHatSearchQuery] = useState('')
-  const [hatGlobalMask, setHatGlobalMask] = useState<boolean>(true)
-  const [hatRevealedMap, setHatRevealedMap] = useState<Record<string, boolean>>({})
-
-  const filteredHatItems = useMemo(() => {
-    const q = hatSearchQuery.trim().toLowerCase()
-    return POLITICS_HAT_ITEMS.filter((item) => {
-      if (hatSubjectFilter !== 'all' && item.subject !== hatSubjectFilter) return false
-      if (hatTagFilter !== 'all' && item.category !== hatTagFilter) return false
-      if (q) {
-        return (
-          item.prompt.toLowerCase().includes(q) ||
-          item.answer.toLowerCase().includes(q) ||
-          item.contrastTip.toLowerCase().includes(q)
-        )
-      }
-      return true
-    })
-  }, [hatSubjectFilter, hatTagFilter, hatSearchQuery])
-
-  const toggleSingleHatCloze = (id: string) => {
-    setHatRevealedMap((prev) => {
-      const currentlyVisible = hatGlobalMask ? Boolean(prev[id]) : prev[id] !== false
-      return { ...prev, [id]: !currentlyVisible }
-    })
-  }
-
-  const handleToggleAllHatsMask = (maskAll: boolean) => {
-    setHatGlobalMask(maskAll)
-    setHatRevealedMap({})
-  }
-
-  // 6.2 34–38 主观分析大题状态
-  const [activeSubjectiveId, setActiveSubjectiveId] = useState<string>(POLITICS_SUBJECTIVE_QUESTIONS[0].id)
-  const [maskPrincipleSegments, setMaskPrincipleSegments] = useState<boolean>(false)
-  const [revealedSegmentKeys, setRevealedSegmentKeys] = useState<Record<string, boolean>>({})
-  const [hideFullReferenceInRecite, setHideFullReferenceInRecite] = useState<boolean>(false)
-  const [userEssayDrafts, setUserEssayDrafts] = useState<Record<string, string>>({})
-  const [showMissedPointsHint, setShowMissedPointsHint] = useState<Record<string, boolean>>({})
-  const isImeComposingRef = useRef<boolean>(false)
-
-  // AI 政治阅卷组长 SSE 状态
-  const [aiGradingMap, setAiGradingMap] = useState<Record<string, string>>({})
-  const [isAiGrading, setIsAiGrading] = useState<boolean>(false)
-  const [aiGradingError, setAiGradingError] = useState<string | null>(null)
-  const aiAbortRef = useRef<AbortController | null>(null)
-
-  const activeSubjective = useMemo(() => {
-    return (
-      POLITICS_SUBJECTIVE_QUESTIONS.find((item) => item.id === activeSubjectiveId) ||
-      POLITICS_SUBJECTIVE_QUESTIONS[0]
-    )
-  }, [activeSubjectiveId])
-
-  const currentDraft = userEssayDrafts[activeSubjective.id] || ''
-
-  // 本地即时比对官方采分关键词命中情况
-  const localScoringEval = useMemo(() => {
-    const normalizedDraft = currentDraft.replace(/\s+/g, '').toLowerCase()
-    const hitPoints: typeof activeSubjective.scoringPoints = []
-    const missedPoints: typeof activeSubjective.scoringPoints = []
-    let earnedWeight = 0
-    let totalWeight = 0
-
-    for (const pt of activeSubjective.scoringPoints) {
-      totalWeight += pt.weight
-      const candidates = [pt.keyword, ...(pt.aliases || [])]
-      const isHit =
-        normalizedDraft.length > 0 &&
-        candidates.some((kw) => normalizedDraft.includes(kw.replace(/\s+/g, '').toLowerCase()))
-      if (isHit) {
-        hitPoints.push(pt)
-        earnedWeight += pt.weight
-      } else {
-        missedPoints.push(pt)
-      }
-    }
-
-    const hitPercent =
-      activeSubjective.scoringPoints.length > 0
-        ? Math.round((hitPoints.length / activeSubjective.scoringPoints.length) * 100)
-        : 0
-    const normalizedScore = totalWeight > 0 ? Math.round((earnedWeight / totalWeight) * 100) / 10 : 0
-
-    return {
-      hitPoints,
-      missedPoints,
-      hitPercent,
-      normalizedScore,
-      totalCount: activeSubjective.scoringPoints.length,
-    }
-  }, [activeSubjective, currentDraft])
-
-  const handleRequestAiGrading = useCallback(async () => {
-    const draft = (userEssayDrafts[activeSubjective.id] || '').trim()
-    if (!draft) {
-      setAiGradingError('请先在默写框中输入你的作答要点，再呼叫 AI 政治阅卷组长踩点批改。')
-      return
-    }
-
-    if (aiAbortRef.current) {
-      aiAbortRef.current.abort()
-    }
-    const controller = new AbortController()
-    aiAbortRef.current = controller
-
-    setIsAiGrading(true)
-    setAiGradingError(null)
-    setAiGradingMap((prev) => ({ ...prev, [activeSubjective.id]: '' }))
-
-    // 读取当前用户偏好的智能体通道，默认使用高可用 antigravity 通道
-    let preferredProvider = 'antigravity'
-    try {
-      const savedProv = localStorage.getItem('coreforge_agent_provider')
-      if (
-        savedProv &&
-        ['antigravity', 'web', 'claude-code', 'codex', 'ollama', 'lm-studio'].includes(savedProv)
-      ) {
-        preferredProvider = savedProv
-      }
-    } catch {}
-
-    const officialRubricText = activeSubjective.scoringPoints
-      .map((pt, idx) => `${idx + 1}. 【${pt.keyword}】（${pt.weight}分）：${pt.hint}`)
-      .join('\n')
-
-    const standardAnswerText = activeSubjective.segments
-      .map((seg) => `[${seg.label}] ${seg.text}`)
-      .join('\n')
-
-    const gradingPrompt = [
-      `请你作为全国硕士研究生招生考试《思想政治理论》主观分析题阅卷组长，对考生针对【${activeSubjective.questionNo} · ${activeSubjective.subject}】的背诵默写答案进行严格的“按点给分（满分 10 分）”批改！`,
-      '',
-      `【题目名称】：${activeSubjective.title}`,
-      `${activeSubjective.materialBackground}`,
-      `【设问】：\n${activeSubjective.subQuestions.join('\n')}`,
-      '',
-      `【官方采分关键词及分值权重（总计 10 分）】：\n${officialRubricText}`,
-      '',
-      `【标准参考答案范本】：\n${standardAnswerText}`,
-      '',
-      `【考生实际默写作答】：\n${draft}`,
-      '',
-      '请严格按以下 Markdown 结构输出纯中文阅卷报告（精炼犀利、一目了然）：',
-      '1. **🏆 阅卷组长总评得分**：给出 `X.X / 10 分` 及档次定性（如一类卷/二类卷/三类卷）；',
-      '2. **✅ 已踩中得分点明细**：逐条列出考生命中的原理词与材料结合亮点，并标注各项得分；',
-      '3. **⚠️ 漏踩采分点与术语偏差**：一针见血指出遗漏的核心政治术语或表述不严谨之处（例如白话过多、未写哲学方法论或官方定性词）；',
-      '4. **✨ 考场满分升华润色示范**：针对考生的薄弱段落，给出一段 120 字左右可直接背诵套用的高分规范答案改写。',
-    ].join('\n')
-
-    try {
-      const res = await fetch('/api/local-agents/chat', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          ...authService.getAuthHeaders(),
-        },
-        body: JSON.stringify({
-          provider: preferredProvider,
-          prompt: gradingPrompt,
-          agentPrompt:
-            '你是权威、严谨又善于鼓励考生的考研政治主观题阅卷组长。请全程使用纯正简体中文按采分点精准评阅，突出官方标准政治术语。',
-          pageContext: `考研政治主观题阅卷舱 · ${activeSubjective.questionNo}`,
-        }),
-        signal: controller.signal,
-      })
-
-      if (!res.ok) {
-        const errBody = await res.json().catch(() => ({}))
-        throw new Error(errBody.error || errBody.message || `阅卷请求响应异常 (HTTP ${res.status})`)
-      }
-
-      const reader = res.body?.getReader()
-      if (!reader) throw new Error('浏览器当前不支持流式读取响应')
-
-      const decoder = new TextDecoder()
-      let buffer = ''
-      let accumulated = ''
-
-      while (true) {
-        const { done, value } = await reader.read()
-        if (done) break
-
-        buffer += decoder.decode(value, { stream: true })
-        const events = buffer.split('\n\n')
-        buffer = events.pop() || ''
-
-        for (const evtBlock of events) {
-          const lines = evtBlock.split('\n')
-          for (const line of lines) {
-            const trimmed = line.trim()
-            if (!trimmed.startsWith('data:')) continue
-            const jsonStr = trimmed.slice(5).trim()
-            if (!jsonStr || jsonStr === '[DONE]') continue
-            try {
-              const parsed = JSON.parse(jsonStr)
-              if (parsed.type === 'text' && typeof parsed.content === 'string') {
-                accumulated += parsed.content
-                setAiGradingMap((prev) => ({ ...prev, [activeSubjective.id]: accumulated }))
-              } else if (parsed.type === 'error' && parsed.content) {
-                setAiGradingError(String(parsed.content))
-              }
-            } catch {
-              // 忽略非 JSON 心跳行
-            }
-          }
-        }
-      }
-    } catch (err: any) {
-      if (err?.name === 'AbortError') return
-      setAiGradingError(err?.message || 'AI 阅卷连接中断，请检查模型配置或稍后重试。')
-    } finally {
-      setIsAiGrading(false)
-    }
-  }, [activeSubjective, userEssayDrafts])
-
-  const handleStopAiGrading = useCallback(() => {
-    if (aiAbortRef.current) {
-      aiAbortRef.current.abort()
-      aiAbortRef.current = null
-    }
-    setIsAiGrading(false)
-  }, [])
 
   // -------------------------------------------------------------
   // 7. 时空轴数据衍生
@@ -920,49 +833,23 @@ export default function Politics() {
     setFavQuestionIds((prev) => ({ ...prev, [id]: !prev[id] }))
   }
 
-  // 单选与多选判分交互
-  const handleSingleSelect = (qid: string, opt: string) => {
-    setQuizAnswers((prev) => ({ ...prev, [qid]: opt }))
-  }
-
-  const handleMultiToggle = (qid: string, opt: string) => {
-    setMultiSelectBuffer((prev) => {
-      const curr = prev[qid] || []
-      const next = curr.includes(opt) ? curr.filter((x) => x !== opt) : [...curr, opt].sort()
-      return { ...prev, [qid]: next }
-    })
-  }
-
-  const handleMultiSubmit = (qid: string) => {
-    const chosen = multiSelectBuffer[qid] || []
-    if (chosen.length === 0) return
-    setQuizAnswers((prev) => ({ ...prev, [qid]: chosen }))
-  }
-
-  // 题库筛选结果（融合内置精选 + 用户上传提取题库）
-  const filteredXiaoQuestions = useMemo(() => {
-    return allPoliticsQuestions.filter((q) => {
-      if (quizSourceFilter === 'builtin' && q.isCustom) return false
-      if (quizSourceFilter === 'custom' && !q.isCustom) return false
-      if (xiaoSubjectFilter !== 'all' && q.subject !== xiaoSubjectFilter) return false
-      if (xiaoTypeFilter !== 'all' && q.type !== xiaoTypeFilter) return false
-      if (xiaoSearchQuery.trim()) {
-        const query = xiaoSearchQuery.toLowerCase()
-        return (
-          q.question.toLowerCase().includes(query) ||
-          q.chapter.toLowerCase().includes(query) ||
-          q.analysis.corePoint.toLowerCase().includes(query)
-        )
-      }
-      return true
-    })
-  }, [allPoliticsQuestions, quizSourceFilter, xiaoSubjectFilter, xiaoTypeFilter, xiaoSearchQuery])
-
-  useEffect(() => {
-    if (activeQuestionIdx >= filteredXiaoQuestions.length && filteredXiaoQuestions.length > 0) {
-      setActiveQuestionIdx(0)
-    }
-  }, [filteredXiaoQuestions.length, activeQuestionIdx])
+  const handlePracticeFromHandout = useCallback(
+    (handout: HandoutItem) => {
+      setActiveHandout(null)
+      const tagText = `${handout.title} ${handout.tags.join(' ')}`
+      const matchedSubject = mapToPoliticsSubject(handout.subject, tagText)
+      const matchedQuestions = allPoliticsQuestions.filter((q) => q.subject === matchedSubject)
+      setPendingLaunchRequest({
+        key: Date.now(),
+        subject: matchedSubject,
+        questions: matchedQuestions.slice(0, 20),
+        title: `讲义随堂巩固 · ${matchedSubject}`,
+        mode: 'practice',
+      })
+      setActiveTab('practice')
+    },
+    [allPoliticsQuestions]
+  )
 
   // 个人书架与内置讲义筛选
   const filteredPoliticsBooks = useMemo(() => {
@@ -996,21 +883,17 @@ export default function Politics() {
 
   // 从时空轴跳转到关联真题
   const jumpToXiaoByHistory = (year: number) => {
-    const targetQ = allPoliticsQuestions.find((q) => q.relatedYear === year)
-    setQuizSourceFilter('all')
-    if (targetQ) {
-      setXiaoSubjectFilter(targetQ.subject)
-      setXiaoTypeFilter('all')
-      setXiaoSearchQuery('')
-      setActiveTab('xiao1000')
-      const subjectPool = allPoliticsQuestions.filter((q) => q.subject === targetQ.subject)
-      const idx = subjectPool.findIndex((q) => q.id === targetQ.id)
-      setActiveQuestionIdx(idx >= 0 ? idx : 0)
-    } else {
-      setXiaoSubjectFilter('中国近现代史纲要')
-      setActiveQuestionIdx(0)
-      setActiveTab('xiao1000')
-    }
+    const matched = allPoliticsQuestions.filter((q) => q.relatedYear === year)
+    const fallbackPool = allPoliticsQuestions.filter((q) => q.subject === '中国近现代史纲要')
+    const targetQuestions = matched.length > 0 ? matched : fallbackPool.slice(0, 20)
+    setPendingLaunchRequest({
+      key: Date.now(),
+      subject: matched[0]?.subject || '中国近现代史纲要',
+      questions: targetQuestions,
+      title: matched.length > 0 ? `${year} 年相关政治真题与考点 (${matched.length}题)` : '史纲核心专题训练',
+      mode: 'practice',
+    })
+    setActiveTab('practice')
   }
 
   const jumpToTimelineByQuestion = (year: number) => {
@@ -1027,23 +910,38 @@ export default function Politics() {
     let answered = 0
     let correct = 0
     allPoliticsQuestions.forEach((q) => {
-      const ans = quizAnswers[q.id]
-      if (!ans || (Array.isArray(ans) && ans.length === 0)) return
+      const res = evaluatePoliticsAnswer(q, quizAnswers[q.id])
+      if (!res.isAnswered) return
       answered++
-      if (q.type === 'single' && ans === q.answer) {
-        correct++
-      } else if (
-        q.type === 'multiple' &&
-        Array.isArray(ans) &&
-        Array.isArray(q.answer) &&
-        ans.length === q.answer.length &&
-        ans.every((x, i) => x === (q.answer as string[])[i])
-      ) {
-        correct++
-      }
+      if (res.isCorrect) correct++
     })
-    return { answered, correct }
+    return {
+      answered,
+      correct,
+      accuracy: answered > 0 ? Math.round((correct / answered) * 100) : 0,
+    }
   }, [allPoliticsQuestions, quizAnswers])
+
+  const activeMistakesCount = useMemo(() => {
+    let count = 0
+    for (const q of allPoliticsQuestions) {
+      const meta = questionMeta[q.id]
+      if (meta?.mistakeStatus === 'mastered') continue
+      const res = evaluatePoliticsAnswer(q, quizAnswers[q.id])
+      const wrongNow = res.isAnswered && !res.isCorrect
+      const hasMetaWrong = Boolean(meta && meta.wrongCount > 0)
+      if (wrongNow || hasMetaWrong) count++
+    }
+    return count
+  }, [allPoliticsQuestions, quizAnswers, questionMeta])
+
+  const challengedYearsCount = useMemo(() => {
+    const yrs = new Set<number>()
+    sessions.forEach((s) => {
+      if (s.kind === 'real_paper' && s.year) yrs.add(s.year)
+    })
+    return yrs.size
+  }, [sessions])
 
   // 地图城市点击联动历史事件（支持同城多史实循环切换，若受限于当前筛选器则自动放开筛选）
   const handleMapCityClick = useCallback(
@@ -1182,183 +1080,296 @@ export default function Politics() {
           : 'max-w-[1520px] w-full min-w-0 space-y-4 sm:space-y-5 pb-28 sm:pb-8 animate-fade-in-up text-slate-900 dark:text-slate-100'
       }`}
     >
-      {/* ── 顶部统一政治专区导航驾驶舱（完美兼容鲜艳/极简/护眼/暗夜四大主题） ── */}
-      <section className="bento-card rounded-3xl p-4 sm:p-5 relative overflow-hidden bg-white dark:bg-slate-900/90 border border-slate-200/80 dark:border-slate-700/70 shadow-xs space-y-3.5">
-        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
-          <div className="min-w-0">
-            <div className="flex flex-wrap items-center gap-1.5 sm:gap-2 mb-1.5">
-              <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-rose-50 dark:bg-rose-950/50 border border-rose-200/80 dark:border-rose-500/30 text-2xs font-bold text-rose-700 dark:text-rose-300">
-                <Landmark className="w-3.5 h-3.5 text-rose-600 dark:text-rose-400 shrink-0" />
-                <span>2026/2027 考研政治五科全栈工作台</span>
-              </span>
-              <span className="hidden sm:inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-amber-50 dark:bg-amber-950/40 text-2xs font-semibold text-amber-800 dark:text-amber-300 border border-amber-200/70 dark:border-amber-500/30">
-                <Flame className="w-3 h-3 text-amber-500" />
-                <span>史纲舆图 · 讲义书架 · 核心刷题 · 帽子题挖空 · 34–38 大题 AI 阅卷</span>
-              </span>
+      {/* ── 顶部统一政治专区导航驾驶舱（2×4 常用刷题置顶分列导航 + 学情 KPI 指标） ── */}
+      <section className="bento-card rounded-3xl p-4 sm:p-5 relative overflow-hidden bg-white dark:bg-slate-900/90 border border-slate-200/80 dark:border-slate-700/70 shadow-xs space-y-4">
+        <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-4">
+          <div className="min-w-0 space-y-1.5">
+            <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-rose-50 dark:bg-rose-950/50 border border-rose-200/80 dark:border-rose-500/30 text-[11px] font-bold text-rose-700 dark:text-rose-300">
+              <Landmark className="w-3.5 h-3.5 text-rose-600 dark:text-rose-400 shrink-0" />
+              <span>考研政治五科全栈刷题与备考工作台</span>
             </div>
 
-            <h1 className="text-lg sm:text-2xl font-extrabold text-slate-900 dark:text-slate-100 tracking-tight flex items-center gap-2 flex-wrap">
-              <span>🏛️ 考研政治研学大本营</span>
-              <span className="hidden sm:inline text-xs font-bold px-2.5 py-0.5 rounded-full bg-indigo-50 dark:bg-indigo-950/50 text-indigo-700 dark:text-indigo-300 border border-indigo-200/70 dark:border-indigo-500/30">
-                五大学科 + 时政闭环
-              </span>
+            <h1 className="text-xl sm:text-2xl font-extrabold text-slate-900 dark:text-slate-100 tracking-tight">
+              考研政治刷题与知识中心
             </h1>
-            <p className="text-xs sm:text-[13px] text-slate-500 dark:text-slate-400 mt-1">
-              集齐史纲时空舆图、政治 PDF/讲义个人资料库、单选多选母题库、高频“帽子题”挖空自测与主观分析题 AI 踩点阅卷
+            <p className="text-xs sm:text-[13px] text-slate-500 dark:text-slate-400 max-w-2xl">
+              集齐 2017–2026 十年真题整卷模考、分科专项精练、错题战绩闭环、34–38 大题 AI 阅卷与史纲时空大屏
             </p>
           </div>
 
-          {/* 顶栏右侧：醒目上传政治讲义/PDF题库按钮 + 全屏切换 */}
-          <div className="flex flex-wrap items-center gap-2 shrink-0">
+          {/* 右侧：compact KPI + 常用快捷动作 */}
+          <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+            <button
+              type="button"
+              onClick={() => setActiveTab('mistakes')}
+              className="rounded-2xl border border-slate-200/80 dark:border-slate-700/80 bg-slate-50/70 dark:bg-slate-800/70 hover:border-emerald-300 px-3.5 py-2.5 text-left cursor-pointer transition-all"
+            >
+              <div className="text-[11px] font-semibold text-slate-400">已刷 / 正确率</div>
+              <div className="text-sm font-black font-mono text-emerald-600 dark:text-emerald-400 tabular-nums mt-0.5">
+                {answeredStats.answered}题 · {answeredStats.accuracy}%
+              </div>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setActiveTab('mistakes')}
+              className="rounded-2xl border border-slate-200/80 dark:border-slate-700/80 bg-slate-50/70 dark:bg-slate-800/70 hover:border-rose-300 px-3.5 py-2.5 text-left cursor-pointer transition-all"
+            >
+              <div className="text-[11px] font-semibold text-slate-400">待攻克错题</div>
+              <div className="text-sm font-black font-mono text-rose-600 dark:text-rose-400 tabular-nums mt-0.5">
+                {activeMistakesCount} 题
+              </div>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setActiveTab('real_papers')}
+              className="hidden sm:block rounded-2xl border border-slate-200/80 dark:border-slate-700/80 bg-slate-50/70 dark:bg-slate-800/70 hover:border-indigo-300 px-3.5 py-2.5 text-left cursor-pointer transition-all"
+            >
+              <div className="text-[11px] font-semibold text-slate-400">十年真题已练</div>
+              <div className="text-sm font-black font-mono text-indigo-600 dark:text-indigo-400 tabular-nums mt-0.5">
+                {challengedYearsCount} / 10 年
+              </div>
+            </button>
+
             <button
               type="button"
               onClick={() => openImportModal('books')}
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-2xl bg-gradient-to-r from-rose-600 to-indigo-600 hover:from-rose-500 hover:to-indigo-500 text-white text-xs font-extrabold shadow-sm transition-all active:scale-95 cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-2xl bg-gradient-to-r from-rose-600 to-indigo-600 hover:from-rose-500 hover:to-indigo-500 text-white text-xs font-extrabold shadow-xs transition-all active:scale-95 cursor-pointer"
             >
               <Upload className="w-3.5 h-3.5 shrink-0" />
-              <span>📤 上传政治讲义 / PDF题库</span>
+              <span>上传政治资料 / 题库</span>
             </button>
 
             <button
               type="button"
               onClick={toggleFullScreen}
               aria-label={isFullscreen ? '退出全屏大屏' : '开启全屏沉浸研学'}
-              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-2xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200/80 dark:hover:bg-slate-700 border border-slate-200/90 dark:border-slate-700 text-xs font-bold text-slate-700 dark:text-slate-200 transition-all active:scale-95 cursor-pointer"
-              title={isFullscreen ? '退出全屏大屏' : '全屏沉浸研学'}
+              className="inline-flex items-center gap-1.5 px-3 py-2.5 rounded-2xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200/80 dark:hover:bg-slate-700 border border-slate-200/90 dark:border-slate-700 text-xs font-bold text-slate-700 dark:text-slate-200 transition-all cursor-pointer"
+              title={isFullscreen ? '退出全屏' : '全屏沉浸'}
             >
               {isFullscreen ? (
                 <Minimize2 className="w-4 h-4 text-amber-500" aria-hidden="true" />
               ) : (
                 <Maximize2 className="w-4 h-4 text-indigo-600 dark:text-indigo-400" aria-hidden="true" />
               )}
-              <span className="hidden sm:inline">{isFullscreen ? '退出全屏' : '全屏模式'}</span>
+              <span className="hidden md:inline">{isFullscreen ? '退出全屏' : '全屏'}</span>
             </button>
           </div>
         </div>
 
-        {/* 单行水平滚动无障碍主 Tab 栏（6 大核心模块并列） */}
+        {/* 2×4 主功能网格导航（常用刷题功能置于第一排，告别单行左右滑动） */}
         <div
           role="tablist"
           aria-label="考研政治功能模块导航"
-          className="flex items-center gap-1.5 overflow-x-auto mobile-no-scrollbar whitespace-nowrap rounded-2xl bg-slate-100/90 dark:bg-slate-800/80 p-1.5 border border-slate-200/80 dark:border-slate-700/70"
+          className="border-t border-slate-200/60 dark:border-slate-800 pt-3.5 grid grid-cols-2 sm:grid-cols-4 gap-2 sm:gap-2.5"
         >
+          {/* 第 1 位：历年真题模考 */}
           <button
             type="button"
             role="tab"
-            aria-selected={activeTab === 'timeline'}
-            onClick={() => setActiveTab('timeline')}
-            className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer shrink-0 ${
-              activeTab === 'timeline'
-                ? 'bg-rose-600 text-white shadow-xs'
-                : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white hover:bg-white/70 dark:hover:bg-slate-700/60'
+            aria-selected={activeTab === 'real_papers'}
+            onClick={() => setActiveTab('real_papers')}
+            className={`flex items-center justify-between gap-1.5 px-3 py-2.5 rounded-xl text-xs font-bold transition-all cursor-pointer ${
+              activeTab === 'real_papers'
+                ? 'bg-rose-600 text-white shadow-sm shadow-rose-600/20'
+                : 'bg-slate-50/80 dark:bg-slate-800/80 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 border border-slate-200/80 dark:border-slate-700'
             }`}
           >
-            <Compass className="w-3.5 h-3.5 shrink-0" />
-            <span>史纲时空大屏</span>
-          </button>
-
-          <button
-            type="button"
-            role="tab"
-            aria-selected={activeTab === 'library'}
-            onClick={() => setActiveTab('library')}
-            className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer shrink-0 ${
-              activeTab === 'library'
-                ? 'bg-rose-600 text-white shadow-xs'
-                : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white hover:bg-white/70 dark:hover:bg-slate-700/60'
-            }`}
-          >
-            <Library className="w-3.5 h-3.5 shrink-0" />
-            <span>📚 讲义与资料库</span>
+            <span className="inline-flex items-center gap-1.5 min-w-0 truncate">
+              <Award className={`w-3.5 h-3.5 shrink-0 ${activeTab === 'real_papers' ? 'text-white' : 'text-rose-500'}`} />
+              <span className="truncate">历年真题模考</span>
+            </span>
             <span
-              className={`px-1.5 py-0.2 rounded-full text-2xs font-extrabold ${
-                activeTab === 'library'
+              className={`text-[10px] px-1.5 py-0.2 rounded-md font-bold shrink-0 tabular-nums ${
+                activeTab === 'real_papers'
                   ? 'bg-white/20 text-white'
-                  : 'bg-indigo-500/15 text-indigo-700 dark:text-indigo-300'
+                  : 'bg-rose-50 dark:bg-rose-950/60 text-rose-700 dark:text-rose-300'
               }`}
             >
-              {POLITICS_HANDOUTS.length + politicsBooks.length}
+              10年卷
             </span>
           </button>
 
+          {/* 第 2 位：分科专项刷题 */}
           <button
             type="button"
             role="tab"
-            aria-selected={activeTab === 'xiao1000'}
-            onClick={() => setActiveTab('xiao1000')}
-            className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer shrink-0 ${
-              activeTab === 'xiao1000'
-                ? 'bg-rose-600 text-white shadow-xs'
-                : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white hover:bg-white/70 dark:hover:bg-slate-700/60'
+            aria-selected={activeTab === 'practice'}
+            onClick={() => setActiveTab('practice')}
+            className={`flex items-center justify-between gap-1.5 px-3 py-2.5 rounded-xl text-xs font-bold transition-all cursor-pointer ${
+              activeTab === 'practice'
+                ? 'bg-rose-600 text-white shadow-sm shadow-rose-600/20'
+                : 'bg-slate-50/80 dark:bg-slate-800/80 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 border border-slate-200/80 dark:border-slate-700'
             }`}
           >
-            <FileCheck2 className="w-3.5 h-3.5 shrink-0" />
-            <span>核心刷题舱</span>
+            <span className="inline-flex items-center gap-1.5 min-w-0 truncate">
+              <FileCheck2 className={`w-3.5 h-3.5 shrink-0 ${activeTab === 'practice' ? 'text-white' : 'text-indigo-500'}`} />
+              <span className="truncate">分科专项刷题</span>
+            </span>
             <span
-              className={`px-1.5 py-0.2 rounded-full text-2xs font-extrabold ${
-                activeTab === 'xiao1000'
+              className={`text-[10px] px-1.5 py-0.2 rounded-md font-bold shrink-0 tabular-nums ${
+                activeTab === 'practice'
                   ? 'bg-white/20 text-white'
-                  : 'bg-rose-500/15 text-rose-700 dark:text-rose-300'
+                  : 'bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300'
               }`}
             >
               {allPoliticsQuestions.length}题
             </span>
           </button>
 
+          {/* 第 3 位：政治错题与记录 */}
+          <button
+            type="button"
+            role="tab"
+            aria-selected={activeTab === 'mistakes'}
+            onClick={() => setActiveTab('mistakes')}
+            className={`flex items-center justify-between gap-1.5 px-3 py-2.5 rounded-xl text-xs font-bold transition-all cursor-pointer ${
+              activeTab === 'mistakes'
+                ? 'bg-rose-600 text-white shadow-sm shadow-rose-600/20'
+                : 'bg-slate-50/80 dark:bg-slate-800/80 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 border border-slate-200/80 dark:border-slate-700'
+            }`}
+          >
+            <span className="inline-flex items-center gap-1.5 min-w-0 truncate">
+              <Flame className={`w-3.5 h-3.5 shrink-0 ${activeTab === 'mistakes' ? 'text-white' : 'text-amber-500'}`} />
+              <span className="truncate">错题本与记录</span>
+            </span>
+            <span
+              className={`text-[10px] px-1.5 py-0.2 rounded-md font-bold shrink-0 tabular-nums ${
+                activeTab === 'mistakes'
+                  ? 'bg-white/20 text-white'
+                  : activeMistakesCount > 0
+                  ? 'bg-amber-400 text-slate-950 font-black'
+                  : 'bg-slate-200/70 dark:bg-slate-700 text-slate-600 dark:text-slate-300'
+              }`}
+            >
+              {activeMistakesCount > 0 ? `${activeMistakesCount}错` : `${sessions.length}记`}
+            </span>
+          </button>
+
+          {/* 第 4 位：帽子题 & 34-38 主观大题 */}
           <button
             type="button"
             role="tab"
             aria-selected={activeTab === 'booster'}
             onClick={() => setActiveTab('booster')}
-            className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer shrink-0 ${
+            className={`flex items-center justify-between gap-1.5 px-3 py-2.5 rounded-xl text-xs font-bold transition-all cursor-pointer ${
               activeTab === 'booster'
-                ? 'bg-rose-600 text-white shadow-xs'
-                : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white hover:bg-white/70 dark:hover:bg-slate-700/60'
+                ? 'bg-rose-600 text-white shadow-sm shadow-rose-600/20'
+                : 'bg-slate-50/80 dark:bg-slate-800/80 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 border border-slate-200/80 dark:border-slate-700'
             }`}
           >
-            <Target className="w-3.5 h-3.5 shrink-0" />
-            <span>🎯 帽子题 & 34–38 大题</span>
+            <span className="inline-flex items-center gap-1.5 min-w-0 truncate">
+              <Target className={`w-3.5 h-3.5 shrink-0 ${activeTab === 'booster' ? 'text-white' : 'text-rose-500'}`} />
+              <span className="truncate">34–38大题 & 帽子题</span>
+            </span>
             <span
-              className={`hidden sm:inline px-1.5 py-0.2 rounded-full text-2xs font-extrabold ${
+              className={`hidden sm:inline text-[10px] px-1.5 py-0.2 rounded-md font-bold shrink-0 ${
                 activeTab === 'booster'
                   ? 'bg-white/20 text-white'
-                  : 'bg-amber-500/20 text-amber-800 dark:text-amber-300'
+                  : 'bg-amber-100 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300'
               }`}
             >
               AI阅卷
             </span>
           </button>
 
+          {/* 第 5 位：史纲时空大屏 */}
+          <button
+            type="button"
+            role="tab"
+            aria-selected={activeTab === 'timeline'}
+            onClick={() => setActiveTab('timeline')}
+            className={`flex items-center justify-between gap-1.5 px-3 py-2.5 rounded-xl text-xs font-bold transition-all cursor-pointer ${
+              activeTab === 'timeline'
+                ? 'bg-rose-600 text-white shadow-sm shadow-rose-600/20'
+                : 'bg-slate-50/80 dark:bg-slate-800/80 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 border border-slate-200/80 dark:border-slate-700'
+            }`}
+          >
+            <span className="inline-flex items-center gap-1.5 min-w-0 truncate">
+              <Compass className={`w-3.5 h-3.5 shrink-0 ${activeTab === 'timeline' ? 'text-white' : 'text-amber-500'}`} />
+              <span className="truncate">史纲时空大屏</span>
+            </span>
+            <span
+              className={`text-[10px] px-1.5 py-0.2 rounded-md font-bold shrink-0 tabular-nums ${
+                activeTab === 'timeline'
+                  ? 'bg-white/20 text-white'
+                  : 'bg-slate-200/70 dark:bg-slate-700 text-slate-600 dark:text-slate-300'
+              }`}
+            >
+              {ENHANCED_HISTORY_TIMELINE_ITEMS.length}件
+            </span>
+          </button>
+
+          {/* 第 6 位：横向易混矩阵 */}
           <button
             type="button"
             role="tab"
             aria-selected={activeTab === 'matrices'}
             onClick={() => setActiveTab('matrices')}
-            className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer shrink-0 ${
+            className={`flex items-center justify-between gap-1.5 px-3 py-2.5 rounded-xl text-xs font-bold transition-all cursor-pointer ${
               activeTab === 'matrices'
-                ? 'bg-rose-600 text-white shadow-xs'
-                : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white hover:bg-white/70 dark:hover:bg-slate-700/60'
+                ? 'bg-rose-600 text-white shadow-sm shadow-rose-600/20'
+                : 'bg-slate-50/80 dark:bg-slate-800/80 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 border border-slate-200/80 dark:border-slate-700'
             }`}
           >
-            <Table2 className="w-3.5 h-3.5 shrink-0" />
-            <span>横向易混矩阵</span>
+            <span className="inline-flex items-center gap-1.5 min-w-0 truncate">
+              <Table2 className={`w-3.5 h-3.5 shrink-0 ${activeTab === 'matrices' ? 'text-white' : 'text-indigo-500'}`} />
+              <span className="truncate">横向易混矩阵</span>
+            </span>
           </button>
 
+          {/* 第 7 位：讲义与资料库 */}
+          <button
+            type="button"
+            role="tab"
+            aria-selected={activeTab === 'library'}
+            onClick={() => setActiveTab('library')}
+            className={`flex items-center justify-between gap-1.5 px-3 py-2.5 rounded-xl text-xs font-bold transition-all cursor-pointer ${
+              activeTab === 'library'
+                ? 'bg-rose-600 text-white shadow-sm shadow-rose-600/20'
+                : 'bg-slate-50/80 dark:bg-slate-800/80 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 border border-slate-200/80 dark:border-slate-700'
+            }`}
+          >
+            <span className="inline-flex items-center gap-1.5 min-w-0 truncate">
+              <Library className={`w-3.5 h-3.5 shrink-0 ${activeTab === 'library' ? 'text-white' : 'text-emerald-500'}`} />
+              <span className="truncate">讲义与资料库</span>
+            </span>
+            <span
+              className={`text-[10px] px-1.5 py-0.2 rounded-md font-bold shrink-0 tabular-nums ${
+                activeTab === 'library'
+                  ? 'bg-white/20 text-white'
+                  : 'bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300'
+              }`}
+            >
+              {POLITICS_HANDOUTS.length + politicsBooks.length}
+            </span>
+          </button>
+
+          {/* 第 8 位：考点与题收藏 */}
           <button
             type="button"
             role="tab"
             aria-selected={activeTab === 'favorites'}
             onClick={() => setActiveTab('favorites')}
-            className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer shrink-0 ${
+            className={`flex items-center justify-between gap-1.5 px-3 py-2.5 rounded-xl text-xs font-bold transition-all cursor-pointer ${
               activeTab === 'favorites'
-                ? 'bg-rose-600 text-white shadow-xs'
-                : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white hover:bg-white/70 dark:hover:bg-slate-700/60'
+                ? 'bg-rose-600 text-white shadow-sm shadow-rose-600/20'
+                : 'bg-slate-50/80 dark:bg-slate-800/80 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 border border-slate-200/80 dark:border-slate-700'
             }`}
           >
-            <Bookmark className="w-3.5 h-3.5 shrink-0" />
-            <span>考点收藏夹</span>
+            <span className="inline-flex items-center gap-1.5 min-w-0 truncate">
+              <Bookmark className={`w-3.5 h-3.5 shrink-0 ${activeTab === 'favorites' ? 'text-white' : 'text-amber-500'}`} />
+              <span className="truncate">考点与题收藏</span>
+            </span>
             {totalFavCount > 0 && (
-              <span className="px-1.5 py-0.2 rounded-full text-2xs bg-amber-500 text-white font-extrabold">
+              <span
+                className={`text-[10px] px-1.5 py-0.2 rounded-md font-bold shrink-0 tabular-nums ${
+                  activeTab === 'favorites'
+                    ? 'bg-white/20 text-white'
+                    : 'bg-amber-500 text-white'
+                }`}
+              >
                 {totalFavCount}
               </span>
             )}
@@ -2957,1140 +2968,55 @@ export default function Politics() {
       )}
 
       {/* =========================================================================
-          TAB 3: 核心刷题舱（六大模块全覆盖 + 实时接入上传提取的自定义政治单选/多选题库）
+          TAB 1/2/3: 历年真题模考 / 分科专项刷题 / 错题与记录工作台
          ========================================================================= */}
-      {activeTab === 'xiao1000' && (
-        <div className="space-y-4">
-          {/* 顶部题库来源胶囊 + 六大学科 + 题型筛选器 */}
-          <div className="bento-card rounded-3xl p-4 bg-white dark:bg-slate-900/90 border border-slate-200/80 dark:border-slate-700/70 space-y-3">
-            {/* 第一排：题库来源筛选 + 上传导入快捷按钮 */}
-            <div className="flex flex-wrap items-center justify-between gap-2 pb-2.5 border-b border-slate-100 dark:border-slate-800">
-              <div className="flex flex-wrap items-center gap-1.5">
-                <span className="text-xs font-bold text-slate-500 dark:text-slate-400">题库来源：</span>
-                {(
-                  [
-                    { k: 'all', label: `全部题库 (${allPoliticsQuestions.length})` },
-                    { k: 'builtin', label: `内置题库 (${POLITICS_QUESTIONS.length})` },
-                    { k: 'custom', label: `📥 我的导入题库 (${customPoliticsQuestions.length})` },
-                  ] as const
-                ).map((src) => (
-                  <button
-                    key={src.k}
-                    type="button"
-                    onClick={() => {
-                      setQuizSourceFilter(src.k)
-                      setActiveQuestionIdx(0)
-                    }}
-                    className={`px-3 py-1 rounded-xl text-xs font-bold transition-all cursor-pointer ${
-                      quizSourceFilter === src.k
-                        ? 'bg-indigo-600 text-white shadow-2xs'
-                        : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700'
-                    }`}
-                  >
-                    {src.label}
-                  </button>
-                ))}
-              </div>
-
-              <div className="flex items-center gap-2">
-                <span className="text-xs font-mono text-slate-500 dark:text-slate-400 hidden sm:inline">
-                  累计答对 <strong className="text-emerald-600 dark:text-emerald-400">{answeredStats.correct}</strong> / {answeredStats.answered} 题
-                </span>
-                <button
-                  type="button"
-                  onClick={() => openImportModal('import_quiz')}
-                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-xl bg-rose-50 dark:bg-rose-950/50 hover:bg-rose-100 dark:hover:bg-rose-900/60 text-rose-700 dark:text-rose-300 border border-rose-200 dark:border-rose-500/30 text-xs font-bold cursor-pointer"
-                >
-                  <Upload className="w-3.5 h-3.5" />
-                  <span>导入政治 PDF / 文本题库</span>
-                </button>
-              </div>
-            </div>
-
-            {/* 第二排：六大学科筛选 + 单多选 + 搜索 */}
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <div className="flex flex-wrap items-center gap-1.5">
-                <span className="text-xs font-bold text-slate-500 dark:text-slate-400 shrink-0">学科模块：</span>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setXiaoSubjectFilter('all')
-                    setActiveQuestionIdx(0)
-                  }}
-                  className={`px-2.5 sm:px-3 py-1 rounded-xl text-xs font-bold transition-all cursor-pointer shrink-0 ${
-                    xiaoSubjectFilter === 'all'
-                      ? 'bg-rose-600 text-white shadow-2xs'
-                      : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700'
-                  }`}
-                >
-                  全部
-                </button>
-                {POLITICS_SUBJECT_META.map((meta) => (
-                  <button
-                    key={meta.value}
-                    type="button"
-                    onClick={() => {
-                      setXiaoSubjectFilter(meta.value)
-                      setActiveQuestionIdx(0)
-                    }}
-                    className={`px-2.5 sm:px-3 py-1 rounded-xl text-xs font-bold transition-all cursor-pointer shrink-0 ${
-                      xiaoSubjectFilter === meta.value
-                        ? 'bg-rose-600 text-white shadow-2xs'
-                        : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700'
-                    }`}
-                    title={meta.fullLabel}
-                  >
-                    <span className="sm:hidden">{meta.shortLabel}</span>
-                    <span className="hidden sm:inline">{meta.fullLabel}</span>
-                  </button>
-                ))}
-              </div>
-
-              <div className="flex flex-wrap items-center gap-2">
-                <div className="inline-flex rounded-xl bg-slate-100 dark:bg-slate-800 p-0.5 border border-slate-200 dark:border-slate-700">
-                  {(['all', 'single', 'multiple'] as const).map((t) => (
-                    <button
-                      key={t}
-                      type="button"
-                      onClick={() => {
-                        setXiaoTypeFilter(t)
-                        setActiveQuestionIdx(0)
-                      }}
-                      className={`px-2.5 py-1 rounded-lg text-xs font-bold cursor-pointer transition-all ${
-                        xiaoTypeFilter === t
-                          ? 'bg-white dark:bg-slate-700 text-slate-900 dark:text-white shadow-2xs'
-                          : 'text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
-                      }`}
-                    >
-                      {t === 'all' ? '全部题型' : t === 'single' ? '单选题' : '多选题'}
-                    </button>
-                  ))}
-                </div>
-
-                <div className="relative">
-                  <Search className="w-3.5 h-3.5 absolute left-2.5 top-2.5 text-slate-400" />
-                  <input
-                    type="text"
-                    value={xiaoSearchQuery}
-                    onChange={(e) => setXiaoSearchQuery(e.target.value)}
-                    placeholder="搜索题干、章节、考点..."
-                    className="pl-8 pr-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs text-slate-800 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:border-rose-500 w-44 sm:w-56"
-                  />
-                </div>
-              </div>
-            </div>
-          </div>
-
-          {/* 做题主工作台 */}
-          {filteredXiaoQuestions.length > 0 ? (
-            <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
-              {/* 左侧：题号矩阵导航 */}
-              <div className="lg:col-span-3 bento-card rounded-3xl p-4 bg-white dark:bg-slate-900/90 border border-slate-200/80 dark:border-slate-700/70 space-y-3 self-start">
-                <div className="flex items-center justify-between text-xs font-bold text-slate-700 dark:text-slate-200">
-                  <span>题号导航 ({filteredXiaoQuestions.length} 题)</span>
-                  <div className="flex items-center gap-2">
-                    <span className="text-emerald-600 dark:text-emerald-400 font-mono">
-                      已做 {answeredStats.answered}
-                    </span>
-                    {answeredStats.answered > 0 && (
-                      <button
-                        type="button"
-                        onClick={handleResetQuizHistory}
-                        className="text-2xs text-slate-400 hover:text-rose-600 font-normal underline cursor-pointer"
-                      >
-                        重置
-                      </button>
-                    )}
-                  </div>
-                </div>
-
-                <div className="grid grid-cols-5 gap-1.5 max-h-[460px] overflow-y-auto no-scrollbar pr-1">
-                  {filteredXiaoQuestions.map((q, idx) => {
-                    const ans = quizAnswers[q.id]
-                    const isAnswered =
-                      ans !== undefined && (!Array.isArray(ans) || ans.length > 0)
-                    const isRight =
-                      isAnswered &&
-                      (q.type === 'single'
-                        ? ans === q.answer
-                        : Array.isArray(ans) &&
-                          Array.isArray(q.answer) &&
-                          ans.length === q.answer.length &&
-                          ans.every((x, i) => x === (q.answer as string[])[i]))
-                    const isActive = idx === activeQuestionIdx
-
-                    return (
-                      <button
-                        key={q.id}
-                        type="button"
-                        onClick={() => setActiveQuestionIdx(idx)}
-                        className={`h-9 rounded-xl font-mono text-xs font-bold transition-all cursor-pointer ${
-                          isActive
-                            ? 'bg-rose-600 text-white shadow-xs ring-2 ring-rose-400/50'
-                            : isAnswered
-                            ? isRight
-                              ? 'bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-500/30'
-                              : 'bg-rose-50 dark:bg-rose-950/50 text-rose-700 dark:text-rose-300 border border-rose-200 dark:border-rose-500/30'
-                            : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700'
-                        }`}
-                        title={`${idx + 1}. [${q.type === 'single' ? '单选' : '多选'}] ${q.subject}`}
-                      >
-                        {idx + 1}
-                      </button>
-                    )
-                  })}
-                </div>
-
-                <div className="pt-2 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between text-2xs text-slate-400">
-                  <span className="flex items-center gap-1">
-                    <span className="w-2 h-2 rounded-full bg-emerald-500" /> 答对
-                  </span>
-                  <span className="flex items-center gap-1">
-                    <span className="w-2 h-2 rounded-full bg-rose-500" /> 答错
-                  </span>
-                  <span className="flex items-center gap-1">
-                    <span className="w-2 h-2 rounded-full bg-slate-300 dark:bg-slate-600" /> 未做
-                  </span>
-                </div>
-              </div>
-
-              {/* 右侧：单题精练与精准判分解析 */}
-              <div className="lg:col-span-9 space-y-4">
-                {(() => {
-                  const q = filteredXiaoQuestions[activeQuestionIdx] || filteredXiaoQuestions[0]
-                  const userAnswer = quizAnswers[q.id]
-                  const isSubmitted =
-                    q.type === 'single'
-                      ? typeof userAnswer === 'string' && userAnswer.trim().length > 0
-                      : Array.isArray(userAnswer) && userAnswer.length > 0
-                  const isFav = Boolean(favQuestionIds[q.id])
-                  const currentMulti = multiSelectBuffer[q.id] || []
-
-                  const isCorrect =
-                    isSubmitted &&
-                    (q.type === 'single'
-                      ? userAnswer === q.answer
-                      : Array.isArray(userAnswer) &&
-                        Array.isArray(q.answer) &&
-                        q.answer.length > 0 &&
-                        userAnswer.length === q.answer.length &&
-                        userAnswer.every((x, i) => x === (q.answer as string[])[i]))
-
-                  // 多选题少选/错选细分诊断
-                  const isPartialOnly =
-                    isSubmitted &&
-                    !isCorrect &&
-                    q.type === 'multiple' &&
-                    Array.isArray(userAnswer) &&
-                    Array.isArray(q.answer) &&
-                    userAnswer.every((x) => (q.answer as string[]).includes(x)) &&
-                    userAnswer.length < q.answer.length
-
-                  return (
-                    <div className="bento-card bg-white dark:bg-slate-900/90 rounded-3xl p-5 sm:p-7 space-y-5 border border-slate-200/80 dark:border-slate-700/70 shadow-xs">
-                      {/* 题目头部元信息 */}
-                      <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-slate-100 dark:border-slate-800">
-                        <div className="flex flex-wrap items-center gap-2">
-                          <span className="px-2.5 py-0.5 rounded-full bg-rose-50 dark:bg-rose-950/50 border border-rose-200 dark:border-rose-500/30 text-xs font-bold text-rose-700 dark:text-rose-300">
-                            {q.subject}
-                          </span>
-                          <span
-                            className={`px-2.5 py-0.5 rounded-full text-xs font-mono font-bold ${
-                              q.type === 'multiple'
-                                ? 'bg-indigo-50 dark:bg-indigo-950/50 text-indigo-700 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-500/30'
-                                : 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300'
-                            }`}
-                          >
-                            {q.type === 'single' ? '单项选择题 (1分)' : '多项选择题 (2分 · 多选/少选均0分)'}
-                          </span>
-                          {q.isCustom && (
-                            <span className="px-2 py-0.5 rounded-full bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-500/30 text-2xs font-bold text-amber-800 dark:text-amber-300">
-                              📥 我的导入题库
-                            </span>
-                          )}
-                          <span className="text-xs text-slate-400 font-medium">{q.chapter}</span>
-                        </div>
-
-                        <div className="flex items-center gap-2">
-                          {q.relatedYear && (
-                            <button
-                              type="button"
-                              onClick={() => jumpToTimelineByQuestion(q.relatedYear!)}
-                              className="inline-flex items-center gap-1 text-xs font-bold text-indigo-600 dark:text-indigo-300 hover:text-indigo-800 bg-indigo-50 dark:bg-indigo-950/50 border border-indigo-200 dark:border-indigo-500/30 px-2.5 py-1 rounded-xl cursor-pointer"
-                            >
-                              <Compass className="w-3.5 h-3.5" />
-                              <span>时空轴 {q.relatedYear} 年</span>
-                            </button>
-                          )}
-                          <button
-                            type="button"
-                            onClick={() => toggleFavQuestion(q.id)}
-                            className={`inline-flex items-center gap-1 text-xs font-bold px-3 py-1 rounded-xl border cursor-pointer transition-all ${
-                              isFav
-                                ? 'bg-amber-100 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300 border-amber-300 dark:border-amber-500/40'
-                                : 'bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-700'
-                            }`}
-                          >
-                            {isFav ? (
-                              <BookmarkCheck className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400" />
-                            ) : (
-                              <Bookmark className="w-3.5 h-3.5" />
-                            )}
-                            <span>{isFav ? '已收藏' : '收藏此题'}</span>
-                          </button>
-                        </div>
-                      </div>
-
-                      {/* 题干 */}
-                      <div className="text-base sm:text-lg font-bold text-slate-900 dark:text-slate-100 leading-[1.75] tracking-tight">
-                        <span className="text-rose-600 dark:text-rose-400 font-mono mr-2">
-                          第 {activeQuestionIdx + 1} 题.
-                        </span>
-                        {q.question}
-                      </div>
-
-                      {/* 选项组（精准标红标绿 + 漏选提示） */}
-                      <div className="space-y-2.5">
-                        {(['A', 'B', 'C', 'D'] as const).map((optKey) => {
-                          const optText = q.options[optKey]
-                          const isUserPicked =
-                            q.type === 'single'
-                              ? userAnswer === optKey
-                              : Array.isArray(userAnswer) && userAnswer.includes(optKey)
-                          const isMultiChecked = q.type === 'multiple' && currentMulti.includes(optKey)
-                          const isRightAnswer =
-                            q.type === 'single'
-                              ? q.answer === optKey
-                              : Array.isArray(q.answer) && q.answer.includes(optKey)
-
-                          let itemStyle =
-                            'border-slate-200/80 dark:border-slate-700/80 bg-white dark:bg-slate-800/60 hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-800 dark:text-slate-100'
-                          let badgeStyle = 'bg-slate-100 dark:bg-slate-700 text-slate-600 dark:text-slate-300'
-                          let statusTag: string | null = null
-
-                          if (isSubmitted) {
-                            if (isRightAnswer && isUserPicked) {
-                              itemStyle =
-                                'border-emerald-400 dark:border-emerald-500/60 bg-emerald-50/90 dark:bg-emerald-950/40 text-emerald-950 dark:text-emerald-100 font-semibold'
-                              badgeStyle = 'bg-emerald-600 text-white'
-                              statusTag = '✓ 命中正确项'
-                            } else if (isRightAnswer && !isUserPicked) {
-                              itemStyle =
-                                'border-dashed border-emerald-400 dark:border-emerald-500/60 bg-emerald-50/40 dark:bg-emerald-950/20 text-emerald-900 dark:text-emerald-200 font-semibold'
-                              badgeStyle = 'bg-emerald-500/20 text-emerald-700 dark:text-emerald-300 border border-emerald-400'
-                              statusTag = q.type === 'multiple' ? '⚠️ 漏选正确项' : '✓ 正确答案'
-                            } else if (!isRightAnswer && isUserPicked) {
-                              itemStyle =
-                                'border-rose-400 dark:border-rose-500/60 bg-rose-50/90 dark:bg-rose-950/40 text-rose-950 dark:text-rose-100'
-                              badgeStyle = 'bg-rose-600 text-white'
-                              statusTag = '✕ 误选干扰项'
-                            }
-                          } else if (q.type === 'multiple' && isMultiChecked) {
-                            itemStyle =
-                              'border-indigo-500 bg-indigo-50/80 dark:bg-indigo-950/40 text-indigo-950 dark:text-indigo-100 font-semibold'
-                            badgeStyle = 'bg-indigo-600 text-white'
-                          }
-
-                          return (
-                            <div
-                              key={optKey}
-                              onClick={() => {
-                                if (isSubmitted) return
-                                if (q.type === 'single') {
-                                  handleSingleSelect(q.id, optKey)
-                                } else {
-                                  handleMultiToggle(q.id, optKey)
-                                }
-                              }}
-                              className={`flex items-start justify-between gap-3 p-3.5 rounded-2xl border transition-all cursor-pointer ${itemStyle}`}
-                            >
-                              <div className="flex items-start gap-3 min-w-0">
-                                <div
-                                  className={`w-7 h-7 rounded-xl flex items-center justify-center font-mono font-bold text-xs shrink-0 ${badgeStyle}`}
-                                >
-                                  {optKey}
-                                </div>
-                                <div className="text-xs sm:text-sm pt-0.5 leading-relaxed">{optText}</div>
-                              </div>
-                              {statusTag && (
-                                <span
-                                  className={`text-2xs font-extrabold px-2 py-0.5 rounded-full shrink-0 mt-0.5 ${
-                                    isRightAnswer
-                                      ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
-                                      : 'bg-rose-500/15 text-rose-700 dark:text-rose-300'
-                                  }`}
-                                >
-                                  {statusTag}
-                                </span>
-                              )}
-                            </div>
-                          )
-                        })}
-                      </div>
-
-                      {/* 多选题提交按钮 */}
-                      {q.type === 'multiple' && !isSubmitted && (
-                        <div className="flex justify-end">
-                          <button
-                            type="button"
-                            disabled={currentMulti.length === 0}
-                            onClick={() => handleMultiSubmit(q.id)}
-                            className="px-5 py-2.5 rounded-2xl bg-indigo-600 hover:bg-indigo-500 disabled:opacity-40 text-white text-xs font-bold transition-all shadow-xs cursor-pointer"
-                          >
-                            提交多项选择题（已选：{currentMulti.join('') || '未选'}）
-                          </button>
-                        </div>
-                      )}
-
-                      {/* 判分结果与名师深度解析 */}
-                      {isSubmitted && (
-                        <div className="rounded-2xl p-4 sm:p-5 bg-slate-50/90 dark:bg-slate-800/60 border border-slate-200/80 dark:border-slate-700 space-y-3.5 animate-fade-in-up">
-                          <div className="flex flex-wrap items-center justify-between gap-2">
-                            <div className="flex flex-wrap items-center gap-2.5">
-                              {isCorrect ? (
-                                <span className="inline-flex items-center gap-1 text-emerald-700 dark:text-emerald-400 font-extrabold text-sm">
-                                  <Check className="w-4 h-4" /> 回答正确！满分拿下
-                                </span>
-                              ) : isPartialOnly ? (
-                                <span className="inline-flex items-center gap-1 text-amber-700 dark:text-amber-400 font-extrabold text-sm">
-                                  <AlertTriangle className="w-4 h-4" /> 少选漏选（政治多选少选得 0 分）
-                                </span>
-                              ) : (
-                                <span className="inline-flex items-center gap-1 text-rose-700 dark:text-rose-400 font-extrabold text-sm">
-                                  <X className="w-4 h-4" /> 回答错误
-                                </span>
-                              )}
-                              <span className="font-mono text-xs text-slate-600 dark:text-slate-300">
-                                你的作答：
-                                <strong className="mx-1 font-bold">
-                                  {Array.isArray(userAnswer) ? userAnswer.join('') : userAnswer}
-                                </strong>
-                                ｜ 标准答案：
-                                <strong className="text-emerald-700 dark:text-emerald-400 text-sm ml-1 font-bold">
-                                  {Array.isArray(q.answer) ? q.answer.join('') : q.answer}
-                                </strong>
-                              </span>
-                            </div>
-
-                            <button
-                              type="button"
-                              onClick={() => {
-                                setQuizAnswers((prev) => {
-                                  const next = { ...prev }
-                                  delete next[q.id]
-                                  return next
-                                })
-                              }}
-                              className="inline-flex items-center gap-1 text-xs text-slate-500 dark:text-slate-300 hover:text-rose-600 dark:hover:text-rose-400 cursor-pointer"
-                            >
-                              <RotateCcw className="w-3.5 h-3.5" />
-                              <span>重做此题</span>
-                            </button>
-                          </div>
-
-                          <div className="p-3.5 rounded-2xl bg-white dark:bg-slate-900/90 border border-slate-200 dark:border-slate-700">
-                            <div className="text-xs font-extrabold text-slate-900 dark:text-slate-100 mb-1 flex items-center gap-1.5">
-                              <Sparkles className="w-3.5 h-3.5 text-amber-500" />
-                              <span>【核心考点精析】{q.keyKnowledgeCard.title}</span>
-                            </div>
-                            <p className="text-xs text-slate-700 dark:text-slate-300 leading-relaxed">
-                              {q.analysis.corePoint}
-                            </p>
-                            {q.keyKnowledgeCard.formula && (
-                              <div className="mt-2 px-2.5 py-1.5 rounded-lg bg-indigo-50/80 dark:bg-indigo-950/40 text-indigo-800 dark:text-indigo-200 text-2xs font-mono font-bold">
-                                💡 速记公式：{q.keyKnowledgeCard.formula}
-                              </div>
-                            )}
-                          </div>
-
-                          <div className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed bg-white/80 dark:bg-slate-900/70 p-3 rounded-xl border border-slate-200 dark:border-slate-700">
-                            <div className="font-bold text-slate-800 dark:text-slate-100 mb-1">【选项逐项剖析】</div>
-                            {q.analysis.optionBreakdown}
-                          </div>
-
-                          {q.analysis.pitfallWarning && (
-                            <div className="p-3 rounded-xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-500/30 text-xs text-rose-900 dark:text-rose-200">
-                              <strong className="text-rose-700 dark:text-rose-300">【命题陷阱排雷】</strong>
-                              {q.analysis.pitfallWarning}
-                            </div>
-                          )}
-                        </div>
-                      )}
-
-                      {/* 题目底部翻页器 */}
-                      <div className="flex items-center justify-between pt-3 border-t border-slate-100 dark:border-slate-800">
-                        <button
-                          type="button"
-                          disabled={activeQuestionIdx === 0}
-                          onClick={() => setActiveQuestionIdx((i) => Math.max(0, i - 1))}
-                          className="px-4 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-xs font-bold disabled:opacity-40 cursor-pointer"
-                        >
-                          ← 上一题
-                        </button>
-                        <span className="font-mono text-xs font-bold text-slate-500 dark:text-slate-400">
-                          {activeQuestionIdx + 1} / {filteredXiaoQuestions.length}
-                        </span>
-                        <button
-                          type="button"
-                          disabled={activeQuestionIdx === filteredXiaoQuestions.length - 1}
-                          onClick={() =>
-                            setActiveQuestionIdx((i) => Math.min(filteredXiaoQuestions.length - 1, i + 1))
-                          }
-                          className="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-xs font-bold disabled:opacity-40 cursor-pointer shadow-2xs"
-                        >
-                          下一题 →
-                        </button>
-                      </div>
-                    </div>
-                  )
-                })()}
-              </div>
-            </div>
-          ) : (
-            <div className="bento-card rounded-3xl p-8 text-center bg-white dark:bg-slate-900/90 border border-slate-200/80 dark:border-slate-700/70 space-y-3">
-              <HelpCircle className="w-8 h-8 mx-auto text-slate-400" />
-              <div className="text-sm font-bold text-slate-700 dark:text-slate-200">
-                {quizSourceFilter === 'custom' && customPoliticsQuestions.length === 0
-                  ? '尚未导入自定义政治题目'
-                  : '未找到符合当前筛选条件的题目'}
-              </div>
-              {quizSourceFilter === 'custom' && customPoliticsQuestions.length === 0 ? (
-                <div className="space-y-2">
-                  <p className="text-xs text-slate-500 dark:text-slate-400">
-                    点击右上角「上传政治讲义 / PDF题库」，导入你的肖1000、腿姐或模拟卷文本，即可在此开启单选与多选实战！
-                  </p>
-                  <button
-                    type="button"
-                    onClick={() => openImportModal('import_quiz')}
-                    className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-xs font-bold cursor-pointer"
-                  >
-                    <Upload className="w-3.5 h-3.5" />
-                    <span>立即上传提取政治题库</span>
-                  </button>
-                </div>
-              ) : (
-                <button
-                  type="button"
-                  onClick={() => {
-                    setQuizSourceFilter('all')
-                    setXiaoSubjectFilter('all')
-                    setXiaoTypeFilter('all')
-                    setXiaoSearchQuery('')
-                  }}
-                  className="text-xs text-rose-600 dark:text-rose-400 font-bold hover:underline cursor-pointer"
-                >
-                  重置全部筛选条件
-                </button>
-              )}
-            </div>
-          )}
-        </div>
+      {(activeTab === 'real_papers' || activeTab === 'practice' || activeTab === 'mistakes') && (
+        <Suspense fallback={<SuspenseTimeoutFallback label="正在载入政治刷题工作台" />}>
+          <PoliticsQuizWorkspace
+            activeHubTab={activeTab as PoliticsQuizHubTab}
+            onChangeHubTab={(t) => setActiveTab(t)}
+            allQuestions={allPoliticsQuestions}
+            customCount={customPoliticsQuestions.length}
+            quizAnswers={quizAnswers}
+            onUpdateQuizAnswers={setQuizAnswers}
+            questionMeta={questionMeta}
+            onUpdateQuestionMeta={setQuestionMeta}
+            sessions={sessions}
+            onSaveSession={handleSaveSession}
+            onDeleteSession={handleDeleteSession}
+            activeDraft={activeDraft}
+            onSaveDraft={setActiveDraft}
+            favQuestionIds={favQuestionIds}
+            onToggleFavQuestion={toggleFavQuestion}
+            onSaveErrorToVault={handleSaveErrorToVault}
+            onSubmitSessionToServer={handleSubmitSessionToServer}
+            onJumpToTimeline={jumpToTimelineByQuestion}
+            onJumpToSubjectiveByYear={(yr) => {
+              setTargetSubjectiveYear(yr)
+              setBoosterSubTab('subjective')
+              setActiveTab('booster')
+            }}
+            onOpenImportModal={(t) => openImportModal(t || 'import_quiz')}
+            onResetAllQuizHistory={handleResetQuizHistory}
+            pendingLaunchRequest={pendingLaunchRequest}
+            onClearPendingLaunch={() => setPendingLaunchRequest(null)}
+          />
+        </Suspense>
       )}
 
       {/* =========================================================================
-          TAB 4: 🎯 帽子题速查挖空 + ✍️ 34–38 主观材料分析题踩点背诵与 AI 阅卷舱
+          TAB 4: 🎯 帽子题速查挖空 + ✍️ 34–38 主观材料分析大题（真题分层 + AI 阅卷）
          ========================================================================= */}
       {activeTab === 'booster' && (
-        <div className="space-y-4">
-          {/* 子模式双引擎切换顶栏 */}
-          <div className="bento-card rounded-3xl p-3.5 sm:p-4 bg-white dark:bg-slate-900/90 border border-slate-200/80 dark:border-slate-700/70 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-            <div className="inline-flex rounded-2xl bg-slate-100 dark:bg-slate-800 p-1 border border-slate-200 dark:border-slate-700 self-start">
-              <button
-                type="button"
-                onClick={() => setBoosterSubTab('hats')}
-                className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-extrabold transition-all cursor-pointer ${
-                  boosterSubTab === 'hats'
-                    ? 'bg-rose-600 text-white shadow-xs'
-                    : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
-                }`}
-              >
-                <Target className="w-3.5 h-3.5" />
-                <span>🎯 高频“帽子题”精准速查 ({POLITICS_HAT_ITEMS.length})</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => setBoosterSubTab('subjective')}
-                className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-extrabold transition-all cursor-pointer ${
-                  boosterSubTab === 'subjective'
-                    ? 'bg-indigo-600 text-white shadow-xs'
-                    : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
-                }`}
-              >
-                <PenTool className="w-3.5 h-3.5" />
-                <span>✍️ 34–38 主观大题踩点默写 & AI 阅卷</span>
-              </button>
-            </div>
-
-            <div className="text-xs text-slate-500 dark:text-slate-400">
-              {boosterSubTab === 'hats'
-                ? '攻克单选/多选一字之差定性词：支持按 7 类帽子标签检索与行内点击挖空自测'
-                : '肖四必背三色踩点拆解：本地即时计算采分词命中率 + 呼叫 AI 阅卷组长按 10 分制给分'}
-            </div>
-          </div>
-
-          {/* ── 子舱 A：高频“帽子题”精准对比检索与行内挖空背诵 ── */}
-          {boosterSubTab === 'hats' && (
-            <div className="space-y-4">
-              <div className="bento-card rounded-3xl p-4 bg-white dark:bg-slate-900/90 border border-slate-200/80 dark:border-slate-700/70 space-y-3">
-                {/* 学科筛选 + 搜索 + 一键全遮罩/全显影 */}
-                <div className="flex flex-wrap items-center justify-between gap-2.5">
-                  <div className="flex flex-wrap items-center gap-1.5">
-                    <span className="text-xs font-bold text-slate-500 dark:text-slate-400">学科：</span>
-                    <button
-                      type="button"
-                      onClick={() => setHatSubjectFilter('all')}
-                      className={`px-2.5 py-1 rounded-xl text-xs font-bold cursor-pointer ${
-                        hatSubjectFilter === 'all'
-                          ? 'bg-rose-600 text-white'
-                          : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300'
-                      }`}
-                    >
-                      全部五科
-                    </button>
-                    {HAT_SUBJECT_LIST.map((subj) => (
-                      <button
-                        key={subj}
-                        type="button"
-                        onClick={() => setHatSubjectFilter(subj)}
-                        className={`px-2.5 py-1 rounded-xl text-xs font-bold cursor-pointer ${
-                          hatSubjectFilter === subj
-                            ? 'bg-rose-600 text-white'
-                            : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300'
-                        }`}
-                      >
-                        {subj}
-                      </button>
-                    ))}
-                  </div>
-
-                  <div className="flex flex-wrap items-center gap-2">
-                    <div className="relative">
-                      <Search className="w-3.5 h-3.5 absolute left-2.5 top-2.5 text-slate-400" />
-                      <input
-                        type="text"
-                        value={hatSearchQuery}
-                        onChange={(e) => setHatSearchQuery(e.target.value)}
-                        placeholder="搜索如：唯一特性、枢纽、精髓..."
-                        className="pl-8 pr-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs text-slate-800 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:border-rose-500 w-52"
-                      />
-                    </div>
-
-                    <button
-                      type="button"
-                      onClick={() => handleToggleAllHatsMask(!hatGlobalMask)}
-                      className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-extrabold border cursor-pointer transition-all ${
-                        hatGlobalMask
-                          ? 'bg-indigo-600 text-white border-indigo-500 shadow-2xs'
-                          : 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 border-slate-200 dark:border-slate-700'
-                      }`}
-                    >
-                      {hatGlobalMask ? <Eye className="w-3.5 h-3.5" /> : <EyeOff className="w-3.5 h-3.5" />}
-                      <span>{hatGlobalMask ? '👁️ 一键全部显影' : '🙈 一键全遮罩自测'}</span>
-                    </button>
-                  </div>
-                </div>
-
-                {/* 7 大定性词帽子标签筛选 */}
-                <div className="flex flex-wrap items-center gap-1.5 pt-2 border-t border-slate-100 dark:border-slate-800">
-                  <span className="text-xs font-bold text-slate-500 dark:text-slate-400">定性标签：</span>
-                  <button
-                    type="button"
-                    onClick={() => setHatTagFilter('all')}
-                    className={`px-2.5 py-1 rounded-lg text-2xs font-bold cursor-pointer ${
-                      hatTagFilter === 'all'
-                        ? 'bg-amber-500 text-slate-950 font-black'
-                        : 'bg-amber-50 dark:bg-amber-950/40 text-amber-800 dark:text-amber-300 border border-amber-200/70 dark:border-amber-500/30'
-                    }`}
-                  >
-                    全部标签 ({POLITICS_HAT_ITEMS.length})
-                  </button>
-                  {HAT_CATEGORY_TAGS.map((tag) => (
-                    <button
-                      key={tag}
-                      type="button"
-                      onClick={() => setHatTagFilter(tag)}
-                      className={`px-2.5 py-1 rounded-lg text-2xs font-bold cursor-pointer transition-all ${
-                        hatTagFilter === tag
-                          ? 'bg-amber-500 text-slate-950 font-black shadow-2xs'
-                          : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-amber-50 dark:hover:bg-amber-950/30'
-                      }`}
-                    >
-                      {tag}
-                    </button>
-                  ))}
-                </div>
-              </div>
-
-              {/* 帽子题卡片网格（支持单条 Inline Cloze 点击显影/遮回） */}
-              {filteredHatItems.length > 0 ? (
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
-                  {filteredHatItems.map((item) => {
-                    const isVisible = hatGlobalMask
-                      ? Boolean(hatRevealedMap[item.id])
-                      : hatRevealedMap[item.id] !== false
-
-                    return (
-                      <div
-                        key={item.id}
-                        className="bento-card rounded-2xl p-4 bg-white dark:bg-slate-900/90 border border-slate-200/80 dark:border-slate-700/70 flex flex-col justify-between gap-2.5"
-                      >
-                        <div className="space-y-2">
-                          <div className="flex items-center justify-between gap-2">
-                            <div className="flex items-center gap-1.5">
-                              <span className="px-2 py-0.5 rounded-md bg-rose-50 dark:bg-rose-950/50 text-rose-700 dark:text-rose-300 border border-rose-200/80 dark:border-rose-500/30 text-2xs font-extrabold">
-                                {item.subject}
-                              </span>
-                              <span className="px-2 py-0.5 rounded-md bg-amber-50 dark:bg-amber-950/40 text-amber-800 dark:text-amber-300 border border-amber-200/80 dark:border-amber-500/30 text-2xs font-bold">
-                                {item.category}
-                              </span>
-                            </div>
-                            <span className="text-2xs font-mono font-bold text-rose-600 dark:text-rose-400">
-                              {item.frequency}
-                            </span>
-                          </div>
-
-                          {/* 提问词 + 行内点击挖空遮罩 (Inline Cloze) */}
-                          <div className="text-sm font-bold text-slate-900 dark:text-slate-100 leading-relaxed pt-0.5">
-                            <span>{item.prompt}是：</span>
-                            {isVisible ? (
-                              <button
-                                type="button"
-                                onClick={() => toggleSingleHatCloze(item.id)}
-                                title="点击重新遮罩复测"
-                                className="inline-flex items-center gap-1 px-2.5 py-0.5 mx-1 rounded-lg bg-emerald-50 dark:bg-emerald-950/50 text-emerald-800 dark:text-emerald-300 border border-emerald-300 dark:border-emerald-500/40 font-extrabold text-sm cursor-pointer hover:opacity-85 transition-all text-left"
-                              >
-                                <span>{item.answer}</span>
-                              </button>
-                            ) : (
-                              <button
-                                type="button"
-                                onClick={() => toggleSingleHatCloze(item.id)}
-                                className="inline-flex items-center gap-1 px-3 py-0.5 mx-1 rounded-lg bg-indigo-50 dark:bg-indigo-950/60 hover:bg-indigo-100 dark:hover:bg-indigo-900/70 text-indigo-700 dark:text-indigo-300 border border-dashed border-indigo-400 dark:border-indigo-500/50 font-mono text-xs font-extrabold cursor-pointer transition-all"
-                              >
-                                <span>[ 点击显影 ]</span>
-                              </button>
-                            )}
-                          </div>
-                        </div>
-
-                        {/* 易混对比排雷（当答案显影后展示完整排雷，防止遮罩自测时提前剧透） */}
-                        <div className="pt-2 border-t border-slate-100 dark:border-slate-800 text-xs">
-                          {isVisible ? (
-                            <p className="text-slate-600 dark:text-slate-300 leading-relaxed">
-                              <strong className="text-amber-700 dark:text-amber-400">⚡ 易混对比：</strong>
-                              {item.contrastTip}
-                            </p>
-                          ) : (
-                            <p className="text-2xs text-slate-400 dark:text-slate-500 italic">
-                              💡 先在脑海中默念定性词答案，点击上方「[ 点击显影 ]」同时揭晓易混干扰项排雷
-                            </p>
-                          )}
-                        </div>
-                      </div>
-                    )
-                  })}
-                </div>
-              ) : (
-                <div className="bento-card rounded-2xl p-8 text-center text-xs text-slate-500 dark:text-slate-400">
-                  未检索到匹配的“帽子题”词条，请尝试更换筛选标签或搜索词。
-                </div>
-              )}
-            </div>
-          )}
-
-          {/* ── 子舱 B：34–38 主观材料分析大题踩点背诵与 AI 阅卷舱 ── */}
-          {boosterSubTab === 'subjective' && (
-            <div className="space-y-4">
-              {/* 冲刺期高频关键词挖空默写（优先推荐） */}
-              <Suspense fallback={null}>
-                <SubjectiveClozePractice />
-              </Suspense>
-
-              {/* 顶部 34–38 题号导航卡片 */}
-              <div className="grid grid-cols-2 sm:grid-cols-5 gap-2.5">
-                {POLITICS_SUBJECTIVE_QUESTIONS.map((item) => {
-                  const isSelected = item.id === activeSubjective.id
-                  const hasDraft = Boolean((userEssayDrafts[item.id] || '').trim())
-                  return (
-                    <button
-                      key={item.id}
-                      type="button"
-                      onClick={() => {
-                        setActiveSubjectiveId(item.id)
-                        setAiGradingError(null)
-                      }}
-                      className={`p-3 rounded-2xl border text-left transition-all cursor-pointer ${
-                        isSelected
-                          ? 'bg-indigo-600 text-white border-indigo-500 shadow-sm'
-                          : 'bg-white dark:bg-slate-900/90 text-slate-800 dark:text-slate-100 border-slate-200/80 dark:border-slate-700/70 hover:border-indigo-300 dark:hover:border-indigo-500/50'
-                      }`}
-                    >
-                      <div className="flex items-center justify-between gap-1">
-                        <span className="font-mono text-xs font-black">{item.questionNo}</span>
-                        {hasDraft && (
-                          <span
-                            className={`text-2xs px-1.5 py-0.2 rounded-full font-bold ${
-                              isSelected
-                                ? 'bg-white/20 text-white'
-                                : 'bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300'
-                            }`}
-                          >
-                            已练
-                          </span>
-                        )}
-                      </div>
-                      <div
-                        className={`text-xs font-bold mt-1 truncate ${
-                          isSelected ? 'text-indigo-100' : 'text-slate-600 dark:text-slate-300'
-                        }`}
-                      >
-                        {item.topicBadge}
-                      </div>
-                    </button>
-                  )
-                })}
-              </div>
-
-              {/* 左右双栏：左栏三色踩点范本拆解 + 右栏默写命中率自测 & AI 阅卷组长 */}
-              <div className="grid grid-cols-1 xl:grid-cols-12 gap-4 items-start">
-                {/* 左栏：材料 + 设问 + 三色踩点拆解视图 (6列) */}
-                <div className="xl:col-span-6 bento-card rounded-3xl p-4 sm:p-6 bg-white dark:bg-slate-900/90 border border-slate-200/80 dark:border-slate-700/70 space-y-4">
-                  <div className="space-y-2 pb-3 border-b border-slate-100 dark:border-slate-800">
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <span className="px-2.5 py-0.5 rounded-full bg-indigo-50 dark:bg-indigo-950/50 border border-indigo-200 dark:border-indigo-500/30 text-xs font-extrabold text-indigo-700 dark:text-indigo-300">
-                        {activeSubjective.questionNo} · {activeSubjective.subject}
-                      </span>
-                      <span className="text-2xs font-mono text-slate-400">满分 10 分 · 肖四经典范式</span>
-                    </div>
-                    <h2 className="text-base sm:text-lg font-extrabold text-slate-900 dark:text-slate-100 leading-snug">
-                      {activeSubjective.title}
-                    </h2>
-                  </div>
-
-                  {/* 材料背景与设问 */}
-                  <div className="rounded-2xl p-3.5 bg-slate-50 dark:bg-slate-800/70 border border-slate-200/80 dark:border-slate-700 space-y-2.5 text-xs">
-                    <p className="text-slate-700 dark:text-slate-300 leading-relaxed">
-                      {activeSubjective.materialBackground}
-                    </p>
-                    <div className="pt-2 border-t border-slate-200/70 dark:border-slate-700 space-y-1">
-                      <div className="font-extrabold text-slate-900 dark:text-slate-100">【真题设问】</div>
-                      {activeSubjective.subQuestions.map((sq, i) => (
-                        <div key={i} className="font-semibold text-indigo-800 dark:text-indigo-300 leading-relaxed">
-                          {sq}
-                        </div>
-                      ))}
-                    </div>
-                  </div>
-
-                  {/* 三色踩点标准答案拆解控制器 */}
-                  <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
-                    <div className="flex flex-wrap items-center gap-1.5 text-2xs font-bold">
-                      <span className="px-2 py-0.5 rounded-md bg-indigo-50 dark:bg-indigo-950/50 text-indigo-700 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-500/30">
-                        📘 核心原理必背句
-                      </span>
-                      <span className="px-2 py-0.5 rounded-md bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-500/30">
-                        📗 结合材料过渡句
-                      </span>
-                      <span className="px-2 py-0.5 rounded-md bg-amber-50 dark:bg-amber-950/50 text-amber-800 dark:text-amber-300 border border-amber-200 dark:border-amber-500/30">
-                        📙 意义升华总结句
-                      </span>
-                    </div>
-
-                    <div className="flex items-center gap-1.5">
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setMaskPrincipleSegments((v) => !v)
-                          setRevealedSegmentKeys({})
-                        }}
-                        className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-xl text-2xs font-extrabold border cursor-pointer transition-all ${
-                          maskPrincipleSegments
-                            ? 'bg-indigo-600 text-white border-indigo-500'
-                            : 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 border-slate-200 dark:border-slate-700'
-                        }`}
-                      >
-                        {maskPrincipleSegments ? <EyeOff className="w-3 h-3" /> : <Eye className="w-3 h-3" />}
-                        <span>{maskPrincipleSegments ? '已遮罩核心原理句' : '一键遮罩核心采分句'}</span>
-                      </button>
-
-                      <button
-                        type="button"
-                        onClick={() => setHideFullReferenceInRecite((v) => !v)}
-                        className="px-2.5 py-1 rounded-xl text-2xs font-bold bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700 cursor-pointer"
-                      >
-                        {hideFullReferenceInRecite ? '展开范本' : '闭卷隐藏范本'}
-                      </button>
-                    </div>
-                  </div>
-
-                  {/* 三色踩点段落展示 */}
-                  {hideFullReferenceInRecite ? (
-                    <div className="rounded-2xl p-6 border border-dashed border-indigo-300 dark:border-indigo-500/40 bg-indigo-50/40 dark:bg-indigo-950/20 text-center space-y-2">
-                      <div className="text-xs font-extrabold text-indigo-800 dark:text-indigo-300">
-                        🙈 当前处于全闭卷默写模式，标准答案已临时折叠防剧透
-                      </div>
-                      <button
-                        type="button"
-                        onClick={() => setHideFullReferenceInRecite(false)}
-                        className="px-3 py-1 rounded-xl bg-indigo-600 text-white text-xs font-bold cursor-pointer"
-                      >
-                        默写完毕，展开三色标准范本核对
-                      </button>
-                    </div>
-                  ) : (
-                    <div className="space-y-2.5">
-                      {activeSubjective.segments.map((seg, idx) => {
-                        const segKey = `${activeSubjective.id}-${idx}`
-                        const isMasked =
-                          seg.type === 'principle' && maskPrincipleSegments && !revealedSegmentKeys[segKey]
-
-                        const boxClass =
-                          seg.type === 'principle'
-                            ? 'bg-indigo-50/70 dark:bg-indigo-950/35 border-indigo-200 dark:border-indigo-500/35 text-indigo-950 dark:text-indigo-100'
-                            : seg.type === 'material'
-                            ? 'bg-emerald-50/70 dark:bg-emerald-950/35 border-emerald-200 dark:border-emerald-500/35 text-emerald-950 dark:text-emerald-100'
-                            : 'bg-amber-50/70 dark:bg-amber-950/35 border-amber-200 dark:border-amber-500/35 text-amber-950 dark:text-amber-100'
-
-                        return (
-                          <div key={segKey} className={`rounded-2xl p-3.5 border ${boxClass} space-y-1.5`}>
-                            <div className="flex items-center justify-between gap-2">
-                              <span className="text-2xs font-extrabold">{seg.label}</span>
-                              {seg.type === 'principle' && maskPrincipleSegments && revealedSegmentKeys[segKey] && (
-                                <button
-                                  type="button"
-                                  onClick={() =>
-                                    setRevealedSegmentKeys((prev) => ({ ...prev, [segKey]: false }))
-                                  }
-                                  className="text-2xs underline opacity-75 cursor-pointer"
-                                >
-                                  重新遮罩
-                                </button>
-                              )}
-                            </div>
-
-                            {isMasked ? (
-                              <button
-                                type="button"
-                                onClick={() =>
-                                  setRevealedSegmentKeys((prev) => ({ ...prev, [segKey]: true }))
-                                }
-                                className="w-full py-2.5 px-3 rounded-xl bg-white/80 dark:bg-slate-900/70 border border-dashed border-indigo-400 text-xs font-bold text-indigo-700 dark:text-indigo-300 cursor-pointer text-left"
-                              >
-                                🔒 核心原理必背句已遮罩 —— 先在右侧默写，点击此处显影核对
-                              </button>
-                            ) : (
-                              <p className="text-xs leading-relaxed font-medium">{seg.text}</p>
-                            )}
-                          </div>
-                        )
-                      })}
-                    </div>
-                  )}
-
-                  {/* 阅卷组长心法 */}
-                  <div className="rounded-2xl p-3.5 bg-rose-50/80 dark:bg-rose-950/35 border border-rose-200 dark:border-rose-500/30 text-xs text-rose-900 dark:text-rose-200 leading-relaxed">
-                    <strong className="text-rose-700 dark:text-rose-300">💡 阅卷组长排版心法：</strong>
-                    {activeSubjective.examinerTip}
-                  </div>
-                </div>
-
-                {/* 右栏：考生默写命中率即时诊断 + AI 阅卷组长流式批改舱 (6列) */}
-                <div className="xl:col-span-6 bento-card rounded-3xl p-4 sm:p-6 bg-white dark:bg-slate-900/90 border border-slate-200/80 dark:border-slate-700/70 space-y-4">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <div>
-                      <h3 className="text-base font-extrabold text-slate-900 dark:text-slate-100 flex items-center gap-1.5">
-                        <PenTool className="w-4 h-4 text-rose-600 dark:text-rose-400" />
-                        <span>考场背诵默写 & 采分词雷达舱</span>
-                      </h3>
-                      <p className="text-2xs text-slate-500 dark:text-slate-400 mt-0.5">
-                        输入作答要点即时高亮命中的官方采分词，支持 Ctrl + Enter 呼叫 AI 政治阅卷组长给分
-                      </p>
-                    </div>
-
-                    <div className="flex items-center gap-2">
-                      <span className="text-2xs font-mono text-slate-400">{currentDraft.length} 字</span>
-                      {currentDraft.length > 0 && (
-                        <button
-                          type="button"
-                          onClick={() =>
-                            setUserEssayDrafts((prev) => ({ ...prev, [activeSubjective.id]: '' }))
-                          }
-                          className="text-2xs text-slate-400 hover:text-rose-600 underline cursor-pointer"
-                        >
-                          清空重写
-                        </button>
-                      )}
-                    </div>
-                  </div>
-
-                  {/* 中文输入法 IME 安全默写框 */}
-                  <textarea
-                    rows={7}
-                    value={currentDraft}
-                    onCompositionStart={() => {
-                      isImeComposingRef.current = true
-                    }}
-                    onCompositionEnd={() => {
-                      isImeComposingRef.current = false
-                    }}
-                    onChange={(e) => {
-                      const val = e.target.value
-                      setUserEssayDrafts((prev) => ({ ...prev, [activeSubjective.id]: val }))
-                    }}
-                    onKeyDown={(e) => {
-                      if (
-                        (e.ctrlKey || e.metaKey) &&
-                        e.key === 'Enter' &&
-                        !e.nativeEvent.isComposing &&
-                        !isImeComposingRef.current &&
-                        e.keyCode !== 229
-                      ) {
-                        e.preventDefault()
-                        if (!isAiGrading) handleRequestAiGrading()
-                      }
-                    }}
-                    placeholder={`请在此默写【${activeSubjective.questionNo}】分点作答要点...\n建议格式：\n（1）首先，从唯物辩证法/核心理论来看，……（原理必背句）\n结合材料可知，……（扣题分析）\n（2）其次，我们必须坚持……（方法论/意义升华）`}
-                    className="w-full rounded-2xl p-3.5 border border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-800/80 text-xs sm:text-sm text-slate-900 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:border-indigo-500 leading-relaxed resize-y"
-                  />
-
-                  {/* 本地即时采分词命中率进度条与诊断 */}
-                  <div className="rounded-2xl p-3.5 bg-slate-50 dark:bg-slate-800/70 border border-slate-200/80 dark:border-slate-700 space-y-2.5">
-                    <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
-                      <span className="font-extrabold text-slate-800 dark:text-slate-100">
-                        🎯 官方采分词实时命中率：{localScoringEval.hitPercent}%（{localScoringEval.hitPoints.length}/{localScoringEval.totalCount} 点）
-                      </span>
-                      <span className="font-mono font-bold text-indigo-600 dark:text-indigo-400">
-                        本地词频基准：{localScoringEval.normalizedScore} / 10 分
-                      </span>
-                    </div>
-
-                    <div className="w-full h-2 rounded-full bg-slate-200 dark:bg-slate-700 overflow-hidden">
-                      <div
-                        className="h-full rounded-full bg-gradient-to-r from-indigo-500 via-emerald-500 to-teal-500 transition-all duration-300"
-                        style={{ width: `${localScoringEval.hitPercent}%` }}
-                      />
-                    </div>
-
-                    {/* 已命中的采分词 */}
-                    {localScoringEval.hitPoints.length > 0 && (
-                      <div className="flex flex-wrap items-center gap-1.5 pt-1">
-                        <span className="text-2xs font-bold text-emerald-700 dark:text-emerald-400">
-                          ✅ 已踩中：
-                        </span>
-                        {localScoringEval.hitPoints.map((pt) => (
-                          <span
-                            key={pt.keyword}
-                            className="px-2 py-0.5 rounded-md bg-emerald-100 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300 border border-emerald-300 dark:border-emerald-500/40 text-2xs font-bold"
-                          >
-                            ✓ {pt.keyword} (+{pt.weight}分)
-                          </span>
-                        ))}
-                      </div>
-                    )}
-
-                    {/* 漏掉的采分词（支持防剧透按需展开） */}
-                    {localScoringEval.missedPoints.length > 0 && (
-                      <div className="pt-1 space-y-1.5">
-                        <button
-                          type="button"
-                          onClick={() =>
-                            setShowMissedPointsHint((prev) => ({
-                              ...prev,
-                              [activeSubjective.id]: !prev[activeSubjective.id],
-                            }))
-                          }
-                          className="text-2xs font-bold text-amber-700 dark:text-amber-400 hover:underline cursor-pointer inline-flex items-center gap-1"
-                        >
-                          <span>
-                            {showMissedPointsHint[activeSubjective.id]
-                              ? '▾ 隐藏未命中的采分词提示'
-                              : `💡 还有 ${localScoringEval.missedPoints.length} 个官方采分词未命中，点击查看漏词提示`}
-                          </span>
-                        </button>
-
-                        {showMissedPointsHint[activeSubjective.id] && (
-                          <div className="flex flex-wrap items-center gap-1.5">
-                            {localScoringEval.missedPoints.map((pt) => (
-                              <span
-                                key={pt.keyword}
-                                title={pt.hint}
-                                className="px-2 py-0.5 rounded-md bg-amber-50 dark:bg-amber-950/40 text-amber-900 dark:text-amber-200 border border-amber-200 dark:border-amber-500/30 text-2xs font-semibold"
-                              >
-                                ○ {pt.keyword}（{pt.hint}）
-                              </span>
-                            ))}
-                          </div>
-                        )}
-                      </div>
-                    )}
-                  </div>
-
-                  {/* 呼叫 AI 政治阅卷组长按钮 */}
-                  <div className="flex flex-wrap items-center gap-2">
-                    <button
-                      type="button"
-                      disabled={isAiGrading}
-                      onClick={handleRequestAiGrading}
-                      className="flex-1 py-2.5 px-4 rounded-2xl bg-gradient-to-r from-indigo-600 to-rose-600 hover:from-indigo-500 hover:to-rose-500 disabled:opacity-60 text-white text-xs sm:text-sm font-extrabold flex items-center justify-center gap-2 shadow-sm cursor-pointer transition-all"
-                    >
-                      {isAiGrading ? (
-                        <>
-                          <Loader2 className="w-4 h-4 animate-spin" />
-                          <span>AI 政治阅卷组长正在逐点批改给分...</span>
-                        </>
-                      ) : (
-                        <>
-                          <Bot className="w-4 h-4" />
-                          <span>🤖 呼叫 AI 政治阅卷组长踩点给分（10 分制）</span>
-                        </>
-                      )}
-                    </button>
-
-                    {isAiGrading && (
-                      <button
-                        type="button"
-                        onClick={handleStopAiGrading}
-                        className="px-3.5 py-2.5 rounded-2xl bg-rose-100 dark:bg-rose-950/60 text-rose-700 dark:text-rose-300 border border-rose-300 dark:border-rose-500/40 text-xs font-bold cursor-pointer inline-flex items-center gap-1"
-                      >
-                        <Square className="w-3.5 h-3.5 fill-current" />
-                        <span>停止</span>
-                      </button>
-                    )}
-                  </div>
-
-                  {aiGradingError && (
-                    <div className="p-3 rounded-xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-500/30 text-xs text-rose-800 dark:text-rose-200">
-                      ⚠️ {aiGradingError}
-                    </div>
-                  )}
-
-                  {/* AI 阅卷组长流式结果展示舱 */}
-                  {aiGradingMap[activeSubjective.id] && (
-                    <div className="rounded-2xl p-4 bg-indigo-50/45 dark:bg-slate-800/80 border border-indigo-200/80 dark:border-indigo-500/30 space-y-2">
-                      <div className="flex items-center justify-between text-xs font-extrabold text-indigo-800 dark:text-indigo-300 pb-2 border-b border-indigo-200/60 dark:border-slate-700">
-                        <span className="flex items-center gap-1.5">
-                          <CheckCircle2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
-                          <span>AI 政治阅卷组长分点批改报告</span>
-                        </span>
-                        <span className="text-2xs font-mono text-slate-400">按点给分 · 术语校准</span>
-                      </div>
-                      <div className="text-xs sm:text-sm text-slate-800 dark:text-slate-100 leading-relaxed">
-                        <ChunkErrorBoundary title="阅卷报告渲染异常">
-                          <Suspense fallback={<div className="whitespace-pre-wrap">{aiGradingMap[activeSubjective.id]}</div>}>
-                            <MarkdownRenderer
-                              content={aiGradingMap[activeSubjective.id]}
-                              isStreaming={isAiGrading}
-                            />
-                          </Suspense>
-                        </ChunkErrorBoundary>
-                      </div>
-                    </div>
-                  )}
-                </div>
-              </div>
-            </div>
-          )}
-        </div>
+        <Suspense fallback={<SuspenseTimeoutFallback label="正在载入大题与帽子题工作台" />}>
+          <PoliticsBoosterView
+            userSuffix={userSuffix}
+            subTab={boosterSubTab}
+            onSubTabChange={setBoosterSubTab}
+            targetSubjectiveYear={targetSubjectiveYear}
+            onClearTargetYear={() => setTargetSubjectiveYear(null)}
+          />
+        </Suspense>
       )}
 
       {/* =========================================================================
@@ -4254,17 +3180,36 @@ export default function Politics() {
 
             {/* 收藏的真题（内置 + 导入） */}
             <div className="space-y-3">
-              <div className="text-xs font-bold text-slate-500 dark:text-slate-400 px-1 flex items-center justify-between">
+              <div className="text-xs font-bold text-slate-500 dark:text-slate-400 px-1 flex items-center justify-between gap-2">
                 <span>📝 已收藏的政治题目 ({favoritedQuestionsList.length})</span>
-                {favoritedQuestionsList.length > 0 && (
-                  <button
-                    type="button"
-                    onClick={() => setFavQuestionIds({})}
-                    className="text-slate-400 hover:text-rose-600 cursor-pointer"
-                  >
-                    清空题目收藏
-                  </button>
-                )}
+                <div className="flex items-center gap-2.5">
+                  {favoritedQuestionsList.length > 0 && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setPendingLaunchRequest({
+                          key: Date.now(),
+                          questions: favoritedQuestionsList,
+                          title: `收藏夹必背重练 (${favoritedQuestionsList.length} 题)`,
+                          mode: 'practice',
+                        })
+                        setActiveTab('practice')
+                      }}
+                      className="text-indigo-600 dark:text-indigo-400 font-extrabold hover:underline cursor-pointer"
+                    >
+                      🔄 专刷收藏题
+                    </button>
+                  )}
+                  {favoritedQuestionsList.length > 0 && (
+                    <button
+                      type="button"
+                      onClick={() => setFavQuestionIds({})}
+                      className="text-slate-400 hover:text-rose-600 cursor-pointer"
+                    >
+                      清空题目收藏
+                    </button>
+                  )}
+                </div>
               </div>
 
               {favoritedQuestionsList.length > 0 ? (
@@ -4284,12 +3229,12 @@ export default function Politics() {
                       </button>
                     </div>
                     <div className="text-xs font-bold text-slate-900 dark:text-slate-100 leading-relaxed">
-                      {q.question}
+                      {cleanPoliticsStem(q.question)}
                     </div>
                     <div className="text-xs text-slate-700 dark:text-slate-300 bg-slate-50 dark:bg-slate-800/80 p-2.5 rounded-xl border border-slate-200 dark:border-slate-700">
                       <strong>【正确答案】：</strong>
                       <span className="font-mono font-bold text-emerald-700 dark:text-emerald-400">
-                        {Array.isArray(q.answer) ? q.answer.join('') : q.answer}
+                        {formatPoliticsAnswer(q.answer)}
                       </span>
                       <div className="mt-1 text-slate-600 dark:text-slate-300">{q.analysis.corePoint}</div>
                     </div>
@@ -4297,7 +3242,7 @@ export default function Politics() {
                 ))
               ) : (
                 <div className="bento-card rounded-2xl p-8 bg-white dark:bg-slate-900/90 border border-slate-200/80 dark:border-slate-700/70 text-center text-slate-400 text-xs">
-                  暂未收藏政治真题，在“核心刷题舱”点击右上角“收藏此题”即可归档。
+                  暂未收藏政治真题，在刷题时点击右上角“收藏”即可归档。
                 </div>
               )}
             </div>
