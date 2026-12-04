@@ -1,6 +1,7 @@
 import type { ExamPaper, ExamPaperQuestion, PaperCategory, PaperType, PaperFilterSection } from './types'
 import { MATH1_MATURE_2004_2015_EXAM_PAPERS as MATH1_MATURE_RAW } from './math1Mature2004_2015'
 import { CLASSIC_MATH_EXAM_PAPERS as CLASSIC_RAW } from './classicMathPapers'
+import { MATH1_EARLY_1987_2002_EXAM_PAPERS as MATH1_EARLY_RAW } from './math1Early1987_2002'
 import { LILIN6_EXAM_PAPERS } from './lilin6Papers'
 import { ENGLISH_EXAM_PAPERS } from './englishPapers'
 import { CS408_REAL_EXAM_PAPERS } from './real/cs408Real'
@@ -28,6 +29,7 @@ function attachOwnSolutions(papers: ExamPaper[]): ExamPaper[] {
 export const MATH1_EXTRA_EXAM_PAPERS = attachOwnSolutions(MATH1_EXTRA_RAW)
 export const MATH1_MATURE_2004_2015_EXAM_PAPERS = attachOwnSolutions(MATH1_MATURE_RAW)
 export const CLASSIC_MATH_EXAM_PAPERS = attachOwnSolutions(CLASSIC_RAW)
+export const MATH1_EARLY_1987_2002_EXAM_PAPERS = attachOwnSolutions(MATH1_EARLY_RAW)
 
 export * from './types'
 export { computeExamPaperAnalytics, type ExamPaperAnalytics, type ExamTopicStat, type ExamSubjectStat } from './analytics'
@@ -69,6 +71,7 @@ export const ALL_EXAM_PAPERS: ExamPaper[] = mergeRealPapers(
     ...LILIN6_EXAM_PAPERS,
     ...MATH1_MATURE_2004_2015_EXAM_PAPERS,
     ...CLASSIC_MATH_EXAM_PAPERS,
+    ...MATH1_EARLY_1987_2002_EXAM_PAPERS,
   ],
   [...CS408_REAL_EXAM_PAPERS, ...MATH2_REAL_EXAM_PAPERS, ...MATH1_EXTRA_EXAM_PAPERS]
 ).sort((a, b) => b.year - a.year)
