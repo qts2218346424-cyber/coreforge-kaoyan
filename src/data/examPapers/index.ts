@@ -7,6 +7,11 @@ import { CLASSIC_MATH_EXAM_PAPERS } from './classicMathPapers'
 import { LILIN6_EXAM_PAPERS } from './lilin6Papers'
 import { CS408_EXAM_PAPERS } from './cs408Papers'
 import { ENGLISH_EXAM_PAPERS } from './englishPapers'
+import { CS408_REAL_EXAM_PAPERS } from './real/cs408Real'
+import { MATH2_REAL_EXAM_PAPERS } from './real/math2Real'
+import { MATH1_EXTRA_EXAM_PAPERS } from './real/math1Extra'
+import { ENGLISH1_REAL_EXAM_PAPERS } from './real/english1Real'
+import { ENGLISH2_REAL_EXAM_PAPERS } from './real/english2Real'
 
 export * from './types'
 export { MATH_EXAM_PAPERS } from './mathPapers'
@@ -19,19 +24,41 @@ export { CS408_EXAM_PAPERS } from './cs408Papers'
 export { ENGLISH_EXAM_PAPERS } from './englishPapers'
 
 /**
+ * 合并试卷：同一卷种同一年份的真题以 preferred（新整理的完整整卷）为准，
+ * 旧的残缺或待核实条目被替换；模拟卷不参与替换。
+ */
+function mergeRealPapers(base: ExamPaper[], preferred: ExamPaper[]): ExamPaper[] {
+  const key = (p: ExamPaper) => `${p.category}::${p.year}::${p.paperType === 'mock' ? 'mock' : 'real'}`
+  const preferredKeys = new Set(preferred.map(key))
+  const kept = base.filter((p) => p.paperType === 'mock' || !preferredKeys.has(key(p)))
+  return [...kept, ...preferred]
+}
+
+/**
  * 历年考研真题与冲刺模拟整卷库（专精收录 408 计算机综合与考研数学）
  * 其它科目（如考研英语、考研政治）整卷与题目均收录于对应专属学科模块中
  * 默认按年份从新到旧倒序排列
  */
-export const ALL_EXAM_PAPERS: ExamPaper[] = [
-  ...LILIN6_EXAM_PAPERS,
-  ...MATH1_RECENT_EXAM_PAPERS,
-  ...MATH1_MATURE_2016_2020_EXAM_PAPERS,
-  ...MATH1_MATURE_2004_2015_EXAM_PAPERS,
-  ...MATH_EXAM_PAPERS,
-  ...CLASSIC_MATH_EXAM_PAPERS,
-  ...CS408_EXAM_PAPERS,
-].sort((a, b) => b.year - a.year)
+export const ALL_EXAM_PAPERS: ExamPaper[] = mergeRealPapers(
+  [
+    ...LILIN6_EXAM_PAPERS,
+    ...MATH1_RECENT_EXAM_PAPERS,
+    ...MATH1_MATURE_2016_2020_EXAM_PAPERS,
+    ...MATH1_MATURE_2004_2015_EXAM_PAPERS,
+    ...MATH_EXAM_PAPERS,
+    ...CLASSIC_MATH_EXAM_PAPERS,
+    ...CS408_EXAM_PAPERS,
+  ],
+  [...CS408_REAL_EXAM_PAPERS, ...MATH2_REAL_EXAM_PAPERS, ...MATH1_EXTRA_EXAM_PAPERS]
+).sort((a, b) => b.year - a.year)
+
+/**
+ * 考研英语（一）（二）全国统考真题整卷（英语模块单独展示，不进入数学/408 组卷）
+ */
+export const ALL_ENGLISH_REAL_PAPERS: ExamPaper[] = mergeRealPapers(ENGLISH_EXAM_PAPERS, [
+  ...ENGLISH1_REAL_EXAM_PAPERS,
+  ...ENGLISH2_REAL_EXAM_PAPERS,
+]).sort((a, b) => b.year - a.year || a.category.localeCompare(b.category))
 
 /**
  * 解析试卷性质（未显式指定时默认归为历年真题 'real'）
