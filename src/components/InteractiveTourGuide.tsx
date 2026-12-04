@@ -132,12 +132,12 @@ export function buildTourSteps(isTouchPrimary: boolean): TourStep[] {
     badge: '必看核心 · 刷真题主阵地',
     highlightColor: 'text-amber-800 bg-amber-50 border-amber-200',
     summary:
-      '收录 1987–2024 考研数学与 2009–2024 统考 408 精校卷！支持整卷模考、章节专项与自由抽题，做题右侧自带分色答题卡与屏幕演草白板。',
+      '收录 408（2009–2026 共 18 套）与考研数学（2004–2026 完整整卷及经典卷）近 20 年真题！支持整卷模考、52 大题型专项（可仅刷真题）、自由抽题，解析区内置跨年同考点「举一反三」串联与演草白板。',
     whereHint: '点击顶部导航栏「刷题中心」（手机端底部点「刷题」）',
     checklist: [
       '查看顶部的 4 大模式标签（真题整卷 / 题型专项 / 自由组卷 / 错题本）',
-      '点开任意一套真题或「自由组卷 → 立即开始」进入沉浸做题面板',
-      '在右侧/底部面板试试点题号跳转、切到「草稿纸」手写推演或看「定理速查」',
+      '在「题型专项」可开启「仅刷历年真题」，或点击「自由组卷 → 立即开始」进入沉浸做题面板',
+      '查看解析时留意底部的「举一反三 · 历年同考点真题串联」，支持一键连刷跨年同源题',
     ],
     tips: [
       isTouchPrimary
@@ -180,12 +180,12 @@ export function buildTourSteps(isTouchPrimary: boolean): TourStep[] {
     badge: '啃书神器 · 8合1研学舱',
     highlightColor: 'text-blue-700 bg-blue-50 border-blue-200',
     summary:
-      '集结核心讲义、PDF 电子教材书架、11 级考点色谱与学习进度。支持高清 PDF 双栏伴读，并能从教材讲义中一键智能提取题库与闪卡！',
+      '集结核心讲义、PDF 电子教材书架、仿真课件、记忆闪卡与研学进度诊断。支持高清 PDF 双栏伴读，并能从教材讲义中一键智能提取题库与闪卡！',
     whereHint: '点击顶部导航栏「研学中心」（手机端底部点「研学」）',
     checklist: [
-      '浏览各科「核心讲义」或切换到「真题教材」打开高清 PDF 阅读器',
+      '浏览各科「核心讲义」或切换到「仿真课件 & 资料」打开高清 PDF 阅读器',
       '试试右上角「记批注」透明荧光笔画板，直接在讲义上圈画重点',
-      '点开「考点色谱」或「研学进度」，掌握 22 大核心枢纽推进度',
+      '点开「研学进度」查看各科复习阶段诊断、待复盘任务与每日备考节奏',
     ],
     tips: ['支持导入你自己的名师 PDF 讲义或押题卷，一键提取知识点卡片入库'],
     targetSelectors: ['[data-tour="nav-study"]', '[data-tour="nav-mobile-study"]'],
@@ -669,7 +669,7 @@ export default function InteractiveTourGuide({ isOpen, onClose, userKey = 'defau
       }
       case 'open_study': {
         navigate('/study')
-        setActionFeedback('已来到研学中心，顶部一排标签可随时切换讲义、PDF教材与考点色谱。')
+        setActionFeedback('已来到研学中心，顶部一排标签可随时切换讲义、闪卡、课件资料与研学进度。')
         break
       }
       case 'open_coursewares': {

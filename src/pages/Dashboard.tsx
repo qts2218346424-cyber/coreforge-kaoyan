@@ -407,8 +407,8 @@ export default function Dashboard() {
       ),
       actionPrimary: '/chat',
       actionPrimaryLabel: '召唤分科 AI 导师',
-      actionSecondary: '/study?tab=mastery',
-      actionSecondaryLabel: '11级考点色谱 · AI出卷',
+      actionSecondary: '/graph',
+      actionSecondaryLabel: '热力查漏 · 提分急救',
     },
   }
 

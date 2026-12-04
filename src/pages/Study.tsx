@@ -4,7 +4,7 @@ import ChunkErrorBoundary from '../components/ChunkErrorBoundary'
 import SuspenseTimeoutFallback from '../components/ui/SuspenseTimeoutFallback'
 import { createPortal } from 'react-dom'
 import { useNavigate, useSearchParams } from 'react-router-dom'
-import { BookOpen, Code2, XCircle, Plus, Search, RefreshCw, Loader2, Sparkles, Edit3, Network, Flame, Layers, FileText, Target } from 'lucide-react'
+import { BookOpen, Code2, XCircle, Plus, Search, RefreshCw, Loader2, Sparkles, Edit3, Network, Flame, FileText, Target } from 'lucide-react'
 import { api, type BookItem, type BookScope } from '../services/api'
 import { useBodyScrollLock } from '../hooks/useBodyScrollLock'
 import { getAuthHeaders } from '../services/auth'
@@ -38,7 +38,6 @@ const ProgressDashboardTab = lazy(() => import('../components/study/ProgressDash
 
 const loadKnowledgeGraph = () => import('./KnowledgeGraph')
 const KnowledgeGraph = lazyWithRetry(loadKnowledgeGraph, 'knowledgeGraph')
-import MasteryPaletteSection from '../features/study/components/MasteryPaletteSection'
 import PdfShelfTab from '../features/study/components/PdfShelfTab'
 import CoursewaresTab from '../features/study/components/CoursewaresTab'
 import HandoutsTab from '../features/study/components/HandoutsTab'
@@ -87,9 +86,6 @@ export default function Study() {
   const [graphSubTab, setGraphSubTab] = useState<'graph' | 'topology'>(() =>
     initialRawTab === 'topology' ? 'topology' : 'graph'
   )
-  const [progressSubTab, setProgressSubTab] = useState<'overview' | 'mastery'>(() =>
-    initialRawTab === 'mastery' ? 'mastery' : 'overview'
-  )
 
   const handleTabChange = useCallback((newTab: LegacyOrTab) => {
     const resolved = resolveTabGroup(newTab)
@@ -98,8 +94,6 @@ export default function Study() {
     else if (newTab === 'coursewares') setMaterialsSubTab('coursewares')
     if (newTab === 'topology') setGraphSubTab('topology')
     else if (newTab === 'graph') setGraphSubTab('graph')
-    if (newTab === 'mastery') setProgressSubTab('mastery')
-    else if (newTab === 'progress') setProgressSubTab('overview')
 
     const newParams = new URLSearchParams(searchParams)
     newParams.set('tab', resolved)
@@ -465,10 +459,6 @@ export default function Study() {
       if (tabParam === 'topology') setGraphSubTab('topology')
 
       else if (tabParam === 'graph') setGraphSubTab('graph')
-
-      if (tabParam === 'mastery') setProgressSubTab('mastery')
-
-      else if (tabParam === 'progress') setProgressSubTab('overview')
 
     }
 
@@ -940,7 +930,7 @@ export default function Study() {
             { key: 'flashcards' as Tab, icon: Sparkles, label: '记忆闪卡', shortLabel: '闪卡', count: null, tip: '每日必刷 · 艾宾浩斯间隔记忆抽认卡' },
             { key: 'materials' as Tab, icon: Code2, label: '仿真课件 & 资料', shortLabel: '课件资料', count: INTERACTIVE_COURSEWARES.length + filteredPdfs.length, dividerAfter: true, tip: '交互单步仿真演示与真题 PDF 教材书架' },
             { key: 'graph' as Tab, icon: Network, label: '全景图谱', shortLabel: '图谱', count: null, tip: '全局脉络 · 双链网络图谱、掌握热力与红黄绿急救舱' },
-            { key: 'progress' as Tab, icon: Target, label: '研学进度', shortLabel: '进度', count: null, tip: '复盘诊断 · 学习进度统计与 11 阶考点色谱' },
+            { key: 'progress' as Tab, icon: Target, label: '研学进度', shortLabel: '进度', count: null, tip: '复盘诊断 · 各科学习进度追踪与每日备考目标' },
           ].map(t => {
             const TabIcon = t.icon
             return (
@@ -1214,50 +1204,12 @@ export default function Study() {
           </div>
         )}
 
-        {/* TAB: 科目研学进度与考点色谱 */}
+        {/* TAB: 科目研学进度诊断中心 */}
         {tab === 'progress' && (
           <div className="space-y-3 animate-fade-in">
-            <div className="flex flex-wrap items-center justify-between gap-2 bg-white dark:bg-slate-900 rounded-xl border border-slate-200/80 dark:border-slate-800 px-3 py-2 shadow-2xs">
-              <div className="inline-flex items-center gap-1 p-1 rounded-lg bg-slate-100 dark:bg-slate-800 border border-slate-200/60 dark:border-slate-700">
-                <button
-                  type="button"
-                  onClick={() => setProgressSubTab('overview')}
-                  className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-md text-xs font-semibold transition-all cursor-pointer ${
-                    progressSubTab === 'overview'
-                      ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-2xs'
-                      : 'text-slate-600 dark:text-slate-300 hover:text-slate-900'
-                  }`}
-                >
-                  <Target className="w-3.5 h-3.5 text-emerald-600" />
-                  <span>研学进度诊断看板</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setProgressSubTab('mastery')}
-                  className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-md text-xs font-semibold transition-all cursor-pointer ${
-                    progressSubTab === 'mastery'
-                      ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-2xs'
-                      : 'text-slate-600 dark:text-slate-300 hover:text-slate-900'
-                  }`}
-                >
-                  <Layers className="w-3.5 h-3.5 text-purple-600" />
-                  <span>11 阶考点色谱 (22)</span>
-                </button>
-              </div>
-              <span className="text-2xs text-slate-400">
-                {progressSubTab === 'overview' ? '各科复习阶段追踪、待复盘与每日学习目标' : '11 级灰阶/紫阶核心专题梯度追踪'}
-              </span>
-            </div>
-
-            {progressSubTab === 'overview' ? (
-              <Suspense fallback={<div className="py-12 flex justify-center text-xs text-slate-400"><Loader2 className="w-4 h-4 animate-spin mr-2 text-neutral-700" />正在装载研学进度诊断中心...</div>}>
-                <ProgressDashboardTab onSwitchTab={handleTabChange} />
-              </Suspense>
-            ) : (
-              <Suspense fallback={<div className="py-12 flex justify-center text-xs text-slate-400"><Loader2 className="w-4 h-4 animate-spin mr-2 text-neutral-700" />正在装载 11 阶考点色谱...</div>}>
-                <MasteryPaletteSection onSelectTopic={(topic) => { navigate(`/chat?prompt=${encodeURIComponent('请深度剖析考点：' + topic)}`) }} />
-              </Suspense>
-            )}
+            <Suspense fallback={<div className="py-12 flex justify-center text-xs text-slate-400"><Loader2 className="w-4 h-4 animate-spin mr-2 text-neutral-700" />正在装载研学进度诊断中心...</div>}>
+              <ProgressDashboardTab onSwitchTab={handleTabChange} />
+            </Suspense>
           </div>
         )}
 

@@ -111,8 +111,8 @@ const TOUR_SCENES: TourScene[] = [
   {
     id: 2,
     shortNav: '真题考场',
-    title: '刷题中心 · 历年整卷、屏幕草稿与错题闭环',
-    subtitle: '1987–2024 统考真题精校，右侧自带答题卡与演草白板',
+    title: '刷题中心 · 近 20 年整卷、演草白板与举一反三串联',
+    subtitle: '408(2009–2026)与数学(2004–2026)完整整卷，支持同考点跨年连刷',
     badge: '刷题实战 /quiz',
     icon: ClipboardList,
     accentGrad: 'from-amber-500 to-orange-600',
@@ -120,10 +120,10 @@ const TOUR_SCENES: TourScene[] = [
     colorBg: 'bg-amber-50',
     colorBorder: 'border-amber-200/90',
     description:
-      '自由切换「真题整卷」「题型专项」「自由组卷」与「智能错题本」。做错真题自动挂入对应考点页的「易错点」；刷张宇 1000 题、王道单科等纸质习题册支持 3 步秒录，按 1/3/7/15 天进阶提醒重刷！',
+      '自由切换「真题整卷」「题型专项」「自由组卷」与「智能错题本」。52 大题型专项已融合近 20 年考法标签并支持「仅刷历年真题」；练习看解析时自带「举一反三 · 跨年同考点真题串联」，刷张宇 1000 题、王道单科等纸质习题册支持 3 步秒录与 1/3/7/15 天进阶提醒！',
     highlights: [
-      '右侧常驻分色答题卡、屏幕演草白板与常用定理速查，免翻纸笔直接列式推演',
-      '纸质习题册 3 步录入题号与错因，连续做对按 1→3→7→15 天进阶移出，错题重练零遗漏',
+      '解析区内置「举一反三 · 历年同考点真题串联」，做懂一道题即可一键连刷跨年份同源真题',
+      '右侧常驻分色答题卡、屏幕演草白板与常用定理速查，纸质习题册 3 步秒录按 1/3/7/15 天进阶提醒',
       '做题卡壳轻点题干旁「追问 AI」按钮一键召唤 AI 导师（电脑端可按 Ctrl+J），针对当前题干逐步启发点拨',
     ],
     route: '/quiz',
@@ -145,7 +145,7 @@ const TOUR_SCENES: TourScene[] = [
     highlights: [
       '急救舱一条龙串起：回顾历史错因 → 观看配套动画课件 → 实测 5 道同类真题',
       '做对靶向突击题后掌握分实时回写，亲眼看着红灯变绿灯，成就感拉满',
-      '搭配「11 级考点色谱」由浅入深攻克 408 与数学 22 大压舱石枢纽',
+      '点开任意考点即可查看近 20 年真实考频、近 5 年考次、出题年份与典型真题「历年真题考情档案」',
     ],
     route: '/graph',
     routeText: '打开掌握热力星图',
@@ -482,7 +482,7 @@ export default function UserGuideModal({
             <div className="p-3 rounded-xl bg-white/[0.08] border border-white/15 space-y-2">
               <div className="flex items-center justify-between text-[10px]">
                 <span className="px-2 py-0.5 rounded bg-amber-500/25 text-amber-200 font-bold">
-                  2024 统考 408 真题 · 第 15 题
+                  2026 统考 408 真题 · 第 15 题
                 </span>
                 <span className="font-mono text-emerald-300">⏱ 02:18:45</span>
               </div>

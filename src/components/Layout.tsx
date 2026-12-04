@@ -79,7 +79,7 @@ interface NavItem {
 
 const subjectSpecialties = [
   { to: '/quiz?domain=cs_408', label: '408 计算机', badge: '统考四科', icon: Cpu, iconBg: 'bg-blue-50', iconColor: 'text-blue-600', desc: '数构 · 计组 · OS · 计网仿真' },
-  { to: '/quiz?domain=math', label: '考研数学', badge: '数一/二/三', icon: Calculator, iconBg: 'bg-purple-50', iconColor: 'text-purple-600', desc: '1987–2024真题 · KaTeX分步推导' },
+  { to: '/quiz?domain=math', label: '考研数学', badge: '数一/二/三', icon: Calculator, iconBg: 'bg-purple-50', iconColor: 'text-purple-600', desc: '近20年真题(2004–2026) · KaTeX分步推导' },
   { to: '/politics', label: '考研政治', badge: '1839–2026', icon: Landmark, iconBg: 'bg-rose-50', iconColor: 'text-rose-600', desc: '史纲中国地图 · 十五五时政 · 千题' },
   { to: '/english', label: '考研英语', badge: '20分制精批', icon: BookOpen, iconBg: 'bg-emerald-50', iconColor: 'text-emerald-600', desc: '整卷点词即查 · 四维批改 · 外刊' },
   { to: '/vocabulary', label: '考研背词', badge: 'NEW 默写巡航', icon: Headphones, iconBg: 'bg-sky-50', iconColor: 'text-sky-600', desc: '拼写默写 · 随身巡航 · 5阶词根色谱' },

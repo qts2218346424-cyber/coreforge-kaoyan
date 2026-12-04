@@ -208,7 +208,7 @@ export default function SearchModal({ isOpen, onClose }: SearchModalProps) {
     {
       id: 'nav-quiz-math',
       title: '进入考研数学真题与模拟卷中心',
-      subtitle: '数一/数二/数三 1987-2024 历年全真试卷、李林六套卷与大题分步导师',
+      subtitle: '数一/数二/数三近20年(2004-2026)历年全真试卷、李林六套卷与举一反三串联',
       badge: '核心学科',
       keywords: ['数学', '高数', '线代', '概率', '李林', '真题', '刷题', 'math', '微积分'],
       icon: Calculator,
