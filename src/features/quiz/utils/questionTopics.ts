@@ -57,6 +57,44 @@ export interface PopulatedTopicCategory extends TopicCategoryDef {
   customCount: number
   builtinCount: number
   hasImported: boolean
+  yearMin?: number
+  yearMax?: number
+  recent5YearsRealCount: number
+  topKeyPoints: string[]
+}
+
+export interface RelatedQuestionMatch {
+  question: ActiveQuizQuestion
+  score: number
+  year?: number
+  sharedKeyPoints: string[]
+  relationReason: string
+}
+
+/** 从题目的 paperTitle、id 或 tags 中提取 4 位年份（1990-2029） */
+export function extractQuestionYear(q: ActiveQuizQuestion): number | undefined {
+  const fromTitle = (q.paperTitle || '').match(/\b(199\d|20[0-2]\d)\b/)
+  if (fromTitle) return Number(fromTitle[1])
+
+  const fromId = (q.id || '').match(/(?:^|[-_])(199\d|20[0-2]\d)(?:[-_]|$)/)
+  if (fromId) return Number(fromId[1])
+
+  for (const tag of q.tags || []) {
+    const m = String(tag).match(/(199\d|20[0-2]\d)/)
+    if (m) return Number(m[1])
+  }
+  return undefined
+}
+
+function isUsefulTopicKeyPoint(kp: string, subjectGroup: string): boolean {
+  const s = kp.trim()
+  if (s.length < 2 || s.length > 20) return false
+  if (/^\d{4}/.test(s)) return false
+  if (s === subjectGroup) return false
+  if (/^(高等数学|线性代数|概率论|数据结构|计算机组成原理|操作系统|计算机网络|考研数学|历年真题|核心考点综合|填空题核心突破)/.test(s)) {
+    return false
+  }
+  return true
 }
 
 export function convertCsQuestion(q: QuizQuestion): ActiveQuizQuestion {
@@ -1324,13 +1362,37 @@ export function buildPopulatedTopicCategories(
     let mockCount = 0
     let customCount = 0
     let builtinCount = 0
+    let yearMin: number | undefined
+    let yearMax: number | undefined
+    let recent5YearsRealCount = 0
+    const kpFreq = new Map<string, number>()
 
     for (const q of qs) {
       if (q.isCustom || q.sourceKind === 'custom') customCount++
       else if (q.sourceKind === 'real') realCount++
       else if (q.sourceKind === 'mock') mockCount++
       else builtinCount++
+
+      if (q.sourceKind === 'real') {
+        const yr = extractQuestionYear(q)
+        if (yr) {
+          if (yearMin === undefined || yr < yearMin) yearMin = yr
+          if (yearMax === undefined || yr > yearMax) yearMax = yr
+          if (yr >= 2022) recent5YearsRealCount++
+        }
+        for (const rawKp of q.keyPoints || []) {
+          const kp = String(rawKp || '').trim()
+          if (isUsefulTopicKeyPoint(kp, def.subjectGroup)) {
+            kpFreq.set(kp, (kpFreq.get(kp) || 0) + 1)
+          }
+        }
+      }
     }
+
+    const topKeyPoints = Array.from(kpFreq.entries())
+      .sort((a, b) => b[1] - a[1])
+      .slice(0, 4)
+      .map(([kp]) => kp)
 
     result.push({
       ...def,
@@ -1341,6 +1403,10 @@ export function buildPopulatedTopicCategories(
       customCount,
       builtinCount,
       hasImported: customCount > 0,
+      yearMin,
+      yearMax,
+      recent5YearsRealCount,
+      topKeyPoints,
     })
   }
 
@@ -1402,4 +1468,103 @@ export const CS_CHAPTER_MODULES: CsChapterModuleItem[] = [
 export function getCsChapterModules(subject?: CsSubject | string): CsChapterModuleItem[] {
   if (!subject || subject === 'all') return CS_CHAPTER_MODULES
   return CS_CHAPTER_MODULES.filter(m => m.subject === subject)
+}
+
+/**
+ * 举一反三：基于核心考点（keyPoints）、题型专项与章节，从全库中串联跨年份同源历年真题
+ */
+export function findRelatedRealQuestions(
+  current: ActiveQuizQuestion,
+  pool: ActiveQuizQuestion[],
+  limit = 4
+): RelatedQuestionMatch[] {
+  if (!current || !pool || pool.length === 0) return []
+
+  const curFp = questionFingerprint(current.question)
+  const curTopicId = current._cachedTopicId !== undefined ? current._cachedTopicId : classifyQuestionTopicId(current)
+  const curYear = extractQuestionYear(current)
+  const curKps = (current.keyPoints || [])
+    .map(k => String(k || '').trim())
+    .filter(k => k.length >= 2 && !/^\d{4}|真题$|核心考点综合|填空题核心突破/.test(k))
+  const curChapter = (current.chapter || '').trim()
+
+  const candidates: RelatedQuestionMatch[] = []
+
+  for (const item of pool) {
+    if (item.id === current.id) continue
+    if (item.domain !== current.domain || item.subject !== current.subject) continue
+    if (curFp.length >= 14 && questionFingerprint(item.question) === curFp) continue
+
+    const itemTopicId = item._cachedTopicId !== undefined ? item._cachedTopicId : classifyQuestionTopicId(item)
+    const itemYear = extractQuestionYear(item)
+    const itemKps = (item.keyPoints || []).map(k => String(k || '').trim()).filter(k => k.length >= 2)
+
+    const sharedKeyPoints: string[] = []
+    for (const ck of curKps) {
+      const ckLow = ck.toLowerCase()
+      const hit = itemKps.find(ik => {
+        const ikLow = ik.toLowerCase()
+        return ikLow === ckLow || (ckLow.length >= 3 && (ikLow.includes(ckLow) || ckLow.includes(ikLow)))
+      })
+      if (hit) sharedKeyPoints.push(ck)
+    }
+
+    const sameTopic = Boolean(curTopicId && itemTopicId && curTopicId === itemTopicId)
+    const sameChapter = Boolean(
+      curChapter &&
+      item.chapter &&
+      curChapter !== '核心考点综合' &&
+      (item.chapter.includes(curChapter) || curChapter.includes(item.chapter))
+    )
+
+    let score = 0
+    if (item.sourceKind === 'real') score += 20
+    score += sharedKeyPoints.length * 40
+    if (sameTopic) score += 25
+    if (sameChapter) score += 15
+    if (curYear && itemYear && curYear !== itemYear) score += 10
+
+    if (score < 45) continue
+
+    const topicTitle = curTopicId
+      ? PRESET_TOPIC_DEFS.find(d => d.id === curTopicId)?.title.replace(/专项.*$/, '').trim()
+      : ''
+
+    let relationReason = '同专题高频真题'
+    if (sharedKeyPoints.length > 0) {
+      relationReason = `同考「${sharedKeyPoints[0]}」`
+    } else if (sameChapter && item.chapter) {
+      relationReason = `同属「${item.chapter.split('·').pop() || item.chapter}」`
+    } else if (topicTitle) {
+      relationReason = `同属「${topicTitle}」`
+    }
+
+    candidates.push({
+      question: item,
+      score,
+      year: itemYear,
+      sharedKeyPoints,
+      relationReason,
+    })
+  }
+
+  candidates.sort((a, b) => b.score - a.score || (b.year || 0) - (a.year || 0))
+
+  // 优先保证跨年份多样性，每个年份先取最高分 1 题
+  const picked: RelatedQuestionMatch[] = []
+  const usedYears = new Set<number>()
+  for (const cand of candidates) {
+    if (cand.year && !usedYears.has(cand.year)) {
+      picked.push(cand)
+      usedYears.add(cand.year)
+      if (picked.length >= limit) return picked
+    }
+  }
+  for (const cand of candidates) {
+    if (!picked.includes(cand)) {
+      picked.push(cand)
+      if (picked.length >= limit) break
+    }
+  }
+  return picked
 }

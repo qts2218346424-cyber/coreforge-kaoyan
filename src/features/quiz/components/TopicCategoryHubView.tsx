@@ -23,7 +23,7 @@ interface TopicCategoryHubViewProps {
   onModeChange: (mode: 'practice' | 'exam') => void
   onStartTopics: (
     topicIds: string[],
-    options: { shuffle: boolean; onlyCustom?: boolean }
+    options: { shuffle: boolean; onlyCustom?: boolean; onlyReal?: boolean }
   ) => void
   onOpenImport: (tab?: 'books' | 'import_quiz' | 'analytics') => void
 }
@@ -52,6 +52,7 @@ export default function TopicCategoryHubView({
   const [csSubjectFilter, setCsSubjectFilter] = useState<'all' | '数据结构' | '计算机组成原理' | '操作系统' | '计算机网络'>('all')
   const [searchKw, setSearchKw] = useState('')
   const [shuffleMode, setShuffleMode] = useState(true)
+  const [onlyRealMode, setOnlyRealMode] = useState(false)
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set())
 
   const totalQuestionsCount = useMemo(
@@ -177,7 +178,7 @@ export default function TopicCategoryHubView({
                 <button
                   key={topic.id}
                   type="button"
-                  onClick={() => onStartTopics([topic.id], { shuffle: shuffleMode })}
+                  onClick={() => onStartTopics([topic.id], { shuffle: shuffleMode, onlyReal: onlyRealMode })}
                   className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-gradient-to-r from-slate-50 to-indigo-50/60 hover:from-indigo-50 hover:to-indigo-100/70 border border-slate-200 hover:border-indigo-300 text-xs font-semibold text-slate-800 transition-all cursor-pointer active:scale-95"
                 >
                   <span>{topic.emoji}</span>
@@ -323,7 +324,7 @@ export default function TopicCategoryHubView({
               type="button"
               onClick={() => setShuffleMode((prev) => !prev)}
               className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-[11px] font-semibold text-slate-700 cursor-pointer"
-              title="切换专题抽题顺序"
+              title="切换专题抽题顺序（顺序模式下真题按年份从新到旧排列）"
             >
               {shuffleMode ? (
                 <>
@@ -333,9 +334,23 @@ export default function TopicCategoryHubView({
               ) : (
                 <>
                   <ListOrdered className="w-3.5 h-3.5 text-emerald-600" />
-                  <span>顺序刷题</span>
+                  <span>按年份顺序</span>
                 </>
               )}
+            </button>
+
+            {/* 仅刷历年真题开关 */}
+            <button
+              type="button"
+              onClick={() => setOnlyRealMode((prev) => !prev)}
+              className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl border text-[11px] font-semibold transition-all cursor-pointer ${
+                onlyRealMode
+                  ? 'bg-amber-50 border-amber-300 text-amber-800 shadow-2xs'
+                  : 'bg-white border-slate-200 text-slate-600 hover:bg-slate-50'
+              }`}
+              title="开启后开刷专题时仅抽取近 20 年统考真题（无真题的专项自动回退全题）"
+            >
+              <span>📜 仅刷历年真题</span>
             </button>
           </div>
         </div>
@@ -425,26 +440,36 @@ export default function TopicCategoryHubView({
                     </p>
                   </div>
 
-                  {/* 核心考法关键词 */}
+                  {/* 核心考法关键词（融合近 20 年真题高频考法） */}
                   <div className="flex flex-wrap gap-1">
-                    {cat.keywords.map((kw) => (
-                      <span
-                        key={kw}
-                        className="text-[10px] px-2 py-0.5 rounded-md bg-slate-100/90 text-slate-600 font-medium"
-                      >
-                        #{kw}
-                      </span>
-                    ))}
+                    {Array.from(new Set([...(cat.topKeyPoints || []), ...cat.keywords]))
+                      .slice(0, 5)
+                      .map((kw) => (
+                        <span
+                          key={kw}
+                          className="text-[10px] px-2 py-0.5 rounded-md bg-slate-100/90 text-slate-600 font-medium"
+                        >
+                          #{kw}
+                        </span>
+                      ))}
                   </div>
                 </div>
 
                 {/* 底部题量统计 + 开刷按钮 */}
                 <div className="pt-3 border-t border-slate-100 flex items-center justify-between gap-2 flex-wrap">
-                  <div className="text-[11px] text-slate-500 font-medium space-x-1.5">
+                  <div className="text-[11px] text-slate-500 font-medium flex flex-wrap items-center gap-1.5">
                     <span className="font-bold text-slate-800">{cat.totalCount} 题</span>
                     {cat.realCount > 0 && (
                       <span className="text-[10px] text-amber-700 bg-amber-50 px-1.5 py-0.2 rounded">
                         真题 {cat.realCount}
+                        {cat.yearMin && cat.yearMax
+                          ? ` (${cat.yearMin === cat.yearMax ? cat.yearMin : `${cat.yearMin}–${cat.yearMax}`})`
+                          : ''}
+                      </span>
+                    )}
+                    {cat.recent5YearsRealCount > 0 && (
+                      <span className="text-[10px] text-rose-700 bg-rose-50 px-1.5 py-0.2 rounded font-semibold">
+                        近5年 {cat.recent5YearsRealCount}
                       </span>
                     )}
                     {cat.mockCount > 0 && (
@@ -470,10 +495,12 @@ export default function TopicCategoryHubView({
 
                     <button
                       type="button"
-                      onClick={() => onStartTopics([cat.id], { shuffle: shuffleMode })}
+                      onClick={() =>
+                        onStartTopics([cat.id], { shuffle: shuffleMode, onlyReal: onlyRealMode })
+                      }
                       className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-slate-900 hover:bg-indigo-600 text-white text-xs font-bold transition-colors cursor-pointer active:scale-95"
                     >
-                      <span>开刷专项</span>
+                      <span>{onlyRealMode && cat.realCount > 0 ? '开刷真题' : '开刷专项'}</span>
                       <ArrowRight className="w-3.5 h-3.5" />
                     </button>
                   </div>
@@ -505,7 +532,10 @@ export default function TopicCategoryHubView({
             <button
               type="button"
               onClick={() =>
-                onStartTopics(Array.from(selectedIds), { shuffle: shuffleMode })
+                onStartTopics(Array.from(selectedIds), {
+                  shuffle: shuffleMode,
+                  onlyReal: onlyRealMode,
+                })
               }
               className="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-xs font-bold text-white shadow-md transition-all active:scale-95 cursor-pointer"
             >

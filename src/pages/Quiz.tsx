@@ -31,6 +31,7 @@ import {
   LayoutGrid,
   PenLine,
   Loader2,
+  Link2,
 } from 'lucide-react'
 import WarmButton from '../components/ui/WarmButton'
 import MarkdownRenderer from '../components/MarkdownRenderer'
@@ -51,6 +52,8 @@ import {
   CS_CHAPTER_MODULES,
   getCsChapterModules,
   classifyQuestionTopicId,
+  extractQuestionYear,
+  findRelatedRealQuestions,
   type ActiveQuizQuestion,
   type AllSubject,
 } from '../features/quiz/utils/questionTopics'
@@ -1034,24 +1037,36 @@ export default function Quiz() {
 
   const startTopicsQuiz = useCallback((
     topicIds: string[],
-    options: { shuffle: boolean; onlyCustom?: boolean }
+    options: { shuffle: boolean; onlyCustom?: boolean; onlyReal?: boolean }
   ) => {
     const pickedTopics = populatedTopics.filter(t => topicIds.includes(t.id))
     const mergedMap = new Map<string, ActiveQuizQuestion>()
     for (const topic of pickedTopics) {
       for (const q of topic.questions) {
         if (options.onlyCustom && !(q.isCustom || q.sourceKind === 'custom')) continue
+        if (options.onlyReal && q.sourceKind !== 'real') continue
         if (!mergedMap.has(q.id)) mergedMap.set(q.id, q)
       }
     }
-    const list = Array.from(mergedMap.values())
+    let list = Array.from(mergedMap.values())
+    if (list.length === 0 && options.onlyReal) {
+      for (const topic of pickedTopics) {
+        for (const q of topic.questions) {
+          if (!mergedMap.has(q.id)) mergedMap.set(q.id, q)
+        }
+      }
+      list = Array.from(mergedMap.values())
+    }
     if (list.length === 0) return
 
-    const finalQs = options.shuffle ? shuffleArray(list) : list
-    const label =
+    const finalQs = options.shuffle
+      ? shuffleArray(list)
+      : [...list].sort((a, b) => (extractQuestionYear(b) || 0) - (extractQuestionYear(a) || 0))
+    const baseLabel =
       pickedTopics.length === 1
         ? pickedTopics[0].title
         : `多专题联合专练 (${pickedTopics.length} 个专题)`
+    const label = options.onlyReal ? `${baseLabel} · 历年真题` : baseLabel
 
     setActivePaperContext(null)
     setActiveTopicLabel(label)
@@ -1102,6 +1117,26 @@ export default function Quiz() {
       window.scrollTo({ top: 0, behavior: 'smooth' })
     } catch {}
   }, [])
+
+  const relatedRealQuestions = useMemo(() => {
+    if (view !== 'quiz' || mode === 'exam') return []
+    const activeQ = questions[currentIndex]
+    if (!activeQ) return []
+    return findRelatedRealQuestions(activeQ, unifiedQuestionPool, 4)
+  }, [view, mode, questions, currentIndex, unifiedQuestionPool])
+
+  const startRelatedChainQuiz = useCallback((
+    startQ: ActiveQuizQuestion,
+    chain: ActiveQuizQuestion[],
+    label: string
+  ) => {
+    const dedup = new Map<string, ActiveQuizQuestion>()
+    dedup.set(startQ.id, startQ)
+    for (const q of chain) {
+      if (!dedup.has(q.id)) dedup.set(q.id, q)
+    }
+    startErrorRetestQuiz(Array.from(dedup.values()), label)
+  }, [startErrorRetestQuiz])
 
   const goToQuestion = useCallback((index: number) => {
     if (index < 0 || index >= questions.length) return
@@ -3782,6 +3817,81 @@ export default function Quiz() {
                         ))}
                       </div>
                     )}
+                  </div>
+                )}
+
+                {/* 举一反三：跨年份同考点历年真题串联 */}
+                {relatedRealQuestions.length > 0 && (
+                  <div className="pt-3 border-t border-slate-200/80 space-y-2.5 min-w-0">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div className="flex items-center gap-1.5 text-xs font-bold text-slate-800">
+                        <Link2 size={14} className="text-indigo-600 shrink-0" />
+                        <span>举一反三 · 历年同考点真题串联</span>
+                        <span className="text-2xs font-normal text-slate-400 hidden sm:inline">
+                          （跨年份对比同一考点的命题变形）
+                        </span>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          startRelatedChainQuiz(
+                            currentQ,
+                            relatedRealQuestions.map((m) => m.question),
+                            `🔗 举一反三 · ${relatedRealQuestions[0].relationReason}`
+                          )
+                        }
+                        className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200/80 text-2xs font-bold transition-colors cursor-pointer"
+                      >
+                        <span>连刷这 {relatedRealQuestions.length + 1} 道同源题</span>
+                        <ArrowRight size={12} />
+                      </button>
+                    </div>
+
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                      {relatedRealQuestions.map((match) => {
+                        const q = match.question
+                        const yearBadge = match.year
+                          ? `${match.year} ${q.scope?.[0] || q.subject}`
+                          : q.paperTitle || q.subject
+                        const stemPreview = q.question
+                          .replace(/^【[^】]{2,40}】/, '')
+                          .replace(/\s+/g, ' ')
+                          .trim()
+                          .slice(0, 72)
+
+                        return (
+                          <button
+                            key={q.id}
+                            type="button"
+                            onClick={() =>
+                              startRelatedChainQuiz(
+                                q,
+                                [
+                                  currentQ,
+                                  ...relatedRealQuestions
+                                    .filter((m) => m.question.id !== q.id)
+                                    .map((m) => m.question),
+                                ],
+                                `🔗 举一反三 · ${match.relationReason}`
+                              )
+                            }
+                            className="text-left p-2.5 rounded-xl border border-slate-200/85 bg-slate-50/70 hover:bg-indigo-50/50 hover:border-indigo-300 transition-all space-y-1.5 cursor-pointer group min-w-0"
+                          >
+                            <div className="flex items-center justify-between gap-1.5 flex-wrap">
+                              <span className="text-[10px] font-mono font-bold px-1.5 py-0.5 rounded bg-slate-900 text-white">
+                                {yearBadge}
+                              </span>
+                              <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-indigo-50 text-indigo-700 border border-indigo-200/70 truncate max-w-[160px]">
+                                {match.relationReason}
+                              </span>
+                            </div>
+                            <div className="text-xs text-slate-700 line-clamp-2 leading-relaxed group-hover:text-slate-900">
+                              <MarkdownRenderer content={stemPreview} inline />
+                            </div>
+                          </button>
+                        )
+                      })}
+                    </div>
                   </div>
                 )}
 

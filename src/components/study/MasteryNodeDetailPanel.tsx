@@ -36,6 +36,22 @@ export interface NodeDetailPayload {
     question: string
     errorType?: string
   }>
+  realExamInsight?: {
+    syllabusId: string
+    totalCount: number
+    recent5YearsCount: number
+    years: number[]
+    heatLevel: '必考高频' | '常考重点' | '低频轮考'
+    topAngles: string[]
+    sampleQuestions: Array<{
+      id: string
+      year: number
+      category: string
+      questionNumber?: number
+      type: string
+      brief: string
+    }>
+  } | null
 }
 
 /** 根据后端节点状态与作答情况，区分「未测评」与「真实薄弱项」，避免未做题时满屏红色焦虑 */
@@ -282,6 +298,82 @@ export default function MasteryNodeDetailPanel({
           </div>
         </div>
       </div>
+
+      {/* 历年真题考情档案（内化近 20 年真题考频与命题角度） */}
+      {nodeDetail.realExamInsight && nodeDetail.realExamInsight.totalCount > 0 && (
+        <div className="p-3.5 rounded-xl bg-cream-50 border border-cream-200/80 space-y-2.5">
+          <div className="flex items-center justify-between gap-2 text-xs">
+            <span className="font-bold text-warm-800">历年真题考情档案</span>
+            <span
+              className={`px-2 py-0.5 rounded-full text-2xs font-bold border ${
+                nodeDetail.realExamInsight.heatLevel === '必考高频'
+                  ? 'bg-rose-500/10 text-rose-700 border-rose-500/25'
+                  : nodeDetail.realExamInsight.heatLevel === '常考重点'
+                  ? 'bg-amber-500/10 text-amber-700 border-amber-500/25'
+                  : 'bg-cream-200/70 text-warm-600 border-cream-300/80'
+              }`}
+            >
+              {nodeDetail.realExamInsight.heatLevel}
+            </span>
+          </div>
+
+          <div className="flex items-center gap-3 text-2xs text-warm-600 tabular-nums">
+            <span>
+              近 20 年考次：<strong className="text-warm-900">{nodeDetail.realExamInsight.totalCount} 次</strong>
+            </span>
+            <span>
+              近 5 年：<strong className="text-warm-900">{nodeDetail.realExamInsight.recent5YearsCount} 次</strong>
+            </span>
+          </div>
+
+          {nodeDetail.realExamInsight.years.length > 0 && (
+            <div className="flex flex-wrap gap-1">
+              {nodeDetail.realExamInsight.years.slice(0, 8).map((yr) => (
+                <span
+                  key={yr}
+                  className="px-1.5 py-0.5 rounded bg-white border border-cream-200 text-2xs font-mono text-warm-700"
+                >
+                  {yr}
+                </span>
+              ))}
+              {nodeDetail.realExamInsight.years.length > 8 && (
+                <span className="px-1.5 py-0.5 text-2xs text-warm-500">
+                  +{nodeDetail.realExamInsight.years.length - 8}年
+                </span>
+              )}
+            </div>
+          )}
+
+          {nodeDetail.realExamInsight.topAngles.length > 0 && (
+            <div className="flex flex-wrap gap-1 pt-1 border-t border-cream-200/70">
+              {nodeDetail.realExamInsight.topAngles.map((angle) => (
+                <span
+                  key={angle}
+                  className="px-2 py-0.5 rounded-md bg-accent-orange/10 text-accent-orange text-2xs font-medium"
+                >
+                  {angle}
+                </span>
+              ))}
+            </div>
+          )}
+
+          {nodeDetail.realExamInsight.sampleQuestions.length > 0 && (
+            <div className="space-y-1.5 pt-1 border-t border-cream-200/70">
+              {nodeDetail.realExamInsight.sampleQuestions.slice(0, 3).map((sq) => (
+                <div
+                  key={sq.id}
+                  className="text-2xs text-warm-700 bg-white/80 border border-cream-200/80 rounded-lg px-2.5 py-1.5 leading-relaxed"
+                >
+                  <span className="font-mono font-bold text-warm-900 mr-1.5">
+                    [{sq.year} {sq.category}{sq.questionNumber ? ` #${sq.questionNumber}` : ''}]
+                  </span>
+                  <span>{sq.brief}</span>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
 
       {/* 手动调整熟练度胶囊 */}
       <div className="space-y-1.5">

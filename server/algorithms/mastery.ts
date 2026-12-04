@@ -1,4 +1,5 @@
 import { CORE_SYLLABUS, type SyllabusDomain, type SyllabusNode } from '../data/syllabus.js'
+import { getSyllabusRealExamInsight } from '../data/real-exam-insights.js'
 import { database, type DbMasteryRecord } from '../db/database.js'
 
 export interface MasteryHierarchyNode {
@@ -240,6 +241,7 @@ export class MasteryEngine {
         updatedAt: null,
       },
       errorQuestions,
+      realExamInsight: getSyllabusRealExamInsight(syllabusId) || null,
     }
   }
 }

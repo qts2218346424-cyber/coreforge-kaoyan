@@ -2,6 +2,7 @@ import fs from 'fs'
 import path from 'path'
 import matter from 'gray-matter'
 import { CORE_SYLLABUS, matchSyllabusNode, type SyllabusExamScope, type SyllabusNode } from '../data/syllabus.js'
+import { getSyllabusRealExamInsight } from '../data/real-exam-insights.js'
 import { createFile, scanVault, updateFile, type VaultNote } from '../vault-parser.js'
 import { resolvePathInsideRoot, sanitizeFilename, writeFileAtomic } from '../utils/security.js'
 import { appendWikiLog, ensureWikiIndex } from './llm-wiki-engine.js'
@@ -68,6 +69,8 @@ export function buildConceptPageMarkdown(seed: ConceptNodeSeed): {
   const folderRel = path.posix.join(getDomainFolder(seed.domain, seed.subject), safeChapter)
   const relPath = path.posix.join(folderRel, `${safeConcept}.md`)
 
+  const insight = getSyllabusRealExamInsight(seed.id)
+
   const frontmatter: Record<string, any> = {
     title: seed.conceptName,
     type: 'concept_page',
@@ -77,8 +80,32 @@ export function buildConceptPageMarkdown(seed: ConceptNodeSeed): {
     chapter: seed.chapter,
     status: 'unlearned',
     tags: [seed.subject, seed.chapter, '考点页'],
+    ...(insight
+      ? {
+          exam_frequency: insight.totalCount,
+          exam_recent_5y: insight.recent5YearsCount,
+          exam_heat: insight.heatLevel,
+          exam_years: insight.years,
+        }
+      : {}),
     created: today,
     updated: today,
+  }
+
+  const realExamLines: string[] = []
+  if (insight && insight.totalCount > 0) {
+    const yearPreview = insight.years.slice(0, 12).join('、')
+    const moreSuffix = insight.years.length > 12 ? ` 等 ${insight.years.length} 个年份` : ''
+    realExamLines.push(
+      `- 历年考情：累计考查 **${insight.totalCount} 次**（近 5 年 ${insight.recent5YearsCount} 次 · ${insight.heatLevel}），涉及年份：${yearPreview}${moreSuffix}`
+    )
+    if (insight.topAngles.length > 0) {
+      realExamLines.push(`- 高频命题角度：${insight.topAngles.join(' · ')}`)
+    }
+    for (const q of insight.sampleQuestions) {
+      const qNo = q.questionNumber ? ` 第${q.questionNumber}题` : ''
+      realExamLines.push(`- [${q.year} ${q.category}${qNo}] ${q.brief}`)
+    }
   }
 
   const content = `# ${seed.conceptName}
@@ -99,7 +126,7 @@ ${seed.conceptName}的核心定义 ::
 
 ## 相关真题
 - 关联考纲目录：[[_index]]
-- 核心关键词：${seed.keywords.slice(0, 5).join(' · ')}
+- 核心关键词：${seed.keywords.slice(0, 5).join(' · ')}${realExamLines.length > 0 ? '\n' + realExamLines.join('\n') : ''}
 `
 
   return { relPath, frontmatter, content }
