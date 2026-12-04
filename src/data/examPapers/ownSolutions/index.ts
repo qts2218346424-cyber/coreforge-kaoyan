@@ -37,6 +37,7 @@ import { MATH1_1998_OWN_SOLUTIONS } from './math1-1998'
 import { MATH1_1999_OWN_SOLUTIONS } from './math1-1999'
 import { MATH1_2000_OWN_SOLUTIONS } from './math1-2000'
 import { MATH1_2001_OWN_SOLUTIONS } from './math1-2001'
+import { MATH1_2002_OWN_SOLUTIONS } from './math1-2002'
 
 /**
  * 数一真题自写解析覆盖表：题号 id -> ownSolution。
@@ -82,4 +83,5 @@ export const MATH1_OWN_SOLUTIONS: Record<string, string> = {
   ...MATH1_1999_OWN_SOLUTIONS,
   ...MATH1_2000_OWN_SOLUTIONS,
   ...MATH1_2001_OWN_SOLUTIONS,
+  ...MATH1_2002_OWN_SOLUTIONS,
 }
