@@ -1212,15 +1212,15 @@ export const ENGLISH_EXAM_PAPERS: ExamPaper[] = [
       "subject": "短文写作",
       "chapter": "短文写作大作文",
       "type": "analysis",
-      "question": "【2011 考研英语一 · 大作文 第 52 题】\n\n**图画写作**：旅途之余，一人坐在车上望着窗外感叹风景秀丽，一人则低头忙于用手机拍摄并发布网络，配文为“旅途中的两种人”。",
-      "correctAnswer": "As is vividly illustrated in the drawing, two travelers exhibit sharply contrasting attitudes toward scenic nature during their journey...\nWe should strike a balance between virtual connection and genuine real-life immersion.",
-      "explanation": "【2011 英语一大作文详解】：对比型图画作文，重点论述数字智能手机与真实生活体验的权衡，倡导放下电子执念、享受当下生活。",
+      "question": "【2011 考研英语一 · 大作文 第 52 题】\n\nDirections:\nWrite an essay of 160–200 words based on the following drawing. In your essay, you should\n1) describe the drawing briefly,\n2) explain its intended meaning, and\n3) give your comments.\n\n【图】黑白漫画，标题“旅程之‘余’”：两名游客坐在小船上，一边吃喝一边把垃圾随手扔进湖里，湖面漂满塑料盒、瓶子、果皮等垃圾。",
+      "correctAnswer": "In the cartoon, two tourists drift across a lake in a small boat. They chat happily while snacking, and every empty bottle and wrapper goes straight over the side, so the water around them is covered with rubbish. The caption, \"the leftovers of a journey\", sums up the irony: what they leave behind is not memories but litter.\n\nThe drawing points to a common problem in tourism. Many travellers go to beautiful places to enjoy clean air and clear water, yet they treat the scenery as if it belonged to no one. Each piece of litter seems small, but millions of careless visitors can ruin a lake or a mountain within a few seasons, and the cost of cleaning up falls on local communities.\n\nIn my view, protecting scenic spots starts with personal habits. Visitors should carry their rubbish until they find a bin, and schools and the media can keep reminding people that a trip is only complete when nothing is left behind. Tourist sites, for their part, should provide enough bins and fine those who litter. Only when every traveller takes responsibility can we keep these places beautiful for the next visitor.",
+      "explanation": "【2011 英语一大作文】图画作文，主题是旅游中的环境保护。描述：两名游客乘船游湖，边吃边把垃圾扔进湖里，湖面漂满垃圾，标题“旅程之‘余’”是反讽——旅行留下的不是回忆而是垃圾。寓意：部分游客缺乏公德，把公共风景当作无人负责的地方，累积起来会毁掉景区。评论：从个人做起（随身带走垃圾），学校与媒体加强宣传，景区增设垃圾桶并处罚乱扔行为。（参考范文为自写。）",
       "difficulty": "困难",
       "tags": [
         "考研英语一",
         "2011真题",
         "大作文",
-        "数字生活与真实体验"
+        "旅游与环境保护"
       ]
     }
   ]

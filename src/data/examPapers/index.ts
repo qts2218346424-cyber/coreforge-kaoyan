@@ -10,6 +10,7 @@ import { MATH1_EXTRA_EXAM_PAPERS as MATH1_EXTRA_RAW } from './real/math1Extra'
 import { ENGLISH1_REAL_EXAM_PAPERS } from './real/english1Real'
 import { ENGLISH2_REAL_EXAM_PAPERS } from './real/english2Real'
 import { MATH1_OWN_SOLUTIONS } from './ownSolutions'
+import { attachExamFigures } from './figures'
 
 /**
  * 自写解析覆盖表：math1Extra.ts 等试卷文件是自动生成的（请勿手改），
@@ -66,7 +67,7 @@ function mergeRealPapers(base: ExamPaper[], preferred: ExamPaper[]): ExamPaper[]
  * 其它科目（如考研英语、考研政治）整卷与题目均收录于对应专属学科模块中
  * 默认按年份从新到旧倒序排列
  */
-export const ALL_EXAM_PAPERS: ExamPaper[] = mergeRealPapers(
+export const ALL_EXAM_PAPERS: ExamPaper[] = attachExamFigures(mergeRealPapers(
   [
     ...LILIN6_EXAM_PAPERS,
     ...MATH1_MATURE_2004_2015_EXAM_PAPERS,
@@ -74,15 +75,15 @@ export const ALL_EXAM_PAPERS: ExamPaper[] = mergeRealPapers(
     ...MATH1_EARLY_1987_2002_EXAM_PAPERS,
   ],
   [...CS408_REAL_EXAM_PAPERS, ...MATH2_REAL_EXAM_PAPERS, ...MATH1_EXTRA_EXAM_PAPERS]
-).sort((a, b) => b.year - a.year)
+)).sort((a, b) => b.year - a.year)
 
 /**
  * 考研英语（一）（二）全国统考真题整卷（英语模块单独展示，不进入数学/408 组卷）
  */
-export const ALL_ENGLISH_REAL_PAPERS: ExamPaper[] = mergeRealPapers(ENGLISH_EXAM_PAPERS, [
+export const ALL_ENGLISH_REAL_PAPERS: ExamPaper[] = attachExamFigures(mergeRealPapers(ENGLISH_EXAM_PAPERS, [
   ...ENGLISH1_REAL_EXAM_PAPERS,
   ...ENGLISH2_REAL_EXAM_PAPERS,
-]).sort((a, b) => b.year - a.year || a.category.localeCompare(b.category))
+])).sort((a, b) => b.year - a.year || a.category.localeCompare(b.category))
 
 /**
  * 解析试卷性质（未显式指定时默认归为历年真题 'real'）
