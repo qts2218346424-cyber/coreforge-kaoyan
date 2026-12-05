@@ -1796,6 +1796,38 @@ export default function EnglishFullPaperView({
                           </div>
                         )}
 
+                        {/* 主观题答题区：翻译题（type !== 'choice'）在有原文分支也需要填答案处，
+                            与无原文分支一致，答案记入同一 rawUserAnswers */}
+                        {currentRawQ.type !== 'choice' && (
+                          <div className="pt-2 space-y-2" data-no-word-lookup="true">
+                            <label className="text-xs font-bold text-slate-700 dark:text-slate-200 flex items-center justify-between">
+                              <span>你的答题草稿 / 译文练习：</span>
+                              {onGoToEssayGrading && (
+                                <button
+                                  type="button"
+                                  onClick={onGoToEssayGrading}
+                                  className="text-xs font-bold text-amber-600 dark:text-amber-400 hover:underline inline-flex items-center gap-1 cursor-pointer"
+                                >
+                                  <Sparkles className="w-3 h-3" />
+                                  <span>前往作文智能批改舱 →</span>
+                                </button>
+                              )}
+                            </label>
+                            <textarea
+                              rows={5}
+                              value={rawUserAnswers[currentRawQ.id] || ''}
+                              onChange={(e) =>
+                                setRawUserAnswers((prev) => ({
+                                  ...prev,
+                                  [currentRawQ.id]: e.target.value,
+                                }))
+                              }
+                              placeholder="在此输入你的答题思路、英文写作或中文译文草稿..."
+                              className="w-full p-3.5 rounded-xl bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-700 text-xs sm:text-sm text-slate-800 dark:text-slate-100 focus:ring-2 focus:ring-indigo-500 outline-none leading-relaxed"
+                            />
+                          </div>
+                        )}
+
                         {/* 官方解析 */}
                         {rawIsSubmitted && rawShowExplanations[currentRawQ.id] !== false && (
                           <div className="mt-3 p-4 rounded-2xl bg-amber-50/75 dark:bg-amber-950/35 border border-amber-200/80 dark:border-amber-800/60 text-xs space-y-2 animate-fade-in">
