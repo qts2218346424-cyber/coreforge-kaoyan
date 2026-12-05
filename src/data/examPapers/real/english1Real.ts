@@ -24475,6 +24475,1607 @@ export const ENGLISH1_REAL_EXAM_PAPERS: ExamPaper[] = [
   ]
  },
  {
+  "id": "paper-eng1-2010",
+  "year": 2010,
+  "domain": "english",
+  "category": "英语一",
+  "paperType": "real",
+  "badgeLabel": "2010 全国统考",
+  "title": "2010 年全国硕士研究生招生考试 · 英语（一）真题",
+  "subtitle": "全国统考 · 代码 201 · 满分 100 分 · 180 分钟",
+  "totalScore": 100,
+  "durationMinutes": 180,
+  "description": "2010 年英语一全国统考真题整卷，共 52 题，含答案与逐题解析。",
+  "isRecalled": false,
+  "sources": [
+   "https://english-exam.lazynote.cn/kaoyan/paper/2010-english-one/",
+   "https://www.yingyuzhenti.com/papers/2010-english-one/new-type",
+   "https://kaoyan.eol.cn/fu_xi/yingyu/201209/t20120912_843026.shtml",
+   "https://kaoyan.koolearn.com/20181015/1023399.html"
+  ],
+  "passages": [
+   {
+    "id": "cloze",
+    "section": "Section I Use of English",
+    "title": "",
+    "text": "In 1924 America's National Research Council sent two engineers to supervise a series of experiments at a telephone-parts factory called the Hawthorne Plant near Chicago. It hoped they would learn how shop-floor lighting [1] workers' productivity. Instead, the studies ended [2] giving their name to the \"Hawthorne effect\", the extremely influential idea that the very [3] of being experimented upon changed subjects' behavior.\n\nThe idea arose because of the [4] behavior of the women in the plant. According to [5] of the experiments, their hourly output rose when lighting was increased, but also when it was dimmed. It did not [6] what was done in the experiment; [7] something was changed, productivity rose. A(n) [8] that they were being experimented upon seemed to be [9] to alter workers' behavior [10] itself.\n\nAfter several decades, the same data were [11] to econometric analysis. The Hawthorne experiments had another surprise in store. [12] the descriptions on record, no systematic [13] was found that levels of productivity were related to changes in lighting.\n\nIt turns out that the peculiar way of conducting the experiments may have led to [14] interpretations of what happened. [15], lighting was always changed on a Sunday. When work started again on Monday, output [16] rose compared with the previous Saturday and [17] to rise for the next couple of days. [18], a comparison with data for weeks when there was no experimentation showed that output always went up on Mondays. Workers [19] to be diligent for the first few days of the week in any case, before [20] a plateau and then slackening off. This suggests that the alleged \"Hawthorne effect\" is hard to pin down."
+   },
+   {
+    "id": "text1",
+    "section": "Section II Reading Comprehension Part A",
+    "title": "Text 1",
+    "text": "Of all the changes that have taken place in English-language newspapers during the past quarter-century, perhaps the most far-reaching has been the inexorable decline in the scope and seriousness of their arts coverage.\n\nIt is difficult to the point of impossibility for the average reader under the age of forty to imagine a time when high-quality arts criticism could be found in most big-city newspapers. Yet a considerable number of the most significant collections of criticism published in the 20th century consisted in large part of newspaper reviews. To read such books today is to marvel at the fact that their learned contents were once deemed suitable for publication in general-circulation dailies.\n\nWe are even farther removed from the unfocused newspaper reviews published in England between the turn of the 20th century and the eve of World War II, at a time when newsprint was dirt-cheap and stylish arts criticism was considered an ornament to the publications in which it appeared. In those far-off days, it was taken for granted that the critics of major papers would write in detail and at length about the events they covered. Theirs was a serious business, and even those reviewers who wore their learning lightly, like George Bernard Shaw and Ernest Newman, could be trusted to know what they were about. These men believed in journalism as a calling, and were proud to be published in the daily press. \"So few authors have brains enough or literary gift enough to keep their own end up in journalism,\" Newman wrote, \"that I am tempted to define 'journalism' as 'a term of contempt applied by writers who are not read to writers who are'.\"\n\nUnfortunately, these critics are virtually forgotten. Neville Cardus, who wrote for the Manchester Guardian from 1917 until shortly before his death in 1975, is now known solely as a writer of essays on the game of cricket. During his lifetime, though, he was also one of England's foremost classical-music critics, and a stylist so widely admired that his Autobiography (1947) became a best-seller. He was knighted in 1967, the first music critic to be so honored. Yet only one of his books is now in print, and his vast body of writings on music is unknown save to specialists.\n\nIs there any chance that Cardus's criticism will enjoy a revival? The prospect seems remote. Journalistic tastes had changed long before his death, and postmodern readers have little use for the richly upholstered Vicwardian prose in which he specialized. Moreover, the amateur tradition in music criticism has been in headlong retreat."
+   },
+   {
+    "id": "text2",
+    "section": "Section II Reading Comprehension Part A",
+    "title": "Text 2",
+    "text": "Over the past decade, thousands of patents have been granted for what are called business methods. Amazon.com received one for its \"one-click\" online payment system. Merrill Lynch got legal protection for an asset allocation strategy. One inventor patented a technique for lifting a box.\n\nNow the nation's top patent court appears completely ready to scale back on business-method patents, which have been controversial ever since they were first authorized 10 years ago. In a move that has intellectual-property lawyers abuzz, the US Court of Appeals for the Federal Circuit said it would use a particular case to conduct a broad review of business-method patents. In re Bilski, as the case is known, is \"a very big deal,\" says Dennis D. Crouch of the University of Missouri School of Law. It \"has the potential to eliminate an entire class of patents.\"\n\nCurbs on business-method claims would be a dramatic about-face, because it was the Federal Circuit itself that introduced such patents with its 1998 decision in the so-called State Street Bank case, approving a patent on a way of pooling mutual-fund assets. That ruling produced an explosion in business-method patent filings, initially by emerging Internet companies trying to stake out exclusive rights to specific types of online transactions. Later, more established companies raced to add such patents to their files, if only as a defensive move against rivals that might beat them to the punch. In 2005, IBM noted in a court filing that it had been issued more than 300 business-method patents, despite the fact that it questioned the legal basis for granting them. Similarly, some Wall Street investment firms armed themselves with patents for financial products, even as they took positions in court cases opposing the practice.\n\nThe Bilski case involves a claimed patent on a method for hedging risk in the energy market. The Federal Circuit issued an unusual order stating that the case would be heard by all 12 of the court's judges, rather than a typical panel of three, and that one issue it wants to evaluate is whether it should \"reconsider\" its State Street Bank ruling.\n\nThe Federal Circuit's action comes in the wake of a series of recent decisions by the Supreme Court that has narrowed the scope of protections for patent holders. Last April, for example, the justices signaled that too many patents were being upheld for \"inventions\" that are obvious. The judges on the Federal Circuit are \"reacting to the anti-patent trend at the Supreme Court,\" says Harold C. Wegner, a patent attorney and professor at George Washington University, Law School."
+   },
+   {
+    "id": "text3",
+    "section": "Section II Reading Comprehension Part A",
+    "title": "Text 3",
+    "text": "In his book The Tipping Point, Malcolm Gladwell argues that \"social epidemics\" are driven in large part by the actions of a tiny minority of special individuals, often called influentials, who are unusually informed, persuasive, or well connected. The idea is intuitively compelling, but it doesn't explain how ideas actually spread.\n\nThe supposed importance of influentials derives from a plausible-sounding but largely untested theory called the \"two-step flow of communication\": Information flows from the media to the influentials and from them to everyone else. Marketers have embraced the two-step flow because it suggests that if they can just find and influence the influentials, those select people will do most of the work for them. The theory also seems to explain the sudden and unexpected popularity of certain looks, brands, or neighborhoods. In many such cases, a cursory search for causes finds that some small group of people was wearing, promoting, or developing whatever it is before anyone else paid attention. Anecdotal evidence of this kind fits nicely with the idea that only certain special people can drive trends.\n\nIn their recent work, however, some researchers have come up with the finding that influentials have far less impact on social epidemics than is generally supposed. In fact, they don't seem to be required at all.\n\nThe researchers' argument stems from a simple observation about social influence: With the exception of a few celebrities like Oprah Winfrey — whose outsize presence is primarily a function of media, not interpersonal influence — even the most influential members of a population simply don't interact with that many others. Yet it is precisely these non-celebrity influentials who, according to the two-step-flow theory, are supposed to drive social epidemics, by influencing their friends and colleagues directly. For a social epidemic to occur, however, each person so affected must then influence his or her own acquaintances, who must in turn influence theirs, and so on; and just how many others pay attention to each of these people has little to do with the initial influential. If people in the network just two degrees removed from the initial influential prove resistant, for example, the cascade of change won't propagate very far or affect many people.\n\nBuilding on the basic truth about interpersonal influence, the researchers studied the dynamics of social influence by conducting thousands of computer simulations of populations, manipulating a number of variables relating to people's ability to influence others and their tendency to be influenced. They found that the principal requirement for what is called \"global cascades\" — the widespread propagation of influence through networks — is the presence not of a few influentials but, rather, of a critical mass of easily influenced people."
+   },
+   {
+    "id": "text4",
+    "section": "Section II Reading Comprehension Part A",
+    "title": "Text 4",
+    "text": "Bankers have been blaming themselves for their troubles in public. Behind the scenes, they have been taking aim at someone else: the accounting standard-setters. Their rules, moan the banks, have forced them to report enormous losses, and it's just not fair. These rules say they must value some assets at the price a third party would pay, not the price managers and regulators would like them to fetch.\n\nUnfortunately, banks' lobbying now seems to be working. The details may be unknowable, but the independence of standard-setters, essential to the proper functioning of capital markets, is being compromised. And, unless banks carry toxic assets at prices that attract buyers, reviving the banking system will be difficult.\n\nAfter a bruising encounter with Congress, America's Financial Accounting Standards Board (FASB) rushed through rule changes. These gave banks more freedom to use models to value illiquid assets and more flexibility in recognizing losses on long-term assets in their income statements. Bob Herz, the FASB's chairman, cried out against those who \"question our motives.\" Yet bank shares rose and the changes enhance what one lobbying group politely calls \"the use of judgment by management.\"\n\nEuropean ministers instantly demanded that the International Accounting Standards Board (IASB) do likewise. The IASB says it does not want to act without overall planning, but the pressure to fold when it completes its reconstruction of rules later this year is strong. Charlie McCreevy, a European commissioner, warned the IASB that it did \"not live in a political vacuum\" but \"in the real world\" and that Europe could yet develop different rules.\n\nIt was banks that were on the wrong planet, with accounts that vastly overvalued assets. Today they argue that market prices overstate losses, because they largely reflect the temporary illiquidity of markets, not the likely extent of bad debts. The truth will not be known for years. But banks' shares trade below their book value, suggesting that investors are skeptical. And dead markets partly reflect the paralysis of banks which will not sell assets for fear of booking losses, yet are reluctant to buy all those supposed bargains.\n\nTo get the system working again, losses must be recognized and dealt with. America's new plan to buy up toxic assets will not work unless banks mark assets to levels which buyers find attractive. Successful markets require independent and even combative standard-setters. The FASB and IASB have been exactly that, cleaning up rules on stock options and pensions, for example, against hostility from special interests. But by giving in to critics now they are inviting pressure to make more concessions."
+   },
+   {
+    "id": "partb",
+    "section": "Section II Reading Comprehension Part B",
+    "title": "",
+    "text": "Directions: For questions 41-45, choose the most suitable paragraphs from the list A-G and fill them into the numbered boxes to form a coherent text. Paragraph E has been correctly placed. There is one paragraph which does not fit in with the text. Mark your answers on ANSWER SHEET 1. (10 points)\n\n[A] The first and more important is the consumer's growing preference for eating out: the consumption of food and drink in places other than homes has risen from about 32 percent of total consumption in 1995 to 35 percent in 2000 and is expected to approach 38 percent by 2005. This development is boosting wholesale demand from the food service segment by 4 to 5 percent a year across Europe, compared with growth in retail demand of 1 to 2 percent. Meanwhile, as the recession is looming large, people are getting anxious. They tend to keep a tighter hold on their purse and consider eating at home a realistic alternative.\n\n[B] Retail sales of food and drink in Europe's largest markets are at a standstill, leaving European grocery retailers hungry for opportunities to grow. Most leading retailers have already tried e-commerce, with limited success, and expansion abroad. But almost all have ignored the big, profitable opportunity in their own backyard: the wholesale food and drink trade, which appears to be just the kind of market retailers need.\n\n[C] Will such variations bring about a change in the overall structure of the food and drink market? Definitely not. The functioning of the market is based on flexible trends dominated by potential buyers. In other words, it is up to the buyer, rather than the seller, to decide what to buy. At any rate, this change will ultimately be acclaimed by an ever-growing number of both domestic and international consumers, regardless of how long the current consumer pattern will take hold.\n\n[D] All in all, this clearly seems to be a market in which big retailers could profitably apply their gigantic scale, existing infrastructure, and proven skills in the management of product ranges, logistics, and marketing intelligence. Retailers that master the intricacies of wholesaling in Europe may well expect to rake in substantial profits thereby. At least, that is how it looks as a whole. Closer inspection reveals important differences among the biggest national markets, especially in their customer segments and wholesale structures, as well as the competitive dynamics of individual food and drink categories. Big retailers must understand these differences before they can identify the segments of European wholesaling in which their particular abilities might unseat smaller but entrenched competitors. New skills and unfamiliar business models are needed too.\n\n[E] Despite variations in detail, wholesale markets in the countries that have been closely examined — France, Germany, Italy and Spain — are made out of the same building blocks. Demand comes mainly from two sources: independent mom-and-pop grocery stores which, unlike large retail chains, are too small to buy straight from producers, and food service operators that cater to consumers when they don't eat at home. Such food service operators range from snack machines to large institutional catering ventures, but most of these businesses are known in the trade as \"horeca\": hotels, restaurants and cafés. Overall, Europe's wholesale market for food and drink is growing at the same sluggish pace as the retail market, but the figures, when added together, mask two opposing trends.\n\n[F] For example, wholesale food and drink sales came to $268 billion in France, Germany, Italy, Spain, and the United Kingdom in 2000 — more than 40 percent of retail sales. Moreover, average overall margins are higher in wholesale than in retail; wholesale demand from the food service sector is growing quickly as more Europeans eat out more often; and changes in the competitive dynamics of this fragmented industry are at last making it feasible for wholesalers to consolidate.\n\n[G] However, none of these requirements should deter large retailers (and even some large food producers and existing wholesalers) from trying their hand, for those that master the intricacies of wholesaling in Europe stand to reap considerable gains.\n\n41 → 42 → 43 → 44 → E → 45"
+   },
+   {
+    "id": "translation",
+    "section": "Section II Reading Comprehension Part C",
+    "title": "",
+    "text": "Directions: Read the following text carefully and then translate the underlined segments into Chinese. Your translation should be written clearly on ANSWER SHEET 2. (10 points)\n\nOne basic weakness in a conservation system based wholly on economic motives is that most members of the land community have no economic value. Yet these creatures are members of the biotic community and, if its stability depends on its integrity, they are entitled to continuance.\n\nWhen one of these noneconomic categories is threatened and, if we happen to love it, we invent excuses to give it economic importance. At the beginning of the century songbirds were supposed to be disappearing. (46) Scientists jumped to the rescue with some distinctly shaky evidence to the effect that insects would eat us up if birds failed to control them. The evidence had to be economic in order to be valid.\n\nIt is painful to read these roundabout accounts today. We have no land ethic yet, (47) but we have at least drawn nearer the point of admitting that birds should continue as a matter of intrinsic right, regardless of the presence or absence of economic advantage to us.\n\nA parallel situation exists in respect of predatory mammals and fish-eating birds. (48) Time was when biologists somewhat overworked the evidence that these creatures preserve the health of game by killing the physically weak, or that they prey only on \"worthless\" species. Here again, the evidence had to be economic in order to be valid. It is only in recent years that we hear the more honest argument that predators are members of the community, and that no special interest has the right to exterminate them for the sake of a benefit, real or fancied, to itself.\n\nSome species of trees have been \"read out of the party\" by economics-minded foresters because they grow too slowly, or have too low a sale value to pay as timber crops. (49) In Europe, where forestry is ecologically more advanced, the noncommercial tree species are recognized as members of the native forest community, to be preserved as such, within reason. Moreover, some have been found to have a valuable function in building up soil fertility. The interdependence of the forest and its constituent tree species, ground flora, and fauna is taken for granted.\n\nTo sum up: a system of conservation based solely on economic self-interest is hopelessly lopsided. (50) It tends to ignore, and thus eventually to eliminate, many elements in the land community that lack commercial value, but that are essential to its healthy functioning. It assumes, falsely, that the economic parts of the biotic clock will function without the uneconomic parts."
+   }
+  ],
+  "questions": [
+   {
+    "id": "eng1-2010-01",
+    "paperQuestionNumber": 1,
+    "score": 0.5,
+    "sectionName": "Section I Use of English",
+    "domain": "english",
+    "subject": "英语知识运用",
+    "chapter": "完形·动词辨析",
+    "type": "choice",
+    "question": "第1空（见完形原文 [1]）：It hoped they would learn how shop-floor lighting [1] workers' productivity.",
+    "options": [
+     "A. affected",
+     "B. achieved",
+     "C. extracted",
+     "D. restored"
+    ],
+    "correctAnswer": "A",
+    "explanation": "照明“影响”工人的生产率，affect 与 productivity 搭配；achieved（实现）、extracted（提取）、restored（恢复）均不能与“照明如何……生产率”构成合理语义。",
+    "keyPoints": [
+     "affect productivity"
+    ],
+    "difficulty": "中等",
+    "tags": [
+     "2010真题",
+     "英语一",
+     "英语知识运用"
+    ],
+    "passageId": "cloze"
+   },
+   {
+    "id": "eng1-2010-02",
+    "paperQuestionNumber": 2,
+    "score": 0.5,
+    "sectionName": "Section I Use of English",
+    "domain": "english",
+    "subject": "英语知识运用",
+    "chapter": "完形·固定搭配",
+    "type": "choice",
+    "question": "第2空（见完形原文 [2]）：Instead, the studies ended [2] giving their name to the \"Hawthorne effect\", the extremely influential idea that the very [3] of being experimented upon changed subjects' behavior.",
+    "options": [
+     "A. at",
+     "B. up",
+     "C. with",
+     "D. off"
+    ],
+    "correctAnswer": "B",
+    "explanation": "end up doing 为固定搭配，表示“最终以……告终”；at、with、off 均不能与 end 构成该义。",
+    "keyPoints": [
+     "end up doing"
+    ],
+    "difficulty": "简单",
+    "tags": [
+     "2010真题",
+     "英语一",
+     "英语知识运用"
+    ],
+    "passageId": "cloze"
+   },
+   {
+    "id": "eng1-2010-03",
+    "paperQuestionNumber": 3,
+    "score": 0.5,
+    "sectionName": "Section I Use of English",
+    "domain": "english",
+    "subject": "英语知识运用",
+    "chapter": "完形·名词辨析",
+    "type": "choice",
+    "question": "第3空（见完形原文 [3]）：Instead, the studies ended [2] giving their name to the \"Hawthorne effect\", the extremely influential idea that the very [3] of being experimented upon changed subjects' behavior.",
+    "options": [
+     "A. truth",
+     "B. sight",
+     "C. act",
+     "D. proof"
+    ],
+    "correctAnswer": "C",
+    "explanation": "the very act of being experimented upon，act 指“行为、举动”，强调“正是被实验这件事本身”改变了行为；truth（真相）、sight（景象）、proof（证据）语义不合。",
+    "keyPoints": [
+     "the very act of"
+    ],
+    "difficulty": "中等",
+    "tags": [
+     "2010真题",
+     "英语一",
+     "英语知识运用"
+    ],
+    "passageId": "cloze"
+   },
+   {
+    "id": "eng1-2010-04",
+    "paperQuestionNumber": 4,
+    "score": 0.5,
+    "sectionName": "Section I Use of English",
+    "domain": "english",
+    "subject": "英语知识运用",
+    "chapter": "完形·形容词辨析",
+    "type": "choice",
+    "question": "第4空（见完形原文 [4]）：The idea arose because of the [4] behavior of the women in the plant.",
+    "options": [
+     "A. controversial",
+     "B. perplexing",
+     "C. mischievous",
+     "D. ambiguous"
+    ],
+    "correctAnswer": "B",
+    "explanation": "无论灯光调亮还是调暗，女工产量都上升，这种行为“令人困惑”；controversial（有争议的）、mischievous（淘气的）、ambiguous（模棱两可的）均不合。",
+    "keyPoints": [
+     "perplexing behavior"
+    ],
+    "difficulty": "中等",
+    "tags": [
+     "2010真题",
+     "英语一",
+     "英语知识运用"
+    ],
+    "passageId": "cloze"
+   },
+   {
+    "id": "eng1-2010-05",
+    "paperQuestionNumber": 5,
+    "score": 0.5,
+    "sectionName": "Section I Use of English",
+    "domain": "english",
+    "subject": "英语知识运用",
+    "chapter": "完形·名词辨析",
+    "type": "choice",
+    "question": "第5空（见完形原文 [5]）：According to [5] of the experiments, their hourly output rose when lighting was increased, but also when it was dimmed.",
+    "options": [
+     "A. requirements",
+     "B. explanations",
+     "C. accounts",
+     "D. assessments"
+    ],
+    "correctAnswer": "C",
+    "explanation": "According to accounts of the experiments，account 指“记述、报告”，与 according to 搭配；requirements（要求）、explanations（解释）、assessments（评估）均不能说“根据……的记述”。",
+    "keyPoints": [
+     "according to accounts of"
+    ],
+    "difficulty": "中等",
+    "tags": [
+     "2010真题",
+     "英语一",
+     "英语知识运用"
+    ],
+    "passageId": "cloze"
+   },
+   {
+    "id": "eng1-2010-06",
+    "paperQuestionNumber": 6,
+    "score": 0.5,
+    "sectionName": "Section I Use of English",
+    "domain": "english",
+    "subject": "英语知识运用",
+    "chapter": "完形·动词辨析",
+    "type": "choice",
+    "question": "第6空（见完形原文 [6]）：It did not [6] what was done in the experiment; [7] something was changed, productivity rose.",
+    "options": [
+     "A. conclude",
+     "B. matter",
+     "C. indicate",
+     "D. work"
+    ],
+    "correctAnswer": "B",
+    "explanation": "It did not matter what was done，matter 作动词意为“要紧、有关系”；conclude（推断）、indicate（表明）、work（起作用）均不能构成“It did not ___ what ...”结构。",
+    "keyPoints": [
+     "It did not matter what"
+    ],
+    "difficulty": "中等",
+    "tags": [
+     "2010真题",
+     "英语一",
+     "英语知识运用"
+    ],
+    "passageId": "cloze"
+   },
+   {
+    "id": "eng1-2010-07",
+    "paperQuestionNumber": 7,
+    "score": 0.5,
+    "sectionName": "Section I Use of English",
+    "domain": "english",
+    "subject": "英语知识运用",
+    "chapter": "完形·连词",
+    "type": "choice",
+    "question": "第7空（见完形原文 [7]）：It did not [6] what was done in the experiment; [7] something was changed, productivity rose.",
+    "options": [
+     "A. as far as",
+     "B. for fear that",
+     "C. in case that",
+     "D. so long as"
+    ],
+    "correctAnswer": "D",
+    "explanation": "so long as something was changed, productivity rose，“只要有所改变，产量就上升”；as far as（就……而言）、for fear that（唯恐）、in case that（以防）均不能表达“只要”。",
+    "keyPoints": [
+     "so long as 只要"
+    ],
+    "difficulty": "中等",
+    "tags": [
+     "2010真题",
+     "英语一",
+     "英语知识运用"
+    ],
+    "passageId": "cloze"
+   },
+   {
+    "id": "eng1-2010-08",
+    "paperQuestionNumber": 8,
+    "score": 0.5,
+    "sectionName": "Section I Use of English",
+    "domain": "english",
+    "subject": "英语知识运用",
+    "chapter": "完形·名词辨析",
+    "type": "choice",
+    "question": "第8空（见完形原文 [8]）：A(n) [8] that they were being experimented upon seemed to be [9] to alter workers' behavior [10] itself.",
+    "options": [
+     "A. awareness",
+     "B. expectation",
+     "C. sentiment",
+     "D. illusion"
+    ],
+    "correctAnswer": "A",
+    "explanation": "an awareness that they were being experimented upon，“意识到自己正被实验”；expectation（期待）、sentiment（情感）、illusion（错觉）均不能与“被实验”构成因果。",
+    "keyPoints": [
+     "awareness that"
+    ],
+    "difficulty": "中等",
+    "tags": [
+     "2010真题",
+     "英语一",
+     "英语知识运用"
+    ],
+    "passageId": "cloze"
+   },
+   {
+    "id": "eng1-2010-09",
+    "paperQuestionNumber": 9,
+    "score": 0.5,
+    "sectionName": "Section I Use of English",
+    "domain": "english",
+    "subject": "英语知识运用",
+    "chapter": "完形·形容词辨析",
+    "type": "choice",
+    "question": "第9空（见完形原文 [9]）：A(n) [8] that they were being experimented upon seemed to be [9] to alter workers' behavior [10] itself.",
+    "options": [
+     "A. suitable",
+     "B. excessive",
+     "C. enough",
+     "D. abundant"
+    ],
+    "correctAnswer": "C",
+    "explanation": "seemed to be enough to alter workers' behavior，“足以改变工人的行为”；suitable（合适的）、excessive（过多的）、abundant（丰富的）均不能与不定式构成“足以”义。",
+    "keyPoints": [
+     "enough to do"
+    ],
+    "difficulty": "中等",
+    "tags": [
+     "2010真题",
+     "英语一",
+     "英语知识运用"
+    ],
+    "passageId": "cloze"
+   },
+   {
+    "id": "eng1-2010-10",
+    "paperQuestionNumber": 10,
+    "score": 0.5,
+    "sectionName": "Section I Use of English",
+    "domain": "english",
+    "subject": "英语知识运用",
+    "chapter": "完形·介词",
+    "type": "choice",
+    "question": "第10空（见完形原文 [10]）：A(n) [8] that they were being experimented upon seemed to be [9] to alter workers' behavior [10] itself.",
+    "options": [
+     "A. about",
+     "B. for",
+     "C. on",
+     "D. by"
+    ],
+    "correctAnswer": "D",
+    "explanation": "by itself 为固定搭配，意为“单凭其本身”；about、for、on 均不能与 itself 构成该短语。",
+    "keyPoints": [
+     "by itself"
+    ],
+    "difficulty": "简单",
+    "tags": [
+     "2010真题",
+     "英语一",
+     "英语知识运用"
+    ],
+    "passageId": "cloze"
+   },
+   {
+    "id": "eng1-2010-11",
+    "paperQuestionNumber": 11,
+    "score": 0.5,
+    "sectionName": "Section I Use of English",
+    "domain": "english",
+    "subject": "英语知识运用",
+    "chapter": "完形·动词辨析",
+    "type": "choice",
+    "question": "第11空（见完形原文 [11]）：After several decades, the same data were [11] to econometric analysis.",
+    "options": [
+     "A. compared",
+     "B. shown",
+     "C. subjected",
+     "D. conveyed"
+    ],
+    "correctAnswer": "C",
+    "explanation": "were subjected to econometric analysis，数据“被加以计量经济学分析”；compared（比较）、shown（显示）、conveyed（传达）均不能与 to 构成被动搭配。",
+    "keyPoints": [
+     "be subjected to"
+    ],
+    "difficulty": "中等",
+    "tags": [
+     "2010真题",
+     "英语一",
+     "英语知识运用"
+    ],
+    "passageId": "cloze"
+   },
+   {
+    "id": "eng1-2010-12",
+    "paperQuestionNumber": 12,
+    "score": 0.5,
+    "sectionName": "Section I Use of English",
+    "domain": "english",
+    "subject": "英语知识运用",
+    "chapter": "完形·逻辑衔接",
+    "type": "choice",
+    "question": "第12空（见完形原文 [12]）：[12] the descriptions on record, no systematic [13] was found that levels of productivity were related to changes in lighting.",
+    "options": [
+     "A. Contrary to",
+     "B. Consistent with",
+     "C. Parallel with",
+     "D. Peculiar to"
+    ],
+    "correctAnswer": "A",
+    "explanation": "Contrary to the descriptions on record，“与记录中的描述相反”，与后文“no systematic evidence was found”呼应；Consistent with（与……一致）、Parallel with、Peculiar to 均与后文矛盾。",
+    "keyPoints": [
+     "Contrary to 与……相反"
+    ],
+    "difficulty": "中等",
+    "tags": [
+     "2010真题",
+     "英语一",
+     "英语知识运用"
+    ],
+    "passageId": "cloze"
+   },
+   {
+    "id": "eng1-2010-13",
+    "paperQuestionNumber": 13,
+    "score": 0.5,
+    "sectionName": "Section I Use of English",
+    "domain": "english",
+    "subject": "英语知识运用",
+    "chapter": "完形·名词辨析",
+    "type": "choice",
+    "question": "第13空（见完形原文 [13]）：[12] the descriptions on record, no systematic [13] was found that levels of productivity were related to changes in lighting.",
+    "options": [
+     "A. evidence",
+     "B. guidance",
+     "C. implication",
+     "D. source"
+    ],
+    "correctAnswer": "A",
+    "explanation": "no systematic evidence was found that ...，“没有系统性证据表明……”；guidance（指导）、implication（含义）、source（来源）均不能与“was found that”搭配。",
+    "keyPoints": [
+     "evidence that"
+    ],
+    "difficulty": "中等",
+    "tags": [
+     "2010真题",
+     "英语一",
+     "英语知识运用"
+    ],
+    "passageId": "cloze"
+   },
+   {
+    "id": "eng1-2010-14",
+    "paperQuestionNumber": 14,
+    "score": 0.5,
+    "sectionName": "Section I Use of English",
+    "domain": "english",
+    "subject": "英语知识运用",
+    "chapter": "完形·形容词辨析",
+    "type": "choice",
+    "question": "第14空（见完形原文 [14]）：It turns out that the peculiar way of conducting the experiments may have led to [14] interpretations of what happened.",
+    "options": [
+     "A. disputable",
+     "B. enlightening",
+     "C. reliable",
+     "D. misleading"
+    ],
+    "correctAnswer": "D",
+    "explanation": "实验方式的特殊性导致对结果的“误导性”解读，后文揭示真实原因是“周一本来就高产”；disputable（有争议的）、enlightening（有启发的）、reliable（可靠的）均与后文不符。",
+    "keyPoints": [
+     "misleading interpretations"
+    ],
+    "difficulty": "中等",
+    "tags": [
+     "2010真题",
+     "英语一",
+     "英语知识运用"
+    ],
+    "passageId": "cloze"
+   },
+   {
+    "id": "eng1-2010-15",
+    "paperQuestionNumber": 15,
+    "score": 0.5,
+    "sectionName": "Section I Use of English",
+    "domain": "english",
+    "subject": "英语知识运用",
+    "chapter": "完形·连词",
+    "type": "choice",
+    "question": "第15空（见完形原文 [15]）：[15], lighting was always changed on a Sunday.",
+    "options": [
+     "A. In contrast",
+     "B. For example",
+     "C. In consequence",
+     "D. As usual"
+    ],
+    "correctAnswer": "B",
+    "explanation": "下文“照明总是在周日更换”是举例说明实验方式的特殊性；In contrast（相比之下）、In consequence（因此）、As usual（通常）均不能引出例子。",
+    "keyPoints": [
+     "For example 举例"
+    ],
+    "difficulty": "中等",
+    "tags": [
+     "2010真题",
+     "英语一",
+     "英语知识运用"
+    ],
+    "passageId": "cloze"
+   },
+   {
+    "id": "eng1-2010-16",
+    "paperQuestionNumber": 16,
+    "score": 0.5,
+    "sectionName": "Section I Use of English",
+    "domain": "english",
+    "subject": "英语知识运用",
+    "chapter": "完形·副词辨析",
+    "type": "choice",
+    "question": "第16空（见完形原文 [16]）：When work started again on Monday, output [16] rose compared with the previous Saturday and [17] to rise for the next couple of days.",
+    "options": [
+     "A. duly",
+     "B. accidentally",
+     "C. unpredictably",
+     "D. suddenly"
+    ],
+    "correctAnswer": "A",
+    "explanation": "output duly rose，duly 意为“如期、果然”，呼应后文“周一产量本来就上升”；accidentally（偶然地）、unpredictably（不可预测地）、suddenly（突然地）均不能表达“如期”义。",
+    "keyPoints": [
+     "duly 如期、果然"
+    ],
+    "difficulty": "中等",
+    "tags": [
+     "2010真题",
+     "英语一",
+     "英语知识运用"
+    ],
+    "passageId": "cloze"
+   },
+   {
+    "id": "eng1-2010-17",
+    "paperQuestionNumber": 17,
+    "score": 0.5,
+    "sectionName": "Section I Use of English",
+    "domain": "english",
+    "subject": "英语知识运用",
+    "chapter": "完形·动词辨析",
+    "type": "choice",
+    "question": "第17空（见完形原文 [17]）：When work started again on Monday, output [16] rose compared with the previous Saturday and [17] to rise for the next couple of days.",
+    "options": [
+     "A. failed",
+     "B. ceased",
+     "C. started",
+     "D. continued"
+    ],
+    "correctAnswer": "D",
+    "explanation": "continued to rise for the next couple of days，“继续上升数日”；failed（未能）、ceased（停止）、started（开始）均与“上升持续”矛盾。",
+    "keyPoints": [
+     "continue to rise"
+    ],
+    "difficulty": "中等",
+    "tags": [
+     "2010真题",
+     "英语一",
+     "英语知识运用"
+    ],
+    "passageId": "cloze"
+   },
+   {
+    "id": "eng1-2010-18",
+    "paperQuestionNumber": 18,
+    "score": 0.5,
+    "sectionName": "Section I Use of English",
+    "domain": "english",
+    "subject": "英语知识运用",
+    "chapter": "完形·连词",
+    "type": "choice",
+    "question": "第18空（见完形原文 [18]）：[18], a comparison with data for weeks when there was no experimentation showed that output always went up on Mondays.",
+    "options": [
+     "A. Therefore",
+     "B. Furthermore",
+     "C. However",
+     "D. Meanwhile"
+    ],
+    "correctAnswer": "C",
+    "explanation": "上文说周一产量上升似乎印证霍桑效应，下文转折指出没有实验的周一产量也上升；Therefore（因此）、Furthermore（此外）、Meanwhile（同时）均不能表转折。",
+    "keyPoints": [
+     "However 转折"
+    ],
+    "difficulty": "中等",
+    "tags": [
+     "2010真题",
+     "英语一",
+     "英语知识运用"
+    ],
+    "passageId": "cloze"
+   },
+   {
+    "id": "eng1-2010-19",
+    "paperQuestionNumber": 19,
+    "score": 0.5,
+    "sectionName": "Section I Use of English",
+    "domain": "english",
+    "subject": "英语知识运用",
+    "chapter": "完形·动词辨析",
+    "type": "choice",
+    "question": "第19空（见完形原文 [19]）：Workers [19] to be diligent for the first few days of the week in any case, before [20] a plateau and then slackening off.",
+    "options": [
+     "A. attempted",
+     "B. tended",
+     "C. chose",
+     "D. intended"
+    ],
+    "correctAnswer": "B",
+    "explanation": "Workers tended to be diligent，tend to do 意为“往往、一贯如此”，指工人周初一向勤奋；attempted（试图）、chose（选择）、intended（打算）均不能表达“一贯倾向”。",
+    "keyPoints": [
+     "tend to do 往往"
+    ],
+    "difficulty": "中等",
+    "tags": [
+     "2010真题",
+     "英语一",
+     "英语知识运用"
+    ],
+    "passageId": "cloze"
+   },
+   {
+    "id": "eng1-2010-20",
+    "paperQuestionNumber": 20,
+    "score": 0.5,
+    "sectionName": "Section I Use of English",
+    "domain": "english",
+    "subject": "英语知识运用",
+    "chapter": "完形·固定搭配",
+    "type": "choice",
+    "question": "第20空（见完形原文 [20]）：Workers [19] to be diligent for the first few days of the week in any case, before [20] a plateau and then slackening off.",
+    "options": [
+     "A. breaking",
+     "B. climbing",
+     "C. surpassing",
+     "D. hitting"
+    ],
+    "correctAnswer": "D",
+    "explanation": "before hitting a plateau，hit a plateau 为固定搭配，意为“达到平台期”；breaking、climbing、surpassing 均不能与 plateau 搭配。",
+    "keyPoints": [
+     "hit a plateau 达到平台期"
+    ],
+    "difficulty": "简单",
+    "tags": [
+     "2010真题",
+     "英语一",
+     "英语知识运用"
+    ],
+    "passageId": "cloze"
+   },
+   {
+    "id": "eng1-2010-21",
+    "paperQuestionNumber": 21,
+    "score": 2,
+    "sectionName": "Section II Reading Comprehension Part A",
+    "domain": "english",
+    "subject": "阅读理解",
+    "chapter": "阅读·细节题",
+    "type": "choice",
+    "question": "It is indicated in Paragraphs 1 and 2 that ____",
+    "options": [
+     "A. arts criticism has disappeared from big-city newspapers.",
+     "B. English-language newspapers used to carry more arts reviews.",
+     "C. high-quality newspapers retain a large body of readers.",
+     "D. young readers doubt the suitability of criticism on dailies."
+    ],
+    "correctAnswer": "B",
+    "explanation": "第一段说艺术报道的范围与严肃性“inexorable decline”，第二段说过去大报登载高质量艺术评论、20 世纪重要评论集多由报纸评论结集而成，可见过去英文报纸刊载的艺术评论更多。A“已消失”说法过头（文中只说衰落）；C、D 文中无据。",
+    "keyPoints": [
+     "inexorable decline"
+    ],
+    "difficulty": "简单",
+    "tags": [
+     "2010真题",
+     "英语一",
+     "阅读理解"
+    ],
+    "passageId": "text1"
+   },
+   {
+    "id": "eng1-2010-22",
+    "paperQuestionNumber": 22,
+    "score": 2,
+    "sectionName": "Section II Reading Comprehension Part A",
+    "domain": "english",
+    "subject": "阅读理解",
+    "chapter": "阅读·细节题",
+    "type": "choice",
+    "question": "Newspaper reviews in England before World War II were characterized by ____",
+    "options": [
+     "A. free themes.",
+     "B. casual style.",
+     "C. elaborate layout.",
+     "D. radical viewpoints."
+    ],
+    "correctAnswer": "A",
+    "explanation": "第三段说二战前英国报纸评论是“unfocused”，即主题自由、不聚焦；casual style（随意风格）、elaborate layout（精心排版）、radical viewpoints（激进观点）文中无据。",
+    "keyPoints": [
+     "unfocused reviews"
+    ],
+    "difficulty": "简单",
+    "tags": [
+     "2010真题",
+     "英语一",
+     "阅读理解"
+    ],
+    "passageId": "text1"
+   },
+   {
+    "id": "eng1-2010-23",
+    "paperQuestionNumber": 23,
+    "score": 2,
+    "sectionName": "Section II Reading Comprehension Part A",
+    "domain": "english",
+    "subject": "阅读理解",
+    "chapter": "阅读·推断题",
+    "type": "choice",
+    "question": "Which of the following would Shaw and Newman most probably agree on?",
+    "options": [
+     "A. It is writers' duty to fulfill journalistic goals.",
+     "B. It is contemptible for writers to be journalists.",
+     "C. Writers are likely to be tempted into journalism.",
+     "D. Not all writers are capable of journalistic writing."
+    ],
+    "correctAnswer": "D",
+    "explanation": "Newman 的话“So few authors have brains enough or literary gift enough to keep their own end up in journalism”意为只有极少数作家有足够才智胜任新闻写作，即并非所有作家都能写新闻；结合“These men believed in journalism as a calling”，可推断 Shaw 与 Newman 都认同新闻写作需要才干。",
+    "keyPoints": [
+     "brains enough ... to keep their own end up in journalism"
+    ],
+    "difficulty": "中等",
+    "tags": [
+     "2010真题",
+     "英语一",
+     "阅读理解"
+    ],
+    "passageId": "text1"
+   },
+   {
+    "id": "eng1-2010-24",
+    "paperQuestionNumber": 24,
+    "score": 2,
+    "sectionName": "Section II Reading Comprehension Part A",
+    "domain": "english",
+    "subject": "阅读理解",
+    "chapter": "阅读·推断题",
+    "type": "choice",
+    "question": "What can be learned about Cardus according to the last two paragraphs?",
+    "options": [
+     "A. His music criticism may not appeal to readers today.",
+     "B. His reputation as a music critic has long been in dispute.",
+     "C. His style caters largely to modern specialists.",
+     "D. His writings fail to follow the amateur tradition."
+    ],
+    "correctAnswer": "A",
+    "explanation": "最后两段说 Cardus 的音乐评论如今只为专家所知、后现代读者对他那种风格“little use”，可知他的音乐评论可能不再吸引当今读者。B“声誉有争议”文中无据；C“迎合现代专家”与“unknown save to specialists”不符；D 与末句“amateur tradition ... in headlong retreat”无关。",
+    "keyPoints": [
+     "little use for ... prose"
+    ],
+    "difficulty": "中等",
+    "tags": [
+     "2010真题",
+     "英语一",
+     "阅读理解"
+    ],
+    "passageId": "text1"
+   },
+   {
+    "id": "eng1-2010-25",
+    "paperQuestionNumber": 25,
+    "score": 2,
+    "sectionName": "Section II Reading Comprehension Part A",
+    "domain": "english",
+    "subject": "阅读理解",
+    "chapter": "阅读·标题题",
+    "type": "choice",
+    "question": "What would be the best title for the text?",
+    "options": [
+     "A. Newspapers of the Good Old Days",
+     "B. The Lost Horizon in Newspapers",
+     "C. Mournful Decline of Journalism",
+     "D. Prominent Critics in Memory"
+    ],
+    "correctAnswer": "B",
+    "explanation": "全文讲报纸艺术评论衰落、昔日名家被遗忘，B“The Lost Horizon in Newspapers”（报纸中失去的地平线）最切题；A 侧重怀旧、C 侧重新闻业整体衰落、D 侧重名家本身，均偏离“艺术评论在报纸中消失”的主线。",
+    "keyPoints": [
+     "decline ... arts coverage"
+    ],
+    "difficulty": "中等",
+    "tags": [
+     "2010真题",
+     "英语一",
+     "阅读理解"
+    ],
+    "passageId": "text1"
+   },
+   {
+    "id": "eng1-2010-26",
+    "paperQuestionNumber": 26,
+    "score": 2,
+    "sectionName": "Section II Reading Comprehension Part A",
+    "domain": "english",
+    "subject": "阅读理解",
+    "chapter": "阅读·细节题",
+    "type": "choice",
+    "question": "Business-method patents have recently aroused concern because of ____",
+    "options": [
+     "A. their limited value to businesses.",
+     "B. their connection with asset allocation.",
+     "C. the possible restriction on their granting.",
+     "D. the controversy over their authorization."
+    ],
+    "correctAnswer": "C",
+    "explanation": "第二段说顶级专利法院“appears completely ready to scale back on business-method patents”，即可能限制其授权，因而引发关注；A“对企业价值有限”、B“与资产配置的关联”文中无据；D“授权争议”已存在 10 年，并非“最近”引发关注的原因。",
+    "keyPoints": [
+     "scale back on business-method patents"
+    ],
+    "difficulty": "中等",
+    "tags": [
+     "2010真题",
+     "英语一",
+     "阅读理解"
+    ],
+    "passageId": "text2"
+   },
+   {
+    "id": "eng1-2010-27",
+    "paperQuestionNumber": 27,
+    "score": 2,
+    "sectionName": "Section II Reading Comprehension Part A",
+    "domain": "english",
+    "subject": "阅读理解",
+    "chapter": "阅读·细节题",
+    "type": "choice",
+    "question": "Which of the following is true of the Bilski case?",
+    "options": [
+     "A. Its ruling complies with the court decisions.",
+     "B. It involves a very big business transaction.",
+     "C. It has been dismissed by the Federal Circuit.",
+     "D. It may change the legal practices in the US."
+    ],
+    "correctAnswer": "D",
+    "explanation": "Bilski 案将由联邦巡回法院全体法官重审，并可能重新考虑 State Street Bank 判例，“has the potential to eliminate an entire class of patents”，即可能改变美国法律实践；A“符合法院判决”、B“涉及大额商业交易”、C“已被驳回”均与文意不符。",
+    "keyPoints": [
+     "a very big deal"
+    ],
+    "difficulty": "中等",
+    "tags": [
+     "2010真题",
+     "英语一",
+     "阅读理解"
+    ],
+    "passageId": "text2"
+   },
+   {
+    "id": "eng1-2010-28",
+    "paperQuestionNumber": 28,
+    "score": 2,
+    "sectionName": "Section II Reading Comprehension Part A",
+    "domain": "english",
+    "subject": "阅读理解",
+    "chapter": "阅读·词义题",
+    "type": "choice",
+    "question": "The word “about-face” (Para. 3) most probably means ____",
+    "options": [
+     "A. loss of goodwill.",
+     "B. increase of hostility.",
+     "C. change of attitude.",
+     "D. enhancement of dignity."
+    ],
+    "correctAnswer": "C",
+    "explanation": "第三段“Curbs on business-method claims would be a dramatic about-face, because it was the Federal Circuit itself that introduced such patents”——法院从引入到收紧，态度 180 度转变，即“change of attitude”。",
+    "keyPoints": [
+     "dramatic about-face"
+    ],
+    "difficulty": "中等",
+    "tags": [
+     "2010真题",
+     "英语一",
+     "阅读理解"
+    ],
+    "passageId": "text2"
+   },
+   {
+    "id": "eng1-2010-29",
+    "paperQuestionNumber": 29,
+    "score": 2,
+    "sectionName": "Section II Reading Comprehension Part A",
+    "domain": "english",
+    "subject": "阅读理解",
+    "chapter": "阅读·推断题",
+    "type": "choice",
+    "question": "We learn from the last two paragraphs that business-method patents ____",
+    "options": [
+     "A. are immune to legal challenges.",
+     "B. are often unnecessarily issued.",
+     "C. lower the esteem for patent holders.",
+     "D. increase the incidence of risks."
+    ],
+    "correctAnswer": "B",
+    "explanation": "最后两段说 2005 年 IBM 获 300 多项商业方法专利“despite the fact that it questioned the legal basis”，华尔街机构一边反对一边申请专利，可见这类专利常被不必要地授予。A“不受法律挑战”与“conduct a broad review”相反；C、D 文中无据。",
+    "keyPoints": [
+     "questioned the legal basis for granting them"
+    ],
+    "difficulty": "中等",
+    "tags": [
+     "2010真题",
+     "英语一",
+     "阅读理解"
+    ],
+    "passageId": "text2"
+   },
+   {
+    "id": "eng1-2010-30",
+    "paperQuestionNumber": 30,
+    "score": 2,
+    "sectionName": "Section II Reading Comprehension Part A",
+    "domain": "english",
+    "subject": "阅读理解",
+    "chapter": "阅读·标题题",
+    "type": "choice",
+    "question": "Which of the following would be the subject of the text?",
+    "options": [
+     "A. A looming threat to the business-method patents.",
+     "B. Protection for business-method patent holders.",
+     "C. A legal case regarding business-method patents.",
+     "D. A prevailing trend against business-method patents."
+    ],
+    "correctAnswer": "A",
+    "explanation": "全文围绕联邦巡回法院可能收紧商业方法专利、Bilski 案或将取消整类专利展开，主题是商业方法专利面临的威胁；B“保护专利持有人”与文意相反；C 只说个案、D 只说趋势，均不及 A 全面。",
+    "keyPoints": [
+     "scale back",
+     "eliminate an entire class of patents"
+    ],
+    "difficulty": "中等",
+    "tags": [
+     "2010真题",
+     "英语一",
+     "阅读理解"
+    ],
+    "passageId": "text2",
+    "answerNote": "来源分歧：懒笔记整卷答案页、中国教育在线 2010 答案页均为 A；新东方在线该页答案区仅列 Text2–Text4 且作 CDCBD（即 30 题为 D），但该页 Text1 答案缺失、页面 OCR 错误多（American'、lignting 等），且其 Text4 串与原文直接矛盾（见 37、39 题），故不采信，取 A。"
+   },
+   {
+    "id": "eng1-2010-31",
+    "paperQuestionNumber": 31,
+    "score": 2,
+    "sectionName": "Section II Reading Comprehension Part A",
+    "domain": "english",
+    "subject": "阅读理解",
+    "chapter": "阅读·例证目的题",
+    "type": "choice",
+    "question": "By citing the book The Tipping Point, the author intends to ____",
+    "options": [
+     "A. analyze the consequences of social epidemics.",
+     "B. discuss influentials' function in spreading ideas.",
+     "C. exemplify people's intuitive response to social epidemics.",
+     "D. describe the essential characteristics of influentials."
+    ],
+    "correctAnswer": "B",
+    "explanation": "第一段引《引爆点》是为了引出“influentials 在传播观念中的作用”这一话题，全篇随后论证其作用被高估；A“分析社会流行的后果”、C“举例说明人们对社会流行的直觉反应”、D“描述 influentials 的基本特征”均非引书目的。",
+    "keyPoints": [
+     "social epidemics ... influentials"
+    ],
+    "difficulty": "中等",
+    "tags": [
+     "2010真题",
+     "英语一",
+     "阅读理解"
+    ],
+    "passageId": "text3"
+   },
+   {
+    "id": "eng1-2010-32",
+    "paperQuestionNumber": 32,
+    "score": 2,
+    "sectionName": "Section II Reading Comprehension Part A",
+    "domain": "english",
+    "subject": "阅读理解",
+    "chapter": "阅读·推断题",
+    "type": "choice",
+    "question": "The author suggests that the “two-step-flow theory” ____",
+    "options": [
+     "A. serves as a solution to marketing problems.",
+     "B. has helped explain certain prevalent trends.",
+     "C. has won support from influentials.",
+     "D. requires solid evidence for its validity."
+    ],
+    "correctAnswer": "D",
+    "explanation": "第二段说两步流理论是“plausible-sounding but largely untested”（听起来有理、但基本未经检验），作者以此暗示它尚需确凿证据证实其有效性；B“有助于解释某些流行趋势”只是该理论表面上的吸引力（seems to explain），并非作者的判断；A“解决营销问题”、C“赢得 influentials 支持”文中无据。",
+    "keyPoints": [
+     "plausible-sounding but largely untested"
+    ],
+    "difficulty": "中等",
+    "tags": [
+     "2010真题",
+     "英语一",
+     "阅读理解"
+    ],
+    "passageId": "text3"
+   },
+   {
+    "id": "eng1-2010-33",
+    "paperQuestionNumber": 33,
+    "score": 2,
+    "sectionName": "Section II Reading Comprehension Part A",
+    "domain": "english",
+    "subject": "阅读理解",
+    "chapter": "阅读·细节题",
+    "type": "choice",
+    "question": "What the researchers have observed recently shows that ____",
+    "options": [
+     "A. the power of influence goes with social interactions.",
+     "B. interpersonal links can be enhanced through the media.",
+     "C. influentials have more channels to reach the public.",
+     "D. most celebrities enjoy wide media attention."
+    ],
+    "correctAnswer": "A",
+    "explanation": "第四段说影响力随社交互动而扩散：每个人影响熟人，熟人再影响各自的熟人；B“人际联系可通过媒体加强”与文中“名人影响力主要来自媒体而非人际”不符；C“influentials 有更多渠道接触公众”、D“大多数名人享有广泛媒体关注”均与第四段不符。",
+    "keyPoints": [
+     "each person so affected must then influence his or her own acquaintances"
+    ],
+    "difficulty": "中等",
+    "tags": [
+     "2010真题",
+     "英语一",
+     "阅读理解"
+    ],
+    "passageId": "text3"
+   },
+   {
+    "id": "eng1-2010-34",
+    "paperQuestionNumber": 34,
+    "score": 2,
+    "sectionName": "Section II Reading Comprehension Part A",
+    "domain": "english",
+    "subject": "阅读理解",
+    "chapter": "阅读·词义题",
+    "type": "choice",
+    "question": "The underlined phrase “these people” in Paragraph 4 refers to the ones who ____",
+    "options": [
+     "A. stay outside the network of social influence.",
+     "B. have little contact with the source of influence.",
+     "C. are influenced and then influence others.",
+     "D. are influenced by the initial influential."
+    ],
+    "correctAnswer": "C",
+    "explanation": "第四段“just how many others pay attention to each of these people”——these people 指前文“each person so affected”，即“被影响、然后再去影响他人的人”；A“处于社会影响网络之外”、B“与影响源接触甚少”文中无据；D 只说“被最初的影响者影响”，未涵盖链条中继续传播的一环。",
+    "keyPoints": [
+     "each person so affected"
+    ],
+    "difficulty": "中等",
+    "tags": [
+     "2010真题",
+     "英语一",
+     "阅读理解"
+    ],
+    "passageId": "text3"
+   },
+   {
+    "id": "eng1-2010-35",
+    "paperQuestionNumber": 35,
+    "score": 2,
+    "sectionName": "Section II Reading Comprehension Part A",
+    "domain": "english",
+    "subject": "阅读理解",
+    "chapter": "阅读·细节题",
+    "type": "choice",
+    "question": "What is the essential element in the dynamics of social influence?",
+    "options": [
+     "A. The eagerness to be accepted.",
+     "B. The impulse to influence others.",
+     "C. The readiness to be influenced.",
+     "D. The inclination to rely on others."
+    ],
+    "correctAnswer": "C",
+    "explanation": "末段说“global cascades”的主要条件不是少数 influentials，而是“a critical mass of easily influenced people”，即“易被影响的人达到临界数量”——关键是“readiness to be influenced”（易受影响）；A“渴望被接受”、B“影响他人的冲动”、D“依赖他人的倾向”均非原文。",
+    "keyPoints": [
+     "a critical mass of easily influenced people"
+    ],
+    "difficulty": "中等",
+    "tags": [
+     "2010真题",
+     "英语一",
+     "阅读理解"
+    ],
+    "passageId": "text3"
+   },
+   {
+    "id": "eng1-2010-36",
+    "paperQuestionNumber": 36,
+    "score": 2,
+    "sectionName": "Section II Reading Comprehension Part A",
+    "domain": "english",
+    "subject": "阅读理解",
+    "chapter": "阅读·细节题",
+    "type": "choice",
+    "question": "Bankers complained that they were forced to ____",
+    "options": [
+     "A. follow unfavorable asset evaluation rules",
+     "B. collect payments from third parties",
+     "C. cooperate with the price managers",
+     "D. reevaluate some of their assets"
+    ],
+    "correctAnswer": "A",
+    "explanation": "首段说银行抱怨规则“have forced them to report enormous losses”，即被迫“按不利的资产评估规则行事”；B“向第三方收款”、C“与价格管理者合作”、D“重新评估部分资产”均非抱怨内容。",
+    "keyPoints": [
+     "forced them to report enormous losses"
+    ],
+    "difficulty": "简单",
+    "tags": [
+     "2010真题",
+     "英语一",
+     "阅读理解"
+    ],
+    "passageId": "text4"
+   },
+   {
+    "id": "eng1-2010-37",
+    "paperQuestionNumber": 37,
+    "score": 2,
+    "sectionName": "Section II Reading Comprehension Part A",
+    "domain": "english",
+    "subject": "阅读理解",
+    "chapter": "阅读·推断题",
+    "type": "choice",
+    "question": "According to the author, the rule changes of the FASB may result in ____",
+    "options": [
+     "A. the diminishing role of management.",
+     "B. the revival of the banking system.",
+     "C. the banks' long-term asset losses.",
+     "D. the weakening of its independence."
+    ],
+    "correctAnswer": "D",
+    "explanation": "第二段说准则制定者的独立性“is being compromised”，FASB 在国会施压后匆忙修改规则，可见规则修改可能削弱其独立性；A“管理层作用减弱”与“enhance ... the use of judgment by management”相反；B“银行体系复苏”、C“银行长期资产损失”文中无据。",
+    "keyPoints": [
+     "independence of standard-setters ... is being compromised"
+    ],
+    "difficulty": "中等",
+    "tags": [
+     "2010真题",
+     "英语一",
+     "阅读理解"
+    ],
+    "passageId": "text4",
+    "answerNote": "来源分歧：懒笔记、中国教育在线均为 D；新东方在线答案区 Text4 串作 A，但原文第二段明说准则制定者的独立性 is being compromised，且规则修改扩大了管理层的判断空间（enhance the use of judgment by management），A 与原文矛盾，故取 D。"
+   },
+   {
+    "id": "eng1-2010-38",
+    "paperQuestionNumber": 38,
+    "score": 2,
+    "sectionName": "Section II Reading Comprehension Part A",
+    "domain": "english",
+    "subject": "阅读理解",
+    "chapter": "阅读·细节题",
+    "type": "choice",
+    "question": "According to Paragraph 4, McCreevy objects to the IASB's attempt to ____",
+    "options": [
+     "A. keep away from political influences.",
+     "B. evade the pressure from their peers.",
+     "C. act on their own in rule-setting.",
+     "D. take gradual measures in reform."
+    ],
+    "correctAnswer": "C",
+    "explanation": "第四段 McCreevy 警告 IASB 它“did 'not live in a political vacuum' but 'in the real world'”，即反对 IASB 不顾政治现实、自行其是地制定规则；A 将警告对象说反了；B“逃避同行压力”、D“采取渐进改革措施”文中无据。",
+    "keyPoints": [
+     "not live in a political vacuum"
+    ],
+    "difficulty": "中等",
+    "tags": [
+     "2010真题",
+     "英语一",
+     "阅读理解"
+    ],
+    "passageId": "text4"
+   },
+   {
+    "id": "eng1-2010-39",
+    "paperQuestionNumber": 39,
+    "score": 2,
+    "sectionName": "Section II Reading Comprehension Part A",
+    "domain": "english",
+    "subject": "阅读理解",
+    "chapter": "阅读·推断题",
+    "type": "choice",
+    "question": "The author thinks the banks were “on the wrong planet” in that they ____",
+    "options": [
+     "A. misinterpreted market price indicators.",
+     "B. exaggerated the real value of their assets.",
+     "C. neglected the likely existence of bad debts.",
+     "D. denied booking losses in their sale of assets."
+    ],
+    "correctAnswer": "B",
+    "explanation": "第五段“It was banks that were on the wrong planet, with accounts that vastly overvalued assets”——银行账目大大高估了资产，即“exaggerated the real value of their assets”；A“误读市场价格指标”、C“忽视坏账可能存在”、D“否认出售资产时登记损失”均非“wrong planet”句的直接含义。",
+    "keyPoints": [
+     "accounts that vastly overvalued assets"
+    ],
+    "difficulty": "中等",
+    "tags": [
+     "2010真题",
+     "英语一",
+     "阅读理解"
+    ],
+    "passageId": "text4",
+    "answerNote": "来源分歧：懒笔记、中国教育在线均为 B；新东方在线答案区 Text4 串作 C，但第五段原文明说银行账目 vastly overvalued assets，即高估了资产的实际价值，故取 B。"
+   },
+   {
+    "id": "eng1-2010-40",
+    "paperQuestionNumber": 40,
+    "score": 2,
+    "sectionName": "Section II Reading Comprehension Part A",
+    "domain": "english",
+    "subject": "阅读理解",
+    "chapter": "阅读·态度题",
+    "type": "choice",
+    "question": "The author's attitude towards standard-setters is one of ____.",
+    "options": [
+     "A. satisfaction",
+     "B. skepticism",
+     "C. objectiveness",
+     "D. sympathy"
+    ],
+    "correctAnswer": "D",
+    "explanation": "末段肯定 FASB 与 IASB 清理规则的作为，称其为“independent and even combative standard-setters”，并批评它们现在向批评者让步，作者态度是同情／支持准则制定者；A“满意”（作者对让步不满）、B“怀疑”、C“客观”均不符。",
+    "keyPoints": [
+     "independent and even combative standard-setters"
+    ],
+    "difficulty": "中等",
+    "tags": [
+     "2010真题",
+     "英语一",
+     "阅读理解"
+    ],
+    "passageId": "text4"
+   },
+   {
+    "id": "eng1-2010-41",
+    "paperQuestionNumber": 41,
+    "score": 2,
+    "sectionName": "Section II Reading Comprehension Part B",
+    "domain": "english",
+    "subject": "新题型",
+    "chapter": "新题型·段落排序",
+    "type": "choice",
+    "question": "段落排序：段落 E 位置已给定，顺序为 [41] → [42] → [43] → [44] → E → [45]。请为方框 [41] 选择正确的段落（A–G 中除 E 外选五）。",
+    "options": [
+     "A. The first and more important is the consumer's growing preference for eating out: the consumption of food and drink in places other than homes has risen from about 32 percent of total consumption in 1995 to 35 percent in 2000 and is expected to approach 38 percent by 2005. This development is boosting wholesale demand from the food service segment by 4 to 5 percent a year across Europe, compared with growth in retail demand of 1 to 2 percent. Meanwhile, as the recession is looming large, people are getting anxious. They tend to keep a tighter hold on their purse and consider eating at home a realistic alternative.",
+     "B. Retail sales of food and drink in Europe's largest markets are at a standstill, leaving European grocery retailers hungry for opportunities to grow. Most leading retailers have already tried e-commerce, with limited success, and expansion abroad. But almost all have ignored the big, profitable opportunity in their own backyard: the wholesale food and drink trade, which appears to be just the kind of market retailers need.",
+     "C. Will such variations bring about a change in the overall structure of the food and drink market? Definitely not. The functioning of the market is based on flexible trends dominated by potential buyers. In other words, it is up to the buyer, rather than the seller, to decide what to buy. At any rate, this change will ultimately be acclaimed by an ever-growing number of both domestic and international consumers, regardless of how long the current consumer pattern will take hold.",
+     "D. All in all, this clearly seems to be a market in which big retailers could profitably apply their gigantic scale, existing infrastructure, and proven skills in the management of product ranges, logistics, and marketing intelligence. Retailers that master the intricacies of wholesaling in Europe may well expect to rake in substantial profits thereby. At least, that is how it looks as a whole. Closer inspection reveals important differences among the biggest national markets, especially in their customer segments and wholesale structures, as well as the competitive dynamics of individual food and drink categories. Big retailers must understand these differences before they can identify the segments of European wholesaling in which their particular abilities might unseat smaller but entrenched competitors. New skills and unfamiliar business models are needed too.",
+     "E. Despite variations in detail, wholesale markets in the countries that have been closely examined — France, Germany, Italy and Spain — are made out of the same building blocks. Demand comes mainly from two sources: independent mom-and-pop grocery stores which, unlike large retail chains, are too small to buy straight from producers, and food service operators that cater to consumers when they don't eat at home. Such food service operators range from snack machines to large institutional catering ventures, but most of these businesses are known in the trade as \"horeca\": hotels, restaurants and cafés. Overall, Europe's wholesale market for food and drink is growing at the same sluggish pace as the retail market, but the figures, when added together, mask two opposing trends.",
+     "F. For example, wholesale food and drink sales came to $268 billion in France, Germany, Italy, Spain, and the United Kingdom in 2000 — more than 40 percent of retail sales. Moreover, average overall margins are higher in wholesale than in retail; wholesale demand from the food service sector is growing quickly as more Europeans eat out more often; and changes in the competitive dynamics of this fragmented industry are at last making it feasible for wholesalers to consolidate.",
+     "G. However, none of these requirements should deter large retailers (and even some large food producers and existing wholesalers) from trying their hand, for those that master the intricacies of wholesaling in Europe stand to reap considerable gains."
+    ],
+    "correctAnswer": "B",
+    "explanation": "B 段首“Retail sales... are at a standstill”开篇点题：欧洲零售停滞、批发是被忽视的厚利机会，“just the kind of market retailers need”引出全文；F 的“For example”须先有总述，D 的“All in all”是收束，G 的“these requirements”无所指，C 与结构无关。",
+    "keyPoints": [
+     "Retail sales... at a standstill"
+    ],
+    "difficulty": "中等",
+    "tags": [
+     "2010真题",
+     "英语一",
+     "新题型"
+    ],
+    "passageId": "partb"
+   },
+   {
+    "id": "eng1-2010-42",
+    "paperQuestionNumber": 42,
+    "score": 2,
+    "sectionName": "Section II Reading Comprehension Part B",
+    "domain": "english",
+    "subject": "新题型",
+    "chapter": "新题型·段落排序",
+    "type": "choice",
+    "question": "段落排序：段落 E 位置已给定，顺序为 [41] → [42] → [43] → [44] → E → [45]。请为方框 [42] 选择正确的段落（A–G 中除 E 外选五）。",
+    "options": [
+     "A. The first and more important is the consumer's growing preference for eating out: the consumption of food and drink in places other than homes has risen from about 32 percent of total consumption in 1995 to 35 percent in 2000 and is expected to approach 38 percent by 2005. This development is boosting wholesale demand from the food service segment by 4 to 5 percent a year across Europe, compared with growth in retail demand of 1 to 2 percent. Meanwhile, as the recession is looming large, people are getting anxious. They tend to keep a tighter hold on their purse and consider eating at home a realistic alternative.",
+     "B. Retail sales of food and drink in Europe's largest markets are at a standstill, leaving European grocery retailers hungry for opportunities to grow. Most leading retailers have already tried e-commerce, with limited success, and expansion abroad. But almost all have ignored the big, profitable opportunity in their own backyard: the wholesale food and drink trade, which appears to be just the kind of market retailers need.",
+     "C. Will such variations bring about a change in the overall structure of the food and drink market? Definitely not. The functioning of the market is based on flexible trends dominated by potential buyers. In other words, it is up to the buyer, rather than the seller, to decide what to buy. At any rate, this change will ultimately be acclaimed by an ever-growing number of both domestic and international consumers, regardless of how long the current consumer pattern will take hold.",
+     "D. All in all, this clearly seems to be a market in which big retailers could profitably apply their gigantic scale, existing infrastructure, and proven skills in the management of product ranges, logistics, and marketing intelligence. Retailers that master the intricacies of wholesaling in Europe may well expect to rake in substantial profits thereby. At least, that is how it looks as a whole. Closer inspection reveals important differences among the biggest national markets, especially in their customer segments and wholesale structures, as well as the competitive dynamics of individual food and drink categories. Big retailers must understand these differences before they can identify the segments of European wholesaling in which their particular abilities might unseat smaller but entrenched competitors. New skills and unfamiliar business models are needed too.",
+     "E. Despite variations in detail, wholesale markets in the countries that have been closely examined — France, Germany, Italy and Spain — are made out of the same building blocks. Demand comes mainly from two sources: independent mom-and-pop grocery stores which, unlike large retail chains, are too small to buy straight from producers, and food service operators that cater to consumers when they don't eat at home. Such food service operators range from snack machines to large institutional catering ventures, but most of these businesses are known in the trade as \"horeca\": hotels, restaurants and cafés. Overall, Europe's wholesale market for food and drink is growing at the same sluggish pace as the retail market, but the figures, when added together, mask two opposing trends.",
+     "F. For example, wholesale food and drink sales came to $268 billion in France, Germany, Italy, Spain, and the United Kingdom in 2000 — more than 40 percent of retail sales. Moreover, average overall margins are higher in wholesale than in retail; wholesale demand from the food service sector is growing quickly as more Europeans eat out more often; and changes in the competitive dynamics of this fragmented industry are at last making it feasible for wholesalers to consolidate.",
+     "G. However, none of these requirements should deter large retailers (and even some large food producers and existing wholesalers) from trying their hand, for those that master the intricacies of wholesaling in Europe stand to reap considerable gains."
+    ],
+    "correctAnswer": "F",
+    "explanation": "B 提出批发机会后，F 以“For example”用数据佐证：2000 年五国批发额 2680 亿美元、超零售额 40%，且利润更高、餐饮需求增长、行业可整合；A 谈外出就餐趋势过早，D 是总结，G 转折无前提。",
+    "keyPoints": [
+     "For example, wholesale food and drink sales came to $268 billion"
+    ],
+    "difficulty": "中等",
+    "tags": [
+     "2010真题",
+     "英语一",
+     "新题型"
+    ],
+    "passageId": "partb"
+   },
+   {
+    "id": "eng1-2010-43",
+    "paperQuestionNumber": 43,
+    "score": 2,
+    "sectionName": "Section II Reading Comprehension Part B",
+    "domain": "english",
+    "subject": "新题型",
+    "chapter": "新题型·段落排序",
+    "type": "choice",
+    "question": "段落排序：段落 E 位置已给定，顺序为 [41] → [42] → [43] → [44] → E → [45]。请为方框 [43] 选择正确的段落（A–G 中除 E 外选五）。",
+    "options": [
+     "A. The first and more important is the consumer's growing preference for eating out: the consumption of food and drink in places other than homes has risen from about 32 percent of total consumption in 1995 to 35 percent in 2000 and is expected to approach 38 percent by 2005. This development is boosting wholesale demand from the food service segment by 4 to 5 percent a year across Europe, compared with growth in retail demand of 1 to 2 percent. Meanwhile, as the recession is looming large, people are getting anxious. They tend to keep a tighter hold on their purse and consider eating at home a realistic alternative.",
+     "B. Retail sales of food and drink in Europe's largest markets are at a standstill, leaving European grocery retailers hungry for opportunities to grow. Most leading retailers have already tried e-commerce, with limited success, and expansion abroad. But almost all have ignored the big, profitable opportunity in their own backyard: the wholesale food and drink trade, which appears to be just the kind of market retailers need.",
+     "C. Will such variations bring about a change in the overall structure of the food and drink market? Definitely not. The functioning of the market is based on flexible trends dominated by potential buyers. In other words, it is up to the buyer, rather than the seller, to decide what to buy. At any rate, this change will ultimately be acclaimed by an ever-growing number of both domestic and international consumers, regardless of how long the current consumer pattern will take hold.",
+     "D. All in all, this clearly seems to be a market in which big retailers could profitably apply their gigantic scale, existing infrastructure, and proven skills in the management of product ranges, logistics, and marketing intelligence. Retailers that master the intricacies of wholesaling in Europe may well expect to rake in substantial profits thereby. At least, that is how it looks as a whole. Closer inspection reveals important differences among the biggest national markets, especially in their customer segments and wholesale structures, as well as the competitive dynamics of individual food and drink categories. Big retailers must understand these differences before they can identify the segments of European wholesaling in which their particular abilities might unseat smaller but entrenched competitors. New skills and unfamiliar business models are needed too.",
+     "E. Despite variations in detail, wholesale markets in the countries that have been closely examined — France, Germany, Italy and Spain — are made out of the same building blocks. Demand comes mainly from two sources: independent mom-and-pop grocery stores which, unlike large retail chains, are too small to buy straight from producers, and food service operators that cater to consumers when they don't eat at home. Such food service operators range from snack machines to large institutional catering ventures, but most of these businesses are known in the trade as \"horeca\": hotels, restaurants and cafés. Overall, Europe's wholesale market for food and drink is growing at the same sluggish pace as the retail market, but the figures, when added together, mask two opposing trends.",
+     "F. For example, wholesale food and drink sales came to $268 billion in France, Germany, Italy, Spain, and the United Kingdom in 2000 — more than 40 percent of retail sales. Moreover, average overall margins are higher in wholesale than in retail; wholesale demand from the food service sector is growing quickly as more Europeans eat out more often; and changes in the competitive dynamics of this fragmented industry are at last making it feasible for wholesalers to consolidate.",
+     "G. However, none of these requirements should deter large retailers (and even some large food producers and existing wholesalers) from trying their hand, for those that master the intricacies of wholesaling in Europe stand to reap considerable gains."
+    ],
+    "correctAnswer": "D",
+    "explanation": "F 列举规模与利润后，D 以“All in all”总括：大零售商可凭规模、基建与管理技能获利，段尾“New skills and unfamiliar business models are needed too”为后文铺垫；B 已作开篇，F 是例证，G 的“requirements”正接 D 末句、不能提前。",
+    "keyPoints": [
+     "All in all, this clearly seems to be a market"
+    ],
+    "difficulty": "中等",
+    "tags": [
+     "2010真题",
+     "英语一",
+     "新题型"
+    ],
+    "passageId": "partb"
+   },
+   {
+    "id": "eng1-2010-44",
+    "paperQuestionNumber": 44,
+    "score": 2,
+    "sectionName": "Section II Reading Comprehension Part B",
+    "domain": "english",
+    "subject": "新题型",
+    "chapter": "新题型·段落排序",
+    "type": "choice",
+    "question": "段落排序：段落 E 位置已给定，顺序为 [41] → [42] → [43] → [44] → E → [45]。请为方框 [44] 选择正确的段落（A–G 中除 E 外选五）。",
+    "options": [
+     "A. The first and more important is the consumer's growing preference for eating out: the consumption of food and drink in places other than homes has risen from about 32 percent of total consumption in 1995 to 35 percent in 2000 and is expected to approach 38 percent by 2005. This development is boosting wholesale demand from the food service segment by 4 to 5 percent a year across Europe, compared with growth in retail demand of 1 to 2 percent. Meanwhile, as the recession is looming large, people are getting anxious. They tend to keep a tighter hold on their purse and consider eating at home a realistic alternative.",
+     "B. Retail sales of food and drink in Europe's largest markets are at a standstill, leaving European grocery retailers hungry for opportunities to grow. Most leading retailers have already tried e-commerce, with limited success, and expansion abroad. But almost all have ignored the big, profitable opportunity in their own backyard: the wholesale food and drink trade, which appears to be just the kind of market retailers need.",
+     "C. Will such variations bring about a change in the overall structure of the food and drink market? Definitely not. The functioning of the market is based on flexible trends dominated by potential buyers. In other words, it is up to the buyer, rather than the seller, to decide what to buy. At any rate, this change will ultimately be acclaimed by an ever-growing number of both domestic and international consumers, regardless of how long the current consumer pattern will take hold.",
+     "D. All in all, this clearly seems to be a market in which big retailers could profitably apply their gigantic scale, existing infrastructure, and proven skills in the management of product ranges, logistics, and marketing intelligence. Retailers that master the intricacies of wholesaling in Europe may well expect to rake in substantial profits thereby. At least, that is how it looks as a whole. Closer inspection reveals important differences among the biggest national markets, especially in their customer segments and wholesale structures, as well as the competitive dynamics of individual food and drink categories. Big retailers must understand these differences before they can identify the segments of European wholesaling in which their particular abilities might unseat smaller but entrenched competitors. New skills and unfamiliar business models are needed too.",
+     "E. Despite variations in detail, wholesale markets in the countries that have been closely examined — France, Germany, Italy and Spain — are made out of the same building blocks. Demand comes mainly from two sources: independent mom-and-pop grocery stores which, unlike large retail chains, are too small to buy straight from producers, and food service operators that cater to consumers when they don't eat at home. Such food service operators range from snack machines to large institutional catering ventures, but most of these businesses are known in the trade as \"horeca\": hotels, restaurants and cafés. Overall, Europe's wholesale market for food and drink is growing at the same sluggish pace as the retail market, but the figures, when added together, mask two opposing trends.",
+     "F. For example, wholesale food and drink sales came to $268 billion in France, Germany, Italy, Spain, and the United Kingdom in 2000 — more than 40 percent of retail sales. Moreover, average overall margins are higher in wholesale than in retail; wholesale demand from the food service sector is growing quickly as more Europeans eat out more often; and changes in the competitive dynamics of this fragmented industry are at last making it feasible for wholesalers to consolidate.",
+     "G. However, none of these requirements should deter large retailers (and even some large food producers and existing wholesalers) from trying their hand, for those that master the intricacies of wholesaling in Europe stand to reap considerable gains."
+    ],
+    "correctAnswer": "G",
+    "explanation": "D 末句强调须掌握新技能与生疏模式，G 首句“However, none of these requirements should deter large retailers”以 these requirements 回指上文，并承接给定段 E 的“Despite variations in detail”；A 的“The first and more important”须接 E 段尾的“two opposing trends”。",
+    "keyPoints": [
+     "none of these requirements should deter"
+    ],
+    "difficulty": "中等",
+    "tags": [
+     "2010真题",
+     "英语一",
+     "新题型"
+    ],
+    "passageId": "partb"
+   },
+   {
+    "id": "eng1-2010-45",
+    "paperQuestionNumber": 45,
+    "score": 2,
+    "sectionName": "Section II Reading Comprehension Part B",
+    "domain": "english",
+    "subject": "新题型",
+    "chapter": "新题型·段落排序",
+    "type": "choice",
+    "question": "段落排序：段落 E 位置已给定，顺序为 [41] → [42] → [43] → [44] → E → [45]。请为方框 [45] 选择正确的段落（A–G 中除 E 外选五）。",
+    "options": [
+     "A. The first and more important is the consumer's growing preference for eating out: the consumption of food and drink in places other than homes has risen from about 32 percent of total consumption in 1995 to 35 percent in 2000 and is expected to approach 38 percent by 2005. This development is boosting wholesale demand from the food service segment by 4 to 5 percent a year across Europe, compared with growth in retail demand of 1 to 2 percent. Meanwhile, as the recession is looming large, people are getting anxious. They tend to keep a tighter hold on their purse and consider eating at home a realistic alternative.",
+     "B. Retail sales of food and drink in Europe's largest markets are at a standstill, leaving European grocery retailers hungry for opportunities to grow. Most leading retailers have already tried e-commerce, with limited success, and expansion abroad. But almost all have ignored the big, profitable opportunity in their own backyard: the wholesale food and drink trade, which appears to be just the kind of market retailers need.",
+     "C. Will such variations bring about a change in the overall structure of the food and drink market? Definitely not. The functioning of the market is based on flexible trends dominated by potential buyers. In other words, it is up to the buyer, rather than the seller, to decide what to buy. At any rate, this change will ultimately be acclaimed by an ever-growing number of both domestic and international consumers, regardless of how long the current consumer pattern will take hold.",
+     "D. All in all, this clearly seems to be a market in which big retailers could profitably apply their gigantic scale, existing infrastructure, and proven skills in the management of product ranges, logistics, and marketing intelligence. Retailers that master the intricacies of wholesaling in Europe may well expect to rake in substantial profits thereby. At least, that is how it looks as a whole. Closer inspection reveals important differences among the biggest national markets, especially in their customer segments and wholesale structures, as well as the competitive dynamics of individual food and drink categories. Big retailers must understand these differences before they can identify the segments of European wholesaling in which their particular abilities might unseat smaller but entrenched competitors. New skills and unfamiliar business models are needed too.",
+     "E. Despite variations in detail, wholesale markets in the countries that have been closely examined — France, Germany, Italy and Spain — are made out of the same building blocks. Demand comes mainly from two sources: independent mom-and-pop grocery stores which, unlike large retail chains, are too small to buy straight from producers, and food service operators that cater to consumers when they don't eat at home. Such food service operators range from snack machines to large institutional catering ventures, but most of these businesses are known in the trade as \"horeca\": hotels, restaurants and cafés. Overall, Europe's wholesale market for food and drink is growing at the same sluggish pace as the retail market, but the figures, when added together, mask two opposing trends.",
+     "F. For example, wholesale food and drink sales came to $268 billion in France, Germany, Italy, Spain, and the United Kingdom in 2000 — more than 40 percent of retail sales. Moreover, average overall margins are higher in wholesale than in retail; wholesale demand from the food service sector is growing quickly as more Europeans eat out more often; and changes in the competitive dynamics of this fragmented industry are at last making it feasible for wholesalers to consolidate.",
+     "G. However, none of these requirements should deter large retailers (and even some large food producers and existing wholesalers) from trying their hand, for those that master the intricacies of wholesaling in Europe stand to reap considerable gains."
+    ],
+    "correctAnswer": "A",
+    "explanation": "给定段 E 段尾“mask two opposing trends”埋下伏笔，A 首句“The first and more important is the consumer's growing preference for eating out”兑现“第一股趋势”；C 为干扰段（讨论市场结构是否改变），与全文无关。",
+    "keyPoints": [
+     "The first and more important is"
+    ],
+    "difficulty": "中等",
+    "tags": [
+     "2010真题",
+     "英语一",
+     "新题型"
+    ],
+    "passageId": "partb"
+   },
+   {
+    "id": "eng1-2010-46",
+    "paperQuestionNumber": 46,
+    "score": 2,
+    "sectionName": "Section II Reading Comprehension Part C",
+    "domain": "english",
+    "subject": "英译汉",
+    "chapter": "英译汉·划线句翻译",
+    "type": "analysis",
+    "question": "Translate the underlined segment (46) into Chinese:\n\nScientists jumped to the rescue with some distinctly shaky evidence to the effect that insects would eat us up if birds failed to control them.",
+    "correctAnswer": "科学家们赶紧拿出某些明显站不住脚的证据来补救，大致说的是如果鸟儿不能控制昆虫数量的话，昆虫就会把我们吃光。",
+    "explanation": "主干 Scientists jumped to the rescue with some distinctly shaky evidence；to the effect that 引导同位语从句，说明证据的内容；if 引导条件状语从句；jump to the rescue 译为“赶紧出来补救”。",
+    "steps": [
+     "Scientists jumped to the rescue with some distinctly shaky evidence → 科学家们赶紧拿出某些明显站不住脚的证据来补救",
+     "to the effect that → 大致说的是",
+     "insects would eat us up if birds failed to control them → 如果鸟儿不能控制昆虫数量的话，昆虫就会把我们吃光"
+    ],
+    "keyPoints": [
+     "jump to the rescue",
+     "to the effect that",
+     "同位语从句"
+    ],
+    "difficulty": "中等",
+    "tags": [
+     "2010真题",
+     "英语一",
+     "英译汉"
+    ],
+    "passageId": "translation"
+   },
+   {
+    "id": "eng1-2010-47",
+    "paperQuestionNumber": 47,
+    "score": 2,
+    "sectionName": "Section II Reading Comprehension Part C",
+    "domain": "english",
+    "subject": "英译汉",
+    "chapter": "英译汉·划线句翻译",
+    "type": "analysis",
+    "question": "Translate the underlined segment (47) into Chinese:\n\nbut we have at least drawn nearer the point of admitting that birds should continue as a matter of intrinsic right, regardless of the presence or absence of economic advantage to us.",
+    "correctAnswer": "但是我们至少更倾向于承认这样一种观点，那就是鸟儿的生存是它们的固有权利，不管其存在与否对我们是否有经济利益。",
+    "explanation": "主干 we have at least drawn nearer the point；of admitting that... 作 point 的定语，其中 that 引导 admit 的宾语从句；as a matter of intrinsic right 译为“作为一种固有权利”；regardless of... 作让步状语。",
+    "steps": [
+     "but we have at least drawn nearer the point of admitting that → 但是我们至少更倾向于承认这样一种观点",
+     "birds should continue as a matter of intrinsic right → 鸟儿的生存是它们的固有权利",
+     "regardless of the presence or absence of economic advantage to us → 不管其存在与否对我们是否有经济利益"
+    ],
+    "keyPoints": [
+     "draw nearer the point of",
+     "as a matter of intrinsic right",
+     "regardless of"
+    ],
+    "difficulty": "中等",
+    "tags": [
+     "2010真题",
+     "英语一",
+     "英译汉"
+    ],
+    "passageId": "translation"
+   },
+   {
+    "id": "eng1-2010-48",
+    "paperQuestionNumber": 48,
+    "score": 2,
+    "sectionName": "Section II Reading Comprehension Part C",
+    "domain": "english",
+    "subject": "英译汉",
+    "chapter": "英译汉·划线句翻译",
+    "type": "analysis",
+    "question": "Translate the underlined segment (48) into Chinese:\n\nTime was when biologists somewhat overworked the evidence that these creatures preserve the health of game by killing the physically weak, or that they prey only on \"worthless\" species.",
+    "correctAnswer": "曾几何时，生物学家似乎过度使用了以下这条证据：这些生物是为了维持食物链的正常运行去捕食弱小的生物或只捕食“没有价值的”物种。",
+    "explanation": "Time was when... 为固定句型，意为“曾几何时”；when 引导表语从句；that... or that... 为两个并列同位语从句，说明 evidence 的内容；overworked the evidence 译为“过度使用证据”。",
+    "steps": [
+     "Time was when → 曾几何时",
+     "biologists somewhat overworked the evidence that → 生物学家似乎过度使用了以下这条证据",
+     "these creatures preserve the health of game by killing the physically weak → 这些生物是为了维持食物链的正常运行去捕食弱小的生物",
+     "or that they prey only on \"worthless\" species → 或只捕食“没有价值的”物种"
+    ],
+    "keyPoints": [
+     "Time was when",
+     "并列同位语从句",
+     "overwork the evidence"
+    ],
+    "difficulty": "困难",
+    "tags": [
+     "2010真题",
+     "英语一",
+     "英译汉"
+    ],
+    "passageId": "translation"
+   },
+   {
+    "id": "eng1-2010-49",
+    "paperQuestionNumber": 49,
+    "score": 2,
+    "sectionName": "Section II Reading Comprehension Part C",
+    "domain": "english",
+    "subject": "英译汉",
+    "chapter": "英译汉·划线句翻译",
+    "type": "analysis",
+    "question": "Translate the underlined segment (49) into Chinese:\n\nIn Europe, where forestry is ecologically more advanced, the noncommercial tree species are recognized as members of the native forest community, to be preserved as such, within reason.",
+    "correctAnswer": "在生态林业较为先进的欧洲，没有成为商业化对象的树种被视为原始森林群落的成员适当地加以保护。",
+    "explanation": "主干 the noncommercial tree species are recognized as members of the native forest community；句首 In Europe, where... 为非限制性定语从句，where 指 Europe；to be preserved as such 作后置定语修饰 tree species；within reason 译为“适当地、在合理范围内”。",
+    "steps": [
+     "In Europe, where forestry is ecologically more advanced → 在生态林业较为先进的欧洲",
+     "the noncommercial tree species are recognized as members of the native forest community → 没有成为商业化对象的树种被视为原始森林群落的成员",
+     "to be preserved as such, within reason → 适当地加以保护"
+    ],
+    "keyPoints": [
+     "非限制性定语从句",
+     "被动语态",
+     "within reason"
+    ],
+    "difficulty": "困难",
+    "tags": [
+     "2010真题",
+     "英语一",
+     "英译汉"
+    ],
+    "passageId": "translation"
+   },
+   {
+    "id": "eng1-2010-50",
+    "paperQuestionNumber": 50,
+    "score": 2,
+    "sectionName": "Section II Reading Comprehension Part C",
+    "domain": "english",
+    "subject": "英译汉",
+    "chapter": "英译汉·划线句翻译",
+    "type": "analysis",
+    "question": "Translate the underlined segment (50) into Chinese:\n\nIt tends to ignore, and thus eventually to eliminate, many elements in the land community that lack commercial value, but that are essential to its healthy functioning.",
+    "correctAnswer": "这个系统容易忽视并最终消灭陆地群落中很多缺乏商业价值的物种，然而这些物种对于整个生物群落的健康运行是至关重要的。",
+    "explanation": "主干 It tends to ignore... many elements；and thus eventually to eliminate 与 ignore 并列；that lack commercial value 与 but that are essential to... 为两个并列定语从句修饰 elements；it 指代上文的 a system of conservation。",
+    "steps": [
+     "It tends to ignore, and thus eventually to eliminate, many elements in the land community → 这个系统容易忽视并最终消灭陆地群落中很多物种",
+     "that lack commercial value → 缺乏商业价值的",
+     "but that are essential to its healthy functioning → 然而这些物种对于整个生物群落的健康运行是至关重要的"
+    ],
+    "keyPoints": [
+     "并列定语从句",
+     "it 的指代",
+     "thus eventually"
+    ],
+    "difficulty": "困难",
+    "tags": [
+     "2010真题",
+     "英语一",
+     "英译汉"
+    ],
+    "passageId": "translation"
+   },
+   {
+    "id": "eng1-2010-51",
+    "paperQuestionNumber": 51,
+    "score": 10,
+    "sectionName": "Section III Writing Part A",
+    "domain": "english",
+    "subject": "短文写作",
+    "chapter": "应用文·通知",
+    "type": "analysis",
+    "question": "Directions:\nYou are supposed to write for the Postgraduates' Association a notice to recruit volunteers for an international conference on globalization. The notice should include the basic qualifications for applicants and other information which you think is relevant.\nYou should write about 100 words on ANSWER SHEET 2.\nDo not sign your own name at the end of the notice. Use \"Postgraduates' Association\" instead. (10 points)",
+    "correctAnswer": "写作题无标准答案",
+    "explanation": "应用文·招募志愿者通知。以研究生会名义为全球化国际会议招募志愿者：①开门见山说明会议与招募事由；②列出申请者基本条件，如良好的外语能力（英语，懂法语／西班牙语者优先）、沟通能力与跨文化交流经验、有志愿服务经历者优先、会议期间能保证时间等；③写明报名方式与联系方式、截止时间等相关信息；④落款 Postgraduates' Association（题目要求），不署个人姓名，约 100 词。",
+    "steps": [
+     "标题：Notice",
+     "第一段：说明会议概况与招募事由",
+     "第二段：列出基本条件（语言、沟通、经验、时间）与报名方式",
+     "落款：Postgraduates' Association"
+    ],
+    "keyPoints": [
+     "通知格式",
+     "基本条件具体明确",
+     "落款要求"
+    ],
+    "difficulty": "中等",
+    "tags": [
+     "2010真题",
+     "英语一",
+     "短文写作"
+    ]
+   },
+   {
+    "id": "eng1-2010-52",
+    "paperQuestionNumber": 52,
+    "score": 20,
+    "sectionName": "Section III Writing Part B",
+    "domain": "english",
+    "subject": "短文写作",
+    "chapter": "图画作文·文化融合",
+    "type": "analysis",
+    "question": "Directions:\nWrite an essay of 160-200 words based on the following drawing. In your essay, you should\n1)describe the drawing briefly,\n2)explain its intended meaning, and\n3)give your comments.\nYou should write neatly on ANSWER SHEET 2. (20 points)\n\n一幅漫画：画面中间是一口正在沸腾的火锅，锅里煮着标有各种文化名称的食材——中国的佛、功夫、京剧、老舍、道、仁等与西方的莎士比亚、爱因斯坦、天鹅湖、后现代等；图下方配文“文化‘火锅’，既美味又营养”。",
+    "correctAnswer": "写作题无标准答案",
+    "explanation": "图画作文。画面中间一口火锅，锅里煮着标注了中外文化名称的食材，下方配文“文化‘火锅’，既美味又营养”。审题要点：①描述火锅与中外文化符号同煮一锅的画面；②阐释寓意：中西文化交流融合如同火锅纳百味，越包容越丰富，文化在交流中更有生命力；③评论：肯定文化融合，结合改革开放与全球化背景，提倡以开放心态吸收外来文化精华、同时守住本土文化根脉。160–200 词。",
+    "steps": [
+     "第一段：描述图画——火锅、中外文化食材与配文",
+     "第二段：阐释寓意——文化融合如火锅纳百味，越包容越丰富",
+     "第三段：评论——肯定开放包容，吸收精华并守住根脉"
+    ],
+    "keyPoints": [
+     "图画描述",
+     "文化融合",
+     "开放包容"
+    ],
+    "difficulty": "中等",
+    "tags": [
+     "2010真题",
+     "英语一",
+     "短文写作"
+    ],
+    "hasFigure": true
+   }
+  ]
+ },
+ {
   "id": "paper-eng1-2009",
   "year": 2009,
   "domain": "english",
