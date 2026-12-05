@@ -90,7 +90,8 @@ export const ENGLISH_EXAM_PAPERS: ExamPaper[] = [
         "2011真题",
         "完形填空",
         "笑疗法"
-      ]
+      ],
+      "passageId": "cloze"
     },
     {
       "id": "eng-2011-02",
@@ -116,7 +117,8 @@ export const ENGLISH_EXAM_PAPERS: ExamPaper[] = [
         "2011真题",
         "完形填空",
         "笑疗法"
-      ]
+      ],
+      "passageId": "cloze"
     },
     {
       "id": "eng-2011-03",
@@ -142,7 +144,8 @@ export const ENGLISH_EXAM_PAPERS: ExamPaper[] = [
         "2011真题",
         "完形填空",
         "笑疗法"
-      ]
+      ],
+      "passageId": "cloze"
     },
     {
       "id": "eng-2011-04",
@@ -168,7 +171,8 @@ export const ENGLISH_EXAM_PAPERS: ExamPaper[] = [
         "2011真题",
         "完形填空",
         "笑疗法"
-      ]
+      ],
+      "passageId": "cloze"
     },
     {
       "id": "eng-2011-05",
@@ -194,7 +198,8 @@ export const ENGLISH_EXAM_PAPERS: ExamPaper[] = [
         "2011真题",
         "完形填空",
         "笑疗法"
-      ]
+      ],
+      "passageId": "cloze"
     },
     {
       "id": "eng-2011-06",
@@ -220,7 +225,8 @@ export const ENGLISH_EXAM_PAPERS: ExamPaper[] = [
         "2011真题",
         "完形填空",
         "笑疗法"
-      ]
+      ],
+      "passageId": "cloze"
     },
     {
       "id": "eng-2011-07",
@@ -246,7 +252,8 @@ export const ENGLISH_EXAM_PAPERS: ExamPaper[] = [
         "2011真题",
         "完形填空",
         "笑疗法"
-      ]
+      ],
+      "passageId": "cloze"
     },
     {
       "id": "eng-2011-08",
@@ -272,7 +279,8 @@ export const ENGLISH_EXAM_PAPERS: ExamPaper[] = [
         "2011真题",
         "完形填空",
         "笑疗法"
-      ]
+      ],
+      "passageId": "cloze"
     },
     {
       "id": "eng-2011-09",
@@ -298,7 +306,8 @@ export const ENGLISH_EXAM_PAPERS: ExamPaper[] = [
         "2011真题",
         "完形填空",
         "笑疗法"
-      ]
+      ],
+      "passageId": "cloze"
     },
     {
       "id": "eng-2011-10",
@@ -324,7 +333,8 @@ export const ENGLISH_EXAM_PAPERS: ExamPaper[] = [
         "2011真题",
         "完形填空",
         "笑疗法"
-      ]
+      ],
+      "passageId": "cloze"
     },
     {
       "id": "eng-2011-11",
@@ -350,7 +360,8 @@ export const ENGLISH_EXAM_PAPERS: ExamPaper[] = [
         "2011真题",
         "完形填空",
         "笑疗法"
-      ]
+      ],
+      "passageId": "cloze"
     },
     {
       "id": "eng-2011-12",
@@ -376,7 +387,8 @@ export const ENGLISH_EXAM_PAPERS: ExamPaper[] = [
         "2011真题",
         "完形填空",
         "笑疗法"
-      ]
+      ],
+      "passageId": "cloze"
     },
     {
       "id": "eng-2011-13",
@@ -402,7 +414,8 @@ export const ENGLISH_EXAM_PAPERS: ExamPaper[] = [
         "2011真题",
         "完形填空",
         "笑疗法"
-      ]
+      ],
+      "passageId": "cloze"
     },
     {
       "id": "eng-2011-14",
@@ -428,7 +441,8 @@ export const ENGLISH_EXAM_PAPERS: ExamPaper[] = [
         "2011真题",
         "完形填空",
         "笑疗法"
-      ]
+      ],
+      "passageId": "cloze"
     },
     {
       "id": "eng-2011-15",
@@ -454,7 +468,8 @@ export const ENGLISH_EXAM_PAPERS: ExamPaper[] = [
         "2011真题",
         "完形填空",
         "笑疗法"
-      ]
+      ],
+      "passageId": "cloze"
     },
     {
       "id": "eng-2011-16",
@@ -480,7 +495,8 @@ export const ENGLISH_EXAM_PAPERS: ExamPaper[] = [
         "2011真题",
         "完形填空",
         "笑疗法"
-      ]
+      ],
+      "passageId": "cloze"
     },
     {
       "id": "eng-2011-17",
@@ -506,7 +522,8 @@ export const ENGLISH_EXAM_PAPERS: ExamPaper[] = [
         "2011真题",
         "完形填空",
         "笑疗法"
-      ]
+      ],
+      "passageId": "cloze"
     },
     {
       "id": "eng-2011-18",
@@ -532,7 +549,8 @@ export const ENGLISH_EXAM_PAPERS: ExamPaper[] = [
         "2011真题",
         "完形填空",
         "笑疗法"
-      ]
+      ],
+      "passageId": "cloze"
     },
     {
       "id": "eng-2011-19",
@@ -558,7 +576,8 @@ export const ENGLISH_EXAM_PAPERS: ExamPaper[] = [
         "2011真题",
         "完形填空",
         "笑疗法"
-      ]
+      ],
+      "passageId": "cloze"
     },
     {
       "id": "eng-2011-20",
@@ -584,7 +603,8 @@ export const ENGLISH_EXAM_PAPERS: ExamPaper[] = [
         "2011真题",
         "完形填空",
         "笑疗法"
-      ]
+      ],
+      "passageId": "cloze"
     },
     {
       "id": "eng-2011-21",
@@ -610,7 +630,8 @@ export const ENGLISH_EXAM_PAPERS: ExamPaper[] = [
         "2011真题",
         "阅读理解",
         "Text1"
-      ]
+      ],
+      "passageId": "text1"
     },
     {
       "id": "eng-2011-22",
@@ -636,7 +657,8 @@ export const ENGLISH_EXAM_PAPERS: ExamPaper[] = [
         "2011真题",
         "阅读理解",
         "Text1"
-      ]
+      ],
+      "passageId": "text1"
     },
     {
       "id": "eng-2011-23",
@@ -662,7 +684,8 @@ export const ENGLISH_EXAM_PAPERS: ExamPaper[] = [
         "2011真题",
         "阅读理解",
         "Text1"
-      ]
+      ],
+      "passageId": "text1"
     },
     {
       "id": "eng-2011-24",
@@ -688,7 +711,8 @@ export const ENGLISH_EXAM_PAPERS: ExamPaper[] = [
         "2011真题",
         "阅读理解",
         "Text1"
-      ]
+      ],
+      "passageId": "text1"
     },
     {
       "id": "eng-2011-25",
@@ -714,7 +738,8 @@ export const ENGLISH_EXAM_PAPERS: ExamPaper[] = [
         "2011真题",
         "阅读理解",
         "Text1"
-      ]
+      ],
+      "passageId": "text1"
     },
     {
       "id": "eng-2011-26",
@@ -740,7 +765,8 @@ export const ENGLISH_EXAM_PAPERS: ExamPaper[] = [
         "2011真题",
         "阅读理解",
         "Text2"
-      ]
+      ],
+      "passageId": "text2"
     },
     {
       "id": "eng-2011-27",
@@ -766,7 +792,8 @@ export const ENGLISH_EXAM_PAPERS: ExamPaper[] = [
         "2011真题",
         "阅读理解",
         "Text2"
-      ]
+      ],
+      "passageId": "text2"
     },
     {
       "id": "eng-2011-28",
@@ -792,7 +819,8 @@ export const ENGLISH_EXAM_PAPERS: ExamPaper[] = [
         "2011真题",
         "阅读理解",
         "Text2"
-      ]
+      ],
+      "passageId": "text2"
     },
     {
       "id": "eng-2011-29",
@@ -818,7 +846,8 @@ export const ENGLISH_EXAM_PAPERS: ExamPaper[] = [
         "2011真题",
         "阅读理解",
         "Text2"
-      ]
+      ],
+      "passageId": "text2"
     },
     {
       "id": "eng-2011-30",
@@ -844,7 +873,8 @@ export const ENGLISH_EXAM_PAPERS: ExamPaper[] = [
         "2011真题",
         "阅读理解",
         "Text2"
-      ]
+      ],
+      "passageId": "text2"
     },
     {
       "id": "eng-2011-31",
@@ -870,7 +900,8 @@ export const ENGLISH_EXAM_PAPERS: ExamPaper[] = [
         "2011真题",
         "阅读理解",
         "Text3"
-      ]
+      ],
+      "passageId": "text3"
     },
     {
       "id": "eng-2011-32",
@@ -896,7 +927,8 @@ export const ENGLISH_EXAM_PAPERS: ExamPaper[] = [
         "2011真题",
         "阅读理解",
         "Text3"
-      ]
+      ],
+      "passageId": "text3"
     },
     {
       "id": "eng-2011-33",
@@ -922,7 +954,8 @@ export const ENGLISH_EXAM_PAPERS: ExamPaper[] = [
         "2011真题",
         "阅读理解",
         "Text3"
-      ]
+      ],
+      "passageId": "text3"
     },
     {
       "id": "eng-2011-34",
@@ -948,7 +981,8 @@ export const ENGLISH_EXAM_PAPERS: ExamPaper[] = [
         "2011真题",
         "阅读理解",
         "Text3"
-      ]
+      ],
+      "passageId": "text3"
     },
     {
       "id": "eng-2011-35",
@@ -974,7 +1008,8 @@ export const ENGLISH_EXAM_PAPERS: ExamPaper[] = [
         "2011真题",
         "阅读理解",
         "Text3"
-      ]
+      ],
+      "passageId": "text3"
     },
     {
       "id": "eng-2011-36",
@@ -1000,7 +1035,8 @@ export const ENGLISH_EXAM_PAPERS: ExamPaper[] = [
         "2011真题",
         "阅读理解",
         "Text4"
-      ]
+      ],
+      "passageId": "text4"
     },
     {
       "id": "eng-2011-37",
@@ -1026,7 +1062,8 @@ export const ENGLISH_EXAM_PAPERS: ExamPaper[] = [
         "2011真题",
         "阅读理解",
         "Text4"
-      ]
+      ],
+      "passageId": "text4"
     },
     {
       "id": "eng-2011-38",
@@ -1052,7 +1089,8 @@ export const ENGLISH_EXAM_PAPERS: ExamPaper[] = [
         "2011真题",
         "阅读理解",
         "Text4"
-      ]
+      ],
+      "passageId": "text4"
     },
     {
       "id": "eng-2011-39",
@@ -1078,7 +1116,8 @@ export const ENGLISH_EXAM_PAPERS: ExamPaper[] = [
         "2011真题",
         "阅读理解",
         "Text4"
-      ]
+      ],
+      "passageId": "text4"
     },
     {
       "id": "eng-2011-40",
@@ -1104,7 +1143,8 @@ export const ENGLISH_EXAM_PAPERS: ExamPaper[] = [
         "2011真题",
         "阅读理解",
         "Text4"
-      ]
+      ],
+      "passageId": "text4"
     },
     {
       "id": "eng-2011-46",
@@ -1129,7 +1169,8 @@ export const ENGLISH_EXAM_PAPERS: ExamPaper[] = [
         "2011真题",
         "英译汉",
         "同位语从句"
-      ]
+      ],
+      "passageId": "translation"
     },
     {
       "id": "eng-2011-47",
@@ -1154,7 +1195,8 @@ export const ENGLISH_EXAM_PAPERS: ExamPaper[] = [
         "2011真题",
         "英译汉",
         "同位语从句"
-      ]
+      ],
+      "passageId": "translation"
     },
     {
       "id": "eng-2011-48",
@@ -1179,7 +1221,8 @@ export const ENGLISH_EXAM_PAPERS: ExamPaper[] = [
         "2011真题",
         "英译汉",
         "同位语从句"
-      ]
+      ],
+      "passageId": "translation"
     },
     {
       "id": "eng-2011-49",
@@ -1204,7 +1247,8 @@ export const ENGLISH_EXAM_PAPERS: ExamPaper[] = [
         "2011真题",
         "英译汉",
         "同位语从句"
-      ]
+      ],
+      "passageId": "translation"
     },
     {
       "id": "eng-2011-50",
@@ -1229,7 +1273,8 @@ export const ENGLISH_EXAM_PAPERS: ExamPaper[] = [
         "2011真题",
         "英译汉",
         "同位语从句"
-      ]
+      ],
+      "passageId": "translation"
     },
     {
       "id": "eng-2011-51",
