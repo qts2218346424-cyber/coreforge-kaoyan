@@ -1604,9 +1604,9 @@ export const ENGLISH_EXAM_PAPERS: ExamPaper[] = [
       "subject": "短文写作",
       "chapter": "应用文小作文",
       "type": "analysis",
-      "question": "【2011 考研英语一 · 小作文 第 51 题】\n\n写一封推荐信（Letter of Recommendation），向朋友推荐一部优秀的中文经典电影或纪录片。",
-      "correctAnswer": "Dear Jack,\nI am writing to enthusiastically recommend a classic Chinese documentary titled 'A Bite of China' to you...\nYours sincerely,\nLi Ming",
-      "explanation": "【2011 英语一小作文详解】：推荐信需开门见山点明推荐对象、阐述 2~3 个具体推荐理由，并表达期待与良好祝愿。",
+      "question": "\n\nWrite a letter to a friend of yours to\n1) recommend one of your favorite movies and\n2) give reasons for your recommendation.\nYou should write about 100 words on ANSWER SHEET 2.\nDo not sign your own name at the end of the letter. Use \"Li Ming\" instead.\nDo not write the address. (10 points)",
+      "correctAnswer": "Dear Chris,\nHow are you doing? I'm writing to recommend a movie that I truly love and think you would enjoy too — Forrest Gump.\n\nThe reason I recommend it is simple. Its touching story tells how an ordinary man keeps running through life with honesty and hope, which always moves me deeply. Besides, the acting is brilliant and the soundtrack is unforgettable. Knowing how much you like inspiring stories, I'm sure it will speak to your heart as well.\n\nWhy not watch it this weekend? I'd love to hear what you think afterwards.\n\nYours,\nLi Ming",
+      "explanation": "：推荐信须开门见山点明推荐影片（任选一部最喜欢的电影即可，不限中文经典电影或纪录片）、阐述具体推荐理由，并以 Li Ming 落款、不写地址、不署真名。（参考范文为懒笔记 96 词范文；原仓库题干“中文经典电影或纪录片”与范文《舌尖上的中国》均与真题不符，已按来源修正）",
       "difficulty": "中等",
       "tags": [
         "考研英语一",
@@ -1624,15 +1624,15 @@ export const ENGLISH_EXAM_PAPERS: ExamPaper[] = [
       "subject": "短文写作",
       "chapter": "短文写作大作文",
       "type": "analysis",
-      "question": "【2011 考研英语一 · 大作文 第 52 题】\n\n**图画写作**：旅途之余，一人坐在车上望着窗外感叹风景秀丽，一人则低头忙于用手机拍摄并发布网络，配文为“旅途中的两种人”。",
-      "correctAnswer": "As is vividly illustrated in the drawing, two travelers exhibit sharply contrasting attitudes toward scenic nature during their journey...\nWe should strike a balance between virtual connection and genuine real-life immersion.",
-      "explanation": "【2011 英语一大作文详解】：对比型图画作文，重点论述数字智能手机与真实生活体验的权衡，倡导放下电子执念、享受当下生活。",
+      "question": "\n\n**图画写作**：漫画标题为“旅程之‘余’”。画面中，两名游客乘小船游玩，一边吃喝一边把垃圾随手扔进水里，船夫默默划船；水面上已漂满垃圾（塑料瓶、西瓜皮、快餐盒等）。\n\nWrite an essay of 160-200 words based on the following drawing. In your essay, you should\n1) describe the drawing briefly,\n2) explain its intended meaning, and\n3) give your comments.\nYou should write neatly on ANSWER SHEET 2. (20 points)",
+      "correctAnswer": "As is vividly depicted in the cartoon, two tourists are enjoying a boat trip on a river. Instead of appreciating the scenery, they are casually throwing rubbish into the water, while the boatman rows on silently. Below them, the surface of the river is already covered with floating garbage-plastic bottles, watermelon rinds and fast-food boxes. The picture bears an ironic title, \"The Leftovers of a Journey\".\n\nSimple as it is, the drawing conveys a thought-provoking message. What the tourists leave behind is not beautiful memories but a polluted environment. The cartoon aims to satirize the widespread lack of environmental awareness among some travelers, who selfishly pursue their own pleasure at the expense of nature. As tourism booms, such uncivilized behavior is turning our scenic spots into rubbish dumps.\n\nIn my view, this phenomenon deserves our serious attention. On the one hand, individuals should cultivate the habit of carrying their litter away rather than dumping it. On the other hand, the authorities ought to strengthen regulations and impose fines on offenders. Only when everyone acts responsibly can we truly enjoy the beauty of nature and leave our children a cleaner world.",
+      "explanation": "：漫画“旅程之余”讽刺部分游客环保意识缺失、旅途中随手丢垃圾污染环境；三段分别完成描述画面、阐释寓意、评论对策。（参考范文为懒笔记 191 词范文；沪江范文亦同题同旨。原仓库题干“旅途中的两种人/一人看风景、一人玩手机”与真题图画完全不符，已按来源修正）",
       "difficulty": "困难",
       "tags": [
         "考研英语一",
         "2011真题",
         "大作文",
-        "数字生活与真实体验"
+        "环境保护"
       ]
     }
   ]
