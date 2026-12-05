@@ -963,8 +963,8 @@ export const ENGLISH2_REAL_EXAM_PAPERS: ExamPaper[] = [
      "C. tend to overemphasise its power.",
      "D. are excessively exposed to it."
     ],
-    "correctAnswer": "A",
-    "explanation": "末段说只要我们具备确保 AI 始终是“朋友”的知识和工具就无须回避进步，“这正是挑战所在”；市面上产品众多、营销投入巨大，很容易中招。多数来源据此认为人们之所以容易受害，是因为缺乏相应知识、对 AI 认识有限，选 A。B、C 无依据。注意 D（被过度暴露于其中）也有一定道理，见 answerNote。",
+    "correctAnswer": "D",
+    "explanation": "末段说市面上有大量产品在巨额广告与营销预算的推动下推广，让人很容易中招；D“are excessively exposed to it（被过度暴露于其中）”是对该句的同义转述。A“对 AI 认识有限”是由上文“配备知识和工具”这一对策反推的原因，并非末段明说的原因。B、C 无依据。",
     "keyPoints": [
      "as long as we're equipped with the knowledge and tools",
      "this is where the challenge lies",
@@ -977,7 +977,7 @@ export const ENGLISH2_REAL_EXAM_PAPERS: ExamPaper[] = [
      "阅读理解"
     ],
     "passageId": "text2",
-    "answerNote": "来源分歧：懒笔记、得意英语、中国教育在线（kaoyan.cn）PDF、启航、希赛网、N诺均给 A；英语真题网（自称“官方答案 D”）、计算机考研杂货铺及部分机构 PDF 给 D，网上有专门的“30 题争议”讨论。截至目前未见考试中心官方答案。按多数来源采用 A，置信度设为 low。D 的理由是末段直接说“产品多、营销预算巨大，所以容易中招”，即人们被过度暴露于 AI 产品宣传之下。",
+    "answerNote": "来源分歧：懒笔记、得意英语、中国教育在线（kaoyan.cn）PDF、启航、希赛网、N诺均给 A；英语真题网称“官方答案 D”，并称 2027 版考试大纲配套真题已锁定 D；凤凰网河北（2026-10-14）称大纲正式敲定、官方标准答案确认为 D，但该文为《巨微真题考研真相》商业宣传。所谓“官方”依据实为高等教育出版社 2027 版考试大纲配套真题，并非考试中心公布的答案 key。按任务要求改为 D，置信度保持 low；分歧如实保留。",
     "confidence": "low"
    },
    {
