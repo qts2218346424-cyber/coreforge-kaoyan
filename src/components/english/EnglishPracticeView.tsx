@@ -43,6 +43,7 @@ import {
   type OrderingInfo,
 } from '../../data/englishPassageUtils'
 import OrderingChainStrip from './OrderingChainStrip'
+import QuestionStemBlock from './QuestionStemBlock'
 import { authService } from '../../services/auth'
 import MarkdownRenderer from '../MarkdownRenderer'
 import EnglishClozeViewer from './EnglishClozeViewer'
@@ -648,10 +649,8 @@ function CustomEnglishGroupViewer({
               </button>
             </div>
 
-            {/* 题干 */}
-            <div className="font-serif text-[15.5px] sm:text-[16px] font-semibold text-slate-900 dark:text-slate-100 leading-relaxed">
-              <MarkdownRenderer content={parsed.cleanStem} />
-            </div>
+            {/* 题干：instruction / stem / material 三段分样式渲染 */}
+            <QuestionStemBlock raw={parsed.cleanStem} />
 
             {/* 选项或文本输入 */}
             {isChoice || isMultiple ? (

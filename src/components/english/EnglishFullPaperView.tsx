@@ -34,6 +34,7 @@ import { ALL_ENGLISH_REAL_PAPERS } from '../../data/examPapers'
 import type { ExamPaper, ExamPaperQuestion } from '../../data/examPapers/types'
 import { parseOrderingInfo, splitPassageText } from '../../data/englishPassageUtils'
 import OrderingChainStrip from './OrderingChainStrip'
+import QuestionStemBlock from './QuestionStemBlock'
 import MarkdownRenderer from '../MarkdownRenderer'
 import EnglishClozeViewer from './EnglishClozeViewer'
 import EnglishReadingViewer from './EnglishReadingViewer'
@@ -1773,10 +1774,8 @@ export default function EnglishFullPaperView({
                           </button>
                         </div>
 
-                        {/* 剥离代码块后的干净题干 */}
-                        <div className="font-serif text-[15.5px] font-semibold text-slate-900 dark:text-slate-100 leading-relaxed">
-                          <MarkdownRenderer content={parsedRaw.cleanStem} />
-                        </div>
+                        {/* 剥离代码块后的干净题干：instruction / stem / material 三段分样式渲染 */}
+                        <QuestionStemBlock raw={parsedRaw.cleanStem} />
 
                         {/* 学术衬线选项 */}
                         {currentRawQ.type === 'choice' && currentRawQ.options && (
@@ -1973,9 +1972,7 @@ export default function EnglishFullPaperView({
                           </div>
                         </div>
 
-                        <div className={`text-slate-800 dark:text-slate-100 ${typographyClass}`}>
-                          <MarkdownRenderer content={currentRawQ.question} />
-                        </div>
+                        <QuestionStemBlock raw={currentRawQ.question} />
 
                         {currentRawQ.type !== 'choice' && (
                           <div className="pt-2 space-y-2" data-no-word-lookup="true">
