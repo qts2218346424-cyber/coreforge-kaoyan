@@ -3260,9 +3260,9 @@ export const ENGLISH1_REAL_EXAM_PAPERS: ExamPaper[] = [
     "subject": "短文写作",
     "chapter": "图表作文（表格）",
     "type": "analysis",
-    "question": "Directions:\nWrite an essay based on the table below. In your essay, you should\n1) describe the table briefly,\n2) interpret the table, and\n3) give your comments.\n\nWrite your answer in 160-200 words on the ANSWER SHEET. (20 points)\n\n【表】标题“近年来全国居民平均每百户年末主要耐用消费品拥有量”，单位：空调（台）、洗衣机（台）、电冰箱（柜）。2014 年：空调 75.2，洗衣机 83.7，电冰箱 85.5；2017 年：96.1，91.7，95.3；2020 年：117.7，96.7，101.8；2023 年：145.9，98.2，103.4。",
+    "question": "Directions:\nWrite an essay based on the table below. In your essay, you should\n1) describe the table briefly,\n2) interpret the table, and\n3) give your comments.\n\nWrite your answer in 160-200 words on the ANSWER SHEET. (20 points)\n\n【表】标题“近年来全国居民平均每百户年末主要耐用消费品拥有量”，单位：空调（台）、洗衣机（台）、电冰箱（台）。2014 年：空调 75.2，洗衣机 83.7，电冰箱 85.5；2017 年：96.1，91.7，95.3；2020 年：117.7，96.7，101.8；2023 年：145.9，98.2，103.4。",
     "correctAnswer": "写作题无标准答案",
-    "explanation": "审题：表格显示 2014—2023 年全国居民平均每百户空调、洗衣机、电冰箱拥有量均持续上升，其中空调由 75.2 台增至 145.9 台、增幅最大，洗衣机由 83.7 台增至 98.2 台，电冰箱由 85.5 柜增至 103.4 柜，后两者趋于饱和。主题：居民收入与生活水平提高、消费升级，家电普及。",
+    "explanation": "审题：表格显示 2014—2023 年全国居民平均每百户空调、洗衣机、电冰箱拥有量均持续上升，其中空调由 75.2 台增至 145.9 台、增幅最大，洗衣机由 83.7 台增至 98.2 台，电冰箱由 85.5 台增至 103.4 柜，后两者趋于饱和。主题：居民收入与生活水平提高、消费升级，家电普及。",
     "steps": [
      "第一段：描述表格——三类耐用消费品拥有量十年间全部增长；空调近乎翻倍且已超过每户一台，洗衣机、冰箱接近或超过每户一台、增速放缓",
      "第二段：分析原因——经济发展和收入增长、对生活品质的追求、家电价格下降与以旧换新/家电下乡等政策、城镇化推进；洗衣机冰箱增速放缓说明已基本普及，空调增长快反映对舒适度的更高需求",

@@ -1039,7 +1039,7 @@ export const MarkdownRenderer = memo(function MarkdownRenderer({
 
         let finalSrc = src || ''
 
-        if (finalSrc && !finalSrc.startsWith('http://') && !finalSrc.startsWith('https://') && !finalSrc.startsWith('data:') && !finalSrc.startsWith('/api/')) {
+        if (finalSrc && !finalSrc.startsWith('http://') && !finalSrc.startsWith('https://') && !finalSrc.startsWith('data:') && !finalSrc.startsWith('/api/') && !finalSrc.startsWith('/images/')) {
 
           finalSrc = `/api/vault/attachment?path=${encodeURIComponent(finalSrc)}`
 
