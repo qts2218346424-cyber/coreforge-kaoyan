@@ -32,6 +32,8 @@ import {
 } from '../../data/englishPracticeData'
 import { ALL_ENGLISH_REAL_PAPERS } from '../../data/examPapers'
 import type { ExamPaper, ExamPaperQuestion } from '../../data/examPapers/types'
+import { parseOrderingInfo } from '../../data/englishPassageUtils'
+import OrderingChainStrip from './OrderingChainStrip'
 import MarkdownRenderer from '../MarkdownRenderer'
 import EnglishClozeViewer from './EnglishClozeViewer'
 import EnglishReadingViewer from './EnglishReadingViewer'
@@ -422,6 +424,15 @@ export default function EnglishFullPaperView({
       }
     }
   }, [parsedRaw.hasPassage, parsedRaw.passageKey])
+
+  // 排序题：从当前篇章 Directions 句 + 文末排序链解析预给段与顺序链（7 卷排序卷）
+  const rawOrdering = useMemo(() => {
+    if (!parsedRaw.hasPassage) return null
+    return parseOrderingInfo(
+      parsedRaw.passageText,
+      samePassageGroup.map((entry) => entry.q)
+    )
+  }, [parsedRaw.hasPassage, parsedRaw.passageText, samePassageGroup])
 
   // 计算原卷答题统计
   const rawStats = useMemo(() => {
@@ -1650,6 +1661,19 @@ export default function EnglishFullPaperView({
                     {/* 右 5 列：当前小题选项与解析面板 */}
                     <div className="lg:col-span-5 lg:sticky lg:top-4">
                       <div className="rounded-3xl border border-slate-200/90 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 sm:p-6 shadow-xs space-y-4">
+                        {/* 排序题顺序链：预给段固定展示，数字槽位点击跳到对应题号 */}
+                        {rawOrdering?.isOrdering && (
+                          <OrderingChainStrip
+                            ordering={rawOrdering}
+                            onJumpToQuestion={(num) => {
+                              const entry = samePassageGroup.find(
+                                (e) => e.q.paperQuestionNumber === num
+                              )
+                              if (entry) setRawQuestionIndex(entry.idx)
+                            }}
+                          />
+                        )}
+
                         {/* 同篇关联小题快速切换药丸（如第 21~25 题） */}
                         {samePassageGroup.length > 1 && (
                           <div className="space-y-1.5 pb-3 border-b border-slate-100 dark:border-slate-800">
@@ -1736,8 +1760,12 @@ export default function EnglishFullPaperView({
                           <div className="space-y-2.5 pt-1">
                             {currentRawQ.options.map((opt, oIdx) => {
                               const optKey =
-                                opt.match(/^([A-D])\./)?.[1] || ['A', 'B', 'C', 'D'][oIdx]
-                              const pureOptText = opt.replace(/^[A-D]\.\s*/, '')
+                                opt.match(/^([A-H])\./)?.[1] ||
+                                ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H'][oIdx]
+                              const pureOptText = opt.replace(/^[A-H]\.\s*/, '')
+                              // 排序题已给段：置灰、标注"已给出"、不可点击（选项键拓宽到 A–H）
+                              const isGivenOpt =
+                                rawOrdering?.givenParagraphs.includes(optKey) ?? false
                               const isSelected = rawUserAnswers[currentRawQ.id] === optKey
                               const isCorrect =
                                 rawIsSubmitted &&
@@ -1746,7 +1774,10 @@ export default function EnglishFullPaperView({
 
                               let optStyle =
                                 'border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 hover:border-slate-300 dark:hover:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800/70 text-slate-800 dark:text-slate-200'
-                              if (isSelected) {
+                              if (isGivenOpt) {
+                                optStyle =
+                                  'border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/50 text-slate-400 dark:text-slate-500 opacity-60 cursor-not-allowed'
+                              } else if (isSelected) {
                                 optStyle =
                                   'border-indigo-600 dark:border-indigo-500 bg-indigo-50/60 dark:bg-indigo-950/50 ring-2 ring-indigo-500/20 font-semibold text-indigo-950 dark:text-indigo-100'
                               }
@@ -1763,7 +1794,10 @@ export default function EnglishFullPaperView({
                               return (
                                 <div
                                   key={oIdx}
-                                  onClick={() => handleSelectRawChoice(currentRawQ.id, optKey)}
+                                  onClick={() => {
+                                    if (isGivenOpt) return
+                                    handleSelectRawChoice(currentRawQ.id, optKey)
+                                  }}
                                   className={`p-3.5 rounded-xl border transition-all cursor-pointer flex items-start justify-between gap-3 ${optStyle}`}
                                 >
                                   <div className="flex items-start gap-2.5">
@@ -1788,6 +1822,11 @@ export default function EnglishFullPaperView({
                                   {rawIsSubmitted && isWrong && (
                                     <span className="text-xs font-bold text-rose-600 dark:text-rose-400 shrink-0">
                                       ✗ 错选
+                                    </span>
+                                  )}
+                                  {isGivenOpt && (
+                                    <span className="rounded-md bg-violet-100 px-1.5 py-0.5 text-[10px] font-bold text-violet-700 dark:bg-violet-900/50 dark:text-violet-300 shrink-0">
+                                      已给出
                                     </span>
                                   )}
                                 </div>

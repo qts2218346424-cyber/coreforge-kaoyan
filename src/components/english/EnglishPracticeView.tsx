@@ -37,7 +37,10 @@ import {
   findEnglishPassage,
   NEWTYPE_PASSAGE_IDS,
   TRANSLATION_PASSAGE_IDS,
+  parseOrderingInfo,
+  type OrderingInfo,
 } from '../../data/englishPassageUtils'
+import OrderingChainStrip from './OrderingChainStrip'
 import { authService } from '../../services/auth'
 import MarkdownRenderer from '../MarkdownRenderer'
 import EnglishClozeViewer from './EnglishClozeViewer'
@@ -61,6 +64,8 @@ export interface CustomEnglishQuestion {
   explanation?: string
   tags?: string[]
   importedAt?: string
+  /** 真题原题号（如 41–45），排序链跳转用 */
+  number?: number
 }
 
 export interface CustomQuestionGroup {
@@ -77,6 +82,8 @@ export interface CustomQuestionGroup {
   isRealExam?: boolean
   /** 该组题目在题库中未收录原文（建组时 passage 查找仍为空），渲染时提示而非静默单栏 */
   passageMissing?: boolean
+  /** 排序题解析出的预给段与顺序链（仅排序卷有值） */
+  ordering?: OrderingInfo
 }
 
 function parseRealChoiceOptions(rawOpts?: string[]): {
@@ -228,6 +235,10 @@ function extractRealPapersBySection(): {
     const partBPassage = findEnglishPassage(passages, NEWTYPE_PASSAGE_IDS)
     const partBQs: ExamPaperQuestion[] = questions.filter((q) => isNewTypeQuestion(q))
     if (partBQs.length > 0) {
+      // 排序题：从 Directions 句 + 文末排序链解析预给段与顺序链（7 卷排序卷）
+      const ordering = partBPassage?.text
+        ? parseOrderingInfo(partBPassage.text, partBQs)
+        : null
       const mappedPartB: CustomEnglishQuestion[] = partBQs.map((q) => ({
         id: q.id,
         domain: 'english',
@@ -240,6 +251,7 @@ function extractRealPapersBySection(): {
         options: q.options,
         correctAnswer: q.correctAnswer,
         explanation: q.explanation,
+        number: q.paperQuestionNumber,
       }))
       realNewTypeGroups.push({
         id: `real-newtype-${paper.id}`,
@@ -251,6 +263,7 @@ function extractRealPapersBySection(): {
         questions: mappedPartB,
         year: paper.year,
         examType,
+        ordering: ordering || undefined,
         summary:
           (partBPassage?.text || partBQs[0]?.question || '')
             .replace(/\s+/g, ' ')
@@ -380,8 +393,8 @@ function normalizeOptionsRecord(
   if (!rawOpts) return []
   if (Array.isArray(rawOpts)) {
     return rawOpts.map((item, idx) => {
-      const m = String(item).match(/^([A-G])[.、)\s]\s*(.*)$/i)
-      const fallbackKey = ['A', 'B', 'C', 'D', 'E', 'F', 'G'][idx] || String(idx + 1)
+      const m = String(item).match(/^([A-H])[.、)\s]\s*(.*)$/i)
+      const fallbackKey = ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H'][idx] || String(idx + 1)
       return {
         key: m ? m[1].toUpperCase() : fallbackKey,
         text: m ? m[2].trim() : String(item),
@@ -390,7 +403,7 @@ function normalizeOptionsRecord(
   }
   return Object.entries(rawOpts).map(([k, v]) => ({
     key: k.trim().toUpperCase(),
-    text: String(v).replace(/^[A-G][.、)\s]\s*/i, '').trim(),
+    text: String(v).replace(/^[A-H][.、)\s]\s*/i, '').trim(),
   }))
 }
 
@@ -442,7 +455,14 @@ function CustomEnglishGroupViewer({
   const showExplanation = isAllSubmitted || Boolean(revealedMap[currentQ?.id || ''])
   const userAns = (userAnswers[currentQ?.id || ''] || '').trim()
 
+  const givenSet = useMemo(
+    () => new Set(group.ordering?.givenParagraphs || []),
+    [group.ordering]
+  )
+
   const handleToggleOption = (qId: string, key: string) => {
+    // 排序题：已给段在原文中固定，不可选择
+    if (givenSet.has(key)) return
     if (isMultiple) {
       setUserAnswers((prev) => {
         const cur = prev[qId] || ''
@@ -538,6 +558,17 @@ function CustomEnglishGroupViewer({
         </div>
       )}
 
+      {/* 排序题顺序链：预给段固定展示，数字槽位点击跳到对应题号 */}
+      {group.ordering?.isOrdering && (
+        <OrderingChainStrip
+          ordering={group.ordering}
+          onJumpToQuestion={(num) => {
+            const idx = group.questions.findIndex((q) => q.number === num)
+            if (idx >= 0) setCurrentIndex(idx)
+          }}
+        />
+      )}
+
       {/* 主体：若存在共享阅读短文则左 7 列固定独立滚动阅读 + 右 5 列作答；否则单栏精致大卡 */}
       <div
         onClick={handleWordLookupClick}
@@ -616,10 +647,15 @@ function CustomEnglishGroupViewer({
                     ? userAns.includes(opt.key)
                     : userAns.toUpperCase() === opt.key
                   const isRightOpt = stdAnswer.toUpperCase().includes(opt.key)
+                  // 排序题已给段：置灰、标注"已给出"、不可点击
+                  const isGiven = givenSet.has(opt.key)
 
                   let cls =
                     'w-full text-left p-3.5 rounded-xl border font-serif text-[15px] leading-relaxed transition-all flex items-start gap-2.5 cursor-pointer '
-                  if (showExplanation && stdAnswer) {
+                  if (isGiven) {
+                    cls +=
+                      'bg-slate-50 dark:bg-slate-800/50 border-slate-200 dark:border-slate-700 text-slate-400 dark:text-slate-500 opacity-60 cursor-not-allowed'
+                  } else if (showExplanation && stdAnswer) {
                     if (isRightOpt) {
                       cls +=
                         'bg-emerald-50 dark:bg-emerald-950/50 border-emerald-500 text-emerald-950 dark:text-emerald-100 font-semibold'
@@ -642,6 +678,7 @@ function CustomEnglishGroupViewer({
                     <button
                       key={opt.key}
                       type="button"
+                      title={isGiven ? '该段落已在原文中给出，不可选' : undefined}
                       onClick={() => handleToggleOption(currentQ.id, opt.key)}
                       className={cls}
                     >
@@ -655,6 +692,11 @@ function CustomEnglishGroupViewer({
                         {opt.key}
                       </span>
                       <span>{opt.text}</span>
+                      {isGiven && (
+                        <span className="ml-auto shrink-0 rounded-md bg-violet-100 px-1.5 py-0.5 text-[10px] font-bold text-violet-700 dark:bg-violet-900/50 dark:text-violet-300">
+                          已给出
+                        </span>
+                      )}
                     </button>
                   )
                 })}
