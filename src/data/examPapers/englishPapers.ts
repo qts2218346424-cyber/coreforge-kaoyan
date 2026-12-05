@@ -1474,13 +1474,13 @@ export const ENGLISH_EXAM_PAPERS: ExamPaper[] = [
       "subject": "英译汉",
       "chapter": "长难句翻译",
       "type": "analysis",
-      "question": "【2011 考研英语一 · 英译汉 第 46 题】\n\n请翻译划线长难句：\n> The notion that classical music is essentially European and superior to other traditions has been thoroughly debunked by contemporary ethnomusicologists.",
-      "correctAnswer": "那种认为古典音乐本质上属于欧洲且优越于其他传统的观念，已经被当代民族音乐学家们彻底推翻了。",
-      "explanation": "【2011 英语一翻译第 46 题详解】：考查 that 同位语从句、superior to（优越于）以及 debunk（揭穿、推翻）的核心译法。",
+      "question": "【2011 考研英语一 · 英译汉 第 46 题】\n\n请翻译划线长难句：\n> Allen's contribution was to take an assumption we all share – that because we are not robots we therefore control our thoughts – and reveal its erroneous nature.",
+      "correctAnswer": "艾伦的贡献在于，他拿起了我们所有人都共有的一种假设——即因为我们不是机器人，所以我们能够控制自己的思想——并揭示了其谬误的本质。",
+      "explanation": "考查 take an assumption（把假设拿出来加以审视）+ 破折号间 that 同位语从句解释 assumption 内容 + reveal its erroneous nature（its 回指 assumption）。（解析要点据懒笔记逐句解析）",
       "steps": [
-        "提取句子主干 The notion has been thoroughly debunked",
-        "处理 that 引导的长同位语从句",
-        "整合修饰语调整为规范汉语表述"
+        "提取主干 Allen's contribution was to take an assumption … and reveal its erroneous nature",
+        "处理破折号间 that 同位语从句（because…therefore… 因果）",
+        "its 还原为“这一假设”，erroneous nature 译为“错误本质/实属谬误”"
       ],
       "difficulty": "困难",
       "tags": [
@@ -1500,20 +1500,20 @@ export const ENGLISH_EXAM_PAPERS: ExamPaper[] = [
       "subject": "英译汉",
       "chapter": "长难句翻译",
       "type": "analysis",
-      "question": "【2011 考研英语一 · 英译汉 第 47 题】\n\n请翻译划线长难句：\n> The notion that classical music is essentially European and superior to other traditions has been thoroughly debunked by contemporary ethnomusicologists.",
-      "correctAnswer": "那种认为古典音乐本质上属于欧洲且优越于其他传统的观念，已经被当代民族音乐学家们彻底推翻了。",
-      "explanation": "【2011 英语一翻译第 47 题详解】：考查 that 同位语从句、superior to（优越于）以及 debunk（揭穿、推翻）的核心译法。",
+      "question": "【2011 考研英语一 · 英译汉 第 47 题】\n\n请翻译划线长难句：\n> while we may be able to sustain the illusion of control through the conscious mind alone, in reality we are continually faced with a question: \"Why cannot I make myself do this or achieve that?\"",
+      "correctAnswer": "我们或许仅凭有意识的心灵就能维持控制的幻觉，但事实上我们不断面临这样一个问题：“为什么我无法让自己做这件事或实现那个目标？”",
+      "explanation": "考查 while 让步（尽管）+ sustain the illusion of control（维持掌控的错觉）+ be faced with 转主动 + make myself do 使役结构。（解析要点据懒笔记逐句解析）",
       "steps": [
-        "提取句子主干 The notion has been thoroughly debunked",
-        "处理 that 引导的长同位语从句",
-        "整合修饰语调整为规范汉语表述"
+        "识别 while 为让步（尽管），非时间状语",
+        "through the conscious mind alone 译为“仅凭/单凭意识层面的心智”",
+        "be faced with 转主动，引语 make myself do 译出“让自己”的使役意味"
       ],
       "difficulty": "困难",
       "tags": [
         "考研英语一",
         "2011真题",
         "英译汉",
-        "同位语从句"
+        "让步状语从句"
       ],
       "passageId": "translation"
     },
@@ -1526,20 +1526,20 @@ export const ENGLISH_EXAM_PAPERS: ExamPaper[] = [
       "subject": "英译汉",
       "chapter": "长难句翻译",
       "type": "analysis",
-      "question": "【2011 考研英语一 · 英译汉 第 48 题】\n\n请翻译划线长难句：\n> The notion that classical music is essentially European and superior to other traditions has been thoroughly debunked by contemporary ethnomusicologists.",
-      "correctAnswer": "那种认为古典音乐本质上属于欧洲且优越于其他传统的观念，已经被当代民族音乐学家们彻底推翻了。",
-      "explanation": "【2011 英语一翻译第 48 题详解】：考查 that 同位语从句、superior to（优越于）以及 debunk（揭穿、推翻）的核心译法。",
+      "question": "【2011 考研英语一 · 英译汉 第 48 题】\n\n请翻译划线长难句：\n> This seems a justification for neglect of those in need, and a rationalization of exploitation, of the superiority of those at the top and the inferiority of those at the bottom.",
+      "correctAnswer": "这似乎是在为忽视那些需要帮助的人进行辩护，也是在为剥削、为上层人士的优越性和底层人士的卑微进行合理化。",
+      "explanation": "考查 This 回指上句论断“境遇不造就人，只是揭示人”+ justification / rationalization 并列抽象名词具体化 + of the superiority… and the inferiority… 对仗同位展开。（解析要点据懒笔记逐句解析）",
       "steps": [
-        "提取句子主干 The notion has been thoroughly debunked",
-        "处理 that 引导的长同位语从句",
-        "整合修饰语调整为规范汉语表述"
+        "This 回指上句论断，补出“这种说法/这一论断”",
+        "justification 与 rationalization 并列，分别译为“正当理由”与“合理化说辞”",
+        "末尾 of the superiority… and the inferiority… 用“即”展开对仗"
       ],
       "difficulty": "困难",
       "tags": [
         "考研英语一",
         "2011真题",
         "英译汉",
-        "同位语从句"
+        "并列结构"
       ],
       "passageId": "translation"
     },
@@ -1552,20 +1552,20 @@ export const ENGLISH_EXAM_PAPERS: ExamPaper[] = [
       "subject": "英译汉",
       "chapter": "长难句翻译",
       "type": "analysis",
-      "question": "【2011 考研英语一 · 英译汉 第 49 题】\n\n请翻译划线长难句：\n> The notion that classical music is essentially European and superior to other traditions has been thoroughly debunked by contemporary ethnomusicologists.",
-      "correctAnswer": "那种认为古典音乐本质上属于欧洲且优越于其他传统的观念，已经被当代民族音乐学家们彻底推翻了。",
-      "explanation": "【2011 英语一翻译第 49 题详解】：考查 that 同位语从句、superior to（优越于）以及 debunk（揭穿、推翻）的核心译法。",
+      "question": "【2011 考研英语一 · 英译汉 第 49 题】\n\n请翻译划线长难句：\n> circumstances seem to be designed to bring out the best in us, and if we feel that we have been \"wronged\" then we are unlikely to begin a conscious effort to escape from our situation.",
+      "correctAnswer": "环境仿佛就是为了激发我们的最大潜能而设，如果我们感到自己受到了“不公”，那么我们就不太可能作出有意识的努力来摆脱自己的处境。",
+      "explanation": "考查 be designed to（有意安排）+ bring out the best in us（激发最好的一面）+ wronged 的反讽引号 + be unlikely to（含蓄否定）。（解析要点据懒笔记逐句解析）",
       "steps": [
-        "提取句子主干 The notion has been thoroughly debunked",
-        "处理 that 引导的长同位语从句",
-        "整合修饰语调整为规范汉语表述"
+        "be designed to 转主动“有意安排/仿佛为…而设”",
+        "bring out the best in us 按习语译“激发最好的一面”",
+        "保留 wronged 的引号，be unlikely to 译“不太可能/不大会”"
       ],
       "difficulty": "困难",
       "tags": [
         "考研英语一",
         "2011真题",
         "英译汉",
-        "同位语从句"
+        "被动语态"
       ],
       "passageId": "translation"
     },
@@ -1578,20 +1578,20 @@ export const ENGLISH_EXAM_PAPERS: ExamPaper[] = [
       "subject": "英译汉",
       "chapter": "长难句翻译",
       "type": "analysis",
-      "question": "【2011 考研英语一 · 英译汉 第 50 题】\n\n请翻译划线长难句：\n> The notion that classical music is essentially European and superior to other traditions has been thoroughly debunked by contemporary ethnomusicologists.",
-      "correctAnswer": "那种认为古典音乐本质上属于欧洲且优越于其他传统的观念，已经被当代民族音乐学家们彻底推翻了。",
-      "explanation": "【2011 英语一翻译第 50 题详解】：考查 that 同位语从句、superior to（优越于）以及 debunk（揭穿、推翻）的核心译法。",
+      "question": "【2011 考研英语一 · 英译汉 第 50 题】\n\n请翻译划线长难句：\n> The upside is the possibilities contained in knowing that everything is up to us; where before we were experts in the array of limitations, now we become authorities of what is possible.",
+      "correctAnswer": "其积极的一面在于，既然知道一切都取决于我们自己，就有了无限的可能；此前我们是谙熟各种局限的专家，现在我们成了驾驭各种可能性的权威。",
+      "explanation": "考查 upside 与前句 sobering 对照（积极的一面）+ contained in 后置定语 + where before… now… 今昔对照 + experts in / authorities of 对仗。（解析要点据懒笔记逐句解析）",
       "steps": [
-        "提取句子主干 The notion has been thoroughly debunked",
-        "处理 that 引导的长同位语从句",
-        "整合修饰语调整为规范汉语表述"
+        "upside 对照前句 sobering，译“积极的一面”",
+        "contained in knowing… 前移展开为“当认识到一切取决于自己时所蕴含的可能性”",
+        "where before… now… 今昔对照，experts / authorities 译成对仗的“专家/行家”"
       ],
       "difficulty": "困难",
       "tags": [
         "考研英语一",
         "2011真题",
         "英译汉",
-        "同位语从句"
+        "对比结构"
       ],
       "passageId": "translation"
     },
