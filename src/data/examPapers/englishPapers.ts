@@ -1306,6 +1306,166 @@ export const ENGLISH_EXAM_PAPERS: ExamPaper[] = [
       "passageId": "text4"
     },
     {
+      "id": "eng-2011-41",
+      "paperQuestionNumber": 41,
+      "score": 2,
+      "sectionName": "Section II Reading Comprehension Part B",
+      "domain": "english",
+      "subject": "新题型",
+      "chapter": "新题型·段落排序",
+      "type": "choice",
+      "question": "段落排序：段落 E 与 G 位置已给定，顺序为 G → [41] → [42] → E → [43] → [44] → [45]。请为方框 [41] 选择正确的段落（A–G 中除 E、G 外选五）。",
+      "options": [
+        "A. No disciplines have seized on professionalism with as much enthusiasm as the humanities. You can, Mr. Menand points out, become a lawyer in three years and a medical doctor in four. But the regular time it takes to get a doctoral degree in the humanities is nine years. Not surprisingly, up to half of all doctoral students in English drop out before getting their degrees.",
+        "B. His concern is mainly with the humanities: literature, languages, philosophy and so on. These are disciplines that are going out of style: 22% of American college graduates now major in business compared with only 2% in history and 4% in English. However, many leading American universities want their undergraduates to have a grounding in the basic canon of ideas that every educated person should possess. But most find it difficult to agree on what a \"general education\" should look like. At Harvard, Mr. Menand notes, \"the great books are read because they have been read\" – they form a sort of social glue.",
+        "C. Equally unsurprisingly, only about half end up with professorships for which they entered graduate school. There are simply too few posts. This is partly because universities continue to produce ever more PhDs. But fewer students want to study humanities subjects: English departments awarded more bachelor's degrees in 1970-71 than they did 20 years later. Fewer students require fewer teachers. So, at the end of a decade of thesis-writing, many humanities students leave the profession to do something for which they have not been trained.",
+        "D. One reason why it is hard to design and teach such courses is that they cut across the insistence by top American universities that liberal-arts education and professional education should be kept separate, taught in different schools. Many students experience both varieties. Although more than half of Harvard undergraduates end up in law, medicine or business, future doctors and lawyers must study a non-specialist liberal-arts degree before embarking on a professional qualification.",
+        "E. Besides professionalising the professions by this separation, top American universities have professionalised the professor. The growth in public money for academic research has speeded the process: federal research grants rose fourfold between 1960 and 1990, but faculty teaching hours fell by half as research took its toll. Professionalism has turned the acquisition of a doctoral degree into a prerequisite for a successful academic career: as late as 1969 a third of American professors did not possess one. But the key idea behind professionalisation, argues Mr. Menand, is that \"the knowledge and skills needed for a particular specialisation are transmissible but not transferable.\" So disciplines acquire a monopoly not just over the production of knowledge, but also over the production of the producers of knowledge.",
+        "F. The key to reforming higher education, concludes Mr. Menand, is to alter the way in which \"the producers of knowledge are produced\". Otherwise, academics will continue to think dangerously alike, increasingly detached from the societies which they study, investigate and criticise. \"Academic inquiry, at least in some fields, may need to become less exclusionary and more holistic.\" Yet quite how that happens, Mr. Menand does not say.",
+        "G. The subtle and intelligent little book The Marketplace of Ideas: Reform and Resistance in the American University should be read by every student thinking of applying to take a doctoral degree. They may then decide to go elsewhere. For something curious has been happening in American universities, and Louis Menand, a professor of English at Harvard University, captured it skillfully."
+      ],
+      "correctAnswer": "B",
+      "explanation": "B 段首 His 回指 G 段首次完整点名的 Louis Menand，承接引书段点明本书关注人文学科，并引出“通识教育难有共识”的话题。（解析要点据懒笔记段落排序解析页）",
+      "keyPoints": [
+        "His 回指 G 段的 Menand"
+      ],
+      "difficulty": "中等",
+      "tags": [
+        "2011真题",
+        "英语一",
+        "新题型"
+      ],
+      "passageId": "partb"
+    },
+    {
+      "id": "eng-2011-42",
+      "paperQuestionNumber": 42,
+      "score": 2,
+      "sectionName": "Section II Reading Comprehension Part B",
+      "domain": "english",
+      "subject": "新题型",
+      "chapter": "新题型·段落排序",
+      "type": "choice",
+      "question": "段落排序：段落 E 与 G 位置已给定，顺序为 G → [41] → [42] → E → [43] → [44] → [45]。请为方框 [42] 选择正确的段落（A–G 中除 E、G 外选五）。",
+      "options": [
+        "A. No disciplines have seized on professionalism with as much enthusiasm as the humanities. You can, Mr. Menand points out, become a lawyer in three years and a medical doctor in four. But the regular time it takes to get a doctoral degree in the humanities is nine years. Not surprisingly, up to half of all doctoral students in English drop out before getting their degrees.",
+        "B. His concern is mainly with the humanities: literature, languages, philosophy and so on. These are disciplines that are going out of style: 22% of American college graduates now major in business compared with only 2% in history and 4% in English. However, many leading American universities want their undergraduates to have a grounding in the basic canon of ideas that every educated person should possess. But most find it difficult to agree on what a \"general education\" should look like. At Harvard, Mr. Menand notes, \"the great books are read because they have been read\" – they form a sort of social glue.",
+        "C. Equally unsurprisingly, only about half end up with professorships for which they entered graduate school. There are simply too few posts. This is partly because universities continue to produce ever more PhDs. But fewer students want to study humanities subjects: English departments awarded more bachelor's degrees in 1970-71 than they did 20 years later. Fewer students require fewer teachers. So, at the end of a decade of thesis-writing, many humanities students leave the profession to do something for which they have not been trained.",
+        "D. One reason why it is hard to design and teach such courses is that they cut across the insistence by top American universities that liberal-arts education and professional education should be kept separate, taught in different schools. Many students experience both varieties. Although more than half of Harvard undergraduates end up in law, medicine or business, future doctors and lawyers must study a non-specialist liberal-arts degree before embarking on a professional qualification.",
+        "E. Besides professionalising the professions by this separation, top American universities have professionalised the professor. The growth in public money for academic research has speeded the process: federal research grants rose fourfold between 1960 and 1990, but faculty teaching hours fell by half as research took its toll. Professionalism has turned the acquisition of a doctoral degree into a prerequisite for a successful academic career: as late as 1969 a third of American professors did not possess one. But the key idea behind professionalisation, argues Mr. Menand, is that \"the knowledge and skills needed for a particular specialisation are transmissible but not transferable.\" So disciplines acquire a monopoly not just over the production of knowledge, but also over the production of the producers of knowledge.",
+        "F. The key to reforming higher education, concludes Mr. Menand, is to alter the way in which \"the producers of knowledge are produced\". Otherwise, academics will continue to think dangerously alike, increasingly detached from the societies which they study, investigate and criticise. \"Academic inquiry, at least in some fields, may need to become less exclusionary and more holistic.\" Yet quite how that happens, Mr. Menand does not say.",
+        "G. The subtle and intelligent little book The Marketplace of Ideas: Reform and Resistance in the American University should be read by every student thinking of applying to take a doctoral degree. They may then decide to go elsewhere. For something curious has been happening in American universities, and Louis Menand, a professor of English at Harvard University, captured it skillfully."
+      ],
+      "correctAnswer": "D",
+      "explanation": "D 段首 such courses 回指 B 段末的 general education，解释通识课难设计的原因——名校坚持博雅教育与职业教育分离。（解析要点据懒笔记段落排序解析页）",
+      "keyPoints": [
+        "such courses 回指 general education"
+      ],
+      "difficulty": "中等",
+      "tags": [
+        "2011真题",
+        "英语一",
+        "新题型"
+      ],
+      "passageId": "partb"
+    },
+    {
+      "id": "eng-2011-43",
+      "paperQuestionNumber": 43,
+      "score": 2,
+      "sectionName": "Section II Reading Comprehension Part B",
+      "domain": "english",
+      "subject": "新题型",
+      "chapter": "新题型·段落排序",
+      "type": "choice",
+      "question": "段落排序：段落 E 与 G 位置已给定，顺序为 G → [41] → [42] → E → [43] → [44] → [45]。请为方框 [43] 选择正确的段落（A–G 中除 E、G 外选五）。",
+      "options": [
+        "A. No disciplines have seized on professionalism with as much enthusiasm as the humanities. You can, Mr. Menand points out, become a lawyer in three years and a medical doctor in four. But the regular time it takes to get a doctoral degree in the humanities is nine years. Not surprisingly, up to half of all doctoral students in English drop out before getting their degrees.",
+        "B. His concern is mainly with the humanities: literature, languages, philosophy and so on. These are disciplines that are going out of style: 22% of American college graduates now major in business compared with only 2% in history and 4% in English. However, many leading American universities want their undergraduates to have a grounding in the basic canon of ideas that every educated person should possess. But most find it difficult to agree on what a \"general education\" should look like. At Harvard, Mr. Menand notes, \"the great books are read because they have been read\" – they form a sort of social glue.",
+        "C. Equally unsurprisingly, only about half end up with professorships for which they entered graduate school. There are simply too few posts. This is partly because universities continue to produce ever more PhDs. But fewer students want to study humanities subjects: English departments awarded more bachelor's degrees in 1970-71 than they did 20 years later. Fewer students require fewer teachers. So, at the end of a decade of thesis-writing, many humanities students leave the profession to do something for which they have not been trained.",
+        "D. One reason why it is hard to design and teach such courses is that they cut across the insistence by top American universities that liberal-arts education and professional education should be kept separate, taught in different schools. Many students experience both varieties. Although more than half of Harvard undergraduates end up in law, medicine or business, future doctors and lawyers must study a non-specialist liberal-arts degree before embarking on a professional qualification.",
+        "E. Besides professionalising the professions by this separation, top American universities have professionalised the professor. The growth in public money for academic research has speeded the process: federal research grants rose fourfold between 1960 and 1990, but faculty teaching hours fell by half as research took its toll. Professionalism has turned the acquisition of a doctoral degree into a prerequisite for a successful academic career: as late as 1969 a third of American professors did not possess one. But the key idea behind professionalisation, argues Mr. Menand, is that \"the knowledge and skills needed for a particular specialisation are transmissible but not transferable.\" So disciplines acquire a monopoly not just over the production of knowledge, but also over the production of the producers of knowledge.",
+        "F. The key to reforming higher education, concludes Mr. Menand, is to alter the way in which \"the producers of knowledge are produced\". Otherwise, academics will continue to think dangerously alike, increasingly detached from the societies which they study, investigate and criticise. \"Academic inquiry, at least in some fields, may need to become less exclusionary and more holistic.\" Yet quite how that happens, Mr. Menand does not say.",
+        "G. The subtle and intelligent little book The Marketplace of Ideas: Reform and Resistance in the American University should be read by every student thinking of applying to take a doctoral degree. They may then decide to go elsewhere. For something curious has been happening in American universities, and Louis Menand, a professor of English at Harvard University, captured it skillfully."
+      ],
+      "correctAnswer": "A",
+      "explanation": "A 段首 professionalism 复现 E 段的 professionalisation，给出专业化的后果之一：人文博士常规学制九年，多达半数英语博士中途退学。（解析要点据懒笔记段落排序解析页）",
+      "keyPoints": [
+        "professionalism 复现 professionalisation"
+      ],
+      "difficulty": "中等",
+      "tags": [
+        "2011真题",
+        "英语一",
+        "新题型"
+      ],
+      "passageId": "partb"
+    },
+    {
+      "id": "eng-2011-44",
+      "paperQuestionNumber": 44,
+      "score": 2,
+      "sectionName": "Section II Reading Comprehension Part B",
+      "domain": "english",
+      "subject": "新题型",
+      "chapter": "新题型·段落排序",
+      "type": "choice",
+      "question": "段落排序：段落 E 与 G 位置已给定，顺序为 G → [41] → [42] → E → [43] → [44] → [45]。请为方框 [44] 选择正确的段落（A–G 中除 E、G 外选五）。",
+      "options": [
+        "A. No disciplines have seized on professionalism with as much enthusiasm as the humanities. You can, Mr. Menand points out, become a lawyer in three years and a medical doctor in four. But the regular time it takes to get a doctoral degree in the humanities is nine years. Not surprisingly, up to half of all doctoral students in English drop out before getting their degrees.",
+        "B. His concern is mainly with the humanities: literature, languages, philosophy and so on. These are disciplines that are going out of style: 22% of American college graduates now major in business compared with only 2% in history and 4% in English. However, many leading American universities want their undergraduates to have a grounding in the basic canon of ideas that every educated person should possess. But most find it difficult to agree on what a \"general education\" should look like. At Harvard, Mr. Menand notes, \"the great books are read because they have been read\" – they form a sort of social glue.",
+        "C. Equally unsurprisingly, only about half end up with professorships for which they entered graduate school. There are simply too few posts. This is partly because universities continue to produce ever more PhDs. But fewer students want to study humanities subjects: English departments awarded more bachelor's degrees in 1970-71 than they did 20 years later. Fewer students require fewer teachers. So, at the end of a decade of thesis-writing, many humanities students leave the profession to do something for which they have not been trained.",
+        "D. One reason why it is hard to design and teach such courses is that they cut across the insistence by top American universities that liberal-arts education and professional education should be kept separate, taught in different schools. Many students experience both varieties. Although more than half of Harvard undergraduates end up in law, medicine or business, future doctors and lawyers must study a non-specialist liberal-arts degree before embarking on a professional qualification.",
+        "E. Besides professionalising the professions by this separation, top American universities have professionalised the professor. The growth in public money for academic research has speeded the process: federal research grants rose fourfold between 1960 and 1990, but faculty teaching hours fell by half as research took its toll. Professionalism has turned the acquisition of a doctoral degree into a prerequisite for a successful academic career: as late as 1969 a third of American professors did not possess one. But the key idea behind professionalisation, argues Mr. Menand, is that \"the knowledge and skills needed for a particular specialisation are transmissible but not transferable.\" So disciplines acquire a monopoly not just over the production of knowledge, but also over the production of the producers of knowledge.",
+        "F. The key to reforming higher education, concludes Mr. Menand, is to alter the way in which \"the producers of knowledge are produced\". Otherwise, academics will continue to think dangerously alike, increasingly detached from the societies which they study, investigate and criticise. \"Academic inquiry, at least in some fields, may need to become less exclusionary and more holistic.\" Yet quite how that happens, Mr. Menand does not say.",
+        "G. The subtle and intelligent little book The Marketplace of Ideas: Reform and Resistance in the American University should be read by every student thinking of applying to take a doctoral degree. They may then decide to go elsewhere. For something curious has been happening in American universities, and Louis Menand, a professor of English at Harvard University, captured it skillfully."
+      ],
+      "correctAnswer": "C",
+      "explanation": "C 段首 Equally unsurprisingly 与 A 段尾 Not surprisingly 并列递进，给出后果之二：只有约半数博士最终拿到教职，教职太少。（解析要点据懒笔记段落排序解析页）",
+      "keyPoints": [
+        "Equally unsurprisingly 并列 Not surprisingly"
+      ],
+      "difficulty": "中等",
+      "tags": [
+        "2011真题",
+        "英语一",
+        "新题型"
+      ],
+      "passageId": "partb"
+    },
+    {
+      "id": "eng-2011-45",
+      "paperQuestionNumber": 45,
+      "score": 2,
+      "sectionName": "Section II Reading Comprehension Part B",
+      "domain": "english",
+      "subject": "新题型",
+      "chapter": "新题型·段落排序",
+      "type": "choice",
+      "question": "段落排序：段落 E 与 G 位置已给定，顺序为 G → [41] → [42] → E → [43] → [44] → [45]。请为方框 [45] 选择正确的段落（A–G 中除 E、G 外选五）。",
+      "options": [
+        "A. No disciplines have seized on professionalism with as much enthusiasm as the humanities. You can, Mr. Menand points out, become a lawyer in three years and a medical doctor in four. But the regular time it takes to get a doctoral degree in the humanities is nine years. Not surprisingly, up to half of all doctoral students in English drop out before getting their degrees.",
+        "B. His concern is mainly with the humanities: literature, languages, philosophy and so on. These are disciplines that are going out of style: 22% of American college graduates now major in business compared with only 2% in history and 4% in English. However, many leading American universities want their undergraduates to have a grounding in the basic canon of ideas that every educated person should possess. But most find it difficult to agree on what a \"general education\" should look like. At Harvard, Mr. Menand notes, \"the great books are read because they have been read\" – they form a sort of social glue.",
+        "C. Equally unsurprisingly, only about half end up with professorships for which they entered graduate school. There are simply too few posts. This is partly because universities continue to produce ever more PhDs. But fewer students want to study humanities subjects: English departments awarded more bachelor's degrees in 1970-71 than they did 20 years later. Fewer students require fewer teachers. So, at the end of a decade of thesis-writing, many humanities students leave the profession to do something for which they have not been trained.",
+        "D. One reason why it is hard to design and teach such courses is that they cut across the insistence by top American universities that liberal-arts education and professional education should be kept separate, taught in different schools. Many students experience both varieties. Although more than half of Harvard undergraduates end up in law, medicine or business, future doctors and lawyers must study a non-specialist liberal-arts degree before embarking on a professional qualification.",
+        "E. Besides professionalising the professions by this separation, top American universities have professionalised the professor. The growth in public money for academic research has speeded the process: federal research grants rose fourfold between 1960 and 1990, but faculty teaching hours fell by half as research took its toll. Professionalism has turned the acquisition of a doctoral degree into a prerequisite for a successful academic career: as late as 1969 a third of American professors did not possess one. But the key idea behind professionalisation, argues Mr. Menand, is that \"the knowledge and skills needed for a particular specialisation are transmissible but not transferable.\" So disciplines acquire a monopoly not just over the production of knowledge, but also over the production of the producers of knowledge.",
+        "F. The key to reforming higher education, concludes Mr. Menand, is to alter the way in which \"the producers of knowledge are produced\". Otherwise, academics will continue to think dangerously alike, increasingly detached from the societies which they study, investigate and criticise. \"Academic inquiry, at least in some fields, may need to become less exclusionary and more holistic.\" Yet quite how that happens, Mr. Menand does not say.",
+        "G. The subtle and intelligent little book The Marketplace of Ideas: Reform and Resistance in the American University should be read by every student thinking of applying to take a doctoral degree. They may then decide to go elsewhere. For something curious has been happening in American universities, and Louis Menand, a professor of English at Harvard University, captured it skillfully."
+      ],
+      "correctAnswer": "F",
+      "explanation": "F 段首 concludes Mr. Menand 标明结论段收束全篇：改革高等教育的关键是改变“知识生产者”的生产方式；C→F 靠“问题铺完→给结论”的语义顺承。（解析要点据懒笔记段落排序解析页）",
+      "keyPoints": [
+        "concludes 收束全篇"
+      ],
+      "difficulty": "中等",
+      "tags": [
+        "2011真题",
+        "英语一",
+        "新题型"
+      ],
+      "passageId": "partb"
+    },
+    {
       "id": "eng-2011-46",
       "paperQuestionNumber": 46,
       "score": 2,
