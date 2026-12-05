@@ -597,8 +597,8 @@ export const CLASSIC_MATH_EXAM_PAPERS: ExamPaper[] = [
       "confidence": "medium",
       "answerNote": "解析笔误修正：方法点评中反函数二阶导数公式漏了负号，g''(y) 应为 -f''(x)/f'(x)^3，已更正；主推导与答案不受影响。",
       "steps": [
-        "第(1)问：设 $y = f(x)$ 可导且 $f^{\\prime}(x)\\neq 0$ ，则 $y = f(x)$ 存在反函数 $x = g...",
-        "第(2)问：设 $y = f(x)$ 二阶可导且 $f^{\\prime}(x)\\neq 0$ ，则 $y = f(x)$ 存在反函数 $x =..."
+        "第(1)问：设 $y = f(x)$ 可导且 $f^{\\prime}(x)\\neq 0$ ，则 $y = f(x)$ 存在反函数 $x = g(y),x = g(y)$ 可导且 $g^{\\prime}(y) = \\frac{1}{f^{\\prime}(x)}.$",
+        "第(2)问：设 $y = f(x)$ 二阶可导且 $f^{\\prime}(x)\\neq 0$ ，则 $y = f(x)$ 存在反函数 $x = g(y),x = g(y)$ 二阶可导且 $g^{\\prime \\prime}(y) = \\frac{\\mathrm{d}[g^{\\prime}(y)]}{\\mathrm{d}y} = \\frac{\\mathrm{d}\\left[\\frac{1}{f^{\\prime}(x)}\\right]}{\\mathrm{d}y} = \\frac{\\mathrm{d}}{\\mathrm{d}x}\\left[\\frac{1}{f^{\\prime}(x)}\\right]^{'} = \\frac{\\left[\\frac{1}{f^{\\prime}(x)}\\right]^{'}}{\\mathrm{d}y} = -\\frac{f^{\\prime\\prime}(x)}{f^{\\prime3}(x)}.$"
       ],
       "keyPoints": [
         "2003数一",
@@ -664,8 +664,8 @@ export const CLASSIC_MATH_EXAM_PAPERS: ExamPaper[] = [
       "confidence": "medium",
       "answerNote": "解析笔误修正：方法二中特征向量 α₃ 漏写一个分量，已补为 (1,1,1)；并删去解析末尾误入的“#”。特征值与特征向量经核对无误。",
       "steps": [
-        "第(1)问：设 $A\\pmb {\\alpha} = \\lambda_0\\pmb{\\alpha}$ ，则 $f(\\mathbf{A})\\pmb ...",
-        "第(2)问：设 $A\\alpha = \\lambda_0\\alpha$ 且 $P^{-1}AP = B$ ，则 $B\\cdot P^{-1}\\..."
+        "第(1)问：设 $A\\pmb {\\alpha} = \\lambda_0\\pmb{\\alpha}$ ，则 $f(\\mathbf{A})\\pmb {\\alpha} = f(\\lambda_0)\\pmb{\\alpha}$。",
+        "第(2)问：设 $A\\alpha = \\lambda_0\\alpha$ 且 $P^{-1}AP = B$ ，则 $B\\cdot P^{-1}\\alpha = \\lambda_0P^{-1}\\alpha$ ，即 $\\mathbf{A}$ 与 $\\pmb{B}$ 特征值相同， $\\pmb{B}$ 的属于特征值 $\\lambda_0$ 的特征向量为 $P^{-1}\\alpha$。"
       ],
       "keyPoints": [
         "2003数一",

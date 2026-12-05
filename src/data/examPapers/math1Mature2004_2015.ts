@@ -593,9 +593,9 @@ export const MATH1_MATURE_2004_2015_EXAM_PAPERS: ExamPaper[] = [
         "confidence": "medium",
         "answerNote": "答案勘误：原 correctAnswer 为占位文本“完整分步推导/解答见解析”，已按解析给出的结果改为具体答案；答案经重算核对无误。",
         "steps": [
-          "第(1)问：设 $D$ 关于 $y$ 轴对称， $y$ 轴右侧区域为 $D_{1}$ ，则  $$ \\iint_ {D} f (x, y) \\mathr...",
-          "第(2)问：设 $D$ 关于 $x$ 轴对称， $x$ 轴上侧区域为 $D_{1}$ ，则  $$ \\iint_ {D} f (x, y) \\mathr...",
-          "第(3)问：设 $D$ 关于直线 $y = x$ 对称，则 $\\iint_{D} f(x, y) \\, \\mathrm{d}\\sigma = \\iint..."
+          "第(1)问：设 $D$ 关于 $y$ 轴对称， $y$ 轴右侧区域为 $D_{1}$ ，则  $$ \\iint_ {D} f (x, y) \\mathrm {d} \\sigma = \\left\\{ \\begin{array}{l l} 0, & \\text {若} f (- x, y) = - f (x, y), \\\\ 2 \\iint_ {D _ {1}} f (x, y) \\mathrm {d} \\sigma , & \\text {若} f (- x, y) = f (x, y). \\end{array} \\right.$$",
+          "第(2)问：设 $D$ 关于 $x$ 轴对称， $x$ 轴上侧区域为 $D_{1}$ ，则  $$ \\iint_ {D} f (x, y) \\mathrm {d} \\sigma = \\left\\{ \\begin{array}{l l} 0, & \\text {若} f (x, - y) = - f (x, y), \\\\ 2 \\iint_ {D _ {1}} f (x, y) \\mathrm {d} \\sigma , & \\text {若} f (x, - y) = f (x, y). \\end{array} \\right.$$",
+          "第(3)问：设 $D$ 关于直线 $y = x$ 对称，则 $\\iint_{D} f(x, y) \\, \\mathrm{d}\\sigma = \\iint_{D} f(y, x) \\, \\mathrm{d}\\sigma.$"
         ],
         "keyPoints": [
           "高等数学真题",
@@ -852,8 +852,8 @@ export const MATH1_MATURE_2004_2015_EXAM_PAPERS: ExamPaper[] = [
         "answerNote": "分值勘误：原卷本题满分9分，原数据误作11分，已按2006年原卷改正。；答案勘误：原 correctAnswer 为占位文本“完整分步推导/解答见解析”，已按解析给出的结果改为具体答案；答案经重算核对无误。",
         "confidence": "medium",
         "steps": [
-          "第(1)问：定义法：设 $X$ 为连续型随机变量，其密度函数为 $f_{X}(x), Y = \\varphi(X)$ 为随机变量 $X$ 的函数，则 $...",
-          "第(2)问：公式法...."
+          "第(1)问：定义法：设 $X$ 为连续型随机变量，其密度函数为 $f_{X}(x), Y = \\varphi(X)$ 为随机变量 $X$ 的函数，则 $Y$ 的分布函数为 $P\\{Y \\leqslant y\\} = P\\{\\varphi(X) \\leqslant y\\} = \\int_{\\varphi(x) \\leqslant y} f_{X}(x) \\, \\mathrm{d}x$ ；",
+          "第(2)问：公式法。"
         ],
         "keyPoints": [
           "概率论与数理统计真题",
@@ -1641,9 +1641,9 @@ export const MATH1_MATURE_2004_2015_EXAM_PAPERS: ExamPaper[] = [
         "answerNote": "分值勘误：原卷本题满分12分，原数据误作10分，已按2005年原卷改正。；答案勘误：原 correctAnswer 为占位文本“完整分步推导/解答见解析”，已按解析给出的结果改为具体答案；答案经重算核对无误。",
         "confidence": "medium",
         "steps": [
-          "第(1)问：曲线积分 $\\int_{L} P \\mathrm{d}x + Q \\mathrm{d}y$ 与路径无关；...",
-          "第(2)问：对区域 $D$ 内任意的闭曲线 $C$ 有 $\\oint_{C} P \\mathrm{~d} x + Q \\mathrm{~d} y = 0...",
-          "第(3)问：在区域 $D$ 内 $\\frac{\\partial Q}{\\partial x} = \\frac{\\partial P}{\\partial ..."
+          "第(1)问：曲线积分 $\\int_{L} P \\mathrm{d}x + Q \\mathrm{d}y$ 与路径无关；",
+          "第(2)问：对区域 $D$ 内任意的闭曲线 $C$ 有 $\\oint_{C} P \\mathrm{~d} x + Q \\mathrm{~d} y = 0$ ;",
+          "第(3)问：在区域 $D$ 内 $\\frac{\\partial Q}{\\partial x} = \\frac{\\partial P}{\\partial y}$ ;"
         ],
         "keyPoints": [
           "高等数学真题",
@@ -1716,8 +1716,8 @@ export const MATH1_MATURE_2004_2015_EXAM_PAPERS: ExamPaper[] = [
         "answerNote": "分值勘误：原卷本题满分9分，原数据误作11分，已按2005年原卷改正。；解析笔误修正：k≠9 时通解的两个基向量漏写第三分量，已补为 (1,2,3) 与 (3,6,k)；结论不变。",
         "confidence": "medium",
         "steps": [
-          "第(1)问：$r(\\mathbf{A}) + r(\\mathbf{B}) \\leqslant n$ ;...",
-          "第(2)问：矩阵 $\\pmb{B}$ 的列向量为齐次线性方程组 $\\mathbf{A}\\mathbf{X} = \\mathbf{0}$ 的一组解...."
+          "第(1)问：$r(\\mathbf{A}) + r(\\mathbf{B}) \\leqslant n$ ;",
+          "第(2)问：矩阵 $\\pmb{B}$ 的列向量为齐次线性方程组 $\\mathbf{A}\\mathbf{X} = \\mathbf{0}$ 的一组解."
         ],
         "keyPoints": [
           "线性代数真题",
@@ -2615,9 +2615,9 @@ export const MATH1_MATURE_2004_2015_EXAM_PAPERS: ExamPaper[] = [
         "answerNote": "分值勘误：原卷本题满分9分，原数据误作11分，已按2004年原卷改正。；答案勘误：原 correctAnswer 为占位文本“完整分步推导/解答见解析”，已按解析给出的结果改为具体答案；答案经重算核对无误。",
         "confidence": "medium",
         "steps": [
-          "第(1)问：若 $\\mathbf{A}$ 的特征值都是单值，则 $\\mathbf{A}$ 一定可以相似对角化；...",
-          "第(2)问：若 $\\mathbf{A}$ 为实对称矩阵，则 $\\mathbf{A}$ 一定可以相似对角化；...",
-          "第(3)问：若 $\\mathbf{A}$ 存在 $n$ 个线性无关的特征向量，则 $\\mathbf{A}$ 一定可以相似对角化；   （4）若 $\\ma..."
+          "第(1)问：若 $\\mathbf{A}$ 的特征值都是单值，则 $\\mathbf{A}$ 一定可以相似对角化；",
+          "第(2)问：若 $\\mathbf{A}$ 为实对称矩阵，则 $\\mathbf{A}$ 一定可以相似对角化；",
+          "第(3)问：若 $\\mathbf{A}$ 存在 $n$ 个线性无关的特征向量，则 $\\mathbf{A}$ 一定可以相似对角化；   （4）若 $\\mathbf{A}$ 的每个特征值的重数与该特征值对应的线性无关的特征向量个数相等，即若 $\\lambda_0$ 为 $r$ 重特征值，且 $n - r(\\lambda_0\\pmb {E} - \\pmb {A}) = r$ ，则 $\\mathbf{A}$ 一定可相似对角化."
         ],
         "keyPoints": [
           "线性代数真题",
