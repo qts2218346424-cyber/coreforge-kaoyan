@@ -204,7 +204,7 @@ export const MATH1_MATURE_2004_2015_EXAM_PAPERS: ExamPaper[] = [
         "score": 4,
         "sectionName": "一、填空题",
         "domain": "math",
-        "subject": "线性代数",
+        "subject": "概率论与数理统计",
         "scope": [
           "数一"
         ],
@@ -241,7 +241,7 @@ export const MATH1_MATURE_2004_2015_EXAM_PAPERS: ExamPaper[] = [
         "score": 4,
         "sectionName": "二、选择题",
         "domain": "math",
-        "subject": "概率论与数理统计",
+        "subject": "高等数学",
         "scope": [
           "数一"
         ],
@@ -284,7 +284,7 @@ export const MATH1_MATURE_2004_2015_EXAM_PAPERS: ExamPaper[] = [
         "score": 4,
         "sectionName": "二、选择题",
         "domain": "math",
-        "subject": "概率论与数理统计",
+        "subject": "高等数学",
         "scope": [
           "数一"
         ],
@@ -411,7 +411,7 @@ export const MATH1_MATURE_2004_2015_EXAM_PAPERS: ExamPaper[] = [
         "score": 4,
         "sectionName": "二、选择题",
         "domain": "math",
-        "subject": "高等数学",
+        "subject": "线性代数",
         "scope": [
           "数一"
         ],
@@ -454,7 +454,7 @@ export const MATH1_MATURE_2004_2015_EXAM_PAPERS: ExamPaper[] = [
         "score": 4,
         "sectionName": "二、选择题",
         "domain": "math",
-        "subject": "高等数学",
+        "subject": "线性代数",
         "scope": [
           "数一"
         ],
@@ -497,7 +497,7 @@ export const MATH1_MATURE_2004_2015_EXAM_PAPERS: ExamPaper[] = [
         "score": 4,
         "sectionName": "二、选择题",
         "domain": "math",
-        "subject": "线性代数",
+        "subject": "概率论与数理统计",
         "scope": [
           "数一"
         ],
@@ -1107,7 +1107,7 @@ export const MATH1_MATURE_2004_2015_EXAM_PAPERS: ExamPaper[] = [
         "score": 4,
         "sectionName": "一、填空题",
         "domain": "math",
-        "subject": "线性代数",
+        "subject": "概率论与数理统计",
         "scope": [
           "数一"
         ],
@@ -1142,7 +1142,7 @@ export const MATH1_MATURE_2004_2015_EXAM_PAPERS: ExamPaper[] = [
         "score": 4,
         "sectionName": "二、选择题",
         "domain": "math",
-        "subject": "概率论与数理统计",
+        "subject": "高等数学",
         "scope": [
           "数一"
         ],
@@ -1183,7 +1183,7 @@ export const MATH1_MATURE_2004_2015_EXAM_PAPERS: ExamPaper[] = [
         "score": 4,
         "sectionName": "二、选择题",
         "domain": "math",
-        "subject": "概率论与数理统计",
+        "subject": "高等数学",
         "scope": [
           "数一"
         ],
@@ -1310,7 +1310,7 @@ export const MATH1_MATURE_2004_2015_EXAM_PAPERS: ExamPaper[] = [
         "score": 4,
         "sectionName": "二、选择题",
         "domain": "math",
-        "subject": "高等数学",
+        "subject": "线性代数",
         "scope": [
           "数一"
         ],
@@ -1353,7 +1353,7 @@ export const MATH1_MATURE_2004_2015_EXAM_PAPERS: ExamPaper[] = [
         "score": 4,
         "sectionName": "二、选择题",
         "domain": "math",
-        "subject": "高等数学",
+        "subject": "线性代数",
         "scope": [
           "数一"
         ],
@@ -1396,7 +1396,7 @@ export const MATH1_MATURE_2004_2015_EXAM_PAPERS: ExamPaper[] = [
         "score": 4,
         "sectionName": "二、选择题",
         "domain": "math",
-        "subject": "线性代数",
+        "subject": "概率论与数理统计",
         "scope": [
           "数一"
         ],
@@ -2008,7 +2008,7 @@ export const MATH1_MATURE_2004_2015_EXAM_PAPERS: ExamPaper[] = [
         "score": 4,
         "sectionName": "一、填空题",
         "domain": "math",
-        "subject": "线性代数",
+        "subject": "概率论与数理统计",
         "scope": [
           "数一"
         ],
@@ -2045,7 +2045,7 @@ export const MATH1_MATURE_2004_2015_EXAM_PAPERS: ExamPaper[] = [
         "score": 4,
         "sectionName": "二、选择题",
         "domain": "math",
-        "subject": "概率论与数理统计",
+        "subject": "高等数学",
         "scope": [
           "数一"
         ],
@@ -2088,7 +2088,7 @@ export const MATH1_MATURE_2004_2015_EXAM_PAPERS: ExamPaper[] = [
         "score": 4,
         "sectionName": "二、选择题",
         "domain": "math",
-        "subject": "概率论与数理统计",
+        "subject": "高等数学",
         "scope": [
           "数一"
         ],
@@ -2213,7 +2213,7 @@ export const MATH1_MATURE_2004_2015_EXAM_PAPERS: ExamPaper[] = [
         "score": 4,
         "sectionName": "二、选择题",
         "domain": "math",
-        "subject": "高等数学",
+        "subject": "线性代数",
         "scope": [
           "数一"
         ],
@@ -2256,7 +2256,7 @@ export const MATH1_MATURE_2004_2015_EXAM_PAPERS: ExamPaper[] = [
         "score": 4,
         "sectionName": "二、选择题",
         "domain": "math",
-        "subject": "高等数学",
+        "subject": "线性代数",
         "scope": [
           "数一"
         ],
@@ -2299,7 +2299,7 @@ export const MATH1_MATURE_2004_2015_EXAM_PAPERS: ExamPaper[] = [
         "score": 4,
         "sectionName": "二、选择题",
         "domain": "math",
-        "subject": "线性代数",
+        "subject": "概率论与数理统计",
         "scope": [
           "数一"
         ],

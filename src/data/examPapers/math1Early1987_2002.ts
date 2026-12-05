@@ -4313,14 +4313,14 @@ export const MATH1_EARLY_1987_2002_EXAM_PAPERS: ExamPaper[] =
         "id": "m1-1994-22",
         "paperQuestionNumber": 22,
         "score": 6,
-        "sectionName": "四、填空题",
+        "sectionName": "五、解答题",
         "domain": "math",
         "subject": "概率论与数理统计",
         "scope": [
           "数一"
         ],
         "chapter": "数学期望及基本性质",
-        "type": "blank",
+        "type": "analysis",
         "question": "【1994 考研数学一真题 · 第22题】\n已知随机变量 $(X,Y)$ 服从二维正态分布，且 $X$ 和 $Y$ 分别服从正态分布 $N(1,3^2)$ 和 $N(0,4^2)$，$X$ 与 $Y$ 的相关系数 $\\rho_{XY}=-\\frac12$。设 $Z=\\frac X3+\\frac Y2$。\n\n（1）求 $Z$ 的数学期望 $E(Z)$ 和方差 $D(Z)$；\n\n（2）求 $X$ 与 $Z$ 的相关系数 $\\rho_{XZ}$；\n\n（3）问 $X$ 与 $Z$ 是否相互独立？为什么？",
         "correctAnswer": "$\\displaystyle E(Z)=\\frac13$；$D(Z)=3$",
         "explanation": "#### （1）\n\n**答案：** $\\displaystyle E(Z)=\\frac13$，$D(Z)=3$。\n\n**解题思路：** 数学期望具有线性性。方差除了两个单独的方差项，还有协方差项，需先由给定相关系数求出 $\\operatorname{Cov}(X,Y)$。\n\n**详细解答：** 由边缘分布 $X\\sim N(1,3^2)$、$Y\\sim N(0,4^2)$，可知\n\n$$\nE(X)=1,\\quad D(X)=9,\\qquad E(Y)=0,\\quad D(Y)=16.\n$$\n\n相关系数与协方差的关系为\n\n$$\n\\operatorname{Cov}(X,Y)=\\rho_{XY}\\sqrt{D(X)}\\sqrt{D(Y)}.\n$$\n\n代入数据，得\n\n$$\n\\operatorname{Cov}(X,Y)=-\\frac12\\cdot3\\cdot4=-6.\n$$\n\n对 $Z=X/3+Y/2$，期望为\n\n$$\nE(Z)=\\frac13E(X)+\\frac12E(Y)=\\frac13\\cdot1+\\frac12\\cdot0=\\frac13.\n$$\n\n使用公式 $D(aX+bY)=a^2D(X)+b^2D(Y)+2ab\\operatorname{Cov}(X,Y)$，有\n\n$$\n\\begin{aligned}\nD(Z)\n&=\\frac19\\cdot9+\\frac14\\cdot16\n+2\\cdot\\frac13\\cdot\\frac12\\cdot(-6)\\\\\n&=1+4-2=3.\n\\end{aligned}\n$$\n\n**易错点：** $X,Y$ 的相关系数不是零，计算方差时不能省略协方差项。\n\n#### （2）\n\n**答案：** $\\rho_{XZ}=0$。\n\n**解题思路：** 先用协方差对线性组合的线性性求 $\\operatorname{Cov}(X,Z)$，再除以两个标准差。两个协方差贡献恰好抵消。\n\n**详细解答：** 由题设的方差和相关系数，先得\n\n$$\n\\operatorname{Cov}(X,Y)=-\\frac12\\cdot3\\cdot4=-6.\n$$\n\n再由 $Z=X/3+Y/2$，\n\n$$\n\\begin{aligned}\n\\operatorname{Cov}(X,Z)\n&=\\operatorname{Cov}\\left(X,\\frac X3+\\frac Y2\\right)\\\\\n&=\\frac13\\operatorname{Cov}(X,X)+\\frac12\\operatorname{Cov}(X,Y)\\\\\n&=\\frac13D(X)+\\frac12\\operatorname{Cov}(X,Y)\\\\\n&=\\frac13\\cdot9+\\frac12\\cdot(-6)=0.\n\\end{aligned}\n$$\n\n同时 $D(X)=9$，而\n\n$$\nD(Z)=\\frac19\\cdot9+\\frac14\\cdot16+\\frac13\\cdot(-6)=3.\n$$\n\n两个方差均为正，所以相关系数有定义，且\n\n$$\n\\rho_{XZ}=\\frac{\\operatorname{Cov}(X,Z)}{\\sqrt{D(X)}\\sqrt{D(Z)}}\n=\\frac0{3\\sqrt3}=0.\n$$\n\n#### （3）\n\n**答案：** $X$ 与 $Z$ 相互独立。\n\n**解题思路：** 零相关对一般随机变量不能直接推出独立，但对联合正态随机变量可以。需要先确认 $(X,Z)$ 仍然是二维正态向量，再使用这一性质。\n\n**详细解答：** 由 $Z=X/3+Y/2$，有\n\n$$\n\\begin{pmatrix}X\\\\Z\\end{pmatrix}\n=\\begin{pmatrix}1&0\\\\\\frac13&\\frac12\\end{pmatrix}\n\\begin{pmatrix}X\\\\Y\\end{pmatrix}.\n$$\n\n变换矩阵的行列式为 $1/2\\ne0$。题设 $(X,Y)$ 服从二维正态分布，对它作这样的可逆线性变换，所得 $(X,Z)$ 仍服从二维正态分布。\n\n题设给出 $\\operatorname{Cov}(X,Y)=(-1/2)\\cdot3\\cdot4=-6$，所以\n\n$$\n\\operatorname{Cov}(X,Z)=\\frac13D(X)+\\frac12\\operatorname{Cov}(X,Y)\n=\\frac13\\cdot9+\\frac12\\cdot(-6)=0.\n$$\n\n又有 $D(X)=9$、$D(Z)=1+4-2=3$，因此 $(X,Z)$ 的协方差矩阵是\n\n$$\n\\begin{pmatrix}9&0\\\\0&3\\end{pmatrix}.\n$$\n\n二维正态分布在协方差为零时，其联合密度可分解为两个边缘正态密度的乘积，即 $f_{X,Z}(x,z)=f_X(x)f_Z(z)$。这是独立的密度判据，所以 $X$ 与 $Z$ 相互独立。",
@@ -4758,7 +4758,7 @@ export const MATH1_EARLY_1987_2002_EXAM_PAPERS: ExamPaper[] =
         "chapter": "微分方程简单应用",
         "type": "analysis",
         "question": "【1995 考研数学一真题 · 第15题】\n**原卷 五、（本题满分7分）**\n\n设曲线 $L$ 位于 $xOy$ 平面的第一象限内， $L$ 上任一点 $M$ 处的切线与 $y$ 轴总相交，交点记为 $A$ . 已知 $|\\overline{MA}| = |\\overline{OA}|$ ，且 $L$ 过点 $\\left(\\frac{3}{2}, \\frac{3}{2}\\right)$ ，求 $L$ 的方程.",
-        "correctAnswer": "第一象限内的曲线为；$3x,\\qquad x>0,\\ y>0$；也就是；\\boxed{y=\\sqrt{3x-x^2},\\qquad0<x<3}.",
+        "correctAnswer": "第一象限内的曲线为；$x^2+y^2=3x,\\qquad x>0,\\ y>0$；也就是；$\\boxed{y=\\sqrt{3x-x^2},\\qquad0<x<3}.$",
         "explanation": "**答案：** 第一象限内的曲线为\n$$\n\\boxed{x^2+y^2=3x,\\qquad x>0,\\ y>0},\n$$\n也就是\n$$\n\\boxed{y=\\sqrt{3x-x^2},\\qquad0<x<3}.\n$$\n\n**解题思路：** 先用切线斜率写出交点 $A$ 的坐标，把长度相等转成含 $y'$ 的方程。平方后 $(y')^2$ 项相消；令 $z=y^2$，就能化成一阶线性微分方程，最后用经过的点确定常数。\n\n**详细解答：** 设曲线上一点为 $M=(x,y)$，其中 $x>0,y>0$。因为切线与 $y$ 轴相交，它不能是直线 $x=\\text{常数}$，可记其斜率为 $p=y'(x)$。切线方程为\n$$\nY-y=p(X-x).\n$$\n令 $X=0$，得到交点\n$$\nA=(0,y-xp).\n$$\n于是\n$$\n|MA|=\\sqrt{x^2+(xp)^2}=x\\sqrt{1+p^2},\n\\qquad\n|OA|=|y-xp|.\n$$\n题设要求这两个非负长度相等，平方得\n$$\nx^2(1+p^2)=(y-xp)^2\n=y^2-2xyp+x^2p^2.\n$$\n消去 $x^2p^2$，并代回 $p=y'$：\n$$\n2xyy'-y^2+x^2=0.\n$$\n令 $z=y^2$，则 $z'=2yy'$，方程化为\n$$\nxz'-z+x^2=0,\n\\qquad\nz'-\\frac1xz=-x.\n$$\n由于 $x>0$，两边除以 $x$ 后可写成\n$$\n\\frac{z'}x-\\frac{z}{x^2}=-1,\n\\qquad\n\\left(\\frac zx\\right)'=-1.\n$$\n积分得到\n$$\n\\frac zx=-x+C,\\qquad z=Cx-x^2.\n$$\n即 $y^2=Cx-x^2$。代入曲线经过的点 $(3/2,3/2)$：\n$$\n\\frac94=C\\cdot\\frac32-\\frac94,\n$$\n解得 $C=3$。第一象限要求取正平方根，且 $3x-x^2>0$，于是 $0<x<3$，得到所述曲线。\n\n还需检查平方运算没有引入不符合长度条件的点。对所得曲线，\n$$\np=\\frac{3-2x}{2y},\n\\qquad\ny-xp=\\frac{3x}{2y}>0,\n$$\n而\n$$\n4y^2+(3-2x)^2\n=4(3x-x^2)+(3-2x)^2=9.\n$$\n所以\n$$\n|MA|=x\\sqrt{1+p^2}=\\frac{3x}{2y}=|OA|.\n$$\n原几何条件确实满足。",
         "difficulty": "中等",
         "tags": [
@@ -6126,7 +6126,7 @@ export const MATH1_EARLY_1987_2002_EXAM_PAPERS: ExamPaper[] =
         "chapter": "逆矩阵：概念、性质、可逆条件",
         "type": "analysis",
         "question": "【1997 考研数学一真题 · 第20题】\n**原卷 八、(本题满分5分)**\n\n设 $\\mathbf{A}$ 是 $n$ 阶可逆方阵, 将 $\\mathbf{A}$ 的第 $i$ 行和第 $j$ 行对换后得到的矩阵记为 $\\mathbf{B}$ .\n\n(1) 证明 $\\boldsymbol{B}$ 可逆；  \n\n(2) 求 $AB^{-1}$ .",
-        "correctAnswer": "$B$ 可逆；P=AB^{-1}",
+        "correctAnswer": "$B$ 可逆；$AB^{-1}=P$（$P$ 为交换单位矩阵第 $i,j$ 行所得的初等矩阵）",
         "explanation": "#### （1）\n\n**答案：** $B$ 可逆。\n\n**解题思路：** 交换两行使行列式变号，不会把非零行列式变成零。\n\n**详细解答：** 设 $P$ 是将单位矩阵第 $i,j$ 行交换得到的初等矩阵，则 $B=PA$、$|P|=-1$。因 $A$ 可逆，$|A|\\ne0$，所以 $|B|=|P||A|=-|A|\\ne0$，故 $B$ 可逆。\n\n#### （2）\n\n**答案：** $AB^{-1}=P$，即交换单位矩阵第 $i,j$ 行所得的矩阵。\n\n**解题思路：** 由 $B=PA$ 求乘积的逆，注意逆矩阵的乘法顺序。\n\n**详细解答：** 两次交换同一对行恢复原状，所以 $P^2=I$、$P^{-1}=P$。于是 $B^{-1}=A^{-1}P^{-1}=A^{-1}P$，从而 $AB^{-1}=AA^{-1}P=P$。$P$ 的第 $i$ 行为 $e_j^T$、第 $j$ 行为 $e_i^T$，其余行为单位矩阵对应行。",
         "difficulty": "中等",
         "tags": [
@@ -6511,7 +6511,7 @@ export const MATH1_EARLY_1987_2002_EXAM_PAPERS: ExamPaper[] =
         "chapter": "空间曲线参数方程、一般方程与投影",
         "type": "analysis",
         "question": "【1998 考研数学一真题 · 第11题】\n**原卷 三、(本题满分5分)**\n\n求直线 $l: \\frac{x - 1}{1} = \\frac{y}{1} = \\frac{z - 1}{-1}$ 在平面 $\\pi : x - y + 2z - 1 = 0$ 上的投影直线 $l_{0}$ 的方程, 并求 $l_{0}$ 绕 $y$ 轴旋转一周所成曲面的方程.",
-        "correctAnswer": "$\\frac{y-1}{2}=\\frac{z}{-1$；0=4x^2-17y^2+4z^2+2y-1",
+        "correctAnswer": "$\\frac{x-2}{4}=\\frac{y-1}{2}=\\frac{z}{-1}$；$0=4x^2-17y^2+4z^2+2y-1$",
         "explanation": "#### （1）投影直线\n\n**答案：**\n\n$$\nl_0:\\ \\frac{x-2}{4}=\\frac{y-1}{2}=\\frac{z}{-1},\n$$\n\n**解题思路：** 找到两个不同的投影点即可确定本题的投影直线。其中直线与平面的交点投影后位置不变，再求另一点的垂足。\n\n**详细解答：** 先求投影直线。原直线的参数方程为\n\n$$\nx=1+t,\\qquad y=t,\\qquad z=1-t.\n$$\n\n代入平面 $x-y+2z-1=0$，得到\n\n$$\n(1+t)-t+2(1-t)-1=2-2t=0,\n$$\n\n故 $t=1$，交点为 $M_1=(2,1,0)$。\n\n再取原直线上的点 $M_0=(1,0,1)$。平面的法向量为 $n=(1,-1,2)$，过 $M_0$ 的垂线为\n\n$$\n(x,y,z)=(1,0,1)+s(1,-1,2).\n$$\n\n把 $x=1+s,y=-s,z=1+2s$ 代入平面方程，得 $2+6s=0$，所以 $s=-1/3$。垂足是\n\n$$\nM_2=\\left(\\frac23,\\frac13,\\frac13\\right).\n$$\n\n两个投影点不同，且\n\n$$\n\\overrightarrow{M_2M_1}\n=\\left(\\frac43,\\frac23,-\\frac13\\right)=\\frac13(4,2,-1),\n$$\n\n所以 $l_0$ 的方程就是答案中的点向式。它也等价于\n\n$$\n\\begin{cases}\nx-y+2z-1=0,\\\\\nx-3y-2z+1=0.\n\\end{cases}\n$$\n\n#### （2）旋转曲面\n\n**答案：** $4x^2-17y^2+4z^2+2y-1=0$。\n\n**解题思路：** 点绕 $y$ 轴旋转时，$y$ 坐标不变，到 $y$ 轴的距离保持不变。用 $y$ 表示投影直线上点的其余坐标，再令旋转后的半径与母线上点的半径相等。\n\n**详细解答：** 在投影直线 $l_0$ 上，用 $y$ 作参数：由 $(y-1)/2=(x_0-2)/4=z_0/(-1)$，得到\n\n$$\nx_0=2y,\\qquad z_0=\\frac{1-y}{2}.\n$$\n\n该点绕 $y$ 轴旋转所形成的圆，其平面高度仍为 $y$，半径平方为 $x_0^2+z_0^2$。因此圆上的点 $(x,y,z)$ 满足\n\n$$\nx^2+z^2=x_0^2+z_0^2\n=4y^2+\\frac{(1-y)^2}{4}.\n$$\n\n两边乘以 $4$ 并展开整理，得到\n\n$$\n4x^2+4z^2=17y^2-2y+1,\n$$\n\n即所求曲面方程。母线上的 $y$ 能取任意实数，所以这个方程描述了旋转产生的整个曲面。",
         "difficulty": "中等",
         "tags": [
@@ -6562,7 +6562,7 @@ export const MATH1_EARLY_1987_2002_EXAM_PAPERS: ExamPaper[] =
         "chapter": "微分方程简单应用",
         "type": "analysis",
         "question": "【1998 考研数学一真题 · 第13题】\n**原卷 五、(本题满分6分)**\n\n从船上向海中沉放某种探测器, 按探测要求, 需确定仪器的下沉深度 $y$ (从海平面算起) 与下沉速度 $v$ 之间的函数关系. 设仪器在重力作用下, 从海平面由静止开始铅直下沉, 在下沉过程中还受到阻力和浮力的作用. 设仪器的质量为 $m$ , 体积为 $B$ , 海水比重为 $\\rho$ , 仪器所受的阻力与下沉速度成正比, 比例系数为 $k (k > 0)$ . 试建立 $y$ 与 $v$ 所满足的微分方程, 并求出函数关系式 $y = y(v)$ .",
-        "correctAnswer": "取向下为正方向，$g$ 为重力加速度；并记 $F=mg-B\\rho$；见步骤；F-kv；y=0\\text{ 时 }v=0.；从静止开始下沉须有 $F=mg-B\\rho>0$；此时；y(v)=-\\frac{m}{k}v-\\frac{mF}{k^2}\\ln\\left(1-\\frac{kv}{F}\\right),\n\\qquad 0\\le v<\\frac{F}{k}.",
+        "correctAnswer": "取向下为正方向，$g$ 为重力加速度；并记 $F=mg-B\\rho$；见步骤；$mv\\frac{\\mathrm dv}{\\mathrm dy}=F-kv$；$y=0\\text{ 时 }v=0.$；从静止开始下沉须有 $F=mg-B\\rho>0$；此时；$y(v)=-\\frac{m}{k}v-\\frac{mF}{k^2}\\ln\\left(1-\\frac{kv}{F}\\right),\n\\qquad 0\\le v<\\frac{F}{k}.$",
         "explanation": "#### （1）建立微分方程\n\n**答案：** 取向下为正方向，$g$ 为重力加速度，并记 $F=mg-B\\rho$。所满足的方程及初始条件为\n\n$$\nmv\\frac{\\mathrm dv}{\\mathrm dy}=F-kv,\\qquad y=0\\text{ 时 }v=0.\n$$\n\n**解题思路：** 先按牛顿第二定律写出随时间的运动方程，再用 $v=\\mathrm dy/\\mathrm dt$ 将加速度改写成 $v\\,\\mathrm dv/\\mathrm dy$，从而消去时间变量。\n\n**详细解答：** 按题中“海水比重”表示单位体积海水重量的记号，体积为 $B$ 的仪器所受浮力为 $B\\rho$，方向向上。下沉时阻力为 $kv$，也向上。以向下为正方向，受力合成给出\n\n$$\nm\\frac{\\mathrm dv}{\\mathrm dt}=mg-B\\rho-kv=F-kv.\n$$\n\n又有 $\\mathrm dy/\\mathrm dt=v$，因此在下沉的运动阶段用链式法则可写成\n\n$$\n\\frac{\\mathrm dv}{\\mathrm dt}=\\frac{\\mathrm dv}{\\mathrm dy}\\frac{\\mathrm dy}{\\mathrm dt}\n=v\\frac{\\mathrm dv}{\\mathrm dy}.\n$$\n\n这便得到 $mv\\,\\mathrm dv/\\mathrm dy=F-kv$。从静止开始，初始加速度为 $F/m$，实际向下运动要求 $F>0$。\n\n#### （2）求深度与速度的函数关系\n\n**答案：** 从静止开始下沉须有 $F=mg-B\\rho>0$；此时\n\n$$\ny(v)=-\\frac{m}{k}v-\\frac{mF}{k^2}\\ln\\left(1-\\frac{kv}{F}\\right),\n\\qquad 0\\le v<\\frac{F}{k}.\n$$\n\n**解题思路：** 由所建方程分离变量，将 $y$ 对 $v$ 的导数写成 $mv/(F-kv)$。先确定运动中 $F-kv>0$，再积分，并利用 $v=0$ 时 $y=0$ 确定常数。\n\n**详细解答：** 为说明取值范围，对时间方程 $m\\,\\mathrm dv/\\mathrm dt=F-kv$ 求解：令 $w=F-kv$，则 $\\mathrm dw/\\mathrm dt=-(k/m)w$，且 $w(0)=F$。因此 $w(t)=F\\mathrm e^{-kt/m}$，还原后得\n\n$$\nv(t)=\\frac Fk\\left(1-\\mathrm e^{-kt/m}\\right),\\qquad t\\ge0,\n$$\n\n故任意有限时间内 $0\\le v<F/k$，分母 $F-kv$ 为正。分离变量，并直接利用 $y(0)=0$ 写成定积分：\n\n$$\ny(v)=m\\int_0^v\\frac{w}{F-kw}\\,\\mathrm dw.\n$$\n\n这里 $w$ 是积分变量。将被积函数拆为\n\n$$\n\\frac{w}{F-kw}=-\\frac1k+\\frac{F}{k(F-kw)},\n$$\n\n于是\n\n$$\n\\begin{aligned}\ny(v)\n&=-\\frac mkv-\\frac{mF}{k^2}[\\ln(F-kw)]_0^v\\\\\n&=-\\frac mkv-\\frac{mF}{k^2}\\ln\\frac{F-kv}{F}.\n\\end{aligned}\n$$\n\n代回 $F=mg-B\\rho$ 即得答案。$v=F/k$ 是逐渐趋近的终极速度，对应深度趋于无穷大，不能作为有限深度时的速度代入对数。",
         "difficulty": "中等",
         "tags": [
@@ -6946,7 +6946,7 @@ export const MATH1_EARLY_1987_2002_EXAM_PAPERS: ExamPaper[] =
         "chapter": "矩阵特征值计算",
         "type": "blank",
         "question": "【1999 考研数学一真题 · 第4题】\n(4) 设 $n$ 阶矩阵 $\\mathbf{A}$ 的元素全为 1 , 则 $\\mathbf{A}$ 的 $n$ 个特征值是 ______。",
-        "correctAnswer": "$n$；$n-1$；$0$",
+        "correctAnswer": "一个 $n$，$n-1$ 个 $0$",
         "explanation": "#### （4）\n\n**答案：** 特征值为一个 $n$ 和 $n-1$ 个 $0$。\n\n**解题思路：** 每行全是 $1$，所以矩阵乘一个列向量时，每个分量都变为该向量的分量之和。直接找全 $n$ 个线性无关的特征向量，便可确定所有特征值。\n\n**详细解答：** 记 $\\boldsymbol e=(1,\\ldots,1)^{\\mathrm T}\\in\\mathbb R^n$。任取 $\\boldsymbol v=(v_1,\\ldots,v_n)^{\\mathrm T}$，有\n\n$$\n\\mathbf A\\boldsymbol v=(v_1+\\cdots+v_n)\\boldsymbol e.\n$$\n\n取 $\\boldsymbol v=\\boldsymbol e$，得 $\\mathbf A\\boldsymbol e=n\\boldsymbol e$，因此 $n$ 是特征值。\n\n若 $v_1+\\cdots+v_n=0$，则 $\\mathbf A\\boldsymbol v=0$。这个齐次方程只有一个独立约束，解空间的维数为 $n-1$；当 $n\\ge2$ 时，可取基向量 $\\boldsymbol e_1-\\boldsymbol e_n,\\ldots,\\boldsymbol e_{n-1}-\\boldsymbol e_n$。\n\n向量 $\\boldsymbol e$ 不在该零空间中，它与上述基向量共组成 $n$ 个线性无关的特征向量。因此特征值 $n$ 的重数为 $1$，特征值 $0$ 的重数为 $n-1$。当 $n=1$ 时，只有特征值 $1$。",
         "difficulty": "中等",
         "tags": [

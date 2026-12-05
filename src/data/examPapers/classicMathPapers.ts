@@ -652,7 +652,7 @@ export const CLASSIC_MATH_EXAM_PAPERS: ExamPaper[] = [
       "score": 10,
       "sectionName": "三、解答题（大题 九）",
       "domain": "math",
-      "subject": "高等数学",
+      "subject": "线性代数",
       "scope": [
         "数一"
       ],
@@ -719,7 +719,7 @@ export const CLASSIC_MATH_EXAM_PAPERS: ExamPaper[] = [
       "score": 10,
       "sectionName": "三、解答题（大题 十一）",
       "domain": "math",
-      "subject": "线性代数",
+      "subject": "概率论与数理统计",
       "scope": [
         "数一"
       ],
