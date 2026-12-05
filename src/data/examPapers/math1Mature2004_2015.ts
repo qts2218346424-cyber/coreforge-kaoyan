@@ -1402,7 +1402,7 @@ export const MATH1_MATURE_2004_2015_EXAM_PAPERS: ExamPaper[] = [
         ],
         "chapter": "二维随机变量与参数估计",
         "type": "choice",
-        "question": "【2005 考研数学一真题 · 第 13 题】\n设二维随机变量 $(X, Y)$ 的概率分布为\n\n<table><tr><td>X Y</td><td>0</td><td>1</td></tr><tr><td>0</td><td>0.4</td><td>a</td></tr><tr><td>1</td><td>b</td><td>0.1</td></tr></table>\n\n已知随机事件 $\\{X = 0\\}$ 与 $\\{X + Y = 1\\}$ 相互独立, 则( )",
+        "question": "【2005 考研数学一真题 · 第 13 题】\n设二维随机变量 $(X, Y)$ 的概率分布为\n\n| X Y | 0 | 1 |\n| --- | --- | --- |\n| 0 | 0.4 | a |\n| 1 | b | 0.1 |\n\n已知随机事件 $\\{X = 0\\}$ 与 $\\{X + Y = 1\\}$ 相互独立, 则( )",
         "correctAnswer": "B",
         "explanation": "（13）【答案】（B）.\n\n【解】 $P\\{X = 0\\} = 0.4 + a$\n\n$$\n\\begin{array}{l} P \\{X + Y = 1 \\} = P \\{X = 0, Y = 1 \\} + P \\{X = 1, Y = 0 \\} = a + b, \\\\ P \\{X = 0, X + Y = 1 \\} = P \\{X = 0, Y = 1 \\} = a, \\\\ \\end{array}\n$$\n\n因为 $\\{X = 0\\}$ 与 $\\{X + Y = 1\\}$ 相互独立，所以 $(a + b)(0.4 + a) = a$ ，又因为 $a + b = 0.5$ 所以 $a = 0.4, b = 0.1$ ，应选(B).",
         "confidence": "medium",
