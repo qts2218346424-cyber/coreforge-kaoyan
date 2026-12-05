@@ -11580,7 +11580,7 @@ export const MATH1_EXTRA_EXAM_PAPERS: ExamPaper[] = [
     "steps": [
      "（I）由 $P\\{X^2 = Y^2\\} = 1$ ，得 $P\\{X^2 \\neq Y^2\\} = 0$",
      "于是 $P\\{X = 0,Y = -1\\} = P\\{X = 0,Y = 1\\} = P\\{X = 1,Y = 0\\} = 0$\n故 $(X,Y)$ 的联合分布律为",
-     "<table><tr><td rowspan=\"2\">X</td><td colspan=\"3\">Y</td></tr><tr><td>-1</td><td>0</td><td>1</td></tr><tr><td>0</td><td>0</td><td>1/3</td><td>0</td></tr><tr><td>1</td><td>1/3</td><td>0</td><td>1/3</td></tr></table>",
+     "| X\Y | -1 | 0 | 1 |\n| --- | --- | --- | --- |\n| 0 | 0 | 1/3 | 0 |\n| 1 | 1/3 | 0 | 1/3 |",
      "（Ⅱ） $Z = XY$ 的可能取值为 $-1,0,1$ ，且\n$$\nP \\{Z = - 1 \\} = P \\{X = 1, Y = - 1 \\} = \\frac {1}{3},\n$$\n$$\n\\begin{array}{l} P \\{Z = 0 \\} = P \\{X = 0, Y = - 1 \\} + P \\{X = 0, Y = 0 \\} + \\\\ P \\{X = 0, Y = 1 \\} + P \\{X = 1, Y = 0 \\} \\\\ = \\frac {1}{3}, \\\\ \\end{array}\n$$",
      "$P\\{Z = 1\\} = 1 - P\\{Z = -1\\} - P\\{Z = 0\\} = \\frac{1}{3}$ , 则 $Z$ 的分布律为 $Z \\sim \\left( \\begin{array}{ccc} -1 & 0 & 1 \\\\ \\frac{1}{3} & \\frac{1}{3} & \\frac{1}{3} \\end{array} \\right)$ .",
      "（Ⅲ）由 $E(X) = \\frac{2}{3}, E(Y) = 0, E(XY) = E(Z) = 0,$",
@@ -13222,7 +13222,7 @@ export const MATH1_EXTRA_EXAM_PAPERS: ExamPaper[] = [
     "steps": [
      "（I） $P\\{X = 1 \\mid Z = 0\\} = \\frac{P\\{X = 1, Z = 0\\}}{P\\{Z = 0\\}} = \\frac{\\frac{\\mathrm{C}_2^1 \\times \\mathrm{C}_2^1}{6 \\times 6}}{\\left(\\frac{1}{2}\\right)^2} = \\frac{4}{9}.$",
      "（Ⅱ）由题意知 $(X,Y)$ 的可能取值为 $(0,0),(0,1),(0,2),(1,0),(1,1),(2,0),(2,1),(2,2)$ .\n$$\nP \\{X = 0, Y = 0 \\} = \\frac {3 ^ {2}}{6 ^ {2}} = \\frac {1}{4}, \\quad P \\{X = 0, Y = 1 \\} = \\frac {\\mathrm {C} _ {2} ^ {1} \\times \\mathrm {C} _ {2} ^ {1} \\times \\mathrm {C} _ {3} ^ {1}}{6 ^ {2}} = \\frac {1}{3},\n$$\n$$\nP \\{X = 0, Y = 2 \\} = \\frac {2 ^ {2}}{6 ^ {2}} = \\frac {1}{9}, \\quad P \\{X = 1, Y = 0 \\} = \\frac {\\mathrm {C} _ {2} ^ {1} \\times \\mathrm {C} _ {3} ^ {1}}{6 ^ {2}} = \\frac {1}{6},\n$$\n$$\nP \\{X = 1, Y = 1 \\} = \\frac {C _ {2} ^ {1} \\times C _ {2} ^ {1}}{6 ^ {2}} = \\frac {1}{9}, \\quad P \\{X = 1, Y = 2 \\} = 0,\n$$\n$$\nP \\{X = 2, Y = 0 \\} = \\frac {1 \\times 1}{6 ^ {2}} = \\frac {1}{3 6},\n$$\n$$\nP \\{X = 2, Y = 1 \\} = 0, \\quad P \\{X = 2, Y = 2 \\} = 0,\n$$",
-     "<table><tr><td rowspan=\"2\">X</td><td colspan=\"3\">Y</td></tr><tr><td>0</td><td>1</td><td>2</td></tr><tr><td>0</td><td>1/4</td><td>1/3</td><td>1/9</td></tr><tr><td>1</td><td>1/6</td><td>1/9</td><td>0</td></tr><tr><td>2</td><td>1/36</td><td>0</td><td>0</td></tr></table>"
+     "| X\Y | 0 | 1 | 2 |\n| --- | --- | --- | --- |\n| 0 | 1/4 | 1/3 | 1/9 |\n| 1 | 1/6 | 1/9 | 0 |\n| 2 | 1/36 | 0 | 0 |"
     ],
     "keyPoints": [
      "条件概率",
