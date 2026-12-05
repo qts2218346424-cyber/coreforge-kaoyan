@@ -65,3 +65,6 @@ desktop.ini
 *.sqlite-journal
 *.db
 
+
+# 原卷 PDF → WebP 生成产物（scripts/pdf-to-webp.py 输出，体积大，上传 OBS 即可，勿提交）
+build/papers-webp/

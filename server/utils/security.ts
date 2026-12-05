@@ -226,6 +226,8 @@ export function createMemoryRateLimiter(options: {
   max: number
   keyPrefix?: string
   message?: string
+  /** 自定义限流维度（例如按登录用户 ID）；返回空值时回退为客户端 IP */
+  keyGenerator?: (req: Request) => string | undefined | null
 }) {
   const buckets = new Map<string, { count: number; resetAt: number }>()
   const cleanupTimer = setInterval(() => {
@@ -240,7 +242,8 @@ export function createMemoryRateLimiter(options: {
 
   return (req: Request, res: Response, next: NextFunction) => {
     const ip = req.ip || req.socket?.remoteAddress || 'unknown'
-    const key = `${options.keyPrefix || 'rl'}:${ip}`
+    const customKey = options.keyGenerator?.(req)
+    const key = `${options.keyPrefix || 'rl'}:${customKey ? `u:${customKey}` : ip}`
     const now = Date.now()
     const current = buckets.get(key)
 
