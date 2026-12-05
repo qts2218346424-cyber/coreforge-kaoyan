@@ -60,7 +60,8 @@ export default function OrderingChainStrip({
         })}
       </div>
       <div className="text-[11px] leading-relaxed text-violet-700/80 dark:text-violet-300/80">
-        预给段 {ordering.givenParagraphs.join('、')} 已在原文中就位，不参与选择；请为 41–45 题各选一段填入空位。
+        预给段 {ordering.givenParagraphs.join('、')} 已在原文中就位，不参与选择；请为 41–45
+        题各选一段填入空位。
       </div>
     </div>
   )
