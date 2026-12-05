@@ -39,6 +39,7 @@ import {
   TRANSLATION_PASSAGE_IDS,
   parseOrderingInfo,
   inferTargetParagraph,
+  splitPassageText,
   type OrderingInfo,
 } from '../../data/englishPassageUtils'
 import OrderingChainStrip from './OrderingChainStrip'
@@ -195,10 +196,8 @@ function extractRealPapersBySection(): {
       const pObj = passages.find((p) => p.id === pid)
       const tQs = questions.filter((q) => q.passageId === pid)
       if (pObj?.text && tQs.length > 0) {
-        const paras = pObj.text
-          .split(/\n{2,}|\n/)
-          .map((s) => s.trim())
-          .filter(Boolean)
+        // 段落切分只按空行切（共用 splitPassageText），行内折行拼回，不再按单换行碎切
+        const paras = splitPassageText(pObj.text).paragraphs
         const readingQs: ReadingQuestionItem[] = tQs.map((q, idx) => ({
           id: q.id,
           number: q.paperQuestionNumber || idx + 1,
@@ -438,6 +437,12 @@ function CustomEnglishGroupViewer({
   const parsed = useMemo(() => extractPassageFromCustomQ(currentQ), [currentQ])
   const effectivePassage = parsed.passage || group.sharedPassage || ''
 
+  // 共享原文段落切分：Directions/附加行剥离，段落只按空行切
+  const splitSharedPassage = useMemo(
+    () => splitPassageText(effectivePassage),
+    [effectivePassage]
+  )
+
   useEffect(() => {
     const sig = effectivePassage.slice(0, 120)
     if (sig && sig !== lastPassageSigRef.current) {
@@ -595,15 +600,21 @@ function CustomEnglishGroupViewer({
                 ref={passageScrollRef}
                 className="p-5 sm:p-7 overflow-y-auto space-y-4 font-serif text-[15.5px] sm:text-[16.5px] leading-[1.86] tracking-[0.01em] text-slate-800 dark:text-slate-100"
               >
-                {effectivePassage
-                  .split(/\n+/)
-                  .map((p) => p.trim())
-                  .filter(Boolean)
-                  .map((p, idx) => (
-                    <p key={idx} className="indent-6 select-text cursor-text">
-                      {p}
-                    </p>
-                  ))}
+                {splitSharedPassage.instruction && (
+                  <div className="p-3 rounded-xl bg-indigo-50/70 dark:bg-indigo-950/30 border border-indigo-100 dark:border-indigo-800 font-sans text-xs text-indigo-800 dark:text-indigo-200 leading-relaxed">
+                    {splitSharedPassage.instruction}
+                  </div>
+                )}
+                {splitSharedPassage.paragraphs.map((p, idx) => (
+                  <p key={idx} className="indent-6 select-text cursor-text">
+                    {p}
+                  </p>
+                ))}
+                {splitSharedPassage.footnote && (
+                  <div className="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-700 font-sans text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
+                    {splitSharedPassage.footnote}
+                  </div>
+                )}
               </div>
             </div>
           </div>

@@ -32,7 +32,7 @@ import {
 } from '../../data/englishPracticeData'
 import { ALL_ENGLISH_REAL_PAPERS } from '../../data/examPapers'
 import type { ExamPaper, ExamPaperQuestion } from '../../data/examPapers/types'
-import { parseOrderingInfo } from '../../data/englishPassageUtils'
+import { parseOrderingInfo, splitPassageText } from '../../data/englishPassageUtils'
 import OrderingChainStrip from './OrderingChainStrip'
 import MarkdownRenderer from '../MarkdownRenderer'
 import EnglishClozeViewer from './EnglishClozeViewer'
@@ -147,6 +147,8 @@ interface ParsedRawPassageResult {
   passageKey: string
   cleanStem: string
   isClozeStyle: boolean
+  /** 篇章标题（如 "Text 1"），栏头单独展示，不拼进正文 */
+  passageTitle: string
 }
 
 /**
@@ -163,10 +165,13 @@ function parseRawQuestionPassage(
       passageKey: '',
       cleanStem: '',
       isClozeStyle: false,
+      passageTitle: '',
     }
   }
 
   const explicitPassage = typeof (q as any).passage === 'string' ? (q as any).passage.trim() : ''
+  const passageTitle =
+    typeof (q as any).passageTitle === 'string' ? (q as any).passageTitle.trim() : ''
   const codeBlockRegex = /(?:\*\*(?:篇章语境|篇章节选|阅读原文|文章原文)\*\*[：:\s]*)?```(?:text|en|markdown)?\s*([\s\S]*?)```/i
   const match = q.question.match(codeBlockRegex)
 
@@ -199,6 +204,7 @@ function parseRawQuestionPassage(
       passageKey: '',
       cleanStem: q.question,
       isClozeStyle: false,
+      passageTitle: '',
     }
   }
 
@@ -217,6 +223,7 @@ function parseRawQuestionPassage(
     passageKey,
     cleanStem: stemWithoutRedundantTitle || cleanStem,
     isClozeStyle,
+    passageTitle,
   }
 }
 
@@ -364,12 +371,12 @@ export default function EnglishFullPaperView({
     if (!paper) return []
     if (!paper.passages?.length) return paper.questions
     // 篇章只在试卷中存一份，这里按 passageId 挂到题目上，供左侧原文栏显示
+    // 标题不再拼进正文（否则 "Text 1" 会被当作第一段），标题单独挂在 passageTitle 上由栏头展示
     const passageById = new Map(paper.passages.map((ps) => [ps.id, ps]))
     return paper.questions.map((q) => {
       const ps = q.passageId ? passageById.get(q.passageId) : undefined
       if (!ps) return q
-      const passage = ps.title ? `${ps.title}\n\n${ps.text}` : ps.text
-      return { ...q, passage } as ExamPaperQuestion
+      return { ...q, passage: ps.text, passageTitle: ps.title || '' } as ExamPaperQuestion
     })
   }, [currentPaper])
 
@@ -666,12 +673,11 @@ export default function EnglishFullPaperView({
   // 渲染原卷左侧独立篇章段落（支持完形 [1]~[20] 交互跳题或传统阅读自然段标号）
   const renderedRawPassageParagraphs = useMemo(() => {
     if (!parsedRaw.hasPassage) return null
-    const paragraphs = parsedRaw.passageText
-      .split(/\n+/)
-      .map((line) => line.trim())
-      .filter(Boolean)
+    // 段落切分只按空行切（共用 splitPassageText）；开头的 Directions 行与
+    // 排序卷文末附加行从正文剥离，分别作指令条与脚注展示
+    const { instruction, paragraphs, footnote } = splitPassageText(parsedRaw.passageText)
 
-    return paragraphs.map((paraText, pIdx) => {
+    const paragraphNodes = paragraphs.map((paraText, pIdx) => {
       if (!parsedRaw.isClozeStyle) {
         return (
           <div
@@ -757,6 +763,22 @@ export default function EnglishFullPaperView({
         </p>
       )
     })
+
+    return (
+      <>
+        {instruction && (
+          <div className="p-3 rounded-xl bg-indigo-50/70 dark:bg-indigo-950/30 border border-indigo-100 dark:border-indigo-800 text-xs text-indigo-800 dark:text-indigo-200 leading-relaxed">
+            {instruction}
+          </div>
+        )}
+        {paragraphNodes}
+        {footnote && (
+          <div className="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-700 text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
+            {footnote}
+          </div>
+        )}
+      </>
+    )
   }, [
     parsedRaw,
     displayedRawQuestions,
@@ -1633,6 +1655,7 @@ export default function EnglishFullPaperView({
                           <div className="flex items-center gap-2">
                             <BookOpen className="w-4 h-4 text-indigo-600 dark:text-indigo-400" />
                             <span className="text-xs font-black text-slate-900 dark:text-slate-100">
+                              {parsedRaw.passageTitle ? `${parsedRaw.passageTitle} · ` : ''}
                               {currentRawQ.chapter || currentRawQ.sectionName} · 篇章原文精读区
                             </span>
                           </div>
