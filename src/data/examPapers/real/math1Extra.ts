@@ -2268,7 +2268,7 @@ export const MATH1_EXTRA_EXAM_PAPERS: ExamPaper[] = [
      "A. $f(x)$ 连续，$f'(0)$ 不存在",
      "B. $f'(0)$ 存在，$f'(x)$ 在 $x = 0$ 处不连续",
      "C. $f'(x)$ 连续，$f''(0)$ 不存在",
-     "D. $f''(0)$ 存在，$f'(x)$ 在 $x = 0$ 处不连续"
+     "D. $f''(0)$ 存在，$f''(x)$ 在 $x = 0$ 处不连续"
     ],
     "correctAnswer": "C",
     "explanation": "分段讨论参数 $t$：\n- 当 $t > 0$ 时：$x = 3t, y = t\\sin t \\implies y = \\frac{x}{3}\\sin\\frac{x}{3}$；\n- 当 $t < 0$ 时：$x = t, y = -t\\sin t \\implies y = -x\\sin x$；\n1. 求一阶导数：\n   - 当 $x > 0$ 时：$f'(x) = \\frac{1}{3}\\sin\\frac{x}{3} + \\frac{x}{9}\\cos\\frac{x}{3}$，当 $x \\to 0^+$ 时极限为 0；\n   - 当 $x < 0$ 时：$f'(x) = -\\sin x - x\\cos x$，当 $x \\to 0^-$ 时极限为 0；\n   由左右导数定义可知 $f'(0) = 0$，且 $\\lim_{x \\to 0} f'(x) = 0 = f'(0)$，故 $f'(x)$ 在 $x = 0$ 处连续；\n2. 求二阶导数：\n   - 右二阶导数：$f''_+(0) = \\lim_{x \\to 0^+} \\frac{f'(x) - 0}{x} = \\frac{1}{9} + \\frac{1}{9} = \\frac{2}{9}$；\n   - 左二阶导数：$f''_-(0) = \\lim_{x \\to 0^-} \\frac{f'(x) - 0}{x} = -1 - 1 = -2$；\n   左右二阶导数不相等，故 $f''(0)$ 不存在。答案选 C。",
