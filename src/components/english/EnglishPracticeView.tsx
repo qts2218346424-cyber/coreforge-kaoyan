@@ -33,6 +33,10 @@ import type { ExamPaper, ExamPaperQuestion } from '../../data/examPapers/types'
 import {
   isWritingQuestion,
   isNewTypeQuestion,
+  isTranslationQuestion,
+  findEnglishPassage,
+  NEWTYPE_PASSAGE_IDS,
+  TRANSLATION_PASSAGE_IDS,
 } from '../../data/englishPassageUtils'
 import { authService } from '../../services/auth'
 import MarkdownRenderer from '../MarkdownRenderer'
@@ -71,6 +75,8 @@ export interface CustomQuestionGroup {
   examType?: EnglishExamCategory
   summary?: string
   isRealExam?: boolean
+  /** 该组题目在题库中未收录原文（建组时 passage 查找仍为空），渲染时提示而非静默单栏 */
+  passageMissing?: boolean
 }
 
 function parseRealChoiceOptions(rawOpts?: string[]): {
@@ -218,7 +224,8 @@ function extractRealPapersBySection(): {
 
     // 3. 新题型 (Part B)：先排除写作题（Section III/IV Writing Part B 也含 "Part B"），
     // 再用 Reading Comprehension Part B 精确匹配，避免大作文被正则误收
-    const partBPassage = passages.find((p) => p.id === 'partb')
+    // passage 查找用别名表（partB/newtype→partb），兼容数据里多种 id 写法
+    const partBPassage = findEnglishPassage(passages, NEWTYPE_PASSAGE_IDS)
     const partBQs: ExamPaperQuestion[] = questions.filter((q) => isNewTypeQuestion(q))
     if (partBQs.length > 0) {
       const mappedPartB: CustomEnglishQuestion[] = partBQs.map((q) => ({
@@ -249,16 +256,13 @@ function extractRealPapersBySection(): {
             .replace(/\s+/g, ' ')
             .slice(0, 130) + '...',
         isRealExam: true,
+        passageMissing: !partBPassage?.text,
       })
     }
 
-    // 4. 英汉翻译 (Part C / Translation)
-    const transPassage = passages.find((p) => p.id === 'translation')
-    const transQs: ExamPaperQuestion[] = questions.filter(
-      (q) =>
-        q.passageId === 'translation' ||
-        /Translation|Part C|翻译/i.test(q.sectionName || '')
-    )
+    // 4. 英汉翻译 (Part C / Translation)：passage 查找用别名表（partC→translation），兼容多种 id 写法
+    const transPassage = findEnglishPassage(passages, TRANSLATION_PASSAGE_IDS)
+    const transQs: ExamPaperQuestion[] = questions.filter((q) => isTranslationQuestion(q))
     if (transQs.length > 0) {
       const mappedTrans: CustomEnglishQuestion[] = transQs.map((q) => ({
         id: q.id,
@@ -287,6 +291,7 @@ function extractRealPapersBySection(): {
             .replace(/\s+/g, ' ')
             .slice(0, 130) + '...',
         isRealExam: true,
+        passageMissing: !transPassage?.text,
       })
     }
     // 5. 写作 (Section III/IV Writing)：大小作文单独成组，用主观题渲染（带 textarea），
@@ -522,6 +527,14 @@ function CustomEnglishGroupViewer({
               </button>
             )
           })}
+        </div>
+      )}
+
+      {/* 原文缺失提示：该组题目在题库中未收录原文，明确告知而非静默单栏 */}
+      {group.passageMissing && (
+        <div className="rounded-2xl border border-amber-200 bg-amber-50 dark:border-amber-800 dark:bg-amber-950/40 px-4 py-3 text-xs leading-relaxed text-amber-800 dark:text-amber-200">
+          <span className="font-bold">⚠️ 本组原文缺失：</span>
+          该年份真题未收录原文，仅展示题目与解析。可切换到同年「全真模拟」查看完整卷面，或等待题库补录。
         </div>
       )}
 
@@ -1443,7 +1456,14 @@ export default function EnglishPracticeView({
                       <span className="px-2 py-0.5 rounded-md bg-purple-50 dark:bg-purple-950/60 text-purple-700 dark:text-purple-300 font-bold border border-purple-200/60 dark:border-purple-800/60">
                         {grp.year} 年 · {grp.examType === 'english_2' ? '英语(二)' : '英语(一)'}
                       </span>
-                      <span className="text-slate-400 font-mono">{grp.questions.length} 题</span>
+                      <span className="flex items-center gap-1.5">
+                        {grp.passageMissing && (
+                          <span className="rounded-md bg-amber-100 px-1.5 py-0.5 text-[11px] font-bold text-amber-700 dark:bg-amber-900/40 dark:text-amber-300">
+                            ⚠️ 原文缺失
+                          </span>
+                        )}
+                        <span className="text-slate-400 font-mono">{grp.questions.length} 题</span>
+                      </span>
                     </div>
 
                     <h4 className="text-sm font-bold text-slate-900 dark:text-slate-100 group-hover:text-purple-600 dark:group-hover:text-purple-400 transition-colors leading-snug">
@@ -1544,8 +1564,15 @@ export default function EnglishPracticeView({
                       <span className="px-2 py-0.5 rounded-md bg-blue-50 dark:bg-blue-950/60 text-blue-700 dark:text-blue-300 font-bold border border-blue-200/60 dark:border-blue-800/60">
                         {grp.year} 年 · {grp.examType === 'english_2' ? '英语(二)' : '英语(一)'}
                       </span>
-                      <span className="text-slate-400 font-mono">
-                        {grp.questions.length} 题翻译
+                      <span className="flex items-center gap-1.5">
+                        {grp.passageMissing && (
+                          <span className="rounded-md bg-amber-100 px-1.5 py-0.5 text-[11px] font-bold text-amber-700 dark:bg-amber-900/40 dark:text-amber-300">
+                            ⚠️ 原文缺失
+                          </span>
+                        )}
+                        <span className="text-slate-400 font-mono">
+                          {grp.questions.length} 题翻译
+                        </span>
                       </span>
                     </div>
 
