@@ -330,7 +330,7 @@ export const CS408_REAL_EXAM_PAPERS: ExamPaper[] = [
      "D. 仅Ⅱ、Ⅲ"
     ],
     "correctAnswer": "A",
-    "explanation": "归并趟数 $d=\\lceil\\log_k r\\rceil$，$r$ 为初始归并段数。增大 $k$ 可能减少 $d$，Ⅰ对；$r$ 直接影响 $d$，Ⅱ错；初始归并段是把数据读入内存排序后生成的，其长度受可用内存大小限制，Ⅲ对。选 C。",
+    "explanation": "归并趟数 $d=\\lceil\\log_k r\\rceil$，$r$ 为初始归并段数。增大 $k$ 可能减少 $d$（取整后 $d$ 未必变，故题干用“可能”），Ⅰ对；$r$ 直接影响 $d$，Ⅱ错；初始归并段可用置换-选择排序生成（本卷第 42 题），其长度可超过内存工作区大小，并非由内存大小限定最大值，Ⅲ错。仅Ⅰ正确，选 A。",
     "keyPoints": [
      "多路归并趟数",
      "初始归并段"
@@ -5766,7 +5766,7 @@ export const CS408_REAL_EXAM_PAPERS: ExamPaper[] = [
     "subject": "数据结构",
     "chapter": "图·关键路径",
     "type": "choice",
-    "question": "下图是一个有10个活动的 AOE 网，时间余量最大的活动是\n\n【图】AOE 网共 6 个事件结点 1～6，10 个活动（有向边）为：a：1→2（2），b：1→3（5），c：2→3（3），d：2→4（3），e：3→4（3），f：3→5（3），g：3→6（1），h：4→5（1），i：4→6（4），j：5→6（1）。",
+    "question": "下图是一个有10个活动的 AOE 网，时间余量最大的活动是\n\n【图】AOE 网共 6 个事件结点 1～6，10 个活动（有向边）为：a：1→2（2），b：1→3（5），c：2→3（1），d：2→4（3），e：3→4（3），f：3→5（4），g：3→6（1），h：4→5（1），i：4→6（4），j：5→6（1）。",
     "options": [
      "A. c",
      "B. g",
@@ -5774,7 +5774,7 @@ export const CS408_REAL_EXAM_PAPERS: ExamPaper[] = [
      "D. j"
     ],
     "correctAnswer": "B",
-    "explanation": "各事件最早发生时间：ve(1)=0，ve(2)=2，ve(3)=5，ve(4)=8，ve(5)=9，ve(6)=12。逆推最迟发生时间：vl(6)=12，vl(5)=11，vl(4)=8，vl(3)=5，vl(2)=2。活动余量=vl(终点)−ve(起点)−权值：c=5−2−3=0，g=12−5−1=6，h=11−8−1=2，j=12−9−1=2。g 的余量最大，选 B。",
+    "explanation": "各事件最早发生时间：ve(1)=0，ve(2)=2，ve(3)=5，ve(4)=8，ve(5)=9，ve(6)=12。逆推最迟发生时间：vl(6)=12，vl(5)=11，vl(4)=8，vl(3)=5，vl(2)=4。活动余量=vl(终点)−ve(起点)−权值：c=5−2−1=2，g=12−5−1=6，h=11−8−1=2，j=12−9−1=2。g 的余量最大，选 B。",
     "keyPoints": [
      "事件最早/最迟发生时间",
      "活动时间余量"
@@ -8887,7 +8887,7 @@ export const CS408_REAL_EXAM_PAPERS: ExamPaper[] = [
     "sectionName": "一、单项选择题",
     "domain": "cs_408",
     "subject": "计算机组成原理",
-    "chapter": "异常与中断",
+    "chapter": "总线",
     "type": "choice",
     "question": "QPI 总线是一种点对点全双工同步串行总线，总线上的设备可同时接收和发送信息，每个方向可同时传输20位信息（16位数据+4位校验位），每个 QPI 数据包有80位信息，分2个时钟周期传送，每个时钟周期传送2次。因此，QPI 总线带宽为：每秒传送次数×2 B×2。若 QPI 时钟频率为2.4 GHz，则总线带宽为",
     "options": [
@@ -8897,10 +8897,10 @@ export const CS408_REAL_EXAM_PAPERS: ExamPaper[] = [
      "D. 38.4 GB/s"
     ],
     "correctAnswer": "C",
-    "explanation": "定时器到时、网络数据包到达都来自 CPU 外部设备，属于外部中断；缺页是访存时 CPU 内部检测到的异常（故障）。",
+    "explanation": "时钟 2.4 GHz、每周期传送 2 次，每秒传送 $4.8\\times10^9$ 次；每次每方向 2 B 数据，双向，带宽 $4.8\\text{ G}\\times2\\text{ B}\\times2=19.2$ GB/s。",
     "keyPoints": [
-     "外部中断",
-     "缺页异常"
+     "QPI",
+     "总线带宽"
     ],
     "difficulty": "简单",
     "tags": [
@@ -8916,7 +8916,7 @@ export const CS408_REAL_EXAM_PAPERS: ExamPaper[] = [
     "sectionName": "一、单项选择题",
     "domain": "cs_408",
     "subject": "计算机组成原理",
-    "chapter": "中断系统",
+    "chapter": "异常与中断",
     "type": "choice",
     "question": "下列事件中，属于外部中断事件的是\n\nⅠ．访存时缺页\nⅡ．定时器到时\nⅢ．网络数据包到达",
     "options": [
@@ -8925,12 +8925,11 @@ export const CS408_REAL_EXAM_PAPERS: ExamPaper[] = [
      "C. 仅Ⅱ、Ⅲ",
      "D. Ⅰ、Ⅱ和Ⅲ"
     ],
-    "correctAnswer": "B",
-    "explanation": "可屏蔽中断请求有效后，CPU 还要处于开中断状态且当前指令执行结束、未被屏蔽时才响应，并非立即响应，B 错误。",
+    "correctAnswer": "C",
+    "explanation": "定时器到时、网络数据包到达都来自 CPU 外部设备，属于外部中断；缺页是访存时 CPU 内部检测到的异常（故障）。",
     "keyPoints": [
-     "不可屏蔽中断",
-     "可屏蔽中断",
-     "屏蔽字"
+     "外部中断",
+     "缺页异常"
     ],
     "difficulty": "简单",
     "tags": [
@@ -8946,7 +8945,7 @@ export const CS408_REAL_EXAM_PAPERS: ExamPaper[] = [
     "sectionName": "一、单项选择题",
     "domain": "cs_408",
     "subject": "计算机组成原理",
-    "chapter": "总线",
+    "chapter": "中断系统",
     "type": "choice",
     "question": "外部中断包括不可屏蔽中断（NMI）和可屏蔽中断。下列关于外部中断的叙述中，错误的是",
     "options": [
@@ -8955,11 +8954,12 @@ export const CS408_REAL_EXAM_PAPERS: ExamPaper[] = [
      "C. 不可屏蔽中断的优先级比可屏蔽中断的优先级高",
      "D. 可通过中断屏蔽字改变可屏蔽中断的处理优先级"
     ],
-    "correctAnswer": "C",
-    "explanation": "时钟 2.4 GHz、每周期传送 2 次，每秒传送 $4.8\\times10^9$ 次；每次每方向 2 B 数据，双向，带宽 $4.8\\text{ G}\\times2\\text{ B}\\times2=19.2$ GB/s。",
+    "correctAnswer": "B",
+    "explanation": "可屏蔽中断请求有效后，CPU 还要处于开中断状态且当前指令执行结束、未被屏蔽时才响应，并非立即响应，B 错误。",
     "keyPoints": [
-     "QPI",
-     "总线带宽"
+     "不可屏蔽中断",
+     "可屏蔽中断",
+     "屏蔽字"
     ],
     "difficulty": "简单",
     "tags": [

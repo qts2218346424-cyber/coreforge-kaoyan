@@ -385,7 +385,7 @@ export const CLASSIC_MATH_EXAM_PAPERS: ExamPaper[] = [
         "D. ③④."
       ],
       "correctAnswer": "B",
-      "explanation": "（11）【答案】 (B).\n\n【解】方法一 若 $AX = 0$ 的解为 $BX = 0$ 的解，则 $AX = 0$ 的基础解系所含的线性无关的解向量的个数不超过 $BX = 0$ 的基础解系所含的线性无关的解向量个数，即 $n - r(A) \\leqslant n - r(B)$ ，从而 $r(A) \\geqslant r(B)$ ；\n\n若 $AX = 0$ 与 $BX = 0$ 同解，则 $r(A) = r(B)$ ，反之不对，故应选（B）.\n\n方法二 取 $A = \\begin{pmatrix} 1 & 1 & -2 \\\\ 1 & 0 & -1 \\end{pmatrix}, B = (1 & 1 & 1), r(A) = 2 \\geqslant r(B) = 1,$\n\n但 $X = \\left( \\begin{array}{l}1\\\\ 1\\\\ 1 \\end{array} \\right)$ 为 $AX = 0$ 的解，不是 $BX = 0$ 的解，第2个命题不对；\n\n取 $\\mathbf{A} = (1\\quad 1\\quad -1)$ ， $\\pmb {B} = (1\\quad -1\\quad -1)$ ， $r(\\mathbf{A}) = r(\\mathbf{B})$\n\n但 $AX = 0$ 与 $BX = 0$ 不同解，第4个命题不对，应选（B）.\n\n方法点评：本题考查两个齐次线性方程组的解与系数矩阵的秩的关系，\n\n齐次线性方程组系数矩阵的秩即为方程组中约束条件的个数，系数矩阵的秩越大则约束条件越多，解就越少；系数矩阵的秩越小则约束条件越少，解就越多。设 $AX = 0$ 与 $BX = 0$ 为两个齐次线性方程组，则：\n\n（1）若 $AX = 0$ 与 $BX = 0$ 同解，则 $r(A) = r(B)$ ，反之不对；  \n（2）若 $AX = 0$ 的解为 $BX = 0$ 的解，则 $r(A) \\geqslant r(B)$   \n（3）若 $AX = 0$ 的解为 $BX = 0$ 的解，反之不对，则 $r(A) > r(B)$   \n（4）若 $AX = 0$ 的解为 $BX = 0$ 的解，且 $r(A) = r(B)$ ，则 $AX = 0$ 与 $BX = 0$ 同解.",
+      "explanation": "（11）【答案】 (B).\n\n【解】方法一 若 $AX = 0$ 的解为 $BX = 0$ 的解，则 $AX = 0$ 的基础解系所含的线性无关的解向量的个数不超过 $BX = 0$ 的基础解系所含的线性无关的解向量个数，即 $n - r(A) \\leqslant n - r(B)$ ，从而 $r(A) \\geqslant r(B)$ ；\n\n若 $AX = 0$ 与 $BX = 0$ 同解，则 $r(A) = r(B)$ ，反之不对，故应选（B）.\n\n方法二 取 $A = \\begin{pmatrix} 1 & 1 & -2 \\\\ 1 & 0 & -1 \\end{pmatrix}, B = (1, 1, 1), r(A) = 2 \\geqslant r(B) = 1,$\n\n但 $X = \\left( \\begin{array}{l}1\\\\ 1\\\\ 1 \\end{array} \\right)$ 为 $AX = 0$ 的解，不是 $BX = 0$ 的解，第2个命题不对；\n\n取 $\\mathbf{A} = (1\\quad 1\\quad -1)$ ， $\\pmb {B} = (1\\quad -1\\quad -1)$ ， $r(\\mathbf{A}) = r(\\mathbf{B})$\n\n但 $AX = 0$ 与 $BX = 0$ 不同解，第4个命题不对，应选（B）.\n\n方法点评：本题考查两个齐次线性方程组的解与系数矩阵的秩的关系，\n\n齐次线性方程组系数矩阵的秩即为方程组中约束条件的个数，系数矩阵的秩越大则约束条件越多，解就越少；系数矩阵的秩越小则约束条件越少，解就越多。设 $AX = 0$ 与 $BX = 0$ 为两个齐次线性方程组，则：\n\n（1）若 $AX = 0$ 与 $BX = 0$ 同解，则 $r(A) = r(B)$ ，反之不对；  \n（2）若 $AX = 0$ 的解为 $BX = 0$ 的解，则 $r(A) \\geqslant r(B)$   \n（3）若 $AX = 0$ 的解为 $BX = 0$ 的解，反之不对，则 $r(A) > r(B)$   \n（4）若 $AX = 0$ 的解为 $BX = 0$ 的解，且 $r(A) = r(B)$ ，则 $AX = 0$ 与 $BX = 0$ 同解.",
       "steps": [
         "分析题设函数/矩阵/分布特性",
         "结合判定定理或排除法判别",
@@ -597,8 +597,8 @@ export const CLASSIC_MATH_EXAM_PAPERS: ExamPaper[] = [
       "confidence": "medium",
       "answerNote": "解析笔误修正：方法点评中反函数二阶导数公式漏了负号，g''(y) 应为 -f''(x)/f'(x)^3，已更正；主推导与答案不受影响。",
       "steps": [
-        "第(1)问：设 $y = f(x)$ 可导且 $f^{\\prime}(x)\\neq 0$ ，则 $y = f(x)$ 存在反函数 $x = g...",
-        "第(2)问：设 $y = f(x)$ 二阶可导且 $f^{\\prime}(x)\\neq 0$ ，则 $y = f(x)$ 存在反函数 $x =..."
+        "第(1)问：设 $y = f(x)$ 可导且 $f^{\\prime}(x)\\neq 0$ ，则 $y = f(x)$ 存在反函数 $x = g(y),x = g(y)$ 可导且 $g^{\\prime}(y) = \\frac{1}{f^{\\prime}(x)}.$",
+        "第(2)问：设 $y = f(x)$ 二阶可导且 $f^{\\prime}(x)\\neq 0$ ，则 $y = f(x)$ 存在反函数 $x = g(y),x = g(y)$ 二阶可导且 $g^{\\prime \\prime}(y) = \\frac{\\mathrm{d}[g^{\\prime}(y)]}{\\mathrm{d}y} = \\frac{\\mathrm{d}\\left[\\frac{1}{f^{\\prime}(x)}\\right]}{\\mathrm{d}y} = \\frac{\\mathrm{d}}{\\mathrm{d}x}\\left[\\frac{1}{f^{\\prime}(x)}\\right]^{'} = \\frac{\\left[\\frac{1}{f^{\\prime}(x)}\\right]^{'}}{\\mathrm{d}y} = -\\frac{f^{\\prime\\prime}(x)}{f^{\\prime3}(x)}.$"
       ],
       "keyPoints": [
         "2003数一",
@@ -652,7 +652,7 @@ export const CLASSIC_MATH_EXAM_PAPERS: ExamPaper[] = [
       "score": 10,
       "sectionName": "三、解答题（大题 九）",
       "domain": "math",
-      "subject": "高等数学",
+      "subject": "线性代数",
       "scope": [
         "数一"
       ],
@@ -664,8 +664,8 @@ export const CLASSIC_MATH_EXAM_PAPERS: ExamPaper[] = [
       "confidence": "medium",
       "answerNote": "解析笔误修正：方法二中特征向量 α₃ 漏写一个分量，已补为 (1,1,1)；并删去解析末尾误入的“#”。特征值与特征向量经核对无误。",
       "steps": [
-        "第(1)问：设 $A\\pmb {\\alpha} = \\lambda_0\\pmb{\\alpha}$ ，则 $f(\\mathbf{A})\\pmb ...",
-        "第(2)问：设 $A\\alpha = \\lambda_0\\alpha$ 且 $P^{-1}AP = B$ ，则 $B\\cdot P^{-1}\\..."
+        "第(1)问：设 $A\\pmb {\\alpha} = \\lambda_0\\pmb{\\alpha}$ ，则 $f(\\mathbf{A})\\pmb {\\alpha} = f(\\lambda_0)\\pmb{\\alpha}$。",
+        "第(2)问：设 $A\\alpha = \\lambda_0\\alpha$ 且 $P^{-1}AP = B$ ，则 $B\\cdot P^{-1}\\alpha = \\lambda_0P^{-1}\\alpha$ ，即 $\\mathbf{A}$ 与 $\\pmb{B}$ 特征值相同， $\\pmb{B}$ 的属于特征值 $\\lambda_0$ 的特征向量为 $P^{-1}\\alpha$。"
       ],
       "keyPoints": [
         "2003数一",
@@ -719,7 +719,7 @@ export const CLASSIC_MATH_EXAM_PAPERS: ExamPaper[] = [
       "score": 10,
       "sectionName": "三、解答题（大题 十一）",
       "domain": "math",
-      "subject": "线性代数",
+      "subject": "概率论与数理统计",
       "scope": [
         "数一"
       ],
