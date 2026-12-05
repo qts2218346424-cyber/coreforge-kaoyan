@@ -22,6 +22,7 @@ import { booksRouter } from './routes/books.js'
 import { memoryRouter } from './routes/memory.js'
 import { flashcardsRouter } from './routes/flashcards.js'
 import { bookMistakesRouter } from './routes/book-mistakes.js'
+import { paperPagesRouter } from './routes/paper-pages.js'
 import { authRouter } from './routes/auth.js'
 import { authenticate, readOnlyGuard } from './middleware/auth.js'
 import { adaptiveCompression } from './middleware/compression.js'
@@ -158,6 +159,7 @@ app.use('/api', booksRouter)
 app.use('/api', memoryRouter)
 app.use('/api', flashcardsRouter)
 app.use('/api', bookMistakesRouter)
+app.use('/api', paperPagesRouter)
 
 // ===== Background Services =====
 startWatcher()

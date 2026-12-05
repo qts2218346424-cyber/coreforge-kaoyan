@@ -14,7 +14,7 @@
     "typecheck:server": "tsc -p server/tsconfig.json --noEmit",
     "build:server": "npm run typecheck:server && esbuild server/index.ts --bundle --platform=node --format=esm --outfile=dist-server/server.mjs --banner:js=\"import { createRequire } from 'node:module'; const require = createRequire(import.meta.url);\"",
     "build:all": "npm run build && npm run build:server",
-    "test:server": "tsx --test server/__tests__/security-and-core.test.ts",
+    "test:server": "tsx --test server/__tests__/security-and-core.test.ts server/__tests__/obs-signer.test.ts",
     "electron:dev": "concurrently -n VITE,API,ELECTRON -c blue,green,magenta \"vite\" \"tsx watch server/index.ts\" \"wait-on http://localhost:3001 && electron .\"",
     "pack": "npm run build:all && electron-builder --win",
     "preview": "vite preview",
