@@ -30,6 +30,10 @@ import {
 } from '../../data/englishPracticeData'
 import { ALL_ENGLISH_REAL_PAPERS } from '../../data/examPapers'
 import type { ExamPaper, ExamPaperQuestion } from '../../data/examPapers/types'
+import {
+  isWritingQuestion,
+  isNewTypeQuestion,
+} from '../../data/englishPassageUtils'
 import { authService } from '../../services/auth'
 import MarkdownRenderer from '../MarkdownRenderer'
 import EnglishClozeViewer from './EnglishClozeViewer'
@@ -116,11 +120,13 @@ function extractRealPapersBySection(): {
   realReadings: EnglishReadingPassage[]
   realNewTypeGroups: CustomQuestionGroup[]
   realTranslationGroups: CustomQuestionGroup[]
+  realWritingGroups: CustomQuestionGroup[]
 } {
   const realClozes: EnglishClozeExam[] = []
   const realReadings: EnglishReadingPassage[] = []
   const realNewTypeGroups: CustomQuestionGroup[] = []
   const realTranslationGroups: CustomQuestionGroup[] = []
+  const realWritingGroups: CustomQuestionGroup[] = []
 
   const sortedPapers: ExamPaper[] = [...ALL_ENGLISH_REAL_PAPERS].sort(
     (a, b) => b.year - a.year
@@ -210,13 +216,10 @@ function extractRealPapersBySection(): {
       }
     }
 
-    // 3. 新题型 (Part B)
+    // 3. 新题型 (Part B)：先排除写作题（Section III/IV Writing Part B 也含 "Part B"），
+    // 再用 Reading Comprehension Part B 精确匹配，避免大作文被正则误收
     const partBPassage = passages.find((p) => p.id === 'partb')
-    const partBQs: ExamPaperQuestion[] = questions.filter(
-      (q) =>
-        q.passageId === 'partb' ||
-        /Part B|新题型/i.test(q.sectionName || '')
-    )
+    const partBQs: ExamPaperQuestion[] = questions.filter((q) => isNewTypeQuestion(q))
     if (partBQs.length > 0) {
       const mappedPartB: CustomEnglishQuestion[] = partBQs.map((q) => ({
         id: q.id,
@@ -286,6 +289,37 @@ function extractRealPapersBySection(): {
         isRealExam: true,
       })
     }
+    // 5. 写作 (Section III/IV Writing)：大小作文单独成组，用主观题渲染（带 textarea），
+    // 不再混入新题型
+    const writingQs: ExamPaperQuestion[] = questions.filter((q) => isWritingQuestion(q))
+    if (writingQs.length > 0) {
+      const mappedWriting: CustomEnglishQuestion[] = writingQs.map((q) => ({
+        id: q.id,
+        domain: 'english',
+        subject: '写作',
+        chapter: q.chapter || q.sectionName,
+        type: q.type,
+        difficulty: q.difficulty,
+        question: stripRealStemPrefix(q.question),
+        correctAnswer: q.correctAnswer,
+        explanation: q.explanation,
+      }))
+      realWritingGroups.push({
+        id: `real-writing-${paper.id}`,
+        title: `${paper.year} 年${catLabel}写作真题`,
+        subjectLabel: `${catLabel} · 写作`,
+        badgeLabel: `📝 ${paper.year} ${catLabel} · 写作`,
+        hasSharedPassage: false,
+        questions: mappedWriting,
+        year: paper.year,
+        examType,
+        summary:
+          (writingQs[0]?.question || '')
+            .replace(/\s+/g, ' ')
+            .slice(0, 130) + '...',
+        isRealExam: true,
+      })
+    }
   }
 
   return {
@@ -293,6 +327,7 @@ function extractRealPapersBySection(): {
     realReadings,
     realNewTypeGroups,
     realTranslationGroups,
+    realWritingGroups,
   }
 }
 
@@ -302,7 +337,7 @@ interface EnglishPracticeViewProps {
   refreshTrigger?: number
 }
 
-type ExtendedQuestionType = EnglishQuestionType | 'custom' | 'all'
+type ExtendedQuestionType = EnglishQuestionType | 'custom' | 'all' | 'writing'
 
 type PracticeActiveItem =
   | { type: 'cloze'; data: EnglishClozeExam }
@@ -742,6 +777,12 @@ export default function EnglishPracticeView({
     )
   }, [extractedRealData.realTranslationGroups])
 
+  // 写作真题无内置题库，直接采用提取结果
+  const mergedRealWritingGroups = useMemo<CustomQuestionGroup[]>(
+    () => extractedRealData.realWritingGroups,
+    [extractedRealData.realWritingGroups]
+  )
+
   const availableYears = useMemo(() => {
     const years = new Set<number>()
     mergedClozes.forEach((c) => years.add(c.year))
@@ -754,12 +795,16 @@ export default function EnglishPracticeView({
     mergedRealTranslationGroups.forEach((g) => {
       if (g.year) years.add(g.year)
     })
+    mergedRealWritingGroups.forEach((g) => {
+      if (g.year) years.add(g.year)
+    })
     return Array.from(years).sort((a, b) => b - a)
   }, [
     mergedClozes,
     mergedReadings,
     mergedRealNewTypeGroups,
     mergedRealTranslationGroups,
+    mergedRealWritingGroups,
   ])
 
   // 自动拉取用户通过 PDF 提取或手动导入的自定义英语题库
@@ -951,15 +996,34 @@ export default function EnglishPracticeView({
     })
   }, [mergedRealTranslationGroups, selectedExam, selectedYear, searchQuery])
 
+  const filteredRealWritingGroups = useMemo(() => {
+    const kw = searchQuery.trim().toLowerCase()
+    return mergedRealWritingGroups.filter((g) => {
+      if (selectedExam !== 'both' && g.examType && g.examType !== selectedExam) return false
+      if (selectedYear !== 'all' && String(g.year || '') !== selectedYear) return false
+      if (
+        kw &&
+        !g.title.toLowerCase().includes(kw) &&
+        !(g.summary || '').toLowerCase().includes(kw) &&
+        !String(g.year || '').includes(kw)
+      ) {
+        return false
+      }
+      return true
+    })
+  }, [mergedRealWritingGroups, selectedExam, selectedYear, searchQuery])
+
   const totalNewTypeCount = filteredNewTypes.length + filteredRealNewTypeGroups.length
   const totalTranslationCount =
     filteredTranslations.length + filteredRealTranslationGroups.length
+  const totalWritingCount = filteredRealWritingGroups.length
 
   const totalItemsCount =
     filteredClozes.length +
     filteredReadings.length +
     totalNewTypeCount +
     totalTranslationCount +
+    totalWritingCount +
     customGroups.length
 
   if (activeItem) {
@@ -989,6 +1053,7 @@ export default function EnglishPracticeView({
     { key: 'reading', label: '传统阅读 (Reading)', count: filteredReadings.length, emoji: '📖' },
     { key: 'new_type', label: '新题型 (New Types)', count: totalNewTypeCount, emoji: '🔀' },
     { key: 'translation', label: '英汉翻译 (Translation)', count: totalTranslationCount, emoji: '✍️' },
+    { key: 'writing', label: '写作 (Writing)', count: totalWritingCount, emoji: '📝' },
   ]
 
   return (
@@ -1499,6 +1564,71 @@ export default function EnglishPracticeView({
                     </span>
                     <span className="inline-flex items-center gap-1 font-bold text-blue-600 dark:text-blue-400 group-hover:translate-x-0.5 transition-transform">
                       <span>开始翻译</span>
+                      <ArrowRight className="w-3.5 h-3.5" />
+                    </span>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {(selectedType === 'all' || selectedType === 'writing') && totalWritingCount > 0 && (
+          <div className="space-y-3">
+            <div className="flex items-center justify-between gap-2">
+              <h3 className="text-xs font-bold text-slate-900 dark:text-slate-100 flex items-center gap-1.5">
+                <span className="text-base">📝</span>
+                <span>写作真题 (Section III/IV Writing · 小作文 10 分 / 大作文 20 分)</span>
+              </h3>
+              <div className="flex items-center gap-2 shrink-0">
+                <span className="text-[11px] text-slate-400">{totalWritingCount} 篇收录</span>
+                {selectedType === 'all' && totalWritingCount > 6 && (
+                  <button
+                    type="button"
+                    onClick={() => setSelectedType('writing')}
+                    className="text-[11px] font-bold text-orange-600 dark:text-orange-400 hover:underline cursor-pointer"
+                  >
+                    查看全部 {totalWritingCount} 篇 →
+                  </button>
+                )}
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              {(selectedType === 'all'
+                ? filteredRealWritingGroups.slice(0, 6)
+                : filteredRealWritingGroups
+              ).map((grp) => (
+                <div
+                  key={grp.id}
+                  onClick={() => setActiveItem({ type: 'custom_group', data: grp })}
+                  className="rounded-2xl border border-slate-200/90 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 hover:border-orange-300 dark:hover:border-orange-700 hover:shadow-sm transition-all cursor-pointer flex flex-col justify-between space-y-3 group"
+                >
+                  <div className="space-y-2">
+                    <div className="flex items-center justify-between text-[11px]">
+                      <span className="px-2 py-0.5 rounded-md bg-orange-50 dark:bg-orange-950/60 text-orange-700 dark:text-orange-300 font-bold border border-orange-200/60 dark:border-orange-800/60">
+                        {grp.year} 年 · {grp.examType === 'english_2' ? '英语(二)' : '英语(一)'}
+                      </span>
+                      <span className="text-slate-400 font-mono">
+                        {grp.questions.length} 道作文题
+                      </span>
+                    </div>
+
+                    <h4 className="text-sm font-bold text-slate-900 dark:text-slate-100 group-hover:text-orange-600 dark:group-hover:text-orange-400 transition-colors leading-snug">
+                      {grp.title}
+                    </h4>
+
+                    <p className="text-xs text-slate-500 dark:text-slate-400 line-clamp-2 leading-relaxed">
+                      {grp.summary}
+                    </p>
+                  </div>
+
+                  <div className="pt-2 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between text-xs">
+                    <span className="text-[11px] text-slate-400">
+                      全国统考真题 · 支持在线作答与 AI 批改
+                    </span>
+                    <span className="inline-flex items-center gap-1 font-bold text-orange-600 dark:text-orange-400 group-hover:translate-x-0.5 transition-transform">
+                      <span>开始写作</span>
                       <ArrowRight className="w-3.5 h-3.5" />
                     </span>
                   </div>
