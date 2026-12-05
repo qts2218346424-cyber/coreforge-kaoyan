@@ -8887,7 +8887,7 @@ export const CS408_REAL_EXAM_PAPERS: ExamPaper[] = [
     "sectionName": "一、单项选择题",
     "domain": "cs_408",
     "subject": "计算机组成原理",
-    "chapter": "异常与中断",
+    "chapter": "总线",
     "type": "choice",
     "question": "QPI 总线是一种点对点全双工同步串行总线，总线上的设备可同时接收和发送信息，每个方向可同时传输20位信息（16位数据+4位校验位），每个 QPI 数据包有80位信息，分2个时钟周期传送，每个时钟周期传送2次。因此，QPI 总线带宽为：每秒传送次数×2 B×2。若 QPI 时钟频率为2.4 GHz，则总线带宽为",
     "options": [
@@ -8897,10 +8897,10 @@ export const CS408_REAL_EXAM_PAPERS: ExamPaper[] = [
      "D. 38.4 GB/s"
     ],
     "correctAnswer": "C",
-    "explanation": "定时器到时、网络数据包到达都来自 CPU 外部设备，属于外部中断；缺页是访存时 CPU 内部检测到的异常（故障）。",
+    "explanation": "时钟 2.4 GHz、每周期传送 2 次，每秒传送 $4.8\\times10^9$ 次；每次每方向 2 B 数据，双向，带宽 $4.8\\text{ G}\\times2\\text{ B}\\times2=19.2$ GB/s。",
     "keyPoints": [
-     "外部中断",
-     "缺页异常"
+     "QPI",
+     "总线带宽"
     ],
     "difficulty": "简单",
     "tags": [
@@ -8916,7 +8916,7 @@ export const CS408_REAL_EXAM_PAPERS: ExamPaper[] = [
     "sectionName": "一、单项选择题",
     "domain": "cs_408",
     "subject": "计算机组成原理",
-    "chapter": "中断系统",
+    "chapter": "异常与中断",
     "type": "choice",
     "question": "下列事件中，属于外部中断事件的是\n\nⅠ．访存时缺页\nⅡ．定时器到时\nⅢ．网络数据包到达",
     "options": [
@@ -8925,12 +8925,11 @@ export const CS408_REAL_EXAM_PAPERS: ExamPaper[] = [
      "C. 仅Ⅱ、Ⅲ",
      "D. Ⅰ、Ⅱ和Ⅲ"
     ],
-    "correctAnswer": "B",
-    "explanation": "可屏蔽中断请求有效后，CPU 还要处于开中断状态且当前指令执行结束、未被屏蔽时才响应，并非立即响应，B 错误。",
+    "correctAnswer": "C",
+    "explanation": "定时器到时、网络数据包到达都来自 CPU 外部设备，属于外部中断；缺页是访存时 CPU 内部检测到的异常（故障）。",
     "keyPoints": [
-     "不可屏蔽中断",
-     "可屏蔽中断",
-     "屏蔽字"
+     "外部中断",
+     "缺页异常"
     ],
     "difficulty": "简单",
     "tags": [
@@ -8946,7 +8945,7 @@ export const CS408_REAL_EXAM_PAPERS: ExamPaper[] = [
     "sectionName": "一、单项选择题",
     "domain": "cs_408",
     "subject": "计算机组成原理",
-    "chapter": "总线",
+    "chapter": "中断系统",
     "type": "choice",
     "question": "外部中断包括不可屏蔽中断（NMI）和可屏蔽中断。下列关于外部中断的叙述中，错误的是",
     "options": [
@@ -8955,11 +8954,12 @@ export const CS408_REAL_EXAM_PAPERS: ExamPaper[] = [
      "C. 不可屏蔽中断的优先级比可屏蔽中断的优先级高",
      "D. 可通过中断屏蔽字改变可屏蔽中断的处理优先级"
     ],
-    "correctAnswer": "C",
-    "explanation": "时钟 2.4 GHz、每周期传送 2 次，每秒传送 $4.8\\times10^9$ 次；每次每方向 2 B 数据，双向，带宽 $4.8\\text{ G}\\times2\\text{ B}\\times2=19.2$ GB/s。",
+    "correctAnswer": "B",
+    "explanation": "可屏蔽中断请求有效后，CPU 还要处于开中断状态且当前指令执行结束、未被屏蔽时才响应，并非立即响应，B 错误。",
     "keyPoints": [
-     "QPI",
-     "总线带宽"
+     "不可屏蔽中断",
+     "可屏蔽中断",
+     "屏蔽字"
     ],
     "difficulty": "简单",
     "tags": [
