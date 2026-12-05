@@ -75,15 +75,19 @@ export const ENGLISH_EXAM_PAPERS: ExamPaper[] = [
       "subject": "英语知识运用",
       "chapter": "完形填空",
       "type": "choice",
-      "question": "【2011 考研英语一 · 完形填空 第 1 题】\n\n**篇章背景**：探究笑与幽默对人体身心健康的生理学机理（laughter therapy 与内啡肽释放）。\n请根据上下文语境选出第 [1] 空的最佳填空词汇：",
+      "question": "第1空（见完形原文 [1]）：But [1] some claims to the contrary, laughing probably has little influence on physical fitness.",
       "options": [
-        "A. physiological",
-        "B. psychological",
-        "C. unpredictable",
-        "D. indispensable"
+        "A. among",
+        "B. except",
+        "C. despite",
+        "D. like"
       ],
-      "correctAnswer": "A",
-      "explanation": "【2011 英语一完形第 1 题详解】：考查段落主题词汇与逻辑修饰关系，结合医学实验上下文确定最佳实词/连词搭配。",
+      "correctAnswer": "C",
+      "explanation": "despite 表“尽管”，与后文“laughing probably has little influence on physical fitness”构成让步：尽管有相反说法，笑对体能影响仍很小。among、except、like 均无法衔接“相反主张”与转折结论。",
+      "keyPoints": [
+        "despite 表让步",
+        "claims to the contrary"
+      ],
       "difficulty": "中等",
       "tags": [
         "考研英语一",
@@ -102,15 +106,19 @@ export const ENGLISH_EXAM_PAPERS: ExamPaper[] = [
       "subject": "英语知识运用",
       "chapter": "完形填空",
       "type": "choice",
-      "question": "【2011 考研英语一 · 完形填空 第 2 题】\n\n**篇章背景**：探究笑与幽默对人体身心健康的生理学机理（laughter therapy 与内啡肽释放）。\n请根据上下文语境选出第 [2] 空的最佳填空词汇：",
+      "question": "第2空（见完形原文 [2]）：Laughter does [2] short-term changes in the function of the heart and its blood vessels, [3] heart rate and oxygen consumption.",
       "options": [
-        "A. physiological",
-        "B. psychological",
-        "C. unpredictable",
-        "D. indispensable"
+        "A. reflect",
+        "B. demand",
+        "C. indicate",
+        "D. produce"
       ],
-      "correctAnswer": "B",
-      "explanation": "【2011 英语一完形第 2 题详解】：考查段落主题词汇与逻辑修饰关系，结合医学实验上下文确定最佳实词/连词搭配。",
+      "correctAnswer": "D",
+      "explanation": "前文承认笑几乎不影响体能，本句则说笑确实会带来心脏与血管功能的短期变化，produce“产生、引起”与 changes 搭配最自然；reflect、demand、indicate 都不能准确说明笑对生理功能的主动作用。",
+      "keyPoints": [
+        "produce changes",
+        "does 表强调"
+      ],
       "difficulty": "中等",
       "tags": [
         "考研英语一",
@@ -129,15 +137,19 @@ export const ENGLISH_EXAM_PAPERS: ExamPaper[] = [
       "subject": "英语知识运用",
       "chapter": "完形填空",
       "type": "choice",
-      "question": "【2011 考研英语一 · 完形填空 第 3 题】\n\n**篇章背景**：探究笑与幽默对人体身心健康的生理学机理（laughter therapy 与内啡肽释放）。\n请根据上下文语境选出第 [3] 空的最佳填空词汇：",
+      "question": "第3空（见完形原文 [3]）：Laughter does [2] short-term changes in the function of the heart and its blood vessels, [3] heart rate and oxygen consumption.",
       "options": [
-        "A. physiological",
-        "B. psychological",
-        "C. unpredictable",
-        "D. indispensable"
+        "A. stabilizing",
+        "B. boosting",
+        "C. impairing",
+        "D. determining"
       ],
-      "correctAnswer": "C",
-      "explanation": "【2011 英语一完形第 3 题详解】：考查段落主题词汇与逻辑修饰关系，结合医学实验上下文确定最佳实词/连词搭配。",
+      "correctAnswer": "B",
+      "explanation": "空格补充“changes in the function of the heart”，即心率与耗氧量如何变化；后文将大笑与走路、慢跑对比，暗示短期升高而非损害，boosting“提升”贴合。stabilizing 为稳定、impairing 为损害、determining 为决定，与“短期变化”及运动类比不符。",
+      "keyPoints": [
+        "boosting heart rate",
+        "与运动类比"
+      ],
       "difficulty": "中等",
       "tags": [
         "考研英语一",
@@ -156,15 +168,19 @@ export const ENGLISH_EXAM_PAPERS: ExamPaper[] = [
       "subject": "英语知识运用",
       "chapter": "完形填空",
       "type": "choice",
-      "question": "【2011 考研英语一 · 完形填空 第 4 题】\n\n**篇章背景**：探究笑与幽默对人体身心健康的生理学机理（laughter therapy 与内啡肽释放）。\n请根据上下文语境选出第 [4] 空的最佳填空词汇：",
+      "question": "第4空（见完形原文 [4]）：But because hard laughter is difficult to [4], a good laugh is unlikely to have [5] benefits the way, say, walking or jogging does.",
       "options": [
-        "A. physiological",
-        "B. psychological",
-        "C. unpredictable",
-        "D. indispensable"
+        "A. transmit",
+        "B. sustain",
+        "C. evaluate",
+        "D. observe"
       ],
-      "correctAnswer": "D",
-      "explanation": "【2011 英语一完形第 4 题详解】：考查段落主题词汇与逻辑修饰关系，结合医学实验上下文确定最佳实词/连词搭配。",
+      "correctAnswer": "B",
+      "explanation": "大笑难以像步行、慢跑那样带来持续健身效果，原因是难以长时间维持，sustain“持续、维持”正确；transmit、evaluate、observe 均不说明强度难以保持。",
+      "keyPoints": [
+        "sustain 维持",
+        "hard laughter 难持续"
+      ],
       "difficulty": "中等",
       "tags": [
         "考研英语一",
@@ -183,15 +199,19 @@ export const ENGLISH_EXAM_PAPERS: ExamPaper[] = [
       "subject": "英语知识运用",
       "chapter": "完形填空",
       "type": "choice",
-      "question": "【2011 考研英语一 · 完形填空 第 5 题】\n\n**篇章背景**：探究笑与幽默对人体身心健康的生理学机理（laughter therapy 与内啡肽释放）。\n请根据上下文语境选出第 [5] 空的最佳填空词汇：",
+      "question": "第5空（见完形原文 [5]）：But because hard laughter is difficult to [4], a good laugh is unlikely to have [5] benefits the way, say, walking or jogging does.",
       "options": [
-        "A. physiological",
-        "B. psychological",
-        "C. unpredictable",
-        "D. indispensable"
+        "A. measurable",
+        "B. manageable",
+        "C. affordable",
+        "D. renewable"
       ],
       "correctAnswer": "A",
-      "explanation": "【2011 英语一完形第 5 题详解】：考查段落主题词汇与逻辑修饰关系，结合医学实验上下文确定最佳实词/连词搭配。",
+      "explanation": "因大笑难持续，故“unlikely to have __ benefits”，即可测量、可观的健身益处，measurable 对应体能效果可量化；manageable、affordable、renewable 与健身效益无关。",
+      "keyPoints": [
+        "measurable benefits",
+        "可量化的健身益处"
+      ],
       "difficulty": "中等",
       "tags": [
         "考研英语一",
@@ -210,15 +230,18 @@ export const ENGLISH_EXAM_PAPERS: ExamPaper[] = [
       "subject": "英语知识运用",
       "chapter": "完形填空",
       "type": "choice",
-      "question": "【2011 考研英语一 · 完形填空 第 6 题】\n\n**篇章背景**：探究笑与幽默对人体身心健康的生理学机理（laughter therapy 与内啡肽释放）。\n请根据上下文语境选出第 [6] 空的最佳填空词汇：",
+      "question": "第6空（见完形原文 [6]）：[6], instead of straining muscles to build them, as exercise does, laughter apparently accomplishes the [7].",
       "options": [
-        "A. physiological",
-        "B. psychological",
-        "C. unpredictable",
-        "D. indispensable"
+        "A. In turn",
+        "B. In fact",
+        "C. In addition",
+        "D. In brief"
       ],
       "correctAnswer": "B",
-      "explanation": "【2011 英语一完形第 6 题详解】：考查段落主题词汇与逻辑修饰关系，结合医学实验上下文确定最佳实词/连词搭配。",
+      "explanation": "上段说笑几乎无健身功效，本段转而指出笑其实让肌肉放松，与运动练肌相反，In fact“事实上”起转折澄清；In turn、In addition、In brief 逻辑衔接较弱。",
+      "keyPoints": [
+        "In fact 转折澄清"
+      ],
       "difficulty": "中等",
       "tags": [
         "考研英语一",
@@ -237,15 +260,19 @@ export const ENGLISH_EXAM_PAPERS: ExamPaper[] = [
       "subject": "英语知识运用",
       "chapter": "完形填空",
       "type": "choice",
-      "question": "【2011 考研英语一 · 完形填空 第 7 题】\n\n**篇章背景**：探究笑与幽默对人体身心健康的生理学机理（laughter therapy 与内啡肽释放）。\n请根据上下文语境选出第 [7] 空的最佳填空词汇：",
+      "question": "第7空（见完形原文 [7]）：[6], instead of straining muscles to build them, as exercise does, laughter apparently accomplishes the [7].",
       "options": [
-        "A. physiological",
-        "B. psychological",
-        "C. unpredictable",
-        "D. indispensable"
+        "A. opposite",
+        "B. impossible",
+        "C. average",
+        "D. expected"
       ],
-      "correctAnswer": "C",
-      "explanation": "【2011 英语一完形第 7 题详解】：考查段落主题词汇与逻辑修饰关系，结合医学实验上下文确定最佳实词/连词搭配。",
+      "correctAnswer": "A",
+      "explanation": "“instead of straining muscles to build them…laughter apparently accomplishes the __”明确对比：运动拉紧增肌，笑则做相反之事，opposite 正确；impossible、average、expected 无法体现与“strain to build”的对立。",
+      "keyPoints": [
+        "the opposite",
+        "instead of 对比"
+      ],
       "difficulty": "中等",
       "tags": [
         "考研英语一",
@@ -264,15 +291,19 @@ export const ENGLISH_EXAM_PAPERS: ExamPaper[] = [
       "subject": "英语知识运用",
       "chapter": "完形填空",
       "type": "choice",
-      "question": "【2011 考研英语一 · 完形填空 第 8 题】\n\n**篇章背景**：探究笑与幽默对人体身心健康的生理学机理（laughter therapy 与内啡肽释放）。\n请根据上下文语境选出第 [8] 空的最佳填空词汇：",
+      "question": "第8空（见完形原文 [8]）：Studies dating back to the 1930s indicate that laughter [8] muscles, decreasing muscle tone for up to 45 minutes after the laugh dies down.",
       "options": [
-        "A. physiological",
-        "B. psychological",
-        "C. unpredictable",
-        "D. indispensable"
+        "A. hardens",
+        "B. weakens",
+        "C. tightens",
+        "D. relaxes"
       ],
       "correctAnswer": "D",
-      "explanation": "【2011 英语一完形第 8 题详解】：考查段落主题词汇与逻辑修饰关系，结合医学实验上下文确定最佳实词/连词搭配。",
+      "explanation": "后文“decreasing muscle tone for up to 45 minutes”直接说明笑降低肌张力，relaxes“使放松”与 decrease tone 同义；hardens、tightens 为绷紧，weakens 偏力量减弱，不如 relaxes 贴合肌张力下降。",
+      "keyPoints": [
+        "relaxes muscles",
+        "decreasing muscle tone"
+      ],
       "difficulty": "中等",
       "tags": [
         "考研英语一",
@@ -291,15 +322,19 @@ export const ENGLISH_EXAM_PAPERS: ExamPaper[] = [
       "subject": "英语知识运用",
       "chapter": "完形填空",
       "type": "choice",
-      "question": "【2011 考研英语一 · 完形填空 第 9 题】\n\n**篇章背景**：探究笑与幽默对人体身心健康的生理学机理（laughter therapy 与内啡肽释放）。\n请根据上下文语境选出第 [9] 空的最佳填空词汇：",
+      "question": "第9空（见完形原文 [9]）：Such bodily reaction might conceivably help [9] the effects of psychological stress.",
       "options": [
-        "A. physiological",
-        "B. psychological",
-        "C. unpredictable",
-        "D. indispensable"
+        "A. aggravate",
+        "B. generate",
+        "C. moderate",
+        "D. enhance"
       ],
-      "correctAnswer": "A",
-      "explanation": "【2011 英语一完形第 9 题详解】：考查段落主题词汇与逻辑修饰关系，结合医学实验上下文确定最佳实词/连词搭配。",
+      "correctAnswer": "C",
+      "explanation": "肌肉放松或可缓和心理压力的影响，moderate“缓和、减轻”正确；aggravate 为加重、generate 为产生、enhance 为增强，方向与“有助应对压力”相反或无关。",
+      "keyPoints": [
+        "moderate 缓和",
+        "心理压力"
+      ],
       "difficulty": "中等",
       "tags": [
         "考研英语一",
@@ -318,15 +353,19 @@ export const ENGLISH_EXAM_PAPERS: ExamPaper[] = [
       "subject": "英语知识运用",
       "chapter": "完形填空",
       "type": "choice",
-      "question": "【2011 考研英语一 · 完形填空 第 10 题】\n\n**篇章背景**：探究笑与幽默对人体身心健康的生理学机理（laughter therapy 与内啡肽释放）。\n请根据上下文语境选出第 [10] 空的最佳填空词汇：",
+      "question": "第10空（见完形原文 [10]）：Anyway, the act of laughing probably does produce other types of [10] feedback that improve an individual's emotional state.",
       "options": [
-        "A. physiological",
-        "B. psychological",
-        "C. unpredictable",
-        "D. indispensable"
+        "A. physical",
+        "B. mental",
+        "C. subconscious",
+        "D. internal"
       ],
-      "correctAnswer": "B",
-      "explanation": "【2011 英语一完形第 10 题详解】：考查段落主题词汇与逻辑修饰关系，结合医学实验上下文确定最佳实词/连词搭配。",
+      "correctAnswer": "A",
+      "explanation": "身体反应作为反馈改善情绪，physical“身体的”与 bodily reaction、后文肌肉表情实验一致；mental、subconscious、internal 不如 physical 点明“身体—情绪”回路。",
+      "keyPoints": [
+        "physical feedback",
+        "身体—情绪回路"
+      ],
       "difficulty": "中等",
       "tags": [
         "考研英语一",
@@ -345,15 +384,18 @@ export const ENGLISH_EXAM_PAPERS: ExamPaper[] = [
       "subject": "英语知识运用",
       "chapter": "完形填空",
       "type": "choice",
-      "question": "【2011 考研英语一 · 完形填空 第 11 题】\n\n**篇章背景**：探究笑与幽默对人体身心健康的生理学机理（laughter therapy 与内啡肽释放）。\n请根据上下文语境选出第 [11] 空的最佳填空词汇：",
+      "question": "第11空（见完形原文 [11]）：[11] one classical theory of emotion, our feelings are partially rooted [12] physical reactions.",
       "options": [
-        "A. physiological",
-        "B. psychological",
-        "C. unpredictable",
-        "D. indispensable"
+        "A. Except for",
+        "B. According to",
+        "C. Due to",
+        "D. As for"
       ],
-      "correctAnswer": "C",
-      "explanation": "【2011 英语一完形第 11 题详解】：考查段落主题词汇与逻辑修饰关系，结合医学实验上下文确定最佳实词/连词搭配。",
+      "correctAnswer": "B",
+      "explanation": "“__ one classical theory of emotion”引出理论依据，用 According to“根据”；Except for、Due to、As for 都不能用来引出理论观点。",
+      "keyPoints": [
+        "According to 引出理论"
+      ],
       "difficulty": "中等",
       "tags": [
         "考研英语一",
@@ -372,15 +414,18 @@ export const ENGLISH_EXAM_PAPERS: ExamPaper[] = [
       "subject": "英语知识运用",
       "chapter": "完形填空",
       "type": "choice",
-      "question": "【2011 考研英语一 · 完形填空 第 12 题】\n\n**篇章背景**：探究笑与幽默对人体身心健康的生理学机理（laughter therapy 与内啡肽释放）。\n请根据上下文语境选出第 [12] 空的最佳填空词汇：",
+      "question": "第12空（见完形原文 [12]）：[11] one classical theory of emotion, our feelings are partially rooted [12] physical reactions.",
       "options": [
-        "A. physiological",
-        "B. psychological",
-        "C. unpredictable",
-        "D. indispensable"
+        "A. with",
+        "B. on",
+        "C. in",
+        "D. at"
       ],
-      "correctAnswer": "D",
-      "explanation": "【2011 英语一完形第 12 题详解】：考查段落主题词汇与逻辑修饰关系，结合医学实验上下文确定最佳实词/连词搭配。",
+      "correctAnswer": "C",
+      "explanation": "be rooted in 为固定搭配，表示“植根于、源于”；with、on、at 均不能与 rooted 构成此义。",
+      "keyPoints": [
+        "be rooted in 固定搭配"
+      ],
       "difficulty": "中等",
       "tags": [
         "考研英语一",
@@ -399,15 +444,19 @@ export const ENGLISH_EXAM_PAPERS: ExamPaper[] = [
       "subject": "英语知识运用",
       "chapter": "完形填空",
       "type": "choice",
-      "question": "【2011 考研英语一 · 完形填空 第 13 题】\n\n**篇章背景**：探究笑与幽默对人体身心健康的生理学机理（laughter therapy 与内啡肽释放）。\n请根据上下文语境选出第 [13] 空的最佳填空词汇：",
+      "question": "第13空（见完形原文 [13]）：It was argued at the end of the 19th century that humans do not cry [13] they are sad but they become sad when the tears begin to flow.",
       "options": [
-        "A. physiological",
-        "B. psychological",
-        "C. unpredictable",
-        "D. indispensable"
+        "A. unless",
+        "B. until",
+        "C. if",
+        "D. because"
       ],
-      "correctAnswer": "A",
-      "explanation": "【2011 英语一完形第 13 题详解】：考查段落主题词汇与逻辑修饰关系，结合医学实验上下文确定最佳实词/连词搭配。",
+      "correctAnswer": "D",
+      "explanation": "“humans do not cry __ they are sad but they become sad when the tears begin to flow”否定“因悲伤而哭”，主张先有眼泪后有悲伤，because 符合被否定的因果；unless、until、if 无法构成“不是因为…而是…”的对照。",
+      "keyPoints": [
+        "because 因果",
+        "not...but... 对照"
+      ],
       "difficulty": "中等",
       "tags": [
         "考研英语一",
@@ -426,15 +475,18 @@ export const ENGLISH_EXAM_PAPERS: ExamPaper[] = [
       "subject": "英语知识运用",
       "chapter": "完形填空",
       "type": "choice",
-      "question": "【2011 考研英语一 · 完形填空 第 14 题】\n\n**篇章背景**：探究笑与幽默对人体身心健康的生理学机理（laughter therapy 与内啡肽释放）。\n请根据上下文语境选出第 [14] 空的最佳填空词汇：",
+      "question": "第14空（见完形原文 [14]）：Although sadness also [14] tears, evidence suggests that emotions can flow [15] muscular responses.",
       "options": [
-        "A. physiological",
-        "B. psychological",
-        "C. unpredictable",
-        "D. indispensable"
+        "A. exhausts",
+        "B. follows",
+        "C. precedes",
+        "D. suppresses"
       ],
-      "correctAnswer": "B",
-      "explanation": "【2011 英语一完形第 14 题详解】：考查段落主题词汇与逻辑修饰关系，结合医学实验上下文确定最佳实词/连词搭配。",
+      "correctAnswer": "C",
+      "explanation": "“Although sadness also __ tears”让步：悲伤也会在流泪之前出现，但证据仍显示情绪可源于肌肉反应，precedes“先于”正确；exhausts、follows、suppresses 与“先有生理后有情绪”的讨论方向不符。",
+      "keyPoints": [
+        "precedes 先于"
+      ],
       "difficulty": "中等",
       "tags": [
         "考研英语一",
@@ -453,15 +505,18 @@ export const ENGLISH_EXAM_PAPERS: ExamPaper[] = [
       "subject": "英语知识运用",
       "chapter": "完形填空",
       "type": "choice",
-      "question": "【2011 考研英语一 · 完形填空 第 15 题】\n\n**篇章背景**：探究笑与幽默对人体身心健康的生理学机理（laughter therapy 与内啡肽释放）。\n请根据上下文语境选出第 [15] 空的最佳填空词汇：",
+      "question": "第15空（见完形原文 [15]）：Although sadness also [14] tears, evidence suggests that emotions can flow [15] muscular responses.",
       "options": [
-        "A. physiological",
-        "B. psychological",
-        "C. unpredictable",
-        "D. indispensable"
+        "A. into",
+        "B. from",
+        "C. towards",
+        "D. beyond"
       ],
-      "correctAnswer": "C",
-      "explanation": "【2011 英语一完形第 15 题详解】：考查段落主题词汇与逻辑修饰关系，结合医学实验上下文确定最佳实词/连词搭配。",
+      "correctAnswer": "B",
+      "explanation": "“emotions can flow __ muscular responses”即情绪可来自肌肉反应，from 表示来源；into、towards、beyond 不能表达“由肌肉反应流出/产生”。",
+      "keyPoints": [
+        "flow from 来源"
+      ],
       "difficulty": "中等",
       "tags": [
         "考研英语一",
@@ -480,15 +535,19 @@ export const ENGLISH_EXAM_PAPERS: ExamPaper[] = [
       "subject": "英语知识运用",
       "chapter": "完形填空",
       "type": "choice",
-      "question": "【2011 考研英语一 · 完形填空 第 16 题】\n\n**篇章背景**：探究笑与幽默对人体身心健康的生理学机理（laughter therapy 与内啡肽释放）。\n请根据上下文语境选出第 [16] 空的最佳填空词汇：",
+      "question": "第16空（见完形原文 [16]）：In an experiment published in 1988, social psychologist Fritz Strack of the University of Würzburg in Germany asked volunteers to [16] a pen either with their teeth – thereby creating an artificial smile – or with their lips, which would produce a(n) [17] expression.",
       "options": [
-        "A. physiological",
-        "B. psychological",
-        "C. unpredictable",
-        "D. indispensable"
+        "A. fetch",
+        "B. bite",
+        "C. pick",
+        "D. hold"
       ],
       "correctAnswer": "D",
-      "explanation": "【2011 英语一完形第 16 题详解】：考查段落主题词汇与逻辑修饰关系，结合医学实验上下文确定最佳实词/连词搭配。",
+      "explanation": "实验要求志愿者用牙或唇叼住笔以做出表情，hold“含住、固定”最贴切；fetch、bite、pick 不能准确描述持续叼笔以塑造口型。",
+      "keyPoints": [
+        "hold 含住",
+        "人工笑脸实验"
+      ],
       "difficulty": "中等",
       "tags": [
         "考研英语一",
@@ -507,15 +566,19 @@ export const ENGLISH_EXAM_PAPERS: ExamPaper[] = [
       "subject": "英语知识运用",
       "chapter": "完形填空",
       "type": "choice",
-      "question": "【2011 考研英语一 · 完形填空 第 17 题】\n\n**篇章背景**：探究笑与幽默对人体身心健康的生理学机理（laughter therapy 与内啡肽释放）。\n请根据上下文语境选出第 [17] 空的最佳填空词汇：",
+      "question": "第17空（见完形原文 [17]）：In an experiment published in 1988, social psychologist Fritz Strack of the University of Würzburg in Germany asked volunteers to [16] a pen either with their teeth – thereby creating an artificial smile – or with their lips, which would produce a(n) [17] expression.",
       "options": [
-        "A. physiological",
-        "B. psychological",
-        "C. unpredictable",
-        "D. indispensable"
+        "A. disappointed",
+        "B. excited",
+        "C. joyful",
+        "D. indifferent"
       ],
       "correctAnswer": "A",
-      "explanation": "【2011 英语一完形第 17 题详解】：考查段落主题词汇与逻辑修饰关系，结合医学实验上下文确定最佳实词/连词搭配。",
+      "explanation": "用嘴唇含笔会拉出口角向下的表情，与 teeth 造成的假笑相对，故为 disappointed“失望的、不快的”表情，即皱眉类；excited、joyful 与假笑同向，indifferent 不刻画口型。本题来源间有分歧：过级鸭给出 D，其余四来源（懒笔记、新东方在线、沪江文都版、英语真题网）均给出 A，且完形原文出自 Scientific American 2009 年 3 月 25 日 \"Amusing Exercise\"（\"which would produce a disappointed expression\"），故取 A。",
+      "keyPoints": [
+        "disappointed 表情",
+        "与假笑相对"
+      ],
       "difficulty": "中等",
       "tags": [
         "考研英语一",
@@ -534,15 +597,18 @@ export const ENGLISH_EXAM_PAPERS: ExamPaper[] = [
       "subject": "英语知识运用",
       "chapter": "完形填空",
       "type": "choice",
-      "question": "【2011 考研英语一 · 完形填空 第 18 题】\n\n**篇章背景**：探究笑与幽默对人体身心健康的生理学机理（laughter therapy 与内啡肽释放）。\n请根据上下文语境选出第 [18] 空的最佳填空词汇：",
+      "question": "第18空（见完形原文 [18]）：Those forced to exercise their smiling muscles [18] more enthusiastically to funny cartoons than did those whose mouths were contracted in a frown, [19] that expressions may influence emotions rather than just the other way around.",
       "options": [
-        "A. physiological",
-        "B. psychological",
-        "C. unpredictable",
-        "D. indispensable"
+        "A. adapted",
+        "B. catered",
+        "C. turned",
+        "D. reacted"
       ],
-      "correctAnswer": "B",
-      "explanation": "【2011 英语一完形第 18 题详解】：考查段落主题词汇与逻辑修饰关系，结合医学实验上下文确定最佳实词/连词搭配。",
+      "correctAnswer": "D",
+      "explanation": "被迫用微笑肌的人对漫画反应更热烈，reacted to 为固定搭配；adapted、catered、turned 不能与 to funny cartoons 构成“对…作出反应”。",
+      "keyPoints": [
+        "react to 固定搭配"
+      ],
       "difficulty": "中等",
       "tags": [
         "考研英语一",
@@ -561,15 +627,18 @@ export const ENGLISH_EXAM_PAPERS: ExamPaper[] = [
       "subject": "英语知识运用",
       "chapter": "完形填空",
       "type": "choice",
-      "question": "【2011 考研英语一 · 完形填空 第 19 题】\n\n**篇章背景**：探究笑与幽默对人体身心健康的生理学机理（laughter therapy 与内啡肽释放）。\n请根据上下文语境选出第 [19] 空的最佳填空词汇：",
+      "question": "第19空（见完形原文 [19]）：Those forced to exercise their smiling muscles [18] more enthusiastically to funny cartoons than did those whose mouths were contracted in a frown, [19] that expressions may influence emotions rather than just the other way around.",
       "options": [
-        "A. physiological",
-        "B. psychological",
-        "C. unpredictable",
-        "D. indispensable"
+        "A. suggesting",
+        "B. requiring",
+        "C. mentioning",
+        "D. supposing"
       ],
-      "correctAnswer": "C",
-      "explanation": "【2011 英语一完形第 19 题详解】：考查段落主题词汇与逻辑修饰关系，结合医学实验上下文确定最佳实词/连词搭配。",
+      "correctAnswer": "A",
+      "explanation": "实验结果用来表明表情可影响情绪，suggesting“表明、暗示”正确；requiring、mentioning、supposing 不能作实验结论的逻辑动词。",
+      "keyPoints": [
+        "suggesting 表明"
+      ],
       "difficulty": "中等",
       "tags": [
         "考研英语一",
@@ -588,15 +657,18 @@ export const ENGLISH_EXAM_PAPERS: ExamPaper[] = [
       "subject": "英语知识运用",
       "chapter": "完形填空",
       "type": "choice",
-      "question": "【2011 考研英语一 · 完形填空 第 20 题】\n\n**篇章背景**：探究笑与幽默对人体身心健康的生理学机理（laughter therapy 与内啡肽释放）。\n请根据上下文语境选出第 [20] 空的最佳填空词汇：",
+      "question": "第20空（见完形原文 [20]）：[20], the physical act of laughter could improve mood.",
       "options": [
-        "A. physiological",
-        "B. psychological",
-        "C. unpredictable",
-        "D. indispensable"
+        "A. Eventually",
+        "B. Consequently",
+        "C. Similarly",
+        "D. Conversely"
       ],
-      "correctAnswer": "D",
-      "explanation": "【2011 英语一完形第 20 题详解】：考查段落主题词汇与逻辑修饰关系，结合医学实验上下文确定最佳实词/连词搭配。",
+      "correctAnswer": "C",
+      "explanation": "实验证明表情可影响情绪，故“__ the physical act of laughter could improve mood”，即同样地，笑的动作也能改善心情，Similarly 表类推；Eventually、Consequently、Conversely 分别表最终、因果、相反，不如类比贴切。",
+      "keyPoints": [
+        "Similarly 类推"
+      ],
       "difficulty": "中等",
       "tags": [
         "考研英语一",
