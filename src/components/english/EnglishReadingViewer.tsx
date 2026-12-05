@@ -465,10 +465,10 @@ export default function EnglishReadingViewer({
                                 : sen.en}
                             </p>
 
-                            {/* 逐句译文 */}
+                            {/* 逐句译文：真题暂无译文时显示提示，不留空白框 */}
                             {showBilingual && (
                               <p className="font-sans text-xs sm:text-[13px] text-slate-500 dark:text-slate-400 pt-0.5 leading-relaxed pl-2.5 border-l-2 border-slate-200 dark:border-slate-700">
-                                {sen.zh}
+                                {sen.zh?.trim() ? sen.zh : '暂无译文'}
                               </p>
                             )}
 

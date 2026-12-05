@@ -38,6 +38,7 @@ import {
   NEWTYPE_PASSAGE_IDS,
   TRANSLATION_PASSAGE_IDS,
   parseOrderingInfo,
+  inferTargetParagraph,
   type OrderingInfo,
 } from '../../data/englishPassageUtils'
 import OrderingChainStrip from './OrderingChainStrip'
@@ -203,7 +204,9 @@ function extractRealPapersBySection(): {
           number: q.paperQuestionNumber || idx + 1,
           stem: stripRealStemPrefix(q.question) || `第 ${q.paperQuestionNumber} 题`,
           category: '事实细节',
-          targetParagraph: 1,
+          // 附带修：此前写死为 1，所有题“定位第 N 段”恒指第 1 段；
+          // 现从题干 "Paragraph N" 推断，无则默认 1
+          targetParagraph: inferTargetParagraph(q.question || '', paras.length),
           locatingKeywords: [],
           options: parseRealChoiceOptions(q.options),
           answer: normalizeRealAnswerLetter(q.correctAnswer),
