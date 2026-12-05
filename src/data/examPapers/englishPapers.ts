@@ -687,15 +687,19 @@ export const ENGLISH_EXAM_PAPERS: ExamPaper[] = [
       "subject": "阅读理解",
       "chapter": "传统阅读 Text 1",
       "type": "choice",
-      "question": "【2011 考研英语一 · 阅读 Text 1 第 21 题】\n\n**题眼句分析与推断**：根据 Text 1 核心段落论点，作者对于该社会/学术议题的态度或推论是（ ）。",
+      "question": "We learn from Paragraph 1 that Gilbert's appointment has ______",
       "options": [
-        "A. Skeptical and reserved",
-        "B. Objective and cautiously optimistic",
-        "C. Strictly opposed and critical",
-        "D. Completely indifferent"
+        "A. incurred criticism.",
+        "B. raised suspicion.",
+        "C. received acclaim.",
+        "D. aroused curiosity."
       ],
-      "correctAnswer": "B",
-      "explanation": "【2011 英语一 Text 1 第 21 题详解】：定位至原文关键转折段落，根据作者论调及用词倾向，排除极端绝对化干扰项，锁定客观且审慎乐观立场。",
+      "correctAnswer": "C",
+      "explanation": "首段写任命公布后“the response has been favorable, to say the least”，Tommasini 高呼“Hooray! At last!”，可见反响以称赞为主，选 C。A 与 favorable 相反；B、D 的怀疑与好奇并非该段强调的主要反应。",
+      "keyPoints": [
+        "the response has been favorable",
+        "received acclaim"
+      ],
       "difficulty": "困难",
       "tags": [
         "考研英语一",
@@ -714,15 +718,19 @@ export const ENGLISH_EXAM_PAPERS: ExamPaper[] = [
       "subject": "阅读理解",
       "chapter": "传统阅读 Text 1",
       "type": "choice",
-      "question": "【2011 考研英语一 · 阅读 Text 1 第 22 题】\n\n**题眼句分析与推断**：根据 Text 1 核心段落论点，作者对于该社会/学术议题的态度或推论是（ ）。",
+      "question": "Tommasini regards Gilbert as an artist who is ______",
       "options": [
-        "A. Skeptical and reserved",
-        "B. Objective and cautiously optimistic",
-        "C. Strictly opposed and critical",
-        "D. Completely indifferent"
+        "A. influential.",
+        "B. modest.",
+        "C. respectable.",
+        "D. talented."
       ],
       "correctAnswer": "B",
-      "explanation": "【2011 英语一 Text 1 第 22 题详解】：定位至原文关键转折段落，根据作者论调及用词倾向，排除极端绝对化干扰项，锁定客观且审慎乐观立场。",
+      "explanation": "第二段 Tommasini 称 Gilbert 为“an unpretentious musician with no air of the formidable conductor about him”，unpretentious 即不张扬、谦逊，对应 modest，选 B。A、C、D 均非此描述的核心。",
+      "keyPoints": [
+        "unpretentious musician",
+        "modest"
+      ],
       "difficulty": "困难",
       "tags": [
         "考研英语一",
@@ -741,15 +749,19 @@ export const ENGLISH_EXAM_PAPERS: ExamPaper[] = [
       "subject": "阅读理解",
       "chapter": "传统阅读 Text 1",
       "type": "choice",
-      "question": "【2011 考研英语一 · 阅读 Text 1 第 23 题】\n\n**题眼句分析与推断**：根据 Text 1 核心段落论点，作者对于该社会/学术议题的态度或推论是（ ）。",
+      "question": "The author believes that the devoted concertgoers ______",
       "options": [
-        "A. Skeptical and reserved",
-        "B. Objective and cautiously optimistic",
-        "C. Strictly opposed and critical",
-        "D. Completely indifferent"
+        "A. ignore the expenses of live performances.",
+        "B. reject most kinds of recorded performances.",
+        "C. exaggerate the variety of live performances.",
+        "D. overestimate the value of live performances."
       ],
-      "correctAnswer": "B",
-      "explanation": "【2011 英语一 Text 1 第 23 题详解】：定位至原文关键转折段落，根据作者论调及用词倾向，排除极端绝对化干扰项，锁定客观且审慎乐观立场。",
+      "correctAnswer": "D",
+      "explanation": "第四段首句说忠实听众坚称“recordings are no substitute for live performance”是“missing the point”，而录音更便宜、随处可得且常比当今现场艺术质量更高，可见他们高估了现场演出的价值，选 D。A 未谈费用；B 并非拒绝多数录音；C 未涉及夸大现场种类。",
+      "keyPoints": [
+        "missing the point",
+        "overestimate the value of live performances"
+      ],
       "difficulty": "困难",
       "tags": [
         "考研英语一",
@@ -768,15 +780,19 @@ export const ENGLISH_EXAM_PAPERS: ExamPaper[] = [
       "subject": "阅读理解",
       "chapter": "传统阅读 Text 1",
       "type": "choice",
-      "question": "【2011 考研英语一 · 阅读 Text 1 第 24 题】\n\n**题眼句分析与推断**：根据 Text 1 核心段落论点，作者对于该社会/学术议题的态度或推论是（ ）。",
+      "question": "According to the text, which of the following is true of recordings?",
       "options": [
-        "A. Skeptical and reserved",
-        "B. Objective and cautiously optimistic",
-        "C. Strictly opposed and critical",
-        "D. Completely indifferent"
+        "A. They are often inferior to live concerts in quality.",
+        "B. They are easily accessible to the general public.",
+        "C. They help improve the quality of music.",
+        "D. They have only covered masterpieces."
       ],
       "correctAnswer": "B",
-      "explanation": "【2011 英语一 Text 1 第 24 题详解】：定位至原文关键转折段落，根据作者论调及用词倾向，排除极端绝对化干扰项，锁定客观且审慎乐观立场。",
+      "explanation": "第四段明确写录音“are cheap, available everywhere”，且可按听众意愿随时随地“consumed”，说明公众易于获取，选 B。A 与“much higher in artistic quality than today's live performances”相反；C、D 原文未提。",
+      "keyPoints": [
+        "cheap, available everywhere",
+        "easily accessible"
+      ],
       "difficulty": "困难",
       "tags": [
         "考研英语一",
@@ -795,15 +811,19 @@ export const ENGLISH_EXAM_PAPERS: ExamPaper[] = [
       "subject": "阅读理解",
       "chapter": "传统阅读 Text 1",
       "type": "choice",
-      "question": "【2011 考研英语一 · 阅读 Text 1 第 25 题】\n\n**题眼句分析与推断**：根据 Text 1 核心段落论点，作者对于该社会/学术议题的态度或推论是（ ）。",
+      "question": "Regarding Gilbert's role in revitalizing the Philharmonic, the author feels ______",
       "options": [
-        "A. Skeptical and reserved",
-        "B. Objective and cautiously optimistic",
-        "C. Strictly opposed and critical",
-        "D. Completely indifferent"
+        "A. doubtful.",
+        "B. enthusiastic.",
+        "C. confident.",
+        "D. puzzled."
       ],
-      "correctAnswer": "B",
-      "explanation": "【2011 英语一 Text 1 第 25 题详解】：定位至原文关键转折段落，根据作者论调及用词倾向，排除极端绝对化干扰项，锁定客观且审慎乐观立场。",
+      "correctAnswer": "A",
+      "explanation": "作者虽提及 Gilbert 对新音乐的兴趣或可带来活力，随即追问“what will be the nature of that difference?”并强调仅扩充曲目不够，须先改变乐团与新听众的关系，对振兴持怀疑态度，选 A。B 的热情、C 的自信与后文质疑不符；D 的困惑不如 doubtful 贴切。",
+      "keyPoints": [
+        "what will be the nature of that difference?",
+        "doubtful"
+      ],
       "difficulty": "困难",
       "tags": [
         "考研英语一",
@@ -822,15 +842,20 @@ export const ENGLISH_EXAM_PAPERS: ExamPaper[] = [
       "subject": "阅读理解",
       "chapter": "传统阅读 Text 2",
       "type": "choice",
-      "question": "【2011 考研英语一 · 阅读 Text 2 第 26 题】\n\n**题眼句分析与推断**：根据 Text 2 核心段落论点，作者对于该社会/学术议题的态度或推论是（ ）。",
+      "question": "When McGee announced his departure, his manner can best be described as being ______",
       "options": [
-        "A. Skeptical and reserved",
-        "B. Objective and cautiously optimistic",
-        "C. Strictly opposed and critical",
-        "D. Completely indifferent"
+        "A. arrogant.",
+        "B. frank.",
+        "C. self-centered.",
+        "D. impulsive."
       ],
       "correctAnswer": "B",
-      "explanation": "【2011 英语一 Text 2 第 26 题详解】：定位至原文关键转折段落，根据作者论调及用词倾向，排除极端绝对化干扰项，锁定客观且审慎乐观立场。",
+      "explanation": "首段写 McGee 的解释“surprisingly straight up”，他没有用常见的含糊借口掩饰离职，而是“came right out and said”自己离开是为了追求经营一家公司的目标，直率坦诚，选 B。A 傲慢、C 以自我为中心、D 冲动均无原文依据；他离职后还专门留出时间反思，并不冲动。",
+      "keyPoints": [
+        "surprisingly straight up",
+        "came right out and said",
+        "frank"
+      ],
       "difficulty": "困难",
       "tags": [
         "考研英语一",
@@ -849,15 +874,19 @@ export const ENGLISH_EXAM_PAPERS: ExamPaper[] = [
       "subject": "阅读理解",
       "chapter": "传统阅读 Text 2",
       "type": "choice",
-      "question": "【2011 考研英语一 · 阅读 Text 2 第 27 题】\n\n**题眼句分析与推断**：根据 Text 2 核心段落论点，作者对于该社会/学术议题的态度或推论是（ ）。",
+      "question": "According to Paragraph 2, senior executives' quitting may be spurred by ______",
       "options": [
-        "A. Skeptical and reserved",
-        "B. Objective and cautiously optimistic",
-        "C. Strictly opposed and critical",
-        "D. Completely indifferent"
+        "A. their expectation of better financial status.",
+        "B. their need to reflect on their private life.",
+        "C. their strained relations with the boards.",
+        "D. their pursuit of new career goals."
       ],
-      "correctAnswer": "B",
-      "explanation": "【2011 英语一 Text 2 第 27 题详解】：定位至原文关键转折段落，根据作者论调及用词倾向，排除极端绝对化干扰项，锁定客观且审慎乐观立场。",
+      "correctAnswer": "D",
+      "explanation": "第二段写 Avon 和 American Express 的二把手辞职时解释说他们“were looking for a CEO post”，想找一个 CEO 职位，即追求新的职业目标，选 D。A 的财务状况原文未提；B 把 reflect on what kind of company he wanted to run 偷换为反思私人生活；C 把“未被选中接班”偷换为“与董事会关系紧张”。",
+      "keyPoints": [
+        "looking for a CEO post",
+        "pursuit of new career goals"
+      ],
       "difficulty": "困难",
       "tags": [
         "考研英语一",
@@ -876,15 +905,19 @@ export const ENGLISH_EXAM_PAPERS: ExamPaper[] = [
       "subject": "阅读理解",
       "chapter": "传统阅读 Text 2",
       "type": "choice",
-      "question": "【2011 考研英语一 · 阅读 Text 2 第 28 题】\n\n**题眼句分析与推断**：根据 Text 2 核心段落论点，作者对于该社会/学术议题的态度或推论是（ ）。",
+      "question": "The word \"poached\" (Line 3, Paragraph 4) most probably means ______",
       "options": [
-        "A. Skeptical and reserved",
-        "B. Objective and cautiously optimistic",
-        "C. Strictly opposed and critical",
-        "D. Completely indifferent"
+        "A. approved of.",
+        "B. attended to.",
+        "C. hunted for.",
+        "D. guarded against."
       ],
-      "correctAnswer": "B",
-      "explanation": "【2011 英语一 Text 2 第 28 题详解】：定位至原文关键转折段落，根据作者论调及用词倾向，排除极端绝对化干扰项，锁定客观且审慎乐观立场。",
+      "correctAnswer": "C",
+      "explanation": "第四段写多年来高管和猎头恪守的规则是“the most attractive CEO candidates are the ones who must be poached”，结合段内反复出现的 headhunters，poached 指最有吸引力的候选人是被猎头主动猎取、挖角的对象，对应 hunted for，选 C。A 赞同、B 处理、D 防范均与“主动招揽”语义不符。",
+      "keyPoints": [
+        "headhunters",
+        "hunted for"
+      ],
       "difficulty": "困难",
       "tags": [
         "考研英语一",
@@ -903,15 +936,20 @@ export const ENGLISH_EXAM_PAPERS: ExamPaper[] = [
       "subject": "阅读理解",
       "chapter": "传统阅读 Text 2",
       "type": "choice",
-      "question": "【2011 考研英语一 · 阅读 Text 2 第 29 题】\n\n**题眼句分析与推断**：根据 Text 2 核心段落论点，作者对于该社会/学术议题的态度或推论是（ ）。",
+      "question": "It can be inferred from the last paragraph that ______",
       "options": [
-        "A. Skeptical and reserved",
-        "B. Objective and cautiously optimistic",
-        "C. Strictly opposed and critical",
-        "D. Completely indifferent"
+        "A. top performers used to cling to their posts.",
+        "B. loyalty of top performers is getting out-dated.",
+        "C. top performers care more about reputations.",
+        "D. it's safer to stick to the traditional rules."
       ],
-      "correctAnswer": "B",
-      "explanation": "【2011 英语一 Text 2 第 29 题详解】：定位至原文关键转折段落，根据作者论调及用词倾向，排除极端绝对化干扰项，锁定客观且审慎乐观立场。",
+      "correctAnswer": "A",
+      "explanation": "末段猎头说“The traditional rule was it's safer to stay where you are, but that's been fundamentally inverted”，“受伤最重的是那些待得太久的人”。传统规则是待在原位，如今已被根本反转，可推知顶尖人才过去常常死守职位，选 A。B 把“待得太久”偷换为“忠诚”；C 的声誉在第二段而非末段；D 与“已被反转”方向相反。",
+      "keyPoints": [
+        "it's safer to stay where you are",
+        "that's been fundamentally inverted",
+        "used to cling to their posts"
+      ],
       "difficulty": "困难",
       "tags": [
         "考研英语一",
@@ -930,15 +968,19 @@ export const ENGLISH_EXAM_PAPERS: ExamPaper[] = [
       "subject": "阅读理解",
       "chapter": "传统阅读 Text 2",
       "type": "choice",
-      "question": "【2011 考研英语一 · 阅读 Text 2 第 30 题】\n\n**题眼句分析与推断**：根据 Text 2 核心段落论点，作者对于该社会/学术议题的态度或推论是（ ）。",
+      "question": "Which of the following is the best title for the text?",
       "options": [
-        "A. Skeptical and reserved",
-        "B. Objective and cautiously optimistic",
-        "C. Strictly opposed and critical",
-        "D. Completely indifferent"
+        "A. CEOs: Where to Go?",
+        "B. CEOs: All the Way Up?",
+        "C. Top Managers Jump without a Net",
+        "D. The Only Way Out for Top Performers"
       ],
-      "correctAnswer": "B",
-      "explanation": "【2011 英语一 Text 2 第 30 题详解】：定位至原文关键转折段落，根据作者论调及用词倾向，排除极端绝对化干扰项，锁定客观且审慎乐观立场。",
+      "correctAnswer": "C",
+      "explanation": "全文主线是高管在没有后路的情况下裸辞去追求 CEO 职位：第三段“deputy chiefs may be more willing to make the jump without a net”，第五段举例裸辞者未必迅速上位，末段说传统规则已被反转。C 以原文标志性隐喻概括全文，选 C。A 只谈去向，B 的“一路向上”与第五段反例矛盾，D 的“唯一出路”程度被扭曲。",
+      "keyPoints": [
+        "make the jump without a net",
+        "best title"
+      ],
       "difficulty": "困难",
       "tags": [
         "考研英语一",
@@ -957,15 +999,20 @@ export const ENGLISH_EXAM_PAPERS: ExamPaper[] = [
       "subject": "阅读理解",
       "chapter": "传统阅读 Text 3",
       "type": "choice",
-      "question": "【2011 考研英语一 · 阅读 Text 3 第 31 题】\n\n**题眼句分析与推断**：根据 Text 3 核心段落论点，作者对于该社会/学术议题的态度或推论是（ ）。",
+      "question": "Consumers may create \"earned\" media when they are ______",
       "options": [
-        "A. Skeptical and reserved",
-        "B. Objective and cautiously optimistic",
-        "C. Strictly opposed and critical",
-        "D. Completely indifferent"
+        "A. obsessed with online shopping at certain Web sites.",
+        "B. inspired by product-promoting e-mails sent to them.",
+        "C. eager to help their friends promote quality products.",
+        "D. enthusiastic about recommending their favorite products."
       ],
-      "correctAnswer": "B",
-      "explanation": "【2011 英语一 Text 3 第 31 题详解】：定位至原文关键转折段落，根据作者论调及用词倾向，排除极端绝对化干扰项，锁定客观且审慎乐观立场。",
+      "correctAnswer": "D",
+      "explanation": "首段写明“Consumers passionate about a product may create 'earned' media by willingly promoting it to friends”，即热爱产品的消费者自愿向朋友推荐，对应 D。A 的网购痴迷未提；B 的推广邮件属于 owned media；C 把“向朋友推荐产品”偷换为“帮朋友推销产品”，朋友角色颠倒。",
+      "keyPoints": [
+        "passionate about a product",
+        "willingly promoting it to friends",
+        "earned media"
+      ],
       "difficulty": "困难",
       "tags": [
         "考研英语一",
@@ -984,15 +1031,20 @@ export const ENGLISH_EXAM_PAPERS: ExamPaper[] = [
       "subject": "阅读理解",
       "chapter": "传统阅读 Text 3",
       "type": "choice",
-      "question": "【2011 考研英语一 · 阅读 Text 3 第 32 题】\n\n**题眼句分析与推断**：根据 Text 3 核心段落论点，作者对于该社会/学术议题的态度或推论是（ ）。",
+      "question": "According to Paragraph 2, sold media feature ______",
       "options": [
-        "A. Skeptical and reserved",
-        "B. Objective and cautiously optimistic",
-        "C. Strictly opposed and critical",
-        "D. Completely indifferent"
+        "A. a safe business environment.",
+        "B. random competition.",
+        "C. strong user traffic.",
+        "D. flexibility in organization."
       ],
-      "correctAnswer": "B",
-      "explanation": "【2011 英语一 Text 3 第 32 题详解】：定位至原文关键转折段落，根据作者论调及用词倾向，排除极端绝对化干扰项，锁定客观且审慎乐观立场。",
+      "correctAnswer": "C",
+      "explanation": "第二段定义“sold media as owned media whose traffic is so strong that other organizations place their content or e-commerce engines within that environment”，突出流量足够强这一特征，选 C。A、B、D 均无原文依据。",
+      "keyPoints": [
+        "sold media",
+        "whose traffic is so strong",
+        "strong user traffic"
+      ],
       "difficulty": "困难",
       "tags": [
         "考研英语一",
@@ -1011,15 +1063,20 @@ export const ENGLISH_EXAM_PAPERS: ExamPaper[] = [
       "subject": "阅读理解",
       "chapter": "传统阅读 Text 3",
       "type": "choice",
-      "question": "【2011 考研英语一 · 阅读 Text 3 第 33 题】\n\n**题眼句分析与推断**：根据 Text 3 核心段落论点，作者对于该社会/学术议题的态度或推论是（ ）。",
+      "question": "The author indicates in Paragraph 3 that earned media ______",
       "options": [
-        "A. Skeptical and reserved",
-        "B. Objective and cautiously optimistic",
-        "C. Strictly opposed and critical",
-        "D. Completely indifferent"
+        "A. invite constant conflicts with passionate consumers.",
+        "B. can be used to produce negative effects in marketing.",
+        "C. may be responsible for fiercer competition.",
+        "D. deserve all the negative comments about them."
       ],
       "correctAnswer": "B",
-      "explanation": "【2011 英语一 Text 3 第 33 题详解】：定位至原文关键转折段落，根据作者论调及用词倾向，排除极端绝对化干扰项，锁定客观且审慎乐观立场。",
+      "explanation": "第三段写“Such hijacked media are the opposite of earned media: an asset or campaign becomes hostage to consumers, other stakeholders, or activists who make negative allegations about a brand or product”，可见 earned media 有可能被劫持，制造营销负面效应，选 B。A 把消费者与企业的斗争偷换为与媒体的冲突；C 的竞争加剧未提；D 中 all 过于绝对，原文只说针对品牌或产品作负面评论。",
+      "keyPoints": [
+        "hijacked media are the opposite of earned media",
+        "negative allegations",
+        "negative effects in marketing"
+      ],
       "difficulty": "困难",
       "tags": [
         "考研英语一",
@@ -1038,15 +1095,20 @@ export const ENGLISH_EXAM_PAPERS: ExamPaper[] = [
       "subject": "阅读理解",
       "chapter": "传统阅读 Text 3",
       "type": "choice",
-      "question": "【2011 考研英语一 · 阅读 Text 3 第 34 题】\n\n**题眼句分析与推断**：根据 Text 3 核心段落论点，作者对于该社会/学术议题的态度或推论是（ ）。",
+      "question": "Toyota Motor's experience is cited as an example of ______",
       "options": [
-        "A. Skeptical and reserved",
-        "B. Objective and cautiously optimistic",
-        "C. Strictly opposed and critical",
-        "D. Completely indifferent"
+        "A. responding effectively to hijacked media.",
+        "B. persuading customers into boycotting products.",
+        "C. cooperating with supportive consumers.",
+        "D. taking advantage of hijacked media."
       ],
-      "correctAnswer": "B",
-      "explanation": "【2011 英语一 Text 3 第 34 题详解】：定位至原文关键转折段落，根据作者论调及用词倾向，排除极端绝对化干扰项，锁定客观且审慎乐观立场。",
+      "correctAnswer": "A",
+      "explanation": "末段以丰田为例：“alleviated some of the damage from its recall crisis earlier this year with a relatively quick and well-orchestrated social-media response campaign”，通过迅速且精心策划的社交媒体回应活动挽回召回危机的部分损失，是有效应对被劫持媒体的例子，选 A。B 是消费者抵制的做法；C、D 原文未提。",
+      "keyPoints": [
+        "alleviated some of the damage",
+        "well-orchestrated social-media response campaign",
+        "responding effectively"
+      ],
       "difficulty": "困难",
       "tags": [
         "考研英语一",
@@ -1065,15 +1127,19 @@ export const ENGLISH_EXAM_PAPERS: ExamPaper[] = [
       "subject": "阅读理解",
       "chapter": "传统阅读 Text 3",
       "type": "choice",
-      "question": "【2011 考研英语一 · 阅读 Text 3 第 35 题】\n\n**题眼句分析与推断**：根据 Text 3 核心段落论点，作者对于该社会/学术议题的态度或推论是（ ）。",
+      "question": "Which of the following is the text mainly about?",
       "options": [
-        "A. Skeptical and reserved",
-        "B. Objective and cautiously optimistic",
-        "C. Strictly opposed and critical",
-        "D. Completely indifferent"
+        "A. Alternatives to conventional paid media.",
+        "B. Conflict between hijacked and earned media.",
+        "C. Dominance of hijacked media.",
+        "D. Popularity of owned media."
       ],
-      "correctAnswer": "B",
-      "explanation": "【2011 英语一 Text 3 第 35 题详解】：定位至原文关键转折段落，根据作者论调及用词倾向，排除极端绝对化干扰项，锁定客观且审慎乐观立场。",
+      "correctAnswer": "A",
+      "explanation": "首段指出传统 paid media 不再唯一，公司可利用 earned、owned 等替代形式；后文介绍 sold media 与 hijacked media 的风险，全文都在谈论传统付费媒体之外的多种替代选择，选 A。B、C、D 均只涉及部分内容，以偏概全。",
+      "keyPoints": [
+        "beyond conventional paid media",
+        "Alternatives to conventional paid media"
+      ],
       "difficulty": "困难",
       "tags": [
         "考研英语一",
@@ -1092,15 +1158,20 @@ export const ENGLISH_EXAM_PAPERS: ExamPaper[] = [
       "subject": "阅读理解",
       "chapter": "传统阅读 Text 4",
       "type": "choice",
-      "question": "【2011 考研英语一 · 阅读 Text 4 第 36 题】\n\n**题眼句分析与推断**：根据 Text 4 核心段落论点，作者对于该社会/学术议题的态度或推论是（ ）。",
+      "question": "Jennifer Senior suggests in her article that raising a child can bring ______",
       "options": [
-        "A. Skeptical and reserved",
-        "B. Objective and cautiously optimistic",
-        "C. Strictly opposed and critical",
-        "D. Completely indifferent"
+        "A. temporary delight.",
+        "B. enjoyment in progress.",
+        "C. happiness in retrospect.",
+        "D. lasting reward."
       ],
-      "correctAnswer": "B",
-      "explanation": "【2011 英语一 Text 4 第 36 题详解】：定位至原文关键转折段落，根据作者论调及用词倾向，排除极端绝对化干扰项，锁定客观且审慎乐观立场。",
+      "correctAnswer": "C",
+      "explanation": "首段写 Senior 认为应把幸福看作“a past-tense condition”，“the very things that in the moment dampen our moods can later be sources of intense gratification and delight”，即抚养孩子当下令人崩溃，日后却成为极度满足和快乐的源泉，对应“回忆的幸福”，选 C。A 与“instead of moment-to-moment joy”相反；B 与“day-to-day experience … soul-crushingly hard”相反；D 原文未提。",
+      "keyPoints": [
+        "a past-tense condition",
+        "later be sources of intense gratification and delight",
+        "happiness in retrospect"
+      ],
       "difficulty": "困难",
       "tags": [
         "考研英语一",
@@ -1119,15 +1190,19 @@ export const ENGLISH_EXAM_PAPERS: ExamPaper[] = [
       "subject": "阅读理解",
       "chapter": "传统阅读 Text 4",
       "type": "choice",
-      "question": "【2011 考研英语一 · 阅读 Text 4 第 37 题】\n\n**题眼句分析与推断**：根据 Text 4 核心段落论点，作者对于该社会/学术议题的态度或推论是（ ）。",
+      "question": "We learn from Paragraph 2 that ______",
       "options": [
-        "A. Skeptical and reserved",
-        "B. Objective and cautiously optimistic",
-        "C. Strictly opposed and critical",
-        "D. Completely indifferent"
+        "A. celebrity moms are a permanent source for gossip.",
+        "B. single mothers with babies deserve greater attention.",
+        "C. news about pregnant celebrities is entertaining.",
+        "D. having children is highly valued by the public."
       ],
-      "correctAnswer": "B",
-      "explanation": "【2011 英语一 Text 4 第 37 题详解】：定位至原文关键转折段落，根据作者论调及用词倾向，排除极端绝对化干扰项，锁定客观且审慎乐观立场。",
+      "correctAnswer": "D",
+      "explanation": "第二段写杂志封面上的明星妈妈形象并非本周唯一，几乎每周都至少有一位明星妈妈或准妈妈微笑着登上杂志封面，表明公众对生儿育女的报道关注度很高，可推知生孩子受到公众高度重视，选 D。A、B、C 均无原文依据。",
+      "keyPoints": [
+        "Practically every week features at least one celebrity mom",
+        "having children is highly valued by the public"
+      ],
       "difficulty": "困难",
       "tags": [
         "考研英语一",
@@ -1146,15 +1221,19 @@ export const ENGLISH_EXAM_PAPERS: ExamPaper[] = [
       "subject": "阅读理解",
       "chapter": "传统阅读 Text 4",
       "type": "choice",
-      "question": "【2011 考研英语一 · 阅读 Text 4 第 38 题】\n\n**题眼句分析与推断**：根据 Text 4 核心段落论点，作者对于该社会/学术议题的态度或推论是（ ）。",
+      "question": "It is suggested in Paragraph 3 that childless folks ______",
       "options": [
-        "A. Skeptical and reserved",
-        "B. Objective and cautiously optimistic",
-        "C. Strictly opposed and critical",
-        "D. Completely indifferent"
+        "A. are constantly exposed to criticism.",
+        "B. are largely ignored by the media.",
+        "C. fail to fulfill their social responsibilities.",
+        "D. are less likely to be satisfied with their life."
       ],
-      "correctAnswer": "B",
-      "explanation": "【2011 英语一 Text 4 第 38 题详解】：定位至原文关键转折段落，根据作者论调及用词倾向，排除极端绝对化干扰项，锁定客观且审慎乐观立场。",
+      "correctAnswer": "A",
+      "explanation": "第三段写“unhappy childless folks are bothered with the message that children are the single most important thing in the world: obviously their misery must be a direct result of the gaping baby-size holes in their lives”，无子女者不断被“孩子是世界上最重要的事”这一信息所困扰、不幸被归咎于没有孩子，可理解为不断遭受批评，选 A。B、C 原文未提；D 推理过度，原文只谈父母与无子女者各自的不幸，未作满意度对比。",
+      "keyPoints": [
+        "bothered with the message that children are the single most important thing",
+        "constantly exposed to criticism"
+      ],
       "difficulty": "困难",
       "tags": [
         "考研英语一",
@@ -1173,15 +1252,19 @@ export const ENGLISH_EXAM_PAPERS: ExamPaper[] = [
       "subject": "阅读理解",
       "chapter": "传统阅读 Text 4",
       "type": "choice",
-      "question": "【2011 考研英语一 · 阅读 Text 4 第 39 题】\n\n**题眼句分析与推断**：根据 Text 4 核心段落论点，作者对于该社会/学术议题的态度或推论是（ ）。",
+      "question": "According to Paragraph 4, the message conveyed by celebrity magazines is ______",
       "options": [
-        "A. Skeptical and reserved",
-        "B. Objective and cautiously optimistic",
-        "C. Strictly opposed and critical",
-        "D. Completely indifferent"
+        "A. soothing.",
+        "B. ambiguous.",
+        "C. compensatory.",
+        "D. misleading."
       ],
-      "correctAnswer": "B",
-      "explanation": "【2011 英语一 Text 4 第 39 题详解】：定位至原文关键转折段落，根据作者论调及用词倾向，排除极端绝对化干扰项，锁定客观且审慎乐观立场。",
+      "correctAnswer": "D",
+      "explanation": "第四段首句写名人杂志呈现的父母形象“is hugely unrealistic”，尤其单亲妈妈 Bullock 的例子，说明其传达的信息非常不现实，misleading 对应 unrealistic，选 D。A、B、C 均无中生有，原文从未提到令人宽慰、模棱两可或补偿性。",
+      "keyPoints": [
+        "hugely unrealistic",
+        "misleading"
+      ],
       "difficulty": "困难",
       "tags": [
         "考研英语一",
@@ -1200,15 +1283,19 @@ export const ENGLISH_EXAM_PAPERS: ExamPaper[] = [
       "subject": "阅读理解",
       "chapter": "传统阅读 Text 4",
       "type": "choice",
-      "question": "【2011 考研英语一 · 阅读 Text 4 第 40 题】\n\n**题眼句分析与推断**：根据 Text 4 核心段落论点，作者对于该社会/学术议题的态度或推论是（ ）。",
+      "question": "Which of the following can be inferred from the last paragraph?",
       "options": [
-        "A. Skeptical and reserved",
-        "B. Objective and cautiously optimistic",
-        "C. Strictly opposed and critical",
-        "D. Completely indifferent"
+        "A. Having children contributes little to the glamour of celebrity moms.",
+        "B. Celebrity moms have influenced our attitude towards child rearing.",
+        "C. Having children intensifies our dissatisfaction with life.",
+        "D. We sometimes neglect the happiness from child rearing."
       ],
       "correctAnswer": "B",
-      "explanation": "【2011 英语一 Text 4 第 40 题详解】：定位至原文关键转折段落，根据作者论调及用词倾向，排除极端绝对化干扰项，锁定客观且审慎乐观立场。",
+      "explanation": "末段写“it's interesting to wonder if the images we see every week of stress-free, happiness-enhancing parenthood aren't in some small, subconscious way contributing to our own dissatisfactions with the actual experience”，正如希望剪“the Rachel”发型能让自己像 Jennifer Aniston 一样，可见明星妈妈的形象影响了人们对育儿的态度，选 B。A 与原文相反；C 把“杂志形象加剧不满”偷换为“生孩子加剧不满”；D 原文未提。",
+      "keyPoints": [
+        "contributing to our own dissatisfactions with the actual experience",
+        "influenced our attitude towards child rearing"
+      ],
       "difficulty": "困难",
       "tags": [
         "考研英语一",
