@@ -6,6 +6,7 @@ import LuluAvatar, { PET_PERSONA_LIST, useActivePetPersona, usePetEnabled, PetCh
 import SystemDoctorCard from '../components/SystemDoctorCard'
 import AutoDiscoveryCard from '../components/AutoDiscoveryCard'
 import MobileStudyGuideCard from '../components/MobileStudyGuideCard'
+import DeveloperCustomizationTab from '../components/settings/DeveloperCustomizationTab'
 import { useThemeStyle, useUiMotion } from '../hooks/useThemeStyle'
 import { getSecuritySettings, updateSecuritySettings } from '../services/auth'
 import {
@@ -17,7 +18,7 @@ import {
   Save, RefreshCw, CheckCircle, AlertCircle, FolderOpen, Globe, Cpu, Palette,
   Eye, EyeOff, Folder, AlertTriangle, Zap, ChevronRight, ArrowUp,
   Loader2, X, HardDrive, Check, Download, Plug, Plus, Trash2, Star, KeyRound, ShieldCheck, Lock, Copy, ShieldAlert,
-  Moon, Leaf, LogOut, Sparkles, Smartphone, QrCode
+  Moon, Leaf, LogOut, Sparkles, Smartphone, QrCode, Sliders
 } from 'lucide-react'
 
 declare global {
@@ -114,7 +115,7 @@ export default function Settings() {
       return 'write'
     }
   })
-  const [activeTab, setActiveTab] = useState<'student' | 'doctor' | 'system' | 'mobile'>('student')
+  const [activeTab, setActiveTab] = useState<'student' | 'doctor' | 'developer' | 'system' | 'mobile'>('student')
   const [showArchInGraph, setShowArchInGraph] = useState<boolean>(() => {
     try {
       return localStorage.getItem('coreforge_graph_show_arch') === 'true'
@@ -552,7 +553,7 @@ export default function Settings() {
           </p>
         </div>
 
-        <div className="inline-flex rounded-xl bg-slate-100 p-1 border border-slate-200 text-xs font-semibold">
+        <div className="inline-flex flex-wrap gap-1 rounded-xl bg-slate-100 p-1 border border-slate-200 text-xs font-semibold">
           <button
             type="button"
             onClick={() => setActiveTab('student')}
@@ -582,6 +583,18 @@ export default function Settings() {
             <Smartphone className="w-3.5 h-3.5 text-teal-600" />
             <span>📱 手机/平板跨端指南</span>
           </button>
+          {isAdmin && (
+            <button
+              type="button"
+              onClick={() => setActiveTab('developer')}
+              className={`px-3 py-1.5 rounded-lg transition-all cursor-pointer flex items-center gap-1.5 ${
+                activeTab === 'developer' ? 'bg-white text-indigo-700 shadow-xs font-bold' : 'text-slate-500 hover:text-slate-900'
+              }`}
+            >
+              <Sliders className="w-3.5 h-3.5 text-indigo-600" />
+              <span>🛠️ 开发者与自定义</span>
+            </button>
+          )}
           {isAdmin && (
             <button
               type="button"
@@ -1516,6 +1529,16 @@ export default function Settings() {
         <div className="space-y-5 animate-in fade-in">
           <MobileStudyGuideCard />
         </div>
+      )}
+
+      {/* 开发者与独立用户深度自定义配置面板 */}
+      {isAdmin && activeTab === 'developer' && (
+        <DeveloperCustomizationTab
+          settings={settings}
+          onSaved={() => {
+            void loadSettings()
+          }}
+        />
       )}
 
       {/* 仅在管理员身份且激活「系统底座」Tab 时渲染底层复杂配置 */}

@@ -8,6 +8,7 @@ import {
   anthropic,
   getNotes,
   getAiClientForModel,
+  resolveCustomization,
   resolveDefaultBuiltinAiConfig,
   invalidateCache,
   markSelfWrite,
@@ -428,6 +429,9 @@ vaultRouter.get('/vault/attachment', (req, res) => {
       ? userVault
       : path.join(runtimeDataDir, 'attachments')
 
+    const configuredAttachRel = resolveCustomization(config).vault.attachmentsDir || 'attachments'
+    const attachCandidates = Array.from(new Set([configuredAttachRel, 'attachments']))
+
     const tryResolveAttachment = (rootDir: string, rel: string): string | null => {
       try {
         const direct = resolvePathInsideRoot(rootDir, rel)
@@ -435,30 +439,36 @@ vaultRouter.get('/vault/attachment', (req, res) => {
       } catch {
         // 越界路径直接忽略
       }
-      try {
-        const attachDir = path.join(rootDir, 'attachments')
-        if (fs.existsSync(attachDir)) {
-          const underAttach = resolvePathInsideRoot(attachDir, rel)
-          if (fs.existsSync(underAttach) && fs.statSync(underAttach).isFile()) return underAttach
+      for (const attachSub of attachCandidates) {
+        try {
+          const attachDir = resolvePathInsideRoot(rootDir, attachSub)
+          if (fs.existsSync(attachDir)) {
+            const underAttach = resolvePathInsideRoot(attachDir, rel)
+            if (fs.existsSync(underAttach) && fs.statSync(underAttach).isFile()) return underAttach
+          }
+        } catch {
+          // 越界路径直接忽略
         }
-      } catch {
-        // 越界路径直接忽略
       }
       return null
     }
 
     let fullPath = tryResolveAttachment(primaryBase, rawPath)
-    // 仅允许只读回退主知识库的 attachments/ 子目录（禁止穿透主库其他目录）
+    // 仅允许只读回退主知识库的 attachments 子目录（禁止穿透主库其他目录）
     if (!fullPath && config.vaultPath && fs.existsSync(config.vaultPath)) {
-      const mainAttachDir = path.join(config.vaultPath, 'attachments')
-      if (fs.existsSync(mainAttachDir)) {
-        const relWithoutPrefix = rawPath.replace(/^attachments[/\\]+/i, '')
-        try {
-          const candidate = resolvePathInsideRoot(mainAttachDir, relWithoutPrefix)
-          if (fs.existsSync(candidate) && fs.statSync(candidate).isFile()) {
-            fullPath = candidate
-          }
-        } catch {}
+      for (const attachSub of attachCandidates) {
+        const mainAttachDir = resolvePathInsideRoot(config.vaultPath, attachSub)
+        if (fs.existsSync(mainAttachDir)) {
+          const escapedSub = attachSub.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+          const relWithoutPrefix = rawPath.replace(new RegExp(`^${escapedSub}[/\\\\]+`, 'i'), '')
+          try {
+            const candidate = resolvePathInsideRoot(mainAttachDir, relWithoutPrefix)
+            if (fs.existsSync(candidate) && fs.statSync(candidate).isFile()) {
+              fullPath = candidate
+              break
+            }
+          } catch {}
+        }
       }
     }
 
@@ -496,7 +506,8 @@ vaultRouter.post('/vault/attachment', upload.single('file'), (req, res) => {
     const vaultDir = requestVault && fs.existsSync(requestVault)
       ? requestVault
       : path.join(runtimeDataDir)
-    const attachmentsDir = path.join(vaultDir, 'attachments')
+    const configuredAttachRel = resolveCustomization(config).vault.attachmentsDir || 'attachments'
+    const attachmentsDir = resolvePathInsideRoot(vaultDir, configuredAttachRel)
     if (!fs.existsSync(attachmentsDir)) {
       fs.mkdirSync(attachmentsDir, { recursive: true })
     }
@@ -528,7 +539,7 @@ vaultRouter.post('/vault/attachment', upload.single('file'), (req, res) => {
       const targetPath = resolvePathInsideRoot(attachmentsDir, filename)
       fs.writeFileSync(targetPath, buffer)
 
-      const relativePath = `attachments/${filename}`
+      const relativePath = `${configuredAttachRel}/${filename}`
       const url = `/api/vault/attachment?path=${encodeURIComponent(relativePath)}`
       res.json({
         success: true,
@@ -553,7 +564,7 @@ vaultRouter.post('/vault/attachment', upload.single('file'), (req, res) => {
       fs.copyFileSync(req.file.path, targetPath)
       try { fs.unlinkSync(req.file.path) } catch { /* ignore */ }
 
-      const relativePath = `attachments/${filename}`
+      const relativePath = `${configuredAttachRel}/${filename}`
       const url = `/api/vault/attachment?path=${encodeURIComponent(relativePath)}`
       res.json({
         success: true,

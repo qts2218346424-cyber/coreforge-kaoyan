@@ -1,5 +1,17 @@
 import Anthropic from '@anthropic-ai/sdk'
 
+let defaultAiTimeoutMs = 120_000
+
+export function setDefaultAiTimeoutMs(ms: number): void {
+  if (Number.isFinite(ms) && ms >= 15_000 && ms <= 600_000) {
+    defaultAiTimeoutMs = Math.round(ms)
+  }
+}
+
+export function getDefaultAiTimeoutMs(): number {
+  return defaultAiTimeoutMs
+}
+
 export type AiProvider = 'anthropic' | 'openai-compatible'
 
 export interface CloudEndpoint {
@@ -258,7 +270,7 @@ export class OpenAICompatibleClient implements AiClient {
         body.tool_choice = 'auto'
       }
 
-      const composed = composeFetchSignal(params.signal, params.timeoutMs ?? 120_000)
+      const composed = composeFetchSignal(params.signal, params.timeoutMs ?? defaultAiTimeoutMs)
       let response: Response
       let raw = ''
       let data: any = {}
@@ -398,7 +410,7 @@ ${textParts}` : '[已上传考研真题/手写笔记图片附件]',
         body.tool_choice = 'auto'
       }
 
-      const composed = composeFetchSignal(params.signal, params.timeoutMs ?? 180_000)
+      const composed = composeFetchSignal(params.signal, params.timeoutMs ?? Math.max(defaultAiTimeoutMs, 180_000))
       let reader: ReadableStreamDefaultReader<Uint8Array> | null = null
       try {
         const response = await fetch(resolveOpenAIChatURL(this.baseURL), {
@@ -567,7 +579,7 @@ export function createAiClient(config: AiConfig): AiClient {
     messages: {
       async create(params: AiMessageCreateParams) {
         const { signal, timeoutMs, ...sdkParams } = params
-        const composed = composeFetchSignal(signal, timeoutMs ?? 120_000)
+        const composed = composeFetchSignal(signal, timeoutMs ?? defaultAiTimeoutMs)
         try {
           const res = await rawClient.messages.create(sdkParams as any, { signal: composed.signal })
           const normalizedContent = normalizeAnthropicResponseContent((res as any).content || [])
@@ -588,7 +600,7 @@ export function createAiClient(config: AiConfig): AiClient {
       },
       async *createStream(params: AiMessageCreateParams): AsyncGenerator<AiStreamChunk> {
         const { signal, timeoutMs, ...sdkParams } = params
-        const composed = composeFetchSignal(signal, timeoutMs ?? 180_000)
+        const composed = composeFetchSignal(signal, timeoutMs ?? Math.max(defaultAiTimeoutMs, 180_000))
         try {
           const stream = rawClient.messages.stream(sdkParams as any, { signal: composed.signal })
           for await (const event of stream as any) {

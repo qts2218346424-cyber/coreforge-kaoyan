@@ -57,6 +57,7 @@ import { Compass, KeyRound, History as HistoryIcon } from 'lucide-react'
 import { LogOut, Users as UsersIcon, ShieldAlert as ShieldAlertIcon } from 'lucide-react'
 import { prefetchRoute } from '../app/routes'
 import { useUIModalStore } from '../shared/store/useUIModalStore'
+import { isRouteModuleEnabled, useWorkspaceCustomization } from '../utils/workspaceCustomization'
 
 import SearchModal from './SearchModal'
 // 低频弹窗改为按需加载 + 打开时才挂载，减少 Layout 首屏 JS 与常驻渲染开销
@@ -125,6 +126,10 @@ function navClass(isActive: boolean) {
 
 export default function Layout({ children }: LayoutProps) {
   const [petEnabled] = usePetEnabled()
+  const { enabledModules } = useWorkspaceCustomization()
+  const visibleSubjectSpecialties = subjectSpecialties.filter(s => isRouteModuleEnabled(s.to, enabledModules))
+  const visiblePrimaryNavItems = primaryNavItems.filter(item => isRouteModuleEnabled(item.to, enabledModules))
+  const visibleMoreNavItems = moreNavItems.filter(item => isRouteModuleEnabled(item.to, enabledModules))
   const {
     themeStyle,
     isVibrant,
@@ -820,9 +825,13 @@ export default function Layout({ children }: LayoutProps) {
 
   const mobileBottomTabs = [
     { to: '/dashboard', label: '首页', icon: Home },
-    { to: '/study', label: '研学', icon: GraduationCap },
+    enabledModules.study !== false
+      ? { to: '/study', label: '研学', icon: GraduationCap }
+      : { to: '/editor', label: '笔记', icon: FileEdit },
     { to: '/chat', label: 'AI伴学', icon: Bot, isCenter: true },
-    { to: '__subject__', label: '专项', icon: BookOpen, isSubject: true },
+    ...(visibleSubjectSpecialties.length > 0
+      ? [{ to: '__subject__', label: '专项', icon: BookOpen, isSubject: true }]
+      : []),
     { to: '__tools__', label: '全部', icon: LayoutGrid, isAction: true },
   ]
 
@@ -1217,6 +1226,7 @@ export default function Layout({ children }: LayoutProps) {
             </NavLink>
 
             {/* 2. 刷题中心 */}
+            {isRouteModuleEnabled('/quiz', enabledModules) && (
             <NavLink
               to="/quiz"
               data-tour="nav-quiz"
@@ -1242,8 +1252,10 @@ export default function Layout({ children }: LayoutProps) {
                 </>
               )}
             </NavLink>
+            )}
 
             {/* 3. 学科专项 */}
+            {visibleSubjectSpecialties.length > 0 && (
             <div
               ref={subjectMenuRef}
               className="relative shrink-0"
@@ -1290,10 +1302,10 @@ export default function Layout({ children }: LayoutProps) {
                   <div className="rounded-2xl border border-slate-200/80 bg-white/95 p-2 shadow-[0_12px_32px_rgba(0,0,0,0.08)] backdrop-blur-xl animate-fade-in-up">
                     <div className="px-2.5 py-1 text-2xs font-semibold uppercase tracking-wider text-slate-400 flex items-center justify-between">
                       <span>考研统考专项</span>
-                      <span className="text-2xs text-indigo-500 font-mono">5 大专项</span>
+                      <span className="text-2xs text-indigo-500 font-mono">{visibleSubjectSpecialties.length} 大专项</span>
                     </div>
                     <div className="space-y-1 mt-1">
-                      {subjectSpecialties.map(sub => {
+                      {visibleSubjectSpecialties.map(sub => {
                         const isSubActive =
                           (sub.to === '/politics' && location.pathname === '/politics') ||
                           (sub.to === '/english' && location.pathname === '/english') ||
@@ -1333,8 +1345,10 @@ export default function Layout({ children }: LayoutProps) {
                 </div>
               )}
             </div>
+            )}
 
             {/* 4. 研学中心 */}
+            {enabledModules.study !== false && (
             <NavLink
               to="/study"
               data-tour="nav-study"
@@ -1352,6 +1366,7 @@ export default function Layout({ children }: LayoutProps) {
                 </>
               )}
             </NavLink>
+            )}
 
             {/* 5. AI 伴学 */}
             <NavLink
@@ -1609,6 +1624,7 @@ export default function Layout({ children }: LayoutProps) {
                         <span className="font-medium">导入资料与题库 (PDF/真题)</span>
                       </button>
 
+                      {enabledModules.vocabulary !== false && (
                       <Link
                         to="/english?tab=vocab"
                         onClick={() => setMoreOpen(false)}
@@ -1622,7 +1638,9 @@ export default function Layout({ children }: LayoutProps) {
                           默写巡航
                         </span>
                       </Link>
+                      )}
 
+                      {enabledModules.graph !== false && (
                       <Link
                         to="/graph"
                         onClick={() => setMoreOpen(false)}
@@ -1631,6 +1649,7 @@ export default function Layout({ children }: LayoutProps) {
                         <Network className="h-3.5 w-3.5 text-indigo-600" />
                         <span className="font-medium">知识图谱网络</span>
                       </Link>
+                      )}
 
                       <button
                         type="button"
@@ -1659,6 +1678,7 @@ export default function Layout({ children }: LayoutProps) {
                         <CalendarCheck2 className="h-3.5 w-3.5 text-emerald-600 shrink-0" />
                         <span className="font-medium truncate">学习计划</span>
                       </Link>
+                      {enabledModules.retest !== false && (
                       <Link
                         to="/retest"
                         onClick={() => setMoreOpen(false)}
@@ -1667,6 +1687,8 @@ export default function Layout({ children }: LayoutProps) {
                         <GraduationCap className="h-3.5 w-3.5 text-indigo-600 shrink-0" />
                         <span className="font-medium truncate">复试冲刺</span>
                       </Link>
+                      )}
+                      {enabledModules.pomodoro !== false && (
                       <Link
                         to="/pomodoro"
                         onClick={() => setMoreOpen(false)}
@@ -1675,6 +1697,8 @@ export default function Layout({ children }: LayoutProps) {
                         <Timer className="h-3.5 w-3.5 text-orange-600 shrink-0" />
                         <span className="font-medium truncate">番茄专注</span>
                       </Link>
+                      )}
+                      {enabledModules.music !== false && (
                       <Link
                         to="/music"
                         onClick={() => setMoreOpen(false)}
@@ -1683,6 +1707,8 @@ export default function Layout({ children }: LayoutProps) {
                         <Music className="h-3.5 w-3.5 text-purple-600 shrink-0" />
                         <span className="font-medium truncate">白噪音</span>
                       </Link>
+                      )}
+                      {enabledModules.workflow !== false && (
                       <Link
                         to="/workflow"
                         onClick={() => setMoreOpen(false)}
@@ -1691,6 +1717,7 @@ export default function Layout({ children }: LayoutProps) {
                         <Workflow className="h-3.5 w-3.5 text-blue-600 shrink-0" />
                         <span className="font-medium truncate">知识整理</span>
                       </Link>
+                      )}
                       <Link
                         to="/settings"
                         onClick={() => setMoreOpen(false)}
@@ -1986,7 +2013,7 @@ export default function Layout({ children }: LayoutProps) {
               <div>
                 <div className="text-2xs font-bold text-slate-400 uppercase tracking-wider mb-2 px-1">核心研学</div>
                 <div className="grid grid-cols-2 gap-2">
-                  {primaryNavItems.map(item => {
+                  {visiblePrimaryNavItems.map(item => {
                     const ItemIcon = item.icon
                     return (
                       <NavLink
@@ -2018,7 +2045,7 @@ export default function Layout({ children }: LayoutProps) {
               <div>
                 <div className="text-2xs font-bold text-slate-400 uppercase tracking-wider mb-2 px-1">效率工具</div>
                 <div className="grid grid-cols-2 gap-2">
-                  {moreNavItems.map(item => {
+                  {visibleMoreNavItems.map(item => {
                     const ItemIcon = item.icon
                     return (
                       <NavLink
@@ -2340,7 +2367,7 @@ export default function Layout({ children }: LayoutProps) {
 
             {/* 5 大学科卡片列表 */}
             <div className="grid grid-cols-1 gap-2">
-              {subjectSpecialties.map(sub => {
+              {visibleSubjectSpecialties.map(sub => {
                 const isSubActive =
                   (sub.to === '/politics' && location.pathname === '/politics') ||
                   (sub.to === '/english' && location.pathname === '/english') ||
@@ -2411,7 +2438,7 @@ export default function Layout({ children }: LayoutProps) {
       )}
 
       {/* Floating Desktop Companion Pet */}
-      {location.pathname !== '/chat' && petEnabled && <DesktopPet />}
+      {location.pathname !== '/chat' && petEnabled && enabledModules.pet !== false && <DesktopPet />}
 
       <Suspense fallback={null}>
         {(searchOpen || activeModals['search']) && <SearchModal isOpen={true} onClose={() => { setSearchOpen(false); closeModal('search') }} />}

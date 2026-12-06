@@ -1,5 +1,5 @@
 import { Router } from 'express'
-import { config, anthropic, markSelfWrite, invalidateCache } from '../context.js'
+import { config, anthropic, markSelfWrite, invalidateCache, resolveCustomization } from '../context.js'
 import { createFile } from '../vault-parser.js'
 import { calculateSM2 } from '../algorithms/sm2.js'
 import { requireAuth } from '../middleware/auth.js'
@@ -86,6 +86,7 @@ flashcardsRouter.post('/flashcards/create', (req, res) => {
 
     const vaultDir = resolveFlashcardVaultDir(req)
     const cards = loadFlashcardsForVault(vaultDir)
+    const customStudy = resolveCustomization(config).study
     const now = new Date().toISOString()
     const newCard: FlashcardItem = {
       id: `fc-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
@@ -102,7 +103,7 @@ flashcardsRouter.post('/flashcards/create', (req, res) => {
       tags: Array.isArray(tags) ? tags : [subject, '自定义考点'],
       repetition: 0,
       intervalDays: 1,
-      easinessFactor: 2.5,
+      easinessFactor: customStudy.initialEasinessFactor,
       reviewCount: 0,
       masteryLevel: isForgotten ? 0 : 1,
       nextReviewAt: new Date(Date.now() + 86400000).toISOString().split('T')[0],
@@ -372,13 +373,16 @@ flashcardsRouter.post('/flashcards/export-obsidian', (req, res) => {
       }
     }
 
-    const targetDir = 'wiki/03-记忆闪卡'
+    const vaultCfg = resolveCustomization(config).vault
+    const targetDir = vaultCfg.flashcardsDir || 'wiki/03-记忆闪卡'
+    const writeFrontmatter = vaultCfg.autoWriteFrontmatter !== false
     let exportedCount = 0
 
     for (const card of cards) {
       const cleanTitle = card.title.replace(/[\\/:*?"<>|]/g, '_')
       const filePath = `${targetDir}/${card.subject}/${cleanTitle}.md`
-      const content = `---
+      const frontmatterBlock = writeFrontmatter
+        ? `---
 title: ${card.title}
 type: flashcard
 flashcardId: ${card.id}
@@ -392,7 +396,9 @@ tags: [${card.tags.join(', ')}]
 updated: ${new Date().toISOString().split('T')[0]}
 ---
 
-# 🎴 考研记忆闪卡：${card.title}
+`
+        : ''
+      const content = `${frontmatterBlock}# 🎴 考研记忆闪卡：${card.title}
 
 > **学科**：${card.subject} · ${card.chapter || '通用考点'}  
 > **易忘状态**：${card.isForgotten ? '🔥 重点易忘标记' : '✅ 正常掌握'}  

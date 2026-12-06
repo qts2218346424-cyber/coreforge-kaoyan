@@ -1089,3 +1089,214 @@ Dijkstra 算法用于求解**边权非负**的有向图或无向图单源最短�
     assert.equal(savedContrast.content.includes('[[不存在的假笔记]]'), false)
   })
 })
+
+describe('开源本地版开发者自定义配置与备份导入导出', () => {
+  it('resolveCustomization 拦截路径穿越、钳制边界并解析间隔序列', async () => {
+    if (!process.env.KNOWLEDGE_VIZ_DATA_DIR) {
+      process.env.KNOWLEDGE_VIZ_DATA_DIR = makeTempDir('ov-runtime-')
+    }
+    const { resolveCustomization } = await import('../context.js')
+
+    const sanitized = resolveCustomization({
+      customization: {
+        vault: {
+          flashcardsDir: '../evil/escape',
+          aiNotesDir: 'C:\\Windows\\System32',
+          attachmentsDir: 'assets/images/',
+          ignoredPatterns: ['/templates/', '../secret', 'drafts\\'],
+          autoWriteFrontmatter: false,
+          autoUpdateWikiLog: false,
+        },
+        ai: {
+          requestTimeoutSec: 99999,
+          globalSystemPrompt: '全局提示词',
+          rulesFilePath: '../outside.md',
+        },
+        study: {
+          dailyNewCardLimit: -5,
+          dailyReviewLimit: 99999,
+          initialEasinessFactor: 0.2,
+          mistakeReviewIntervals: [10, 2, 10, -1, 5],
+        },
+        workspace: {
+          enabledModules: { politics: false, pet: false },
+          customCss: 'body { color: red; }',
+        },
+      },
+    })
+
+    assert.equal(sanitized.vault.flashcardsDir, 'wiki/03-记忆闪卡')
+    assert.equal(sanitized.vault.aiNotesDir, 'wiki/05-AI问答沉淀')
+    assert.equal(sanitized.vault.attachmentsDir, 'assets/images')
+    assert.deepEqual(sanitized.vault.ignoredPatterns, ['templates/', 'drafts/'])
+    assert.equal(sanitized.vault.autoWriteFrontmatter, false)
+    assert.equal(sanitized.vault.autoUpdateWikiLog, false)
+    assert.equal(sanitized.ai.requestTimeoutSec, 600)
+    assert.equal(sanitized.ai.rulesFilePath, '')
+    assert.equal(sanitized.study.dailyNewCardLimit, 1)
+    assert.equal(sanitized.study.dailyReviewLimit, 2000)
+    assert.equal(sanitized.study.initialEasinessFactor, 1.3)
+    assert.deepEqual(sanitized.study.mistakeReviewIntervals, [2, 5, 10])
+    assert.equal(sanitized.workspace.enabledModules.politics, false)
+    assert.equal(sanitized.workspace.enabledModules.pet, false)
+    assert.equal(sanitized.workspace.enabledModules.cs408, true)
+  })
+
+  it('PUT /settings、导入/导出脱敏保留真实密钥、数据快照与目录/日志开关真实生效', async () => {
+    if (!process.env.KNOWLEDGE_VIZ_DATA_DIR) {
+      process.env.KNOWLEDGE_VIZ_DATA_DIR = makeTempDir('ov-runtime-')
+    }
+    const [
+      { config, loadedConfigPath, configPaths, applyRuntimeCustomization, stopWatcher },
+      { systemRouter },
+      { flashcardsRouter },
+      { appendWikiLog },
+    ] = await Promise.all([
+      import('../context.js'),
+      import('../routes/system.js'),
+      import('../routes/flashcards.js'),
+      import('../services/llm-wiki-engine.js'),
+    ])
+
+    const diskCfgPath = loadedConfigPath || configPaths[0]
+    const diskCfgExisted = diskCfgPath ? fs.existsSync(diskCfgPath) : false
+    const diskCfgBackup = diskCfgExisted && diskCfgPath ? fs.readFileSync(diskCfgPath, 'utf-8') : ''
+
+    const tmpVault = makeTempDir('ov-dev-cust-vault-')
+    const prevSnapshot = JSON.parse(JSON.stringify(config))
+
+    const app = express()
+    app.use(express.json())
+    app.use('/api', (req: any, _res, next) => {
+      req.user = { id: 'local-master', username: 'admin', displayName: '本地开发者', role: 'admin', points: 99999 }
+      next()
+    })
+    app.use('/api', systemRouter)
+    app.use('/api', flashcardsRouter)
+
+    const srv = http.createServer(app)
+    await new Promise<void>(resolve => srv.listen(0, '127.0.0.1', () => resolve()))
+    const addr = srv.address() as { port: number }
+    const baseUrl = `http://127.0.0.1:${addr.port}`
+
+    try {
+      config.vaultPath = tmpVault
+      config.ai = {
+        apiKey: 'sk-real-secret-value-1234567890abcdef',
+        baseURL: 'https://api.deepseek.com/v1',
+        model: 'deepseek-chat',
+      }
+      config.localAgents = {
+        antigravityBridgeToken: 'bridge-secret-token-abcdef123456',
+      }
+
+      // 1. 保存开发者自定义配置
+      const putRes = await fetch(`${baseUrl}/api/settings`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          host: '127.0.0.1',
+          allowedOrigins: ['https://custom-obsidian.local'],
+          localAgents: {
+            defaultProvider: 'ollama',
+            defaultModel: 'deepseek-r1:latest',
+            defaultThinkingEffort: 'high',
+          },
+          customization: {
+            vault: {
+              flashcardsDir: 'custom/cards',
+              autoWriteFrontmatter: false,
+              autoUpdateWikiLog: false,
+            },
+            ai: {
+              requestTimeoutSec: 240,
+            },
+            study: {
+              initialEasinessFactor: 2.8,
+              mistakeReviewIntervals: [1, 4, 12],
+            },
+          },
+        }),
+      })
+      assert.equal(putRes.status, 200)
+      const putData: any = await putRes.json()
+      assert.equal(putData.customization.vault.flashcardsDir, 'custom/cards')
+      assert.equal(putData.customization.ai.requestTimeoutSec, 240)
+      assert.equal(putData.defaultBuiltinAi.provider, 'ollama')
+
+      // 2. 验证 autoUpdateWikiLog: false 跳过写入 wiki/log.md
+      appendWikiLog(tmpVault, { op: 'note_save', title: '测试日志', detail: '不应写入磁盘' })
+      assert.equal(fs.existsSync(path.join(tmpVault, 'wiki', 'log.md')), false)
+
+      // 3. 验证自定义闪卡目录与禁用 frontmatter 真实生效 + 自定义初始 EF
+      const createCardRes = await fetch(`${baseUrl}/api/flashcards/create`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          title: '自定义目录闪卡',
+          domain: 'cs_408',
+          subject: '操作系统',
+          front: '问题',
+          back: '答案',
+        }),
+      })
+      assert.equal(createCardRes.status, 200)
+      const createdCard: any = await createCardRes.json()
+      assert.equal(createdCard.card.easinessFactor, 2.8)
+
+      const expCardRes = await fetch(`${baseUrl}/api/flashcards/export-obsidian`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ cardIds: [createdCard.card.id] }),
+      })
+      assert.equal(expCardRes.status, 200)
+      const customCardPath = path.join(tmpVault, 'custom', 'cards', '操作系统', '自定义目录闪卡.md')
+      assert.equal(fs.existsSync(customCardPath), true)
+      const cardMd = fs.readFileSync(customCardPath, 'utf-8')
+      assert.equal(cardMd.startsWith('---'), false)
+
+      // 4. 导出脱敏配置 vs 完整配置，以及导入脱敏配置时不覆盖现有真实密钥
+      const redactedRes = await fetch(`${baseUrl}/api/settings/export?redactSecrets=1`)
+      assert.equal(redactedRes.status, 200)
+      const redactedJson: any = await redactedRes.json()
+      assert.equal(redactedJson.redacted, true)
+      assert.notEqual(redactedJson.config.ai.apiKey, 'sk-real-secret-value-1234567890abcdef')
+      assert.notEqual(redactedJson.config.localAgents.antigravityBridgeToken, 'bridge-secret-token-abcdef123456')
+
+      const fullRes = await fetch(`${baseUrl}/api/settings/export?redactSecrets=0`)
+      assert.equal(fullRes.status, 200)
+      const fullJson: any = await fullRes.json()
+      assert.equal(fullJson.config.ai.apiKey, 'sk-real-secret-value-1234567890abcdef')
+
+      const importRes = await fetch(`${baseUrl}/api/settings/import`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(redactedJson),
+      })
+      assert.equal(importRes.status, 200)
+      assert.equal(config.ai?.apiKey, 'sk-real-secret-value-1234567890abcdef')
+      assert.equal(config.localAgents?.antigravityBridgeToken, 'bridge-secret-token-abcdef123456')
+
+      // 5. 本地数据快照备份接口
+      const backupRes = await fetch(`${baseUrl}/api/settings/backup-data`)
+      assert.equal(backupRes.status, 200)
+      const backupJson: any = await backupRes.json()
+      assert.ok(backupJson.exportedAt)
+      assert.ok(Array.isArray(backupJson.data.vaultFlashcards))
+      assert.ok(backupJson.data.vaultFlashcards.some((c: any) => c.id === createdCard.card.id))
+    } finally {
+      stopWatcher()
+      Object.keys(config).forEach((k) => delete (config as any)[k])
+      Object.assign(config, prevSnapshot)
+      applyRuntimeCustomization(config)
+      if (diskCfgPath) {
+        if (diskCfgExisted) {
+          fs.writeFileSync(diskCfgPath, diskCfgBackup, 'utf-8')
+        } else if (fs.existsSync(diskCfgPath)) {
+          fs.unlinkSync(diskCfgPath)
+        }
+      }
+      await new Promise<void>(resolve => srv.close(() => resolve()))
+    }
+  })
+})

@@ -22,6 +22,9 @@ import {
 } from './services/memory-consolidation.js'
 import { appendMistakeToConceptPage } from './services/syllabus-wiki-scaffold.js'
 import { sanitizeFilename } from './utils/security.js'
+import { getCustomAiNotesDir, setCustomAiNotesDir } from './services/customization-runtime.js'
+
+export { getCustomAiNotesDir, setCustomAiNotesDir }
 
 // ===== Tool Definitions =====
 
@@ -420,8 +423,9 @@ ${input.solution}
           body = `# ${input.title}\n\n${body}`
         }
 
+        const aiNotesBaseDir = getCustomAiNotesDir()
         const candidateCheck = {
-          path: `wiki/05-AI问答沉淀/${safeSubject}/${today}-${safeTitle}.md`,
+          path: `${aiNotesBaseDir}/${safeSubject}/${today}-${safeTitle}.md`,
           title: String(input.title || safeTitle),
           content: body,
           frontmatter: {},
@@ -449,10 +453,10 @@ ${input.solution}
 
         body = sanitizeInvalidWikilinks(body, validLinkMap)
 
-        let relPath = `wiki/05-AI问答沉淀/${safeSubject}/${today}-${safeTitle}.md`
+        let relPath = `${aiNotesBaseDir}/${safeSubject}/${today}-${safeTitle}.md`
         let counter = 1
         while (getFile(vaultPath, relPath)) {
-          relPath = `wiki/05-AI问答沉淀/${safeSubject}/${today}-${safeTitle}_${counter}.md`
+          relPath = `${aiNotesBaseDir}/${safeSubject}/${today}-${safeTitle}_${counter}.md`
           counter++
         }
 

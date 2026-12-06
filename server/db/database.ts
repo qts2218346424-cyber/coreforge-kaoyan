@@ -261,6 +261,27 @@ export interface DbStudyGoal {
 
 export const BOOK_MISTAKE_INTERVALS = [1, 3, 7, 15] as const
 
+let customBookMistakeIntervals: number[] = [...BOOK_MISTAKE_INTERVALS]
+
+export function setCustomBookMistakeIntervals(intervals?: number[]): void {
+  if (!Array.isArray(intervals) || intervals.length === 0) {
+    customBookMistakeIntervals = [...BOOK_MISTAKE_INTERVALS]
+    return
+  }
+  const normalized = Array.from(
+    new Set(
+      intervals
+        .map((n) => Math.round(Number(n)))
+        .filter((n) => Number.isFinite(n) && n >= 1 && n <= 365)
+    )
+  ).sort((a, b) => a - b)
+  customBookMistakeIntervals = normalized.length > 0 ? normalized : [...BOOK_MISTAKE_INTERVALS]
+}
+
+export function getBookMistakeIntervals(): number[] {
+  return [...customBookMistakeIntervals]
+}
+
 class CoreForgeDatabase {
   private db: DatabaseSync | null = null
   private dbPath: string = ''
@@ -2246,7 +2267,8 @@ class CoreForgeDatabase {
   }): { item: DbBookMistake; isDuplicateBumped: boolean } {
     const uid = input.userId || 'default'
     const today = input.baseDate || this.getTodayDateString()
-    const nextReviewAt = this.addDaysIsoDate(today, BOOK_MISTAKE_INTERVALS[0])
+    const intervals = getBookMistakeIntervals()
+    const nextReviewAt = this.addDaysIsoDate(today, intervals[0] ?? 1)
     const now = new Date().toISOString()
 
     if (!this.db) {
@@ -2431,8 +2453,9 @@ class CoreForgeDatabase {
     const currentStage = Number(existing.review_stage || 0)
     const nextReviewCount = Number(existing.review_count || 0) + 1
 
+    const intervals = getBookMistakeIntervals()
     if (result === 'correct') {
-      const isFinalMastered = masterNow || currentStage >= BOOK_MISTAKE_INTERVALS.length - 1
+      const isFinalMastered = masterNow || currentStage >= intervals.length - 1
       if (isFinalMastered) {
         this.db
           .prepare(
@@ -2444,7 +2467,7 @@ class CoreForgeDatabase {
               updated_at = ?
              WHERE id = ? AND user_id = ?`
           )
-          .run(BOOK_MISTAKE_INTERVALS.length, now, nextReviewCount, now, id, uid)
+          .run(intervals.length, now, nextReviewCount, now, id, uid)
         const updated = this.db
           .prepare('SELECT * FROM book_mistakes WHERE id = ? AND user_id = ?')
           .get(id, uid) as any
@@ -2452,7 +2475,7 @@ class CoreForgeDatabase {
       }
 
       const nextStage = currentStage + 1
-      const intervalDays = BOOK_MISTAKE_INTERVALS[nextStage] || 15
+      const intervalDays = intervals[nextStage] ?? intervals[intervals.length - 1] ?? 15
       const nextDate = this.addDaysIsoDate(today, intervalDays)
       this.db
         .prepare(
@@ -2475,7 +2498,7 @@ class CoreForgeDatabase {
       }
     }
 
-    const resetDate = this.addDaysIsoDate(today, BOOK_MISTAKE_INTERVALS[0])
+    const resetDate = this.addDaysIsoDate(today, intervals[0] ?? 1)
     const nextWrongCount = Number(existing.wrong_count || 1) + 1
     this.db
       .prepare(
@@ -2585,6 +2608,40 @@ class CoreForgeDatabase {
       dueCount: Number(counts?.due_count || 0),
       masteredCount: Number(counts?.mastered_count || 0),
       dueItems: dueRows.map((r) => this.mapBookMistakeRow(r)),
+    }
+  }
+
+  exportUserLearningSnapshot(userId: string) {
+    if (!this.db) {
+      return {
+        studyGoals: null,
+        quizRecords: [],
+        errorQuestions: [],
+        bookMistakes: [],
+        sm2Flashcards: [],
+      }
+    }
+    const uid = userId || 'default'
+    const safeAll = (sql: string, ...params: any[]) => {
+      try {
+        return this.db!.prepare(sql).all(...params)
+      } catch {
+        return []
+      }
+    }
+    const safeGet = (sql: string, ...params: any[]) => {
+      try {
+        return this.db!.prepare(sql).get(...params) ?? null
+      } catch {
+        return null
+      }
+    }
+    return {
+      studyGoals: safeGet('SELECT * FROM study_goals WHERE user_id = ?', uid),
+      quizRecords: safeAll('SELECT * FROM quiz_records WHERE user_id = ?', uid),
+      errorQuestions: safeAll('SELECT * FROM error_questions WHERE user_id = ?', uid),
+      bookMistakes: safeAll('SELECT * FROM book_mistakes WHERE user_id = ?', uid),
+      sm2Flashcards: safeAll('SELECT * FROM sm2_flashcards WHERE user_id = ?', uid),
     }
   }
 

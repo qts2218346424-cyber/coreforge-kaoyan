@@ -631,9 +631,43 @@ export interface CloudEndpoint {
   defaultModel?: string
 }
 
+export interface OpenSourceCustomizationConfig {
+  vault: {
+    flashcardsDir: string
+    aiNotesDir: string
+    attachmentsDir: string
+    ignoredPatterns: string[]
+    autoWriteFrontmatter: boolean
+    autoUpdateWikiLog: boolean
+  }
+  ai: {
+    requestTimeoutSec: number
+    globalSystemPrompt: string
+    rulesFilePath: string
+  }
+  study: {
+    dailyNewCardLimit: number
+    dailyReviewLimit: number
+    initialEasinessFactor: number
+    mistakeReviewIntervals: number[]
+  }
+  workspace: {
+    enabledModules: Record<string, boolean>
+    customCss: string
+  }
+}
+
+export interface DefaultBuiltinAiConfig {
+  provider: 'antigravity' | 'claude-code' | 'codex' | 'ollama' | 'lm-studio' | 'web'
+  model: string
+  thinkingEffort: 'medium' | 'high'
+}
+
 export interface AppSettings {
   vaultPath: string
   port: number
+  host?: string
+  allowedOrigins?: string[]
   proxy?: string
   ai?: {
     apiKey: string
@@ -645,6 +679,21 @@ export interface AppSettings {
     endpoints?: CloudEndpoint[]
     activeEndpointId?: string
   }
+  localAgents?: {
+    defaultProvider?: 'antigravity' | 'claude-code' | 'codex' | 'ollama' | 'lm-studio' | 'web'
+    defaultModel?: string
+    defaultThinkingEffort?: 'medium' | 'high'
+    antigravityCommand?: string
+    antigravityBridgeURL?: string
+    antigravityBridgeToken?: string
+    claudeCommand?: string
+    codexCommand?: string
+    defaultCwd?: string
+    ollamaBaseURL?: string
+    lmStudioBaseURL?: string
+  }
+  customization?: OpenSourceCustomizationConfig
+  defaultBuiltinAi?: DefaultBuiltinAiConfig
   configPath?: string
 }
 
@@ -1504,7 +1553,19 @@ export const api = {
   autoApplyDiscovered: (params?: { vaultPath?: string; applyExtractedAi?: boolean; selectedAgent?: string }) =>
     postJSON<{ ok: boolean; appliedConfig: any; message: string }>('/system/auto-apply', params || {}),
 
-  updateSettings: (settings: Partial<AppSettings> & {
+  updateSettings: (settings: {
+    vaultPath?: string
+    port?: number
+    host?: string
+    allowedOrigins?: string[]
+    proxy?: string
+    localAgents?: AppSettings['localAgents']
+    customization?: {
+      vault?: Partial<OpenSourceCustomizationConfig['vault']>
+      ai?: Partial<OpenSourceCustomizationConfig['ai']>
+      study?: Partial<OpenSourceCustomizationConfig['study']>
+      workspace?: Partial<OpenSourceCustomizationConfig['workspace']>
+    }
     ai?: {
       apiKey: string
       baseURL: string
@@ -1516,7 +1577,37 @@ export const api = {
       activeEndpointId?: string
     }
   }) =>
-    putJSON<{ ok: boolean; vaultPath: string; aiConfigured: boolean }>('/settings', settings),
+    putJSON<{
+      ok: boolean
+      vaultPath: string
+      aiConfigured: boolean
+      customization?: OpenSourceCustomizationConfig
+      defaultBuiltinAi?: DefaultBuiltinAiConfig
+    }>('/settings', settings),
+
+  exportSettingsConfig: (redactSecrets = true) =>
+    fetchJSON<{
+      exportedAt: string
+      appVersion: string
+      redacted: boolean
+      config: Record<string, any>
+    }>(`/settings/export?redactSecrets=${redactSecrets ? '1' : '0'}`),
+
+  importSettingsConfig: (payload: Record<string, any>) =>
+    postJSON<{
+      ok: boolean
+      message: string
+      customization?: OpenSourceCustomizationConfig
+      defaultBuiltinAi?: DefaultBuiltinAiConfig
+    }>('/settings/import', payload),
+
+  exportLocalBackup: () =>
+    fetchJSON<{
+      exportedAt: string
+      appVersion: string
+      vaultPath: string
+      data: Record<string, any>
+    }>('/settings/backup-data'),
 
   // Filesystem browse (for folder picker)
   fsBrowse: (dirPath?: string) => {

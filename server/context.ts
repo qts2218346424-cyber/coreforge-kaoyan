@@ -6,11 +6,19 @@ import multer from 'multer'
 import chokidar, { type FSWatcher } from 'chokidar'
 import type express from 'express'
 import { scanVault, type VaultNote } from './vault-parser.js'
-import { createAiClient, getAiProvider, type AiClient, type AiConfig, type CloudEndpoint } from './ai-client.js'
+import {
+  createAiClient,
+  getAiProvider,
+  setDefaultAiTimeoutMs,
+  type AiClient,
+  type AiConfig,
+  type CloudEndpoint,
+} from './ai-client.js'
 import type { LocalAgentConfig, LocalAgentProvider } from './local-agent-bridge.js'
 import { VaultScheduler } from './scheduler.js'
 import { loadScheduleConfig } from './schedule-store.js'
-import { database } from './db/database.js'
+import { database, setCustomBookMistakeIntervals } from './db/database.js'
+import { setAutoUpdateWikiLogEnabled, setCustomAiNotesDir } from './services/customization-runtime.js'
 import { writeFileAtomic } from './utils/security.js'
 
 
@@ -77,6 +85,186 @@ export function resolveDefaultBuiltinAiConfig(
   return { provider, model, thinkingEffort }
 }
 
+export interface OpenSourceCustomizationConfig {
+  vault?: {
+    flashcardsDir?: string
+    aiNotesDir?: string
+    attachmentsDir?: string
+    ignoredPatterns?: string[]
+    autoWriteFrontmatter?: boolean
+    autoUpdateWikiLog?: boolean
+  }
+  ai?: {
+    requestTimeoutSec?: number
+    globalSystemPrompt?: string
+    rulesFilePath?: string
+  }
+  study?: {
+    dailyNewCardLimit?: number
+    dailyReviewLimit?: number
+    initialEasinessFactor?: number
+    mistakeReviewIntervals?: number[]
+  }
+  workspace?: {
+    enabledModules?: Record<string, boolean>
+    customCss?: string
+  }
+}
+
+export interface ResolvedCustomizationConfig {
+  vault: {
+    flashcardsDir: string
+    aiNotesDir: string
+    attachmentsDir: string
+    ignoredPatterns: string[]
+    autoWriteFrontmatter: boolean
+    autoUpdateWikiLog: boolean
+  }
+  ai: {
+    requestTimeoutSec: number
+    globalSystemPrompt: string
+    rulesFilePath: string
+  }
+  study: {
+    dailyNewCardLimit: number
+    dailyReviewLimit: number
+    initialEasinessFactor: number
+    mistakeReviewIntervals: number[]
+  }
+  workspace: {
+    enabledModules: Record<string, boolean>
+    customCss: string
+  }
+}
+
+export const DEFAULT_WORKSPACE_MODULES: Record<string, boolean> = {
+  cs408: true,
+  math: true,
+  english: true,
+  politics: true,
+  vocabulary: true,
+  graph: true,
+  study: true,
+  workflow: true,
+  retest: true,
+  pomodoro: true,
+  music: true,
+  pet: true,
+}
+
+export function sanitizeRelativeVaultSubdir(raw: unknown, fallback: string): string {
+  if (typeof raw !== 'string') return fallback
+  const normalized = raw.trim().replace(/\\/g, '/').replace(/^\/+|\/+$/g, '')
+  if (!normalized) return fallback
+  if (/^[a-zA-Z]:/.test(normalized) || normalized.startsWith('~')) return fallback
+  const segments = normalized.split('/').filter(Boolean)
+  if (segments.length === 0 || segments.some((seg) => seg === '.' || seg === '..' || /[<>:"|?*\0]/.test(seg))) {
+    return fallback
+  }
+  return segments.join('/')
+}
+
+export function resolveCustomization(
+  cfg: Pick<ServerConfig, 'customization'> = config
+): ResolvedCustomizationConfig {
+  const raw = cfg?.customization || {}
+  const rawVault = raw.vault || {}
+  const rawAi = raw.ai || {}
+  const rawStudy = raw.study || {}
+  const rawWs = raw.workspace || {}
+
+  const timeoutNum = Number(rawAi.requestTimeoutSec)
+  const requestTimeoutSec = Number.isFinite(timeoutNum)
+    ? Math.max(15, Math.min(600, Math.round(timeoutNum)))
+    : 120
+
+  const efNum = Number(rawStudy.initialEasinessFactor)
+  const initialEasinessFactor = Number.isFinite(efNum)
+    ? Number(Math.max(1.3, Math.min(3.5, efNum)).toFixed(2))
+    : 2.5
+
+  const newCardNum = Number(rawStudy.dailyNewCardLimit)
+  const dailyNewCardLimit = Number.isFinite(newCardNum)
+    ? Math.max(1, Math.min(500, Math.round(newCardNum)))
+    : 30
+
+  const reviewNum = Number(rawStudy.dailyReviewLimit)
+  const dailyReviewLimit = Number.isFinite(reviewNum)
+    ? Math.max(10, Math.min(2000, Math.round(reviewNum)))
+    : 120
+
+  const parsedIntervals = Array.isArray(rawStudy.mistakeReviewIntervals)
+    ? Array.from(
+        new Set(
+          rawStudy.mistakeReviewIntervals
+            .map((v) => Math.round(Number(v)))
+            .filter((v) => Number.isFinite(v) && v >= 1 && v <= 365)
+        )
+      ).sort((a, b) => a - b)
+    : []
+
+  const ignoredPatterns = Array.isArray(rawVault.ignoredPatterns)
+    ? Array.from(
+        new Set(
+          rawVault.ignoredPatterns
+            .map((p) => (typeof p === 'string' ? p.trim().replace(/\\/g, '/').replace(/^\/+/, '') : ''))
+            .filter((p) => p.length > 0 && !p.includes('..'))
+        )
+      ).slice(0, 50)
+    : []
+
+  const enabledModules: Record<string, boolean> = { ...DEFAULT_WORKSPACE_MODULES }
+  if (rawWs.enabledModules && typeof rawWs.enabledModules === 'object') {
+    for (const key of Object.keys(DEFAULT_WORKSPACE_MODULES)) {
+      if (typeof rawWs.enabledModules[key] === 'boolean') {
+        enabledModules[key] = rawWs.enabledModules[key]
+      }
+    }
+  }
+
+  let rulesFilePath = typeof rawAi.rulesFilePath === 'string'
+    ? rawAi.rulesFilePath.trim().replace(/\\/g, '/').replace(/^\/+/, '')
+    : ''
+  if (!rulesFilePath || /^[a-zA-Z]:/.test(rulesFilePath) || rulesFilePath.split('/').some((s) => s === '..')) {
+    rulesFilePath = ''
+  }
+
+  return {
+    vault: {
+      flashcardsDir: sanitizeRelativeVaultSubdir(rawVault.flashcardsDir, 'wiki/03-记忆闪卡'),
+      aiNotesDir: sanitizeRelativeVaultSubdir(rawVault.aiNotesDir, 'wiki/05-AI问答沉淀'),
+      attachmentsDir: sanitizeRelativeVaultSubdir(rawVault.attachmentsDir, 'attachments'),
+      ignoredPatterns,
+      autoWriteFrontmatter: rawVault.autoWriteFrontmatter !== false,
+      autoUpdateWikiLog: rawVault.autoUpdateWikiLog !== false,
+    },
+    ai: {
+      requestTimeoutSec,
+      globalSystemPrompt: typeof rawAi.globalSystemPrompt === 'string' ? rawAi.globalSystemPrompt.slice(0, 8000) : '',
+      rulesFilePath,
+    },
+    study: {
+      dailyNewCardLimit,
+      dailyReviewLimit,
+      initialEasinessFactor,
+      mistakeReviewIntervals: parsedIntervals.length > 0 ? parsedIntervals : [1, 3, 7, 15],
+    },
+    workspace: {
+      enabledModules,
+      customCss: typeof rawWs.customCss === 'string' ? rawWs.customCss.slice(0, 32768) : '',
+    },
+  }
+}
+
+export function applyRuntimeCustomization(cfg: Pick<ServerConfig, 'customization'> = config): ResolvedCustomizationConfig {
+  const resolved = resolveCustomization(cfg)
+  setDefaultAiTimeoutMs(resolved.ai.requestTimeoutSec * 1000)
+  setCustomBookMistakeIntervals(resolved.study.mistakeReviewIntervals)
+  setAutoUpdateWikiLogEnabled(resolved.vault.autoUpdateWikiLog)
+  setCustomAiNotesDir(resolved.vault.aiNotesDir)
+  return resolved
+}
+
 export interface ServerConfig {
   vaultPath: string
   port: number
@@ -85,6 +273,7 @@ export interface ServerConfig {
   proxy?: string
   ai?: AiConfig
   localAgents?: LocalAgentConfig
+  customization?: OpenSourceCustomizationConfig
 }
 
 export let config: ServerConfig = {
@@ -161,6 +350,7 @@ export function isLocalOpenSourceMode(): boolean {
 // 初始化本地 SQLite 关系型数据库持久层
 database.init(path.join(runtimeDataDir, 'data'))
 export { database }
+applyRuntimeCustomization(config)
 
 
 // AI client instance
@@ -390,12 +580,25 @@ export function startWatcher() {
   }
   if (!config.vaultPath || !fs.existsSync(config.vaultPath)) return
 
+  const customIgnored = resolveCustomization(config).vault.ignoredPatterns
+  const customMatcher = (targetPath: string): boolean => {
+    if (customIgnored.length === 0) return false
+    const rel = path.relative(config.vaultPath, targetPath).replace(/\\/g, '/').toLowerCase()
+    if (!rel || rel.startsWith('..')) return false
+    return customIgnored.some((rawPat) => {
+      const pat = rawPat.replace(/\/+$/, '').toLowerCase()
+      if (!pat) return false
+      return rel === pat || rel.startsWith(`${pat}/`) || rel.includes(`/${pat}/`) || rel.endsWith(`/${pat}`)
+    })
+  }
+
   watcher = chokidar.watch(config.vaultPath, {
     ignored: [
       /(^|[/\\])\./,  // hidden files/dirs (.obsidian, .git, etc.)
       /node_modules/,
       /dist/,
       /release/,
+      ...(customIgnored.length > 0 ? [customMatcher] : []),
     ],
     ignoreInitial: true,
     awaitWriteFinish: { stabilityThreshold: 300, pollInterval: 100 },

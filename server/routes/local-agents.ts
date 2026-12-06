@@ -1,13 +1,14 @@
 import { Router } from 'express'
 import fs from 'fs'
 import path from 'path'
-import { config, anthropic, getAiClientForModel, getUserNotes, resolveDefaultBuiltinAiConfig } from '../context.js'
+import { config, anthropic, getAiClientForModel, getUserNotes, resolveCustomization, resolveDefaultBuiltinAiConfig } from '../context.js'
 import { detectAllLocalAgents, detectLocalAgents, runLocalAgent, type LocalAgentProvider } from '../local-agent-bridge.js'
 import { OpenAICompatibleClient } from '../ai-client.js'
 import { runAgentLoop } from '../agent.js'
 import { scanLocalSkills } from '../local-skill-scanner.js'
 import { loadAgentMemoryConfig } from '../memory-store.js'
 import { getRequestVaultPath, isEffectiveAdmin, isCloudMultiTenant } from '../services/user-sandbox.js'
+import { resolvePathInsideRoot } from '../utils/security.js'
 import {
   addDeletedModel,
   removeDeletedModel,
@@ -17,6 +18,34 @@ import {
 
 import { database } from '../db/database.js'
 export const localAgentsRouter = Router()
+
+function buildUserCustomInstructionBlock(vaultPath: string): string {
+  const customAi = resolveCustomization(config).ai
+  const chunks: string[] = []
+  const sysPrompt = customAi.globalSystemPrompt.trim()
+  if (sysPrompt) {
+    chunks.push(sysPrompt)
+  }
+  const rulesRel = customAi.rulesFilePath.trim()
+  if (rulesRel && vaultPath && fs.existsSync(vaultPath)) {
+    try {
+      const ext = path.extname(rulesRel).toLowerCase()
+      if (!ext || ext === '.md' || ext === '.txt') {
+        const fullRulesPath = resolvePathInsideRoot(vaultPath, rulesRel)
+        if (fs.existsSync(fullRulesPath) && fs.statSync(fullRulesPath).isFile()) {
+          const rawRule = fs.readFileSync(fullRulesPath, 'utf-8').trim().slice(0, 8000)
+          if (rawRule) {
+            chunks.push(`# 来自本地规则文件 (${rulesRel})\n${rawRule}`)
+          }
+        }
+      }
+    } catch {
+      // 非法或不可读路径静默忽略
+    }
+  }
+  if (chunks.length === 0) return ''
+  return `【用户自定义全局规则与提示词】：\n${chunks.join('\n\n')}`
+}
 
 const STOP_WORDS = new Set([
   '什么', '怎么', '如何', '为什么', '请问', '讲解', '分析', '一下', '这个', '那个',
@@ -561,6 +590,7 @@ localAgentsRouter.post('/local-agents/chat', async (req, res) => {
       `项目说明：${body.projectDescription || '当前 Obsidian 知识库项目'}`,
       `工作目录：${cwd}`,
       body.agentPrompt ? `【当前研学智能体定位与人设要求】：\n${body.agentPrompt}` : '',
+      buildUserCustomInstructionBlock(userVaultPath),
       personalizedCtx.promptBlock,
       body.mode === 'socratic'
         ? '【🧭 苏格拉底启发式导学模式（强制执行）】：\n' +
@@ -896,6 +926,7 @@ localAgentsRouter.post('/local-agents/chat', async (req, res) => {
       '【核心交互准则】：',
       '1. 全程母语习惯：直接使用规范严谨、通顺地道的纯中文作答，思维清晰、逻辑严密，严格符合中文母语考生的思维与阅读习惯，除专业代码/英文缩写外严禁整句英文；',
       '2. 工具调用规范：对于通识问答、考研理论概念讲解、普通打招呼交流，请直接运用你的专业知识深入作答，【严禁】在无明确需求时无故调用文件工具；仅在用户明确提出“查找笔记”、“读取某笔记”、“创建笔记”或“整理知识库”时，才调用对应的知识库工具。',
+      buildUserCustomInstructionBlock(userVaultPath),
       body.agentPrompt || '',
     ].filter(Boolean).join('\n')
 

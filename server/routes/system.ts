@@ -11,13 +11,18 @@ import {
   invalidateCache,
   startWatcher,
   saveConfig,
+  resolveCustomization,
+  applyRuntimeCustomization,
+  resolveDefaultBuiltinAiConfig,
   __dirname,
+  runtimeDataDir,
 } from '../context.js'
 import { getAiProvider, type AiConfig } from '../ai-client.js'
 import { detectAllLocalAgents } from '../local-agent-bridge.js'
 import { isCloudMultiTenant, isEffectiveAdmin } from '../services/user-sandbox.js'
 import { assertSafeExternalUrl, maskSecret } from '../utils/security.js'
 import { runAutoDiscovery, applyAutoDiscoveredConfig } from '../services/auto-detector.js'
+import { database } from '../db/database.js'
 
 export const systemRouter = Router()
 
@@ -246,77 +251,129 @@ systemRouter.get('/settings', (req, res) => {
         }))
       }
     }
-    res.json(isAdmin ? { ...masked, configPath: loadedConfigPath } : masked)
+    const customization = resolveCustomization(config)
+    const defaultBuiltinAi = resolveDefaultBuiltinAiConfig(config)
+    res.json(
+      isAdmin
+        ? { ...masked, configPath: loadedConfigPath, customization, defaultBuiltinAi }
+        : { ...masked, customization, defaultBuiltinAi }
+    )
   } catch (err: any) {
     res.status(500).json({ error: err.message })
   }
 })
 
+function mergePreservingMaskedSecrets(rawAi?: AiConfig): AiConfig | undefined {
+  if (!rawAi) return undefined
+  const isMaskedPlaceholder = (v?: string) => Boolean(v && (v.includes('...') || v.includes('***')))
+
+  let resolvedApiKey = rawAi.apiKey
+  if (isMaskedPlaceholder(resolvedApiKey) && config.ai?.apiKey) {
+    resolvedApiKey = config.ai.apiKey
+  }
+
+  let resolvedEndpoints = rawAi.endpoints
+  if (Array.isArray(resolvedEndpoints)) {
+    resolvedEndpoints = resolvedEndpoints.map(ep => {
+      if (isMaskedPlaceholder(ep.apiKey)) {
+        const oldEp = config.ai?.endpoints?.find(o => o.id === ep.id)
+        if (oldEp?.apiKey && !isMaskedPlaceholder(oldEp.apiKey)) {
+          return { ...ep, apiKey: oldEp.apiKey }
+        }
+        if (config.ai?.apiKey && !isMaskedPlaceholder(config.ai.apiKey)) {
+          return { ...ep, apiKey: config.ai.apiKey }
+        }
+      }
+      return ep
+    })
+  }
+
+  return {
+    ...rawAi,
+    apiKey: resolvedApiKey || '',
+    endpoints: resolvedEndpoints,
+  }
+}
+
+function mergeLocalAgentsPreservingToken(rawLa?: any): any {
+  if (!rawLa || typeof rawLa !== 'object') return rawLa
+  const isMaskedPlaceholder = (v?: string) => Boolean(v && (v.includes('...') || v.includes('***')))
+  const merged = { ...rawLa }
+  if (isMaskedPlaceholder(merged.antigravityBridgeToken) && config.localAgents?.antigravityBridgeToken) {
+    merged.antigravityBridgeToken = config.localAgents.antigravityBridgeToken
+  }
+  return merged
+}
+
 systemRouter.put('/settings', (req, res) => {
   try {
     const isAdmin = isEffectiveAdmin(req)
-    const { vaultPath, port, proxy, ai, localAgents } = req.body as {
+    const { vaultPath, port, host, allowedOrigins, proxy, ai, localAgents, customization } = req.body as {
       vaultPath?: string
       port?: number
+      host?: string
+      allowedOrigins?: string[]
       proxy?: string
       ai?: AiConfig
       localAgents?: any
+      customization?: any
     }
 
-    // 安全门禁：只有系统超级管理员才有权修改服务器底层物理路径、端口与代理
-    if (!isAdmin && (vaultPath !== undefined || port !== undefined || proxy !== undefined || localAgents !== undefined)) {
+    // 安全门禁：只有系统超级管理员或单机用户才有权修改底层基础设施
+    if (!isAdmin && (vaultPath !== undefined || port !== undefined || host !== undefined || allowedOrigins !== undefined || proxy !== undefined || localAgents !== undefined || customization !== undefined)) {
       res.status(403).json({ error: '权限不足：仅系统超级管理员可配置服务器底层基础设施' })
       return
     }
 
     const oldVault = config.vaultPath
+    const oldIgnored = JSON.stringify(resolveCustomization(config).vault.ignoredPatterns)
 
     if (isAdmin) {
       if (vaultPath !== undefined) config.vaultPath = vaultPath
-      if (port !== undefined) config.port = port
+      if (port !== undefined) {
+        const pNum = Number(port)
+        if (Number.isFinite(pNum) && pNum >= 1 && pNum <= 65535) config.port = Math.round(pNum)
+      }
+      if (host !== undefined) {
+        const cleanHost = String(host).trim()
+        if (cleanHost === '127.0.0.1' || cleanHost === '0.0.0.0' || cleanHost === 'localhost') {
+          config.host = cleanHost
+        }
+      }
+      if (allowedOrigins !== undefined) {
+        config.allowedOrigins = Array.isArray(allowedOrigins)
+          ? Array.from(new Set(allowedOrigins.map(s => String(s || '').trim()).filter(Boolean)))
+          : []
+      }
       if (proxy !== undefined) config.proxy = proxy
-      if (localAgents !== undefined) config.localAgents = localAgents
+      if (localAgents !== undefined) {
+        config.localAgents = mergeLocalAgentsPreservingToken({
+          ...(config.localAgents || {}),
+          ...localAgents,
+        })
+      }
+      if (customization !== undefined && customization && typeof customization === 'object') {
+        config.customization = {
+          vault: { ...(config.customization?.vault || {}), ...(customization.vault || {}) },
+          ai: { ...(config.customization?.ai || {}), ...(customization.ai || {}) },
+          study: { ...(config.customization?.study || {}), ...(customization.study || {}) },
+          workspace: { ...(config.customization?.workspace || {}), ...(customization.workspace || {}) },
+        }
+      }
     }
 
     if (ai !== undefined && isAdmin) {
-      // 恢复顶级 API Key（若未修改）
-      let resolvedApiKey = ai.apiKey
-      if (resolvedApiKey && resolvedApiKey.includes('...') && config.ai?.apiKey) {
-        resolvedApiKey = config.ai.apiKey
-      }
-
-      // 恢复各 endpoint 的 API Key（若未修改）
-      let resolvedEndpoints = ai.endpoints
-      if (Array.isArray(resolvedEndpoints)) {
-        resolvedEndpoints = resolvedEndpoints.map(ep => {
-          if (ep.apiKey && ep.apiKey.includes('...')) {
-            // 优先从已有的 endpoints 中按 id 恢复
-            const oldEp = config.ai?.endpoints?.find(o => o.id === ep.id)
-            if (oldEp?.apiKey && !oldEp.apiKey.includes('...')) {
-              return { ...ep, apiKey: oldEp.apiKey }
-            }
-            // 若为首次从老配置迁移或匹配到老顶级配置，尝试从原有顶级 apiKey 恢复
-            if (config.ai?.apiKey && !config.ai.apiKey.includes('...')) {
-              return { ...ep, apiKey: config.ai.apiKey }
-            }
-          }
-          return ep
-        })
-      }
-
-      config.ai = {
-        ...ai,
-        apiKey: resolvedApiKey || '',
-        endpoints: resolvedEndpoints,
-      }
+      config.ai = mergePreservingMaskedSecrets(ai)
       reinitAnthropic()
     }
 
     if (isAdmin) {
+      const resolvedCustom = applyRuntimeCustomization(config)
       saveConfig()
       invalidateCache()
 
-      if (vaultPath !== undefined && vaultPath !== oldVault) {
+      const newIgnored = JSON.stringify(resolvedCustom.vault.ignoredPatterns)
+      if ((vaultPath !== undefined && vaultPath !== oldVault) || newIgnored !== oldIgnored) {
         startWatcher()
       }
     }
@@ -325,6 +382,8 @@ systemRouter.put('/settings', (req, res) => {
       ok: true,
       vaultPath: isAdmin ? config.vaultPath : '我的专属研学沙盒',
       aiConfigured: !!config.ai,
+      customization: resolveCustomization(config),
+      defaultBuiltinAi: resolveDefaultBuiltinAiConfig(config),
     })
   } catch (err: any) {
     res.status(500).json({ error: err.message })
@@ -748,6 +807,152 @@ systemRouter.get('/downloads/desktop', (_req, res) => {
     if (!res.headersSent) {
       res.status(500).json({ error: '下载失败: ' + err.message })
     }
+  }
+})
+
+// 导出当前系统配置 JSON（支持脱敏分享或完整本地迁移）
+systemRouter.get('/settings/export', (req, res) => {
+  if (!isEffectiveAdmin(req)) {
+    res.status(403).json({ error: '权限不足：仅管理员或单机用户可导出配置文件' })
+    return
+  }
+  try {
+    const redactSecrets = req.query.redactSecrets !== '0' && req.query.redactSecrets !== 'false'
+    const cloned = JSON.parse(JSON.stringify(config))
+    if (redactSecrets) {
+      if (cloned.localAgents?.antigravityBridgeToken) {
+        cloned.localAgents.antigravityBridgeToken = maskSecret(cloned.localAgents.antigravityBridgeToken)
+      }
+      if (cloned.ai) {
+        if (cloned.ai.apiKey) cloned.ai.apiKey = maskSecret(cloned.ai.apiKey)
+        if (Array.isArray(cloned.ai.endpoints)) {
+          cloned.ai.endpoints = cloned.ai.endpoints.map((ep: any) => ({
+            ...ep,
+            apiKey: ep.apiKey ? maskSecret(ep.apiKey) : '',
+          }))
+        }
+      }
+    }
+    cloned.customization = resolveCustomization(config)
+
+    res.json({
+      exportedAt: new Date().toISOString(),
+      appVersion: '1.6.0',
+      redacted: redactSecrets,
+      config: cloned,
+    })
+  } catch (err: any) {
+    res.status(500).json({ error: err.message || '导出配置失败' })
+  }
+})
+
+// 导入系统配置 JSON（保留当前未被覆盖的脱敏密钥）
+systemRouter.post('/settings/import', (req, res) => {
+  if (!isEffectiveAdmin(req)) {
+    res.status(403).json({ error: '权限不足：仅管理员或单机用户可导入配置文件' })
+    return
+  }
+  try {
+    const incomingRoot = req.body && typeof req.body === 'object' ? req.body : null
+    const incoming = (incomingRoot && 'config' in incomingRoot && incomingRoot.config && typeof incomingRoot.config === 'object')
+      ? incomingRoot.config
+      : incomingRoot
+    if (!incoming || typeof incoming !== 'object') {
+      res.status(400).json({ error: '无效的配置文件格式：需为 JSON 配置对象' })
+      return
+    }
+
+    const oldVault = config.vaultPath
+    const oldIgnored = JSON.stringify(resolveCustomization(config).vault.ignoredPatterns)
+
+    if (typeof incoming.vaultPath === 'string') config.vaultPath = incoming.vaultPath
+    if (incoming.port !== undefined) {
+      const pNum = Number(incoming.port)
+      if (Number.isFinite(pNum) && pNum >= 1 && pNum <= 65535) config.port = Math.round(pNum)
+    }
+    if (typeof incoming.host === 'string') {
+      const cleanHost = incoming.host.trim()
+      if (cleanHost === '127.0.0.1' || cleanHost === '0.0.0.0' || cleanHost === 'localhost') {
+        config.host = cleanHost
+      }
+    }
+    if (Array.isArray(incoming.allowedOrigins)) {
+      config.allowedOrigins = Array.from(
+        new Set(incoming.allowedOrigins.map((s: any) => String(s || '').trim()).filter(Boolean))
+      )
+    }
+    if (typeof incoming.proxy === 'string') config.proxy = incoming.proxy
+    if (incoming.localAgents && typeof incoming.localAgents === 'object') {
+      config.localAgents = mergeLocalAgentsPreservingToken({
+        ...(config.localAgents || {}),
+        ...incoming.localAgents,
+      })
+    }
+    if (incoming.customization && typeof incoming.customization === 'object') {
+      config.customization = {
+        vault: { ...(config.customization?.vault || {}), ...(incoming.customization.vault || {}) },
+        ai: { ...(config.customization?.ai || {}), ...(incoming.customization.ai || {}) },
+        study: { ...(config.customization?.study || {}), ...(incoming.customization.study || {}) },
+        workspace: { ...(config.customization?.workspace || {}), ...(incoming.customization.workspace || {}) },
+      }
+    }
+    if (incoming.ai && typeof incoming.ai === 'object') {
+      config.ai = mergePreservingMaskedSecrets(incoming.ai)
+      reinitAnthropic()
+    }
+
+    const resolved = applyRuntimeCustomization(config)
+    saveConfig()
+    invalidateCache()
+
+    const newIgnored = JSON.stringify(resolved.vault.ignoredPatterns)
+    if (config.vaultPath !== oldVault || newIgnored !== oldIgnored) {
+      startWatcher()
+    }
+
+    res.json({
+      ok: true,
+      message: '已成功导入并应用配置',
+      customization: resolved,
+      defaultBuiltinAi: resolveDefaultBuiltinAiConfig(config),
+    })
+  } catch (err: any) {
+    res.status(500).json({ error: err.message || '导入配置失败' })
+  }
+})
+
+// 一键导出本地学习数据备份快照（SQLite 学习记录/错题本/SM-2 与 Vault 闪卡进度）
+systemRouter.get('/settings/backup-data', (req, res) => {
+  if (!isEffectiveAdmin(req)) {
+    res.status(403).json({ error: '权限不足：仅管理员或单机用户可备份本地数据' })
+    return
+  }
+  try {
+    const uid = req.user?.id || 'default'
+    const dbSnapshot = database.exportUserLearningSnapshot(uid)
+
+    let vaultFlashcards: any[] = []
+    if (config.vaultPath) {
+      const fcPath = path.resolve(config.vaultPath, '做题记录', 'flashcards.json')
+      if (fs.existsSync(fcPath)) {
+        try {
+          const parsed = JSON.parse(fs.readFileSync(fcPath, 'utf-8'))
+          if (Array.isArray(parsed)) vaultFlashcards = parsed
+        } catch {}
+      }
+    }
+
+    res.json({
+      exportedAt: new Date().toISOString(),
+      appVersion: '1.6.0',
+      vaultPath: config.vaultPath,
+      data: {
+        ...dbSnapshot,
+        vaultFlashcards,
+      },
+    })
+  } catch (err: any) {
+    res.status(500).json({ error: err.message || '导出本地学习数据快照失败' })
   }
 })
 

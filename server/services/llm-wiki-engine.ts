@@ -3,9 +3,12 @@ import path from 'path'
 import matter from 'gray-matter'
 import { scanVault, updateFile, type VaultNote } from '../vault-parser.js'
 import { resolvePathInsideRoot, sanitizeFilename, writeFileAtomic } from '../utils/security.js'
+import { isAutoUpdateWikiLogEnabled, setAutoUpdateWikiLogEnabled } from './customization-runtime.js'
 
 export const WIKI_INDEX_REL_PATH = 'wiki/index.md'
 export const WIKI_LOG_REL_PATH = 'wiki/log.md'
+
+export { isAutoUpdateWikiLogEnabled, setAutoUpdateWikiLogEnabled }
 
 export type WikiLogOp = 'ingest' | 'query' | 'note_save' | 'lint' | 'merge' | 'delete' | 'rename'
 
@@ -442,6 +445,7 @@ export function getWikiIndexDigest(vaultPath: string, maxChars = 3200): string {
  */
 export function appendWikiLog(vaultPath: string, entry: WikiLogEntry): string {
   try {
+    if (!isAutoUpdateWikiLogEnabled()) return WIKI_LOG_REL_PATH
     if (!vaultPath || !fs.existsSync(vaultPath)) return WIKI_LOG_REL_PATH
 
     const logFullPath = resolvePathInsideRoot(vaultPath, WIKI_LOG_REL_PATH)

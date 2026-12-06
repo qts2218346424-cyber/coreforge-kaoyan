@@ -37,12 +37,12 @@ app.use((_req, res, next) => {
 })
 app.use(adaptiveCompression)
 
-// CORS configuration
+// CORS configuration（实时读取 config.allowedOrigins，支持设置页修改后即时生效）
 const developmentOrigins = ['http://localhost:5173', 'http://127.0.0.1:5173']
-const allowedOrigins = new Set([...(config.allowedOrigins || []), ...developmentOrigins])
 
 app.use(cors({
   origin(origin, callback) {
+    const allowedOrigins = new Set([...(config.allowedOrigins || []), ...developmentOrigins])
     const isLocalOrigin = Boolean(
       origin &&
       /^https?:\/\/(?:localhost|127\.0\.0\.1|192\.168\.\d+\.\d+|10\.\d+\.\d+\.\d+|172\.(?:1[6-9]|2\d|3[01])\.\d+\.\d+|100\.\d+\.\d+\.\d+|[a-zA-Z0-9-]+\.ts\.net|(?:[a-zA-Z0-9-]+\.)*trycloudflare\.com)(?::\d+)?$/.test(origin)
