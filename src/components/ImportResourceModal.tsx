@@ -148,7 +148,6 @@ export default function ImportResourceModal({
   const isLoggedIn = Boolean(user)
   const [activeTab, setActiveTab] = useState<'books' | 'import_quiz' | 'analytics'>(defaultTab)
   const [scopeFilter, setScopeFilter] = useState<'all' | BookScope>('all')
-  const [adminUploadScope, setAdminUploadScope] = useState<BookScope>('shared')
   const [domainFilter, setDomainFilter] = useState<'all' | ResourceDomain>(defaultDomain || 'all')
   const [uploadError, setUploadError] = useState<string | null>(null)
   const [renameError, setRenameError] = useState<string | null>(null)
@@ -601,9 +600,6 @@ export default function ImportResourceModal({
 
     setIsUploading(true)
     const formData = new FormData()
-    if (isAdmin) {
-      formData.append('scope', adminUploadScope)
-    }
     formData.append('domain', effectiveDomain)
     if (effectiveSubject && effectiveSubject !== 'auto') {
       formData.append('subject', effectiveSubject)
@@ -612,10 +608,7 @@ export default function ImportResourceModal({
     formData.append('file', file)
 
     try {
-      const uploadUrl = isAdmin
-        ? `/api/books/upload?scope=${encodeURIComponent(adminUploadScope)}`
-        : '/api/books/upload'
-      const res = await fetch(uploadUrl, {
+      const res = await fetch('/api/books/upload', {
         method: 'POST',
         // 注意：FormData 上传严禁手动设置 Content-Type: application/json，必须由浏览器自动附带 multipart boundary
         headers: getAuthTokenHeaders(),
@@ -636,15 +629,12 @@ export default function ImportResourceModal({
       }
 
       if (data.success) {
-        const uploadedScope: BookScope = data.file?.scope || (isAdmin ? adminUploadScope : 'personal')
+        const uploadedScope: BookScope = (data.file?.scope as BookScope) || 'personal'
         const keepOnly = uploadActionMode === 'keep_only'
-        const scopeDesc = isAdmin
-          ? (uploadedScope === 'shared' ? '至【全员共享资料库】' : '至【管理员个人空间】')
-          : ''
         setImportFeedback(
           keepOnly
-            ? `资料《${file.name}》已成功保存${scopeDesc}，可直接在线预览原 PDF 或随时点击扫描入题库！`
-            : `资料《${file.name}》已保存原 PDF${scopeDesc}！正在后台排队全卷扫描提取题目...`
+            ? `资料《${file.name}》已成功保存至本地资料库，可直接在线预览原 PDF 或随时点击扫描入题库！`
+            : `资料《${file.name}》已保存原 PDF 至本地资料库！正在后台排队全卷扫描提取题目...`
         )
         loadBooks()
         onBooksUpdated?.()
@@ -1061,39 +1051,6 @@ export default function ImportResourceModal({
                     </span>
                   </div>
 
-                  {/* 仅管理员可指定上传归属（大家共享预设 vs 管理员个人独享）；普通用户默认个人独享，不展示多余选择器 */}
-                  {isAdmin && (
-                    <div className="mb-3 rounded-lg bg-slate-50 border border-slate-200/80 p-2 space-y-1.5">
-                      <div className="text-[11px] font-semibold text-slate-700">管理员上传归属</div>
-                      <div className="grid grid-cols-2 gap-1.5">
-                        <button
-                          type="button"
-                          onClick={() => setAdminUploadScope('shared')}
-                          className={`flex items-center justify-center gap-1.5 px-2.5 py-1.5 rounded-lg border text-[11px] font-semibold transition-all cursor-pointer ${
-                            adminUploadScope === 'shared'
-                              ? 'bg-emerald-600 text-white border-emerald-600 shadow-xs'
-                              : 'bg-white text-slate-600 border-slate-200 hover:border-emerald-300'
-                          }`}
-                        >
-                          <Globe className="h-3.5 w-3.5 shrink-0" />
-                          <span>大家共享（预设库）</span>
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => setAdminUploadScope('personal')}
-                          className={`flex items-center justify-center gap-1.5 px-2.5 py-1.5 rounded-lg border text-[11px] font-semibold transition-all cursor-pointer ${
-                            adminUploadScope === 'personal'
-                              ? 'bg-indigo-600 text-white border-indigo-600 shadow-xs'
-                              : 'bg-white text-slate-600 border-slate-200 hover:border-indigo-300'
-                          }`}
-                        >
-                          <Lock className="h-3.5 w-3.5 shrink-0" />
-                          <span>个人独享（仅自己）</span>
-                        </button>
-                      </div>
-                    </div>
-                  )}
-
                   <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 mb-3">
                     <div>
                       <label className="block text-2xs font-medium text-slate-600 mb-1">所属学科</label>
@@ -1223,11 +1180,7 @@ export default function ImportResourceModal({
                       ) : (
                         <>
                           <Plus className="h-4 w-4" />
-                          <span>
-                            {isAdmin
-                              ? (adminUploadScope === 'shared' ? '拖拽或点击选择文件上传（大家共享）' : '拖拽或点击选择文件上传（个人独享）')
-                              : '拖拽或点击选择文件上传导入'}
-                          </span>
+                          <span>拖拽或点击选择文件上传导入</span>
                         </>
                       )}
                     </div>

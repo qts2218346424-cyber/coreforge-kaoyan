@@ -65,3 +65,6 @@ desktop.ini
 *.sqlite-journal
 *.db
 
+# Runtime local state
+server/data/deleted_models.json
+

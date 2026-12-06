@@ -1,6 +1,5 @@
 import { X, Sparkles, Settings, Users, Brain, Palette } from 'lucide-react'
 import type { ProviderType, ChatFontSize } from './ChatStudioHeader'
-import { ALL_AI_PROVIDERS } from '../../services/api'
 import { useChatBackdrop } from '../../features/ai-chat/useChatBackdrop'
 
 import type { StudyTone } from '../../features/ai-chat/types'
@@ -25,17 +24,10 @@ export interface ChatMobileConfigSheetProps {
   handleSetFontSize: (size: ChatFontSize) => void
   isDualMode: boolean
   setIsDualMode: (on: boolean) => void
-  visibleProviders?: ProviderType[]
 }
 
-export default function ChatMobileConfigSheet({ mobileConfigOpen, setMobileConfigOpen, studyTone, setStudyTone, provider, handleProviderChange, currentAvailableModels, selectedModel, isCustomModel, handleModelSelect, isAdmin, setShowModelManagerModal, setShowMemoryModal, setShowSkillPicker, chatFontSize, handleSetFontSize, isDualMode, setIsDualMode, visibleProviders }: ChatMobileConfigSheetProps) {
+export default function ChatMobileConfigSheet({ mobileConfigOpen, setMobileConfigOpen, studyTone, setStudyTone, provider, handleProviderChange, currentAvailableModels, selectedModel, isCustomModel, handleModelSelect, isAdmin, setShowModelManagerModal, setShowMemoryModal, setShowSkillPicker, chatFontSize, handleSetFontSize, isDualMode, setIsDualMode }: ChatMobileConfigSheetProps) {
   const { backdropId, setBackdrop, options: backdropOptions } = useChatBackdrop()
-  const effectiveProviders: ProviderType[] =
-    visibleProviders && visibleProviders.length > 0
-      ? visibleProviders
-      : isAdmin
-      ? ALL_AI_PROVIDERS
-      : ['web']
   return (
     <>
       {mobileConfigOpen && (
@@ -106,22 +98,20 @@ export default function ChatMobileConfigSheet({ mobileConfigOpen, setMobileConfi
                     { key: 'codex' as const, label: '🤖 Codex' },
                     { key: 'claude-code' as const, label: '⚡ Claude' },
                     { key: 'web' as const, label: '☁️ 云端双核' },
-                  ]
-                    .filter(tab => effectiveProviders.includes(tab.key))
-                    .map(tab => (
-                      <button
-                        key={tab.key}
-                        type="button"
-                        onClick={() => handleProviderChange(tab.key)}
-                        className={`py-2 px-1 text-center rounded-xl text-xs font-semibold transition-all ${
-                          provider === tab.key
-                            ? 'bg-white text-slate-900 shadow-xs font-bold'
-                            : 'text-slate-500'
-                        }`}
-                      >
-                        {tab.label}
-                      </button>
-                    ))}
+                  ].map(tab => (
+                    <button
+                      key={tab.key}
+                      type="button"
+                      onClick={() => handleProviderChange(tab.key)}
+                      className={`py-2 px-1 text-center rounded-xl text-xs font-semibold transition-all ${
+                        provider === tab.key
+                          ? 'bg-white text-slate-900 shadow-xs font-bold'
+                          : 'text-slate-500'
+                      }`}
+                    >
+                      {tab.label}
+                    </button>
+                  ))}
                 </div>
               </div>
 
