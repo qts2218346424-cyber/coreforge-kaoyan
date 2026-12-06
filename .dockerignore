@@ -1,0 +1,14 @@
+node_modules
+release
+dist
+dist-server
+.git
+uploads
+data/*.sqlite
+data/*.sqlite-wal
+data/*.sqlite-shm
+server/config.json
+server/config.server.json
+.env
+.env.local
+*.log

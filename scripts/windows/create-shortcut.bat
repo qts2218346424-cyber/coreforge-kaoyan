@@ -1,6 +1,7 @@
 @echo off
 chcp 65001 >nul 2>&1
-cd /d "%~dp0"
+cd /d "%~dp0..\.."
+set "REPO_ROOT=%CD%"
 
 echo.
 echo  正在创建桌面快捷方式...
@@ -15,8 +16,8 @@ powershell -NoProfile -Command ^
   "$ws = New-Object -ComObject WScript.Shell; " ^
   "$s = $ws.CreateShortcut('%DESKTOP%\Knowledge Viz.lnk'); " ^
   "$s.TargetPath = '%START_BAT%'; " ^
-  "$s.WorkingDirectory = '%~dp0'; " ^
-  "$s.IconLocation = '%~dp0public\favicon.svg,0'; " ^
+  "$s.WorkingDirectory = '%REPO_ROOT%'; " ^
+  "$s.IconLocation = '%REPO_ROOT%\public\favicon.svg,0'; " ^
   "$s.Description = 'Knowledge Viz - 知识库助手'; " ^
   "$s.Save()"
 

@@ -1,7 +1,7 @@
 @echo off
 chcp 65001 >nul 2>&1
 title Knowledge Viz - 知识库助手
-cd /d "%~dp0"
+cd /d "%~dp0..\.."
 
 echo.
 echo   ╔══════════════════════════════════════╗

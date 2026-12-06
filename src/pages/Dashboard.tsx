@@ -700,13 +700,19 @@ export default function Dashboard() {
                 </div>
                 <div className="flex items-center gap-2">
                   {/* Inline Filter Input */}
-                  <div className="relative">
-                    <Search className="h-3 w-3 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2" />
+                  <div
+                    className="relative"
+                    onClick={(e) => e.stopPropagation()}
+                    onMouseDown={(e) => e.stopPropagation()}
+                  >
+                    <Search className="h-3 w-3 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
                     <input
                       type="text"
                       placeholder="过滤笔记..."
                       value={searchFilter}
                       onChange={e => setSearchFilter(e.target.value)}
+                      onClick={(e) => e.stopPropagation()}
+                      onMouseDown={(e) => e.stopPropagation()}
                       className="h-7 pl-7 pr-2.5 text-xs bg-slate-100 hover:bg-slate-200/60 focus:bg-white border border-transparent focus:border-slate-300 rounded-md transition-all outline-none text-slate-800 w-24 sm:w-32"
                     />
                   </div>

@@ -1,0 +1,26 @@
+services:
+  coreforge:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: coreforge-kaoyan
+    restart: unless-stopped
+    ports:
+      - "3001:3001"
+    environment:
+      - NODE_ENV=production
+      - COREFORGE_HOST=0.0.0.0
+      - COREFORGE_PORT=3001
+      - KNOWLEDGE_VIZ_DATA_DIR=/data
+      - COREFORGE_VAULT_PATH=/data/vault
+      # 可选：接入本地 Ollama（宿主机 Ollama 请使用 http://host.docker.internal:11434）
+      # 可选：接入 DeepSeek / OpenAI 兼容 API（也可启动后在网页端「系统设置」可视化配置）
+    volumes:
+      # 将持久化数据库（SQLite 错题/闪卡/计划）挂载到当前目录 ./data
+      - ./data:/data
+      # 将你本地的 Obsidian Vault 目录挂载到容器内 /data/vault，实现双向 .md 实时同步
+      # 例如 Windows: D:/Obsidian/MyKaoyanVault:/data/vault
+      # 例如 macOS/Linux: ~/Documents/ObsidianVault:/data/vault
+      - ./vault:/data/vault
+    extra_hosts:
+      - "host.docker.internal:host-gateway"

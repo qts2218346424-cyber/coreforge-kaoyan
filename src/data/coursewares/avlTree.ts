@@ -171,20 +171,74 @@ export const avlTreeCourseware: InteractiveCoursewareItem = {
     cursor: pointer;
   }
   .node-circle.unbalanced {
-    stroke: #ef4444;
-    fill: rgba(239, 68, 68, 0.2);
-    filter: drop-shadow(0 0 6px rgba(239, 68, 68, 0.6));
+    stroke: #f59e0b;
+    stroke-width: 3px;
+    fill: rgba(245, 158, 11, 0.24);
+    filter: drop-shadow(0 0 8px rgba(245, 158, 11, 0.75));
+  }
+  .unbalanced-halo {
+    fill: none;
+    stroke: #f59e0b;
+    stroke-width: 1.5px;
+    stroke-dasharray: 4 3;
+    opacity: 0.9;
+    animation: halo-pulse 1.1s ease-in-out infinite;
+  }
+  @keyframes halo-pulse {
+    0%, 100% { transform: scale(1); opacity: 0.95; }
+    50% { transform: scale(1.12); opacity: 0.45; }
   }
   .node-text { fill: #f1f5f9; font-size: 13px; font-weight: 700; text-anchor: middle; dominant-baseline: central; pointer-events: none; }
   .bf-pill { font-size: 10px; font-weight: 700; text-anchor: middle; dominant-baseline: central; fill: #fbbf24; }
+  .bf-pill.danger { fill: #fbbf24; font-size: 11px; }
   .tree-line { stroke: #334155; stroke-width: 2px; transition: all 0.4s ease; }
   .stats-bar {
     position: absolute;
     top: 12px;
+    left: 12px;
     right: 12px;
     display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: center;
     gap: 8px;
     z-index: 10;
+    pointer-events: none;
+  }
+  .stats-bar-group {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    align-items: center;
+    pointer-events: auto;
+  }
+  .derive-banner {
+    background: rgba(15, 23, 42, 0.9);
+    backdrop-filter: blur(8px);
+    border: 1px solid rgba(56, 189, 248, 0.35);
+    padding: 5px 10px;
+    border-radius: 8px;
+    font-size: 11.5px;
+    color: #e2e8f0;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    max-width: 100%;
+  }
+  .derive-banner.warn {
+    border-color: rgba(245, 158, 11, 0.65);
+    background: rgba(69, 26, 3, 0.72);
+    color: #fde68a;
+  }
+  .replay-row {
+    display: flex;
+    gap: 6px;
+    margin-top: 2px;
+  }
+  .replay-row button {
+    flex: 1;
+    padding: 6px 8px;
+    font-size: 11px;
   }
   .stat-pill {
     background: rgba(18, 24, 39, 0.85);
@@ -240,9 +294,9 @@ export const avlTreeCourseware: InteractiveCoursewareItem = {
 
 <header>
   <h1><span>🌳</span> AVL 平衡二叉树四种自平衡旋转仿真实验</h1>
-  <div style="display: flex; gap: 8px; align-items: center;">
-    <span class="badge">408 高频必考</span>
-    <span style="font-size: 11px; color: var(--text-secondary);">节点旁黄色为平衡因子 BF (hL - hR)</span>
+  <div style="display: flex; gap: 8px; align-items: center; flex-wrap: wrap;">
+    <span class="badge">2027 408 大纲核心 · 高频大题</span>
+    <span style="font-size: 11px; color: var(--text-secondary);">琥珀光环 = 最小不平衡子树根 · 黄色数字 = BF (hL - hR)</span>
   </div>
 </header>
 
@@ -264,7 +318,12 @@ export const avlTreeCourseware: InteractiveCoursewareItem = {
         <button onclick="runPreset('LR')">🔁 LR 型 (先左后右)</button>
         <button onclick="runPreset('RL')">🔁 RL 型 (先右后左)</button>
       </div>
-      <button onclick="resetTree()" style="margin-top: 4px; color: #ef4444; border-color: rgba(239,68,68,0.3);">🗑️ 清空重置树</button>
+      <div class="replay-row">
+        <button id="btnReplay" class="primary" onclick="replayLastRotation()">⏮ 单步回放</button>
+        <button id="btnPrevStep" onclick="stepFrame(-1)">◀ 上一步</button>
+        <button id="btnNextStep" onclick="stepFrame(1)">▶ 下一步</button>
+      </div>
+      <button onclick="resetTree()" style="margin-top: 2px; color: #ef4444; border-color: rgba(239,68,68,0.3);">🗑️ 清空重置树</button>
     </div>
 
     <div class="controls-group">
@@ -299,9 +358,14 @@ export const avlTreeCourseware: InteractiveCoursewareItem = {
 
   <div class="panel canvas-panel">
     <div class="stats-bar">
-      <div class="stat-pill">节点数: <b id="statCount">0</b></div>
-      <div class="stat-pill">树高度: <b id="statHeight">0</b></div>
-      <div class="stat-pill">平衡状态: <b id="statStatus" style="color: #10b981;">平衡</b></div>
+      <div class="derive-banner" id="deriveBanner">
+        <span id="deriveHint">就绪：插入节点或选择预设触发旋转推导</span>
+      </div>
+      <div class="stats-bar-group">
+        <div class="stat-pill">节点数: <b id="statCount">0</b></div>
+        <div class="stat-pill">树高度: <b id="statHeight">0</b></div>
+        <div class="stat-pill">状态: <b id="statStatus" style="color: #10b981;">平衡</b></div>
+      </div>
     </div>
     <svg id="treeSvg"></svg>
   </div>
@@ -322,6 +386,26 @@ class AVLNode {
 
 let root = null;
 const logBox = document.getElementById('logBox');
+let lastSequenceFrames = [];
+let currentFrameIdx = -1;
+let playbackTimer = null;
+
+function cloneTree(node) {
+  if (!node) return null;
+  const copy = new AVLNode(node.val);
+  copy.height = node.height;
+  copy.bf = node.bf;
+  copy.left = cloneTree(node.left);
+  copy.right = cloneTree(node.right);
+  return copy;
+}
+
+function stopPlayback() {
+  if (playbackTimer) {
+    clearInterval(playbackTimer);
+    playbackTimer = null;
+  }
+}
 
 function log(msg) {
   logBox.innerHTML += '<div>> ' + msg + '</div>';
@@ -344,8 +428,41 @@ function updateNodeProps(node) {
   node.bf = hl - hr;
 }
 
-function rightRotate(y) {
-  log('<span style="color: #fbbf24;">⚡ [右单旋]</span> 围绕节点 ' + y.val + ' 向右旋转');
+function recomputeAllProps(node) {
+  if (!node) return;
+  recomputeAllProps(node.left);
+  recomputeAllProps(node.right);
+  updateNodeProps(node);
+}
+
+function bstInsertRaw(node, val) {
+  if (!node) return { tree: new AVLNode(val), inserted: true };
+  if (val < node.val) {
+    const r = bstInsertRaw(node.left, val);
+    node.left = r.tree;
+    updateNodeProps(node);
+    return { tree: node, inserted: r.inserted };
+  }
+  if (val > node.val) {
+    const r = bstInsertRaw(node.right, val);
+    node.right = r.tree;
+    updateNodeProps(node);
+    return { tree: node, inserted: r.inserted };
+  }
+  return { tree: node, inserted: false };
+}
+
+function findLowestUnbalanced(node, val) {
+  if (!node) return null;
+  let deeper = null;
+  if (val < node.val) deeper = findLowestUnbalanced(node.left, val);
+  else if (val > node.val) deeper = findLowestUnbalanced(node.right, val);
+  if (deeper) return deeper;
+  return Math.abs(node.bf) > 1 ? node : null;
+}
+
+function rightRotate(y, silent) {
+  if (!silent) log('<span style="color: #fbbf24;">⚡ [右单旋]</span> 围绕节点 ' + y.val + ' 向右旋转');
   const x = y.left;
   const T2 = x.right;
   x.right = y;
@@ -355,8 +472,8 @@ function rightRotate(y) {
   return x;
 }
 
-function leftRotate(x) {
-  log('<span style="color: #fbbf24;">⚡ [左单旋]</span> 围绕节点 ' + x.val + ' 向左旋转');
+function leftRotate(x, silent) {
+  if (!silent) log('<span style="color: #fbbf24;">⚡ [左单旋]</span> 围绕节点 ' + x.val + ' 向左旋转');
   const y = x.right;
   const T2 = y.left;
   y.left = x;
@@ -366,67 +483,32 @@ function leftRotate(x) {
   return y;
 }
 
-function insertNode(node, val) {
-  if (!node) {
-    log('➕ 创建新节点 [' + val + ']');
-    return new AVLNode(val);
-  }
-  if (val < node.val) {
-    node.left = insertNode(node.left, val);
-  } else if (val > node.val) {
-    node.right = insertNode(node.right, val);
-  } else {
-    log('⚠️ 节点 [' + val + '] 已存在，跳过');
-    return node;
-  }
-
-  updateNodeProps(node);
-  const balance = node.bf;
-
-  // 1. LL 型
-  if (balance > 1 && node.left && val < node.left.val) {
-    log('🚨 检测到节点 ' + node.val + ' (BF=' + balance + ') 发生 <b style="color:#ef4444">LL 型失衡</b>！执行右单旋');
-    return rightRotate(node);
-  }
-  // 2. RR 型
-  if (balance < -1 && node.right && val > node.right.val) {
-    log('🚨 检测到节点 ' + node.val + ' (BF=' + balance + ') 发生 <b style="color:#ef4444">RR 型失衡</b>！执行左单旋');
-    return leftRotate(node);
-  }
-  // 3. LR 型
-  if (balance > 1 && node.left && val > node.left.val) {
-    log('🚨 检测到节点 ' + node.val + ' (BF=' + balance + ') 发生 <b style="color:#ef4444">LR 型失衡</b>！先左旋其左孩子，再右旋根');
-    node.left = leftRotate(node.left);
-    return rightRotate(node);
-  }
-  // 4. RL 型
-  if (balance < -1 && node.right && val < node.right.val) {
-    log('🚨 检测到节点 ' + node.val + ' (BF=' + balance + ') 发生 <b style="color:#ef4444">RL 型失衡</b>！先右旋其右孩子，再左旋根');
-    node.right = rightRotate(node.right);
-    return leftRotate(node);
-  }
-
-  return node;
+function replaceSubtree(treeRoot, targetVal, nextSubtree) {
+  if (!treeRoot) return nextSubtree;
+  if (treeRoot.val === targetVal) return nextSubtree;
+  if (targetVal < treeRoot.val) treeRoot.left = replaceSubtree(treeRoot.left, targetVal, nextSubtree);
+  else treeRoot.right = replaceSubtree(treeRoot.right, targetVal, nextSubtree);
+  recomputeAllProps(treeRoot);
+  return treeRoot;
 }
 
-function countNodes(node) {
-  if (!node) return 0;
-  return 1 + countNodes(node.left) + countNodes(node.right);
-}
+function renderFrame(frame) {
+  const treeToRender = frame ? frame.tree : root;
+  const unbalancedVal = frame ? frame.unbalancedVal : null;
+  const hint = frame ? frame.hint : '已保持平衡 (AVL)';
+  const statusText = frame ? frame.statusText : '已保持平衡 (AVL)';
+  const isWarn = Boolean(frame && frame.isWarn);
 
-function assignCoordinates(node, x, y, spread) {
-  if (!node) return;
-  node.x = x;
-  node.y = y;
-  const nextSpread = Math.max(spread * 0.52, 28);
-  if (node.left) assignCoordinates(node.left, x - spread, y + 64, nextSpread);
-  if (node.right) assignCoordinates(node.right, x + spread, y + 64, nextSpread);
-}
+  const banner = document.getElementById('deriveBanner');
+  const hintEl = document.getElementById('deriveHint');
+  if (banner && hintEl) {
+    banner.className = 'derive-banner' + (isWarn ? ' warn' : '');
+    hintEl.innerText = hint;
+  }
 
-function renderTree() {
   const svg = document.getElementById('treeSvg');
   svg.innerHTML = '';
-  if (!root) {
+  if (!treeToRender) {
     document.getElementById('statCount').innerText = '0';
     document.getElementById('statHeight').innerText = '0';
     document.getElementById('statStatus').innerText = '空树';
@@ -434,14 +516,13 @@ function renderTree() {
     return;
   }
 
-  const hTree = getHeight(root);
+  const hTree = getHeight(treeToRender);
   const vWidth = Math.max(520, svg.clientWidth || 600);
-  const vHeight = Math.max(280, hTree * 68 + 60);
+  const vHeight = Math.max(280, hTree * 68 + 70);
   svg.setAttribute('viewBox', '0 0 ' + vWidth + ' ' + vHeight);
   svg.setAttribute('preserveAspectRatio', 'xMidYMid meet');
-  assignCoordinates(root, vWidth / 2, 48, vWidth * 0.22);
+  assignCoordinates(treeToRender, vWidth / 2, 56, vWidth * 0.22);
 
-  // 绘制连线
   function drawLines(node) {
     if (!node) return;
     if (node.left) {
@@ -465,18 +546,27 @@ function renderTree() {
       drawLines(node.right);
     }
   }
-  drawLines(root);
+  drawLines(treeToRender);
 
-  // 绘制节点
   function drawNodes(node) {
     if (!node) return;
     const g = document.createElementNS('http://www.w3.org/2000/svg', 'g');
+    const isUnbalanced = Math.abs(node.bf) > 1 || (unbalancedVal !== null && node.val === unbalancedVal);
+
+    if (isUnbalanced) {
+      const halo = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+      halo.setAttribute('cx', node.x);
+      halo.setAttribute('cy', node.y);
+      halo.setAttribute('r', '24');
+      halo.setAttribute('class', 'unbalanced-halo');
+      halo.style.transformOrigin = node.x + 'px ' + node.y + 'px';
+      g.appendChild(halo);
+    }
 
     const circle = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
     circle.setAttribute('cx', node.x);
     circle.setAttribute('cy', node.y);
     circle.setAttribute('r', '18');
-    const isUnbalanced = Math.abs(node.bf) > 1;
     circle.setAttribute('class', 'node-circle' + (isUnbalanced ? ' unbalanced' : ''));
     g.appendChild(circle);
 
@@ -487,30 +577,168 @@ function renderTree() {
     text.textContent = node.val;
     g.appendChild(text);
 
-    // BF 标记角标
     const bfText = document.createElementNS('http://www.w3.org/2000/svg', 'text');
-    bfText.setAttribute('x', node.x + 18);
-    bfText.setAttribute('y', node.y - 14);
-    bfText.setAttribute('class', 'bf-pill');
-    bfText.textContent = (node.bf > 0 ? '+' : '') + node.bf;
+    bfText.setAttribute('x', node.x + 20);
+    bfText.setAttribute('y', node.y - 16);
+    bfText.setAttribute('class', 'bf-pill' + (isUnbalanced ? ' danger' : ''));
+    bfText.textContent = 'BF=' + (node.bf > 0 ? '+' : '') + node.bf;
     g.appendChild(bfText);
 
     svg.appendChild(g);
     drawNodes(node.left);
     drawNodes(node.right);
   }
-  drawNodes(root);
+  drawNodes(treeToRender);
 
-  const total = countNodes(root);
-  const h = getHeight(root);
+  const total = countNodes(treeToRender);
+  const h = getHeight(treeToRender);
   document.getElementById('statCount').innerText = total;
   document.getElementById('statHeight').innerText = h;
-  document.getElementById('statStatus').innerText = '已保持平衡 (AVL)';
-  document.getElementById('statStatus').style.color = '#10b981';
+  document.getElementById('statStatus').innerText = statusText;
+  document.getElementById('statStatus').style.color = isWarn ? '#f59e0b' : '#10b981';
 }
 
-function insertVal(v) {
-  root = insertNode(root, v);
+function renderTree() {
+  renderFrame(lastSequenceFrames[currentFrameIdx] || null);
+}
+
+function countNodes(node) {
+  if (!node) return 0;
+  return 1 + countNodes(node.left) + countNodes(node.right);
+}
+
+function assignCoordinates(node, x, y, spread) {
+  if (!node) return;
+  node.x = x;
+  node.y = y;
+  const nextSpread = Math.max(spread * 0.52, 28);
+  if (node.left) assignCoordinates(node.left, x - spread, y + 64, nextSpread);
+  if (node.right) assignCoordinates(node.right, x + spread, y + 64, nextSpread);
+}
+
+function insertVal(v, options) {
+  const opts = options || {};
+  const working = cloneTree(root);
+  const { tree: insertedTree, inserted } = bstInsertRaw(working, v);
+  if (!inserted) {
+    log('⚠️ 节点 [' + v + '] 已存在，跳过');
+    return;
+  }
+  log('➕ 插入节点 [' + v + ']');
+
+  const frames = [];
+  const unbalanced = findLowestUnbalanced(insertedTree, v);
+
+  if (!unbalanced) {
+    root = insertedTree;
+    frames.push({
+      tree: cloneTree(root),
+      unbalancedVal: null,
+      hint: '插入节点 [' + v + '] · 全树保持平衡 (|BF| ≤ 1)',
+      statusText: '已保持平衡 (AVL)',
+      isWarn: false,
+    });
+  } else {
+    const bf = unbalanced.bf;
+    const bfStr = (bf > 0 ? '+' : '') + bf;
+    let rotType = '';
+    if (bf > 1 && unbalanced.left && v < unbalanced.left.val) rotType = 'LL';
+    else if (bf < -1 && unbalanced.right && v > unbalanced.right.val) rotType = 'RR';
+    else if (bf > 1 && unbalanced.left && v > unbalanced.left.val) rotType = 'LR';
+    else rotType = 'RL';
+
+    const rotLabel = rotType === 'LL' ? 'LL 右单旋' : rotType === 'RR' ? 'RR 左单旋' : rotType === 'LR' ? 'LR 双旋转' : 'RL 双旋转';
+    log('🚨 检测到节点 ' + unbalanced.val + ' (BF=' + bfStr + ') 发生 <b style="color:#f59e0b">' + rotLabel + '</b>');
+
+    frames.push({
+      tree: cloneTree(insertedTree),
+      unbalancedVal: unbalanced.val,
+      hint: '节点 ' + unbalanced.val + ' BF = ' + bfStr + '，触发 ' + rotLabel,
+      statusText: rotType + ' 失衡待旋转',
+      isWarn: true,
+    });
+
+    let balancedTree = cloneTree(insertedTree);
+    let targetNode = findLowestUnbalanced(balancedTree, v);
+
+    if (rotType === 'LL') {
+      const newSub = rightRotate(targetNode, false);
+      balancedTree = replaceSubtree(balancedTree, unbalanced.val, newSub);
+    } else if (rotType === 'RR') {
+      const newSub = leftRotate(targetNode, false);
+      balancedTree = replaceSubtree(balancedTree, unbalanced.val, newSub);
+    } else if (rotType === 'LR') {
+      targetNode.left = leftRotate(targetNode.left, false);
+      recomputeAllProps(balancedTree);
+      frames.push({
+        tree: cloneTree(balancedTree),
+        unbalancedVal: unbalanced.val,
+        hint: 'LR 第 1 步：左孩子左旋完成，转为 LL 型（待围绕节点 ' + unbalanced.val + ' 右旋）',
+        statusText: 'LR 第 1 步完成',
+        isWarn: true,
+      });
+      targetNode = findLowestUnbalanced(balancedTree, v);
+      const newSub = rightRotate(targetNode, false);
+      balancedTree = replaceSubtree(balancedTree, unbalanced.val, newSub);
+    } else if (rotType === 'RL') {
+      targetNode.right = rightRotate(targetNode.right, false);
+      recomputeAllProps(balancedTree);
+      frames.push({
+        tree: cloneTree(balancedTree),
+        unbalancedVal: unbalanced.val,
+        hint: 'RL 第 1 步：右孩子右旋完成，转为 RR 型（待围绕节点 ' + unbalanced.val + ' 左旋）',
+        statusText: 'RL 第 1 步完成',
+        isWarn: true,
+      });
+      targetNode = findLowestUnbalanced(balancedTree, v);
+      const newSub = leftRotate(targetNode, false);
+      balancedTree = replaceSubtree(balancedTree, unbalanced.val, newSub);
+    }
+
+    root = balancedTree;
+    frames.push({
+      tree: cloneTree(root),
+      unbalancedVal: null,
+      hint: '✅ 节点 ' + unbalanced.val + ' 完成 ' + rotLabel + ' · 恢复平衡（中序序列不变）',
+      statusText: '已保持平衡 (AVL)',
+      isWarn: false,
+    });
+  }
+
+  lastSequenceFrames = lastSequenceFrames.concat(frames);
+  if (opts.animateRotation && frames.length > 1) {
+    const startIdx = lastSequenceFrames.length - frames.length;
+    playFramesRange(startIdx, lastSequenceFrames.length - 1);
+  } else {
+    currentFrameIdx = lastSequenceFrames.length - 1;
+    renderTree();
+  }
+}
+
+function playFramesRange(startIdx, endIdx) {
+  stopPlayback();
+  currentFrameIdx = startIdx;
+  renderTree();
+  if (startIdx >= endIdx) return;
+  playbackTimer = setInterval(() => {
+    if (currentFrameIdx < endIdx) {
+      currentFrameIdx++;
+      renderTree();
+    } else {
+      stopPlayback();
+    }
+  }, 850);
+}
+
+function replayLastRotation() {
+  if (!lastSequenceFrames.length) return;
+  playFramesRange(0, lastSequenceFrames.length - 1);
+}
+
+function stepFrame(delta) {
+  stopPlayback();
+  if (!lastSequenceFrames.length) return;
+  currentFrameIdx = Math.max(0, Math.min(lastSequenceFrames.length - 1, currentFrameIdx + delta));
   renderTree();
 }
 
@@ -518,32 +746,40 @@ function insertFromInput() {
   const inp = document.getElementById('nodeValue');
   const v = parseInt(inp.value, 10);
   if (isNaN(v)) return;
-  insertVal(v);
+  insertVal(v, { animateRotation: true });
   inp.value = '';
   inp.placeholder = '已插入 ' + v + '，继续输入...';
 }
 
 function resetTree() {
+  stopPlayback();
   root = null;
+  lastSequenceFrames = [];
+  currentFrameIdx = -1;
   clearLog();
   log('已清空平衡树');
-  renderTree();
+  renderFrame({
+    tree: null,
+    unbalancedVal: null,
+    hint: '已清空平衡树 · 请插入节点或点击上方预设',
+    statusText: '空树',
+    isWarn: false,
+  });
 }
 
 function runPreset(type) {
   resetTree();
-  log('<b>🚀 正在演示 ' + type + ' 型失衡旋转过程...</b>');
+  log('<b>🚀 正在推演 ' + type + ' 型失衡旋转过程...</b>');
   let seq = [];
   if (type === 'LL') seq = [30, 20, 10];
   else if (type === 'RR') seq = [10, 20, 30];
   else if (type === 'LR') seq = [30, 10, 20];
   else if (type === 'RL') seq = [10, 30, 20];
 
-  seq.forEach((val, idx) => {
-    setTimeout(() => {
-      insertVal(val);
-    }, idx * 400);
-  });
+  seq.forEach((val) => insertVal(val, { animateRotation: false }));
+  if (lastSequenceFrames.length > 0) {
+    playFramesRange(0, lastSequenceFrames.length - 1);
+  }
 }
 
 window.addEventListener('resize', renderTree);
