@@ -12,11 +12,10 @@ export interface AudioTrack {
 }
 
 function resolveSynthPreset(track: AudioTrack | null | undefined): SynthPreset | null {
-  if (!track) return null
+  if (!track || !track.src.startsWith('synth://')) return null
   if (track.synthType) return track.synthType
-  if (track.title.includes('海浪')) return 'waves'
-  if (track.title.includes('雨声')) return 'rain'
-  return null
+  const raw = track.src.slice('synth://'.length) as SynthPreset
+  return raw || null
 }
 
 export type PlayerStatus = 'idle' | 'loading' | 'playing' | 'paused' | 'error'
@@ -193,6 +192,7 @@ export function useAudioPlayer() {
     queueUpdate?: Partial<Pick<PlayerState, 'queue' | 'queueIndex'>>,
   ) => {
     const audio = getAudio()
+    audio.loop = track.type === 'ambient'
     const requestId = ++playRequestRef.current
     activeTrackRef.current = track
     wantsPlaybackRef.current = true
@@ -226,6 +226,7 @@ export function useAudioPlayer() {
     }
 
     ambientSynthesizer.stop()
+    audio.loop = track.type === 'ambient'
     audio.src = track.src
     audio.load()
     audio.play().then(() => {
@@ -267,6 +268,7 @@ export function useAudioPlayer() {
     }
 
     const audio = getAudio()
+    audio.loop = track.type === 'ambient'
     const requestId = ++playRequestRef.current
     wantsPlaybackRef.current = true
     updateState(current => ({
@@ -412,6 +414,7 @@ export function useAudioPlayer() {
     } catch {}
     if (audioRef.current) {
       audioRef.current.pause()
+      audioRef.current.loop = false
       audioRef.current.removeAttribute('src')
       audioRef.current.load()
     }

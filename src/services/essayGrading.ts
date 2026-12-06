@@ -1,4 +1,9 @@
-import { getEssayMaxScore, getEssayTierForScore, type EssayExamType } from '../../shared/data/englishEssays'
+import {
+  getEssayMaxScore,
+  getEssayWordCountRule,
+  normalizeEssayScore,
+  type EssayExamType,
+} from '../../shared/data/englishEssays'
 
 /**
  * 考研英语智能作文批改引擎
@@ -6,7 +11,7 @@ import { getEssayMaxScore, getEssayTierForScore, type EssayExamType } from '../.
  */
 
 export interface EssayGradingResult {
-  overallScore: number // 折算为满分制 (小作文10分，大作文20分)
+  overallScore: number // 折算为满分制 (小作文10分，英一大作文20分，英二大作文15分)
   maxScore: number
   /** 官方档次（第五档最高），附分数区间，如“第四档（13~16分）” */
   tierLevel: string
@@ -34,7 +39,7 @@ export interface EssayGradingResult {
   }[]
   syntaxAndGrammarIssues: {
     sentence: string
-    issueType: '语法错误' | '标点规范' | '平庸句式' | '连词缺失'
+    issueType: '语法错误' | '标点规范' | '平庸句式' | '连词缺失' | '文体格式'
     description: string
     improvement: string
   }[]
@@ -141,9 +146,10 @@ export function gradeEssayLocally(
   })
   const complexSentenceRatio = Math.round((complexSentenceCount / sentenceCount) * 100)
 
-  // 词汇升级分析
+  // 词汇升级分析（小作文注重得体自然，不误把 I think 替换为议论文浮夸套话）
   const vocabularyUpgrades: EssayGradingResult['vocabularyUpgrades'] = []
   VOCABULARY_UPGRADE_RULES.forEach((rule) => {
+    if (essayType === 'small_essay' && rule.original === 'I think') return
     if (rule.pattern.test(cleanText)) {
       vocabularyUpgrades.push({
         original: rule.original,
@@ -178,47 +184,216 @@ export function gradeEssayLocally(
     }
   })
 
-  // 满分基准与标准分判定
-  // 官方大纲：小作文约100词；大作文英一160~200词、英二约150词
+  // 满分基准与官方大纲词数规则
   const maxScore = getEssayMaxScore(examType, essayType)
-  const isEng2Big = essayType === 'big_essay' && examType === 'english_2'
-  const idealWordMin = essayType === 'small_essay' ? 80 : isEng2Big ? 130 : 160
-  const idealWordMax = essayType === 'small_essay' ? 130 : isEng2Big ? 180 : 220
+  const wordRule = getEssayWordCountRule(examType, essayType)
 
-  // 维度计算
-  // 1. 内容与篇幅 (Length & Completeness)
-  let lenScore = 85
-  if (wordCount < idealWordMin * 0.7) lenScore = 55
-  else if (wordCount < idealWordMin) lenScore = 72
-  else if (wordCount > idealWordMax * 1.3) lenScore = 80
-  else lenScore = 95
-
-  // 2. 词汇丰富度与考纲高级词 (Lexical Richness)
-  let vocabScore = Math.min(100, Math.round(typeTokenRatio * 100 + advancedWordCount * 6))
-  vocabScore = Math.max(50, Math.min(98, vocabScore))
-
-  // 3. 句式多样性与语法规范 (Syntactic Variety)
-  let syntaxScore = Math.min(100, Math.round(complexSentenceRatio * 0.8 + (avgWordsPerSentence >= 14 ? 30 : 18)))
-  if (syntaxAndGrammarIssues.length > 2) syntaxScore -= 12
-  syntaxScore = Math.max(50, Math.min(95, syntaxScore))
-
-  // 4. 结构连贯与分段 (Structure & Cohesion)
-  let structScore = 85
-  if (essayType === 'big_essay') {
-    if (paragraphCount === 3) structScore = 96 // 黄金三段论
-    else if (paragraphCount === 1) structScore = 50
-    else structScore = 78
-  } else {
-    if (paragraphCount >= 2 && paragraphCount <= 3) structScore = 94
-    else structScore = 75
+  // 零档门控：有效英文单词不足 15 词，无法按大纲标准评价
+  if (wordCount < 15) {
+    const zeroNorm = normalizeEssayScore(0, examType, essayType)
+    return {
+      overallScore: zeroNorm.score,
+      maxScore: zeroNorm.maxScore,
+      tierLevel: `${zeroNorm.tier.tier}（${zeroNorm.tier.range}分）`,
+      tierFeedback: '所传达的信息或所用语言太少（不足 15 词），对照官方《考试大纲》评定为零档，请完整作答后再提交批改。',
+      statistics: {
+        wordCount,
+        paragraphCount,
+        sentenceCount: rawSentences.length,
+        avgWordsPerSentence,
+        typeTokenRatio,
+        advancedWordCount,
+        complexSentenceRatio,
+      },
+      dimensionScores:
+        essayType === 'small_essay'
+          ? [
+              { dimension: '内容篇幅与词数规格', score: 5, weight: '25%', comment: `当前仅 ${wordCount} 词（大纲要求 ${wordRule.label}），内容严重不足。` },
+              { dimension: '文体格式与语体恰当性', score: 5, weight: '30%', comment: '文本过短，无法判断应用文格式与交际语体是否恰当。' },
+              { dimension: '语言准确性与逻辑衔接', score: 5, weight: '25%', comment: '语料过少，无法形成有效连贯表达。' },
+              { dimension: '词汇得体度与表达清晰度', score: 5, weight: '20%', comment: '请补充完整书信/告示正文内容。' },
+            ]
+          : [
+              { dimension: '篇幅规格与要点承载', score: 5, weight: '25%', comment: `当前仅 ${wordCount} 词（大纲要求 ${wordRule.label}），内容严重不足。` },
+              { dimension: '词汇多样度与大纲高阶词', score: 5, weight: '25%', comment: '有效词汇不足，无法评估词汇广度。' },
+              { dimension: '句式丰富度与语法严谨性', score: 5, weight: '30%', comment: '缺乏完整论述句段。' },
+              { dimension: '篇章结构与逻辑衔接', score: 5, weight: '20%', comment: '尚未形成完整篇章结构。' },
+            ],
+      vocabularyUpgrades,
+      syntaxAndGrammarIssues,
+      polishedVersion: cleanText,
+      masterpieceHighlight:
+        essayType === 'small_essay'
+          ? '“I would be truly grateful if you could take my suggestions into consideration, and I am looking forward to your favorable reply at your earliest convenience.”'
+          : '“Only through concerted endeavors and unwavering perseverance can we embrace a more enlightened future.”',
+    }
   }
 
-  // 综合总分计算 (满分折算)
-  const weightedTotal = lenScore * 0.25 + vocabScore * 0.3 + syntaxScore * 0.3 + structScore * 0.15
-  const overallScore = Math.round((weightedTotal / 100) * maxScore * 10) / 10
+  // 1. 内容篇幅与词数规格分（无 50 分虚高保底，严格对照官方词数阶梯）
+  let lenScore = 92
+  if (wordCount < wordRule.severeUnderMin) {
+    lenScore = Math.max(25, Math.round((wordCount / wordRule.severeUnderMin) * 48))
+  } else if (wordCount < wordRule.softUnderMin) {
+    lenScore = 68
+  } else if (wordCount < wordRule.officialMin) {
+    lenScore = 78
+  } else if (wordCount <= wordRule.officialMax) {
+    lenScore = 96
+  } else if (wordCount <= wordRule.softOverMax) {
+    lenScore = 90
+  } else {
+    lenScore = 85
+  }
 
-  // 按官方大纲档次定档：第五档最高，零档最低
-  const officialTier = getEssayTierForScore(overallScore, examType, essayType)
+  // 2. 词汇多样度与大纲词汇分（去掉 Math.max(50, ...) 保底）
+  let vocabScore = Math.round(typeTokenRatio * 88 + advancedWordCount * 6 + (wordCount >= wordRule.softUnderMin ? 14 : 4))
+  vocabScore = Math.max(20, Math.min(98, vocabScore))
+
+  // 3. 句式多样性与语法规范分（去掉 Math.max(50, ...) 保底）
+  let syntaxScore = Math.round(
+    complexSentenceRatio * 0.72 +
+      (avgWordsPerSentence >= 14 ? 32 : avgWordsPerSentence >= 10 ? 22 : 12) +
+      (wordCount >= wordRule.softUnderMin ? 12 : 4)
+  )
+  if (syntaxAndGrammarIssues.length > 0) {
+    syntaxScore -= Math.min(24, syntaxAndGrammarIssues.length * 7)
+  }
+  syntaxScore = Math.max(20, Math.min(96, syntaxScore))
+
+  const cohesionRegex = /\b(however|moreover|furthermore|therefore|consequently|firstly|secondly|in conclusion|to sum up|in addition|on the other hand|first of all|additionally|meanwhile)\b/gi
+  const cohesionMatches = cleanText.match(cohesionRegex)?.length || 0
+
+  let dimensionScores: EssayGradingResult['dimensionScores']
+  let weightedTotal = 0
+
+  if (essayType === 'small_essay') {
+    // A 节小作文（应用文）：侧重要点覆盖、文体格式与语体恰当、语言准确与连贯衔接
+    const hasSalutation = /^(dear\s+|to\s+whom|hi\s+|hello\s+|notice\b|announcement\b)/im.test(cleanText)
+    const hasSignOff = /(yours\s+(sincerely|faithfully|truly)|sincerely|best\s+regards|li\s+ming|student\s+union)/i.test(cleanText)
+    const hasCommTone = /\b(writing to|thank you|look forward|inform|invite|apologize|recommend|suggest|apply|grateful|appreciate)\b/i.test(cleanText)
+
+    if (!hasSalutation) {
+      syntaxAndGrammarIssues.push({
+        sentence: paragraphs[0] || cleanText.slice(0, 60),
+        issueType: '文体格式',
+        description: '未检测到标准的英文应用文称呼/标题（如 Dear Sir or Madam, / Dear Paul, / Notice），可能按 A 节格式要求扣分。',
+        improvement: '建议在首行补全对应收件人称呼或告示标题，并与正文空行区分。',
+      })
+    }
+    if (!hasSignOff) {
+      syntaxAndGrammarIssues.push({
+        sentence: paragraphs[paragraphs.length - 1] || cleanText.slice(-60),
+        issueType: '文体格式',
+        description: '未检测到应用文规范落款与署名（考研书信按指令须用 Li Ming，告示可用 Student Union 等）。',
+        improvement: '请在文末补全礼貌结尾语及落款（例如 Yours sincerely,\\nLi Ming），切忌使用真实姓名。',
+      })
+    }
+
+    let formatScore = 45
+    if (hasSalutation) formatScore += 22
+    if (hasSignOff) formatScore += 22
+    if (hasCommTone) formatScore += 10
+    if (paragraphCount >= 3 && paragraphCount <= 6) formatScore = Math.min(98, formatScore + 3)
+    else if (paragraphCount === 1) formatScore = Math.min(formatScore, 55)
+    formatScore = Math.max(20, Math.min(98, formatScore))
+
+    let structCohesionScore = paragraphCount >= 3 && paragraphCount <= 6 ? 88 : paragraphCount === 2 ? 80 : 45
+    structCohesionScore = Math.min(96, structCohesionScore + Math.min(8, cohesionMatches * 3))
+    const langAccuracyScore = Math.max(20, Math.min(96, Math.round(syntaxScore * 0.65 + structCohesionScore * 0.35)))
+
+    weightedTotal = lenScore * 0.25 + formatScore * 0.3 + langAccuracyScore * 0.25 + vocabScore * 0.2
+
+    dimensionScores = [
+      {
+        dimension: '内容篇幅与词数规格',
+        score: lenScore,
+        weight: '25%',
+        comment: `当前共 ${wordCount} 词（大纲 A 节要求 ${wordRule.label}），分段 ${paragraphCount} 段。${
+          wordCount >= wordRule.officialMin && wordCount <= wordRule.officialMax
+            ? '篇幅精炼恰当，符合应用文黄金长度。'
+            : wordCount < wordRule.softUnderMin
+              ? '词数偏少，易导致题目要求要点展开不足而被酌情扣分。'
+              : '建议微调篇幅控制在 100 词左右，注意对照真题要点逐一覆盖。'
+        }`,
+      },
+      {
+        dimension: '文体格式与语体恰当性',
+        score: formatScore,
+        weight: '30%',
+        comment: `${hasSalutation ? '✓ 已含称呼/标题' : '✗ 缺少称呼/标题'}；${hasSignOff ? '✓ 已含落款署名' : '✗ 缺少规范落款'}；${
+          hasCommTone ? '交际目的明确，语体较得体。' : '建议强化首段写信目的句与礼貌交际用语。'
+        }`,
+      },
+      {
+        dimension: '语言准确性与逻辑衔接',
+        score: langAccuracyScore,
+        weight: '25%',
+        comment: `平均句长 ${avgWordsPerSentence} 词，复合句占比 ${complexSentenceRatio}%，衔接词命中 ${cohesionMatches} 处。小作文重在表意准确清晰，少出语法低级失误。`,
+      },
+      {
+        dimension: '词汇得体度与表达清晰度',
+        score: vocabScore,
+        weight: '20%',
+        comment: `词汇丰富度为 ${typeTokenRatio}。应用文不强求生僻长难词堆砌，关键在于搭配地道、语域贴合。`,
+      },
+    ]
+  } else {
+    // B 节大作文（议论文）：侧重篇幅要点阐述、词汇/句式多样性与准确性、结构连贯
+    let structScore = 82
+    if (paragraphCount === 3 || paragraphCount === 4) structScore = 92
+    else if (paragraphCount === 2) structScore = 76
+    else if (paragraphCount === 1) structScore = 30
+    structScore = Math.max(20, Math.min(98, structScore + Math.min(6, cohesionMatches * 2)))
+
+    weightedTotal = lenScore * 0.25 + vocabScore * 0.25 + syntaxScore * 0.3 + structScore * 0.2
+
+    dimensionScores = [
+      {
+        dimension: '篇幅规格与要点承载',
+        score: lenScore,
+        weight: '25%',
+        comment: `当前共 ${wordCount} 词（大纲 B 节要求 ${wordRule.label}），分段 ${paragraphCount} 段。${
+          wordCount >= wordRule.officialMin && wordCount <= wordRule.officialMax
+            ? '篇幅饱满，完全符合考研大纲黄金字数区间。'
+            : wordCount < wordRule.severeUnderMin
+              ? '词数严重不足，难以充分完成描述、阐释与评论三项任务。'
+              : '建议将篇幅调控至大纲目标区间，避免因过短或冗长影响阅卷观感。'
+        }`,
+      },
+      {
+        dimension: '词汇多样度与大纲高阶词',
+        score: vocabScore,
+        weight: '25%',
+        comment: `词汇丰富度为 ${typeTokenRatio}，识别出 ${advancedWordCount} 个考研高阶大纲词汇。建议替换文中的通用平庸词。`,
+      },
+      {
+        dimension: '句式丰富度与语法严谨性',
+        score: syntaxScore,
+        weight: '30%',
+        comment: `复合句占比 ${complexSentenceRatio}%，平均句长 ${avgWordsPerSentence} 词。长短句错落有致，有助于博得高档次分。`,
+      },
+      {
+        dimension: '篇章结构与逻辑衔接',
+        score: structScore,
+        weight: '20%',
+        comment: `${
+          paragraphCount === 3 || paragraphCount === 4
+            ? `采用清晰${paragraphCount}段式论述框架，检测到 ${cohesionMatches} 处显性逻辑衔接词。`
+            : '建议采用经典三段式（描述图画/图表 -> 阐释原因/意义 -> 个人评论/建议）以增强层次感。'
+        }`,
+      },
+    ]
+  }
+
+  let rawOverall = (weightedTotal / 100) * maxScore
+  const severeUnderWord = wordCount < wordRule.severeUnderMin
+  if (severeUnderWord) {
+    rawOverall = Math.min(rawOverall, maxScore * 0.55)
+  }
+
+  const normalized = normalizeEssayScore(rawOverall, examType, essayType)
+  const overallScore = normalized.score
+  const officialTier = normalized.tier
   const tierLevel = `${officialTier.tier}（${officialTier.range}分）`
   const TIER_FEEDBACK: Record<string, string> = {
     第五档: '接近大纲第五档描述：要点齐全且阐述充分，语法结构和词汇丰富准确，衔接自然。保持即可，注意检查拼写与标点。',
@@ -228,15 +403,19 @@ export function gradeEssayLocally(
     第一档: '接近大纲第一档：明显遗漏主要内容，语言错误多、缺少分段。建议从真题范文精读和基础句型训练开始。',
     零档: '信息或语言太少，无法评价，或内容与题目无关。请先完整作答再提交批改。',
   }
-  const tierFeedback = TIER_FEEDBACK[officialTier.tier] || ''
+  const tierFeedback =
+    (TIER_FEEDBACK[officialTier.tier] || '') +
+    (severeUnderWord ? '（注：当前词数明显低于大纲要求，已按评分原则酌情降分。）' : '')
 
-  // 模拟生成 AI 精准润色范文
-  const polishedVersion = cleanText
+  // 规则轻度润色示范（小作文避免生硬替换 I think）
+  let polishedVersion = cleanText
     .replace(/\bimportant\b/gi, 'paramount')
-    .replace(/\bi think\b/gi, 'I harbor the conviction that')
     .replace(/\bmany\b/gi, 'a myriad of')
     .replace(/\bbecause\b/gi, 'in that')
     .replace(/\bvery good\b/gi, 'exceptional')
+  if (essayType === 'big_essay') {
+    polishedVersion = polishedVersion.replace(/\bi think\b/gi, 'I harbor the conviction that')
+  }
 
   return {
     overallScore,
@@ -252,43 +431,13 @@ export function gradeEssayLocally(
       advancedWordCount,
       complexSentenceRatio,
     },
-    dimensionScores: [
-      {
-        dimension: '任务完成与字数规格',
-        score: lenScore,
-        weight: '25%',
-        comment: `字数共 ${wordCount} 词，分段 ${paragraphCount} 段。${
-          wordCount >= idealWordMin && wordCount <= idealWordMax
-            ? '篇幅饱满，完全符合考研大纲黄金字数区间。'
-            : '建议适度调控字数至最佳答题区间，避免阅卷扣分。'
-        }`,
-      },
-      {
-        dimension: '词汇多样度与大纲高级词',
-        score: vocabScore,
-        weight: '30%',
-        comment: `词汇丰富度为 ${typeTokenRatio}，识别出 ${advancedWordCount} 个考研高阶大纲词汇。建议替换文中的通用平庸词。`,
-      },
-      {
-        dimension: '句式丰富度与语法严谨性',
-        score: syntaxScore,
-        weight: '30%',
-        comment: `复合句占比 ${complexSentenceRatio}%，平均句长 ${avgWordsPerSentence} 词。长短句错落有致，有助于博得阅卷好感。`,
-      },
-      {
-        dimension: '篇章结构与逻辑衔接',
-        score: structScore,
-        weight: '15%',
-        comment: `${
-          paragraphCount === 3
-            ? '采用经典三段式黄金论述架构，段落间起承转合自然紧凑。'
-            : '建议采用标准的黄金三段论（引出 -> 论述 -> 总结）以增强视觉结构感。'
-        }`,
-      },
-    ],
+    dimensionScores,
     vocabularyUpgrades,
     syntaxAndGrammarIssues,
     polishedVersion,
-    masterpieceHighlight: '“Only through concerted endeavors and unwavering perseverance can we embrace a more enlightened future.”',
+    masterpieceHighlight:
+      essayType === 'small_essay'
+        ? '“I would be truly grateful if you could take my suggestions into consideration, and I am looking forward to your favorable reply at your earliest convenience.”'
+        : '“Only through concerted endeavors and unwavering perseverance can we embrace a more enlightened future.”',
   }
 }

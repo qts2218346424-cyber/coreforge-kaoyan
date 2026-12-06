@@ -1325,3 +1325,67 @@ describe('英语真题全文译文解析器与缓存哈希 (english-translator)'
     assert.deepEqual(parsedFallback, ['中文一\n补充一行', '中文二'])
   })
 })
+
+describe('考研英语作文官方考纲档次、词数规则与分数钳制 (englishEssays)', () => {
+  it('严格匹配小作文10分/英一20分/英二15分满分制、五档区间与词数侧重点', async () => {
+    const {
+      getEssayMaxScore,
+      getEssayTierForScore,
+      normalizeEssayScore,
+      getEssayWordCountRule,
+      formatRubricForPrompt,
+    } = await import('../../shared/data/englishEssays.js')
+
+    assert.equal(getEssayMaxScore('english_1', 'small_essay'), 10)
+    assert.equal(getEssayMaxScore('english_2', 'small_essay'), 10)
+    assert.equal(getEssayMaxScore('english_1', 'big_essay'), 20)
+    assert.equal(getEssayMaxScore('english_2', 'big_essay'), 15)
+
+    // 边界：0分归零档，微弱非零分(0.4)归第一档，超满分(25)钳制为满分且归第五档
+    assert.equal(getEssayTierForScore(0, 'english_1', 'big_essay').tier, '零档')
+    assert.equal(getEssayTierForScore(0.4, 'english_1', 'big_essay').tier, '第一档')
+    assert.equal(getEssayTierForScore(25, 'english_1', 'big_essay').tier, '第五档')
+
+    const clampedOver = normalizeEssayScore(25, 'english_2', 'big_essay')
+    assert.equal(clampedOver.score, 15)
+    assert.equal(clampedOver.maxScore, 15)
+    assert.equal(clampedOver.tier.tier, '第五档')
+
+    const clampedNegative = normalizeEssayScore(-3, 'english_1', 'small_essay')
+    assert.equal(clampedNegative.score, 0)
+    assert.equal(clampedNegative.tier.tier, '零档')
+
+    // 小作文10分制各档边界: 1-2 第一档, 3-4 第二档, 5-6 第三档, 7-8 第四档, 9-10 第五档
+    assert.equal(getEssayTierForScore(1, 'english_1', 'small_essay').tier, '第一档')
+    assert.equal(getEssayTierForScore(3, 'english_1', 'small_essay').tier, '第二档')
+    assert.equal(getEssayTierForScore(5, 'english_1', 'small_essay').tier, '第三档')
+    assert.equal(getEssayTierForScore(7, 'english_1', 'small_essay').tier, '第四档')
+    assert.equal(getEssayTierForScore(9, 'english_1', 'small_essay').tier, '第五档')
+
+    // 英语一大作文20分制边界: 1-4 / 5-8 / 9-12 / 13-16 / 17-20
+    assert.equal(getEssayTierForScore(4, 'english_1', 'big_essay').tier, '第一档')
+    assert.equal(getEssayTierForScore(8, 'english_1', 'big_essay').tier, '第二档')
+    assert.equal(getEssayTierForScore(12, 'english_1', 'big_essay').tier, '第三档')
+    assert.equal(getEssayTierForScore(16, 'english_1', 'big_essay').tier, '第四档')
+    assert.equal(getEssayTierForScore(17, 'english_1', 'big_essay').tier, '第五档')
+
+    // 英语二大作文15分制边界: 1-3 / 4-6 / 7-9 / 10-12 / 13-15
+    assert.equal(getEssayTierForScore(3, 'english_2', 'big_essay').tier, '第一档')
+    assert.equal(getEssayTierForScore(6, 'english_2', 'big_essay').tier, '第二档')
+    assert.equal(getEssayTierForScore(9, 'english_2', 'big_essay').tier, '第三档')
+    assert.equal(getEssayTierForScore(12, 'english_2', 'big_essay').tier, '第四档')
+    assert.equal(getEssayTierForScore(13, 'english_2', 'big_essay').tier, '第五档')
+
+    // 词数规则与分节提示
+    assert.match(getEssayWordCountRule('english_1', 'small_essay').label, /100/)
+    assert.match(getEssayWordCountRule('english_1', 'big_essay').label, /160~200/)
+    assert.match(getEssayWordCountRule('english_2', 'big_essay').label, /150/)
+
+    const smallPrompt = formatRubricForPrompt('english_1', 'small_essay')
+    assert.match(smallPrompt, /第五档为最高分档/)
+    assert.match(smallPrompt, /文体格式与语体恰当性/)
+    const bigPrompt = formatRubricForPrompt('english_2', 'big_essay')
+    assert.match(bigPrompt, /满分 15 分/)
+    assert.match(bigPrompt, /语法结构和词汇的多样性/)
+  })
+})

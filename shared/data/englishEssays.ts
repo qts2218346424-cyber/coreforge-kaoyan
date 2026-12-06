@@ -2139,10 +2139,54 @@ export const ESSAY_RUBRIC = {
   ]
 }
 
+export interface EssayWordCountRule {
+  label: string
+  officialMin: number
+  officialMax: number
+  softUnderMin: number
+  severeUnderMin: number
+  softOverMax: number
+}
+
 /** 满分：小作文 10 分；大作文英一 20 分、英二 15 分 */
 export function getEssayMaxScore(examType: EssayExamType | 'both', category: EssayCategory): number {
   if (category === 'small_essay') return 10
   return examType === 'english_2' ? 15 : 20
+}
+
+/** 官方大纲词数要求：A节约100词；B节英一160~200词、英二约150词 */
+export function getEssayWordCountRule(
+  examType: EssayExamType | 'both',
+  category: EssayCategory
+): EssayWordCountRule {
+  if (category === 'small_essay') {
+    return {
+      label: '约 100 词',
+      officialMin: 90,
+      officialMax: 120,
+      softUnderMin: 80,
+      severeUnderMin: 60,
+      softOverMax: 145,
+    }
+  }
+  if (examType === 'english_2') {
+    return {
+      label: '约 150 词',
+      officialMin: 140,
+      officialMax: 175,
+      softUnderMin: 125,
+      severeUnderMin: 95,
+      softOverMax: 220,
+    }
+  }
+  return {
+    label: '160~200 词',
+    officialMin: 160,
+    officialMax: 200,
+    softUnderMin: 145,
+    severeUnderMin: 115,
+    softOverMax: 240,
+  }
 }
 
 export function getEssayRubricTiers(examType: EssayExamType | 'both', category: EssayCategory): EssayRubricTier[] {
@@ -2150,23 +2194,52 @@ export function getEssayRubricTiers(examType: EssayExamType | 'both', category: 
   return (examType === 'english_2' ? ESSAY_RUBRIC.big_essay_english_2.tiers : ESSAY_RUBRIC.big_essay_english_1.tiers) as EssayRubricTier[]
 }
 
-/** 按分数定位官方档次（第五档最高） */
+/** 按分数定位官方档次（第五档最高，第一档最低非零档，零档为0分） */
 export function getEssayTierForScore(score: number, examType: EssayExamType | 'both', category: EssayCategory): EssayRubricTier {
   const tiers = getEssayRubricTiers(examType, category)
-  const rounded = Math.round(score)
+  const maxScore = getEssayMaxScore(examType, category)
+  const clamped = Math.max(0, Math.min(maxScore, Number.isFinite(score) ? score : 0))
+  if (clamped <= 0) {
+    return tiers.find((t) => t.tier === '零档') || tiers[tiers.length - 1]
+  }
+  const rounded = clamped < 1 ? 1 : Math.round(clamped)
   for (const t of tiers) {
     const [lo, hi] = t.range.split('~').map(Number)
     if (hi === undefined ? rounded === lo : rounded >= lo && rounded <= hi) return t
   }
-  return tiers[tiers.length - 1]
+  return rounded >= maxScore ? tiers[0] : (tiers.find((t) => t.tier === '第一档') || tiers[tiers.length - 1])
 }
 
-/** 生成给 AI 阅卷用的评分标准文本 */
+/** 分数钳制到合法区间 [0, maxScore]（精度 0.5 分）并绑定官方大纲档次 */
+export function normalizeEssayScore(
+  rawScore: number,
+  examType: EssayExamType | 'both',
+  category: EssayCategory
+): { score: number; maxScore: number; tier: EssayRubricTier; tierLabel: string } {
+  const maxScore = getEssayMaxScore(examType, category)
+  const safeRaw = Number.isFinite(rawScore) ? rawScore : 0
+  const clamped = Math.max(0, Math.min(maxScore, safeRaw))
+  const score = Math.round(clamped * 2) / 2
+  const tier = getEssayTierForScore(score, examType, category)
+  return {
+    score,
+    maxScore,
+    tier,
+    tierLabel: `${tier.tier} (${tier.range}分)`,
+  }
+}
+
+/** 生成给 AI 阅卷用的评分标准文本（含分节考查侧重点与词数要求） */
 export function formatRubricForPrompt(examType: EssayExamType | 'both', category: EssayCategory): string {
   const exam = examType === 'english_2' ? 'english_2' : 'english_1'
   const general = ESSAY_RUBRIC.general[exam].join('\n')
+  const wordRule = getEssayWordCountRule(exam, category)
+  const focusNote =
+    category === 'small_essay'
+      ? '本节为 A 节小作文（应用文，满分 10 分，词数要求：约 100 词）：评分重点在于内容要点覆盖、组织连贯性、语言准确性、文体格式与语体恰当性；不强求复杂长难句堆积，切忌漏要点或称呼/落款格式错误。'
+      : `本节为 B 节大作文（${exam === 'english_2' ? '英语二图表/文字情景写作，满分 15 分' : '英语一图画/图表写作，满分 20 分'}，词数要求：${wordRule.label}）：评分重点在于内容要点的覆盖和阐述、文章的组织连贯性、语法结构和词汇的多样性及语言的准确性。`
   const tiers = getEssayRubricTiers(examType, category)
     .map((t) => `${t.tier}（${t.range}分）：${t.criteria.join('')}`)
     .join('\n')
-  return `【评分原则】\n${general}\n\n【各档次标准（满分 ${getEssayMaxScore(examType, category)} 分）】\n${tiers}`
+  return `【本节考查侧重与词数】\n${focusNote}\n\n【档次说明】\n第五档为最高分档，第一档为最低非零档，零档为 0 分，严禁混淆档次顺序。\n\n【一般评分原则】\n${general}\n\n【各档次标准（满分 ${getEssayMaxScore(examType, category)} 分）】\n${tiers}`
 }

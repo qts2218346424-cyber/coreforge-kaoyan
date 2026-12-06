@@ -52,7 +52,11 @@ import {
 import { ENGLISH_HANDOUTS } from '../data/englishHandouts'
 import type { HandoutItem } from '../data/handoutsData'
 import { gradeEssayLocally, type EssayGradingResult } from '../services/essayGrading'
-import { getEssayMaxScore, formatRubricForPrompt } from '../../shared/data/englishEssays'
+import {
+  getEssayMaxScore,
+  getEssayWordCountRule,
+  formatRubricForPrompt,
+} from '../../shared/data/englishEssays'
 import VocabTab from '../components/study/VocabTab'
 import WordBrowser from '../components/vocab/WordBrowser'
 import WordbooksTab from '../components/vocab/WordbooksTab'
@@ -264,10 +268,7 @@ export default function English() {
   // -------------------------------------------------------------
   // 3. 作文智能批改舱状态（本地规则诊断 + AI 标准阅卷 + 墨卷流式精批）
   // -------------------------------------------------------------
-  const [gradingEssayType, setGradingEssayType] = useState<'big_essay' | 'small_essay'>('big_essay')
-  const [essayInput, setEssayInput] = useState<string>(
-    'As is vividly depicted in the cartoon, two individuals are standing at a crossroads. One is staring at his phone, while the other is looking at the distant future. This picture is very important because it shows modern technology problems. Many people lose their minds in smartphones. I think it is very good if government can help us make better rules.'
-  )
+  const [essayInput, setEssayInput] = useState<string>('')
   const [activeGradingEngine, setActiveGradingEngine] = useState<GradingEngineMode>('ai_standard')
   const [gradingResult, setGradingResult] = useState<EssayGradingResult | null>(null)
   const [isLocalGrading, setIsLocalGrading] = useState(false)
@@ -294,7 +295,10 @@ export default function English() {
     return PAST_ESSAY_PROMPTS.find((p) => p.id === selectedPromptId) || PAST_ESSAY_PROMPTS[0]
   }, [selectedPromptId])
   const gradingExamType = activePrompt.examType === 'english_2' ? 'english_2' : 'english_1'
+  const activeEssayType = activePrompt.category
   const bigEssayMaxScore = getEssayMaxScore(gradingExamType, 'big_essay')
+  const activeMaxScore = getEssayMaxScore(gradingExamType, activeEssayType)
+  const activeWordRule = getEssayWordCountRule(gradingExamType, activeEssayType)
 
   const [isAiStandardGrading, setIsAiStandardGrading] = useState(false)
   const [aiEssayEvaluation, setAiEssayEvaluation] = useState<any | null>(null)
@@ -382,9 +386,10 @@ export default function English() {
         headers: { 'Content-Type': 'application/json', ...authService.getAuthHeaders() },
         body: JSON.stringify({
           image: handwritingImage,
-          essayType: gradingEssayType,
+          essayType: activeEssayType,
           examType: gradingExamType,
-          questionPrompt: activePrompt.promptZh,
+          questionPrompt: `${activePrompt.title}: ${activePrompt.promptZh}`,
+          visualDescription: activePrompt.visualDescription,
         }),
       })
       const data = await res.json()
@@ -410,7 +415,7 @@ export default function English() {
     setActiveGradingEngine('local')
     setAdoptedReplacements({})
     setTimeout(() => {
-      const res = gradeEssayLocally(essayInput, gradingEssayType, gradingExamType)
+      const res = gradeEssayLocally(essayInput, activeEssayType, gradingExamType)
       setGradingResult(res)
       setIsLocalGrading(false)
     }, 220)
@@ -431,9 +436,10 @@ export default function English() {
         headers: { 'Content-Type': 'application/json', ...authService.getAuthHeaders() },
         body: JSON.stringify({
           essayText: essayInput,
-          essayType: gradingEssayType,
+          essayType: activeEssayType,
           examType: gradingExamType,
           questionPrompt: `${activePrompt.title}: ${activePrompt.promptZh}`,
+          visualDescription: activePrompt.visualDescription,
           image: handwritingImage || undefined,
         }),
       })
@@ -444,7 +450,7 @@ export default function English() {
         alert(data.error || 'AI 阅卷评估返回异常')
       }
     } catch (err: any) {
-      const localFallback = gradeEssayLocally(essayInput, gradingEssayType, gradingExamType)
+      const localFallback = gradeEssayLocally(essayInput, activeEssayType, gradingExamType)
       setGradingResult(localFallback)
       setActiveGradingEngine('local')
       alert('云端服务波动，已自动为您切换至本地离线规则诊断引擎：' + err.message)
@@ -462,16 +468,21 @@ export default function English() {
     setMojuanError(null)
     setMojuanStatusNotice('墨卷导师正在审阅考题与您的作答，推演多维诊断...')
 
-    const maxScore = getEssayMaxScore(gradingExamType, gradingEssayType)
+    const maxScore = activeMaxScore
+    const isSmall = activeEssayType === 'small_essay'
+    const sampleScoreHint = isSmall ? '8.5 / 10' : gradingExamType === 'english_2' ? '12.5 / 15' : '17.5 / 20'
+    const dimFocusGuide = isSmall
+      ? '并按 A 节应用文重点给出四维考评：内容要点覆盖度、文体格式与语体恰当性（含称呼/落款/Li Ming署名规范）、语言准确性与语法规范、篇章组织与连贯衔接'
+      : '并按 B 节大作文重点给出四维考评：题旨切合与图画/图表要点阐述、词汇多样性与高级表达、语法复杂度与语言准确性、篇章结构与逻辑衔接'
     const promptMessage = `【考研英语作文 AI 多维批改请求】
 真题背景与题目：
 - 题目标题：${activePrompt.title} (${activePrompt.subType})
 - 官方要求：${activePrompt.promptZh}
-- 图画/图表核心要素：${activePrompt.visualDescription}
-- 目标满分制：${maxScore} 分制 (${gradingExamType === 'english_2' ? '英语二' : '英语一'} ${gradingEssayType === 'big_essay' ? '大作文' : '小作文'})
+- 核心任务/图画图表要素：${activePrompt.visualDescription}
+- 目标满分制与词数要求：${maxScore} 分制 (${gradingExamType === 'english_2' ? '英语二' : '英语一'} ${isSmall ? '小作文 · 约 100 词' : `大作文 · ${activeWordRule.label}`})
 
 官方大纲写作评分标准：
-${formatRubricForPrompt(gradingExamType, gradingEssayType)}
+${formatRubricForPrompt(gradingExamType, activeEssayType)}
 
 考生作答文本如下：
 """
@@ -479,10 +490,10 @@ ${essayInput.trim()}
 """
 
 请你作为【墨卷（政治/英语双科领航导师）】，按照全国考研英语大纲官方评阅标准进行深度多维诊断：
-1. 【考研官方得分评估】给出建议总得分（${maxScore}分制，如 17.5 / ${maxScore}），并拆分四项小分：切题与立意(25%)、框架结构与衔接(25%)、句法精准度(25%)、高级闪光词汇(25%)，按上方官方标准给出所在档次（第五档最高、第一档最低，零档为无法评价）与一句话核心点评；
-2. 【逐句排雷与语法抓虫】逐句指出考生句子中的语法缺陷、主谓不一致、介词冠词搭配不当、或过于口语化的句子，并给出地道修正；
-3. 【平庸词升级矩阵】挑选 3-5 个初级词汇（如 important, good, many 等），给出考研一档闪光升级词汇与例句示范；
-4. 【墨卷一档高分重构示范范文】根据本题立意，给出 1 篇辞藻优美、衔接自如、符合考研大纲要求的满分示范范文。`
+1. 【考研官方得分评估】严格按大纲“第五档最高、第一档最低非零档、零档0分”规则定档并给出建议总得分（${maxScore}分制，如 ${sampleScoreHint}），${dimFocusGuide}，给出所在档次与一句话核心点评；
+2. 【逐句排雷与语法抓虫】逐句指出考生句子中的语法缺陷、主谓不一致、介词冠词搭配不当、格式/署名漏洞或不得体表达，并给出地道修正；
+3. 【平庸词升级矩阵】挑选 3-5 个初级词汇或平淡句式，给出贴合本节文体（${isSmall ? '应用文自然得体书面语' : '议论文高阶书面表达'}）的考研第五档高分升级词汇与例句示范；
+4. 【墨卷第五档高分重构示范范文】严格保留考生立意并覆盖题目全部要点，给出 1 篇符合本节官方词数要求（${activeWordRule.label}）的第五档满分示范范文。`
 
     try {
       const res = await fetch('/api/local-agents/chat', {
@@ -565,11 +576,38 @@ ${essayInput.trim()}
 
   const handleSelectPrompt = (prompt: PastEssayPrompt) => {
     setSelectedPromptId(prompt.id)
-    setGradingEssayType(prompt.category)
+    setAdoptedReplacements({})
     if (prompt.sampleDraft) {
       setEssayInput(prompt.sampleDraft)
-      setAdoptedReplacements({})
     }
+  }
+
+  /** 双向联动：在作答区切换大/小作文或从模板库跳入时，自动选中匹配的真题题目 */
+  const handleSwitchGradingEssayType = (
+    targetType: 'big_essay' | 'small_essay',
+    preferredExam?: 'english_1' | 'english_2'
+  ) => {
+    const targetExam = preferredExam || gradingExamType
+    if (preferredExam && preferredExam !== promptExamFilter) {
+      setPromptExamFilter(preferredExam)
+    }
+
+    const examCandidates = PAST_ESSAY_PROMPTS.filter(
+      (p) => p.category === targetType && (p.examType === targetExam || p.examType === 'both')
+    )
+    const matchedPrompt =
+      examCandidates.find((p) => p.year === activePrompt.year) ||
+      (promptYearFilter !== 'all' ? examCandidates.find((p) => p.year === promptYearFilter) : undefined) ||
+      examCandidates[0] ||
+      PAST_ESSAY_PROMPTS.find((p) => p.category === targetType)
+
+    if (matchedPrompt) {
+      setSelectedPromptId(matchedPrompt.id)
+      if (promptYearFilter !== 'all' && matchedPrompt.year !== promptYearFilter) {
+        setPromptYearFilter(matchedPrompt.year)
+      }
+    }
+    setAdoptedReplacements({})
   }
 
   const activeTemplate = useMemo(() => {
@@ -993,10 +1031,15 @@ ${essayInput.trim()}
                     type="button"
                     onClick={() => {
                       const full = activeTemplate.structure.map((s) => s.templateText).join('\n\n')
+                      const targetCat = activeTemplate.category.startsWith('big_') ? 'big_essay' : 'small_essay'
+                      const targetExam =
+                        activeTemplate.examType === 'english_2'
+                          ? 'english_2'
+                          : activeTemplate.examType === 'english_1'
+                            ? 'english_1'
+                            : undefined
+                      handleSwitchGradingEssayType(targetCat, targetExam)
                       setEssayInput(full)
-                      setGradingEssayType(
-                        activeTemplate.category.startsWith('big_') ? 'big_essay' : 'small_essay'
-                      )
                       setActiveTab('grading')
                     }}
                     className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-amber-50 dark:bg-amber-950/50 border border-amber-200 dark:border-amber-800 text-amber-800 dark:text-amber-300 hover:bg-amber-100 text-xs font-bold transition-all cursor-pointer"
@@ -1593,7 +1636,7 @@ ${essayInput.trim()}
               <div className="grid grid-cols-1 md:grid-cols-12 gap-2 pt-1 text-xs">
                 <div className="md:col-span-7 text-2xs text-slate-600 dark:text-slate-300">
                   <strong className="text-slate-800 dark:text-slate-100">
-                    🖼️ 图画/图表核心要点：
+                    {activePrompt.category === 'small_essay' ? '✉️ 应用文写作任务要点：' : '🖼️ 图画/图表核心要点：'}
                   </strong>
                   <span>{activePrompt.visualDescription}</span>
                 </div>
@@ -1637,7 +1680,10 @@ ${essayInput.trim()}
                         英语写作作答区
                       </h2>
                       <p className="text-2xs text-slate-400">
-                        支持打字、Ctrl+V 粘贴手写答题卡图片，纠错建议可一键原位替换回草稿
+                        已联动匹配当前真题：{gradingExamType === 'english_2' ? '英语二' : '英语一'}
+                        {activeEssayType === 'small_essay'
+                          ? `小作文 (满分 10 分 · ${activeWordRule.label})`
+                          : `大作文 (满分 ${bigEssayMaxScore} 分 · ${activeWordRule.label})`}
                       </p>
                     </div>
                   </div>
@@ -1645,9 +1691,9 @@ ${essayInput.trim()}
                   <div className="flex items-center gap-1 p-1 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200/80 dark:border-slate-700 text-xs shrink-0">
                     <button
                       type="button"
-                      onClick={() => setGradingEssayType('big_essay')}
+                      onClick={() => handleSwitchGradingEssayType('big_essay')}
                       className={`px-2.5 py-1 rounded-lg font-bold transition-all cursor-pointer ${
-                        gradingEssayType === 'big_essay'
+                        activeEssayType === 'big_essay'
                           ? 'bg-white dark:bg-slate-700 text-slate-900 dark:text-slate-100 shadow-xs'
                           : 'text-slate-500 dark:text-slate-400'
                       }`}
@@ -1656,9 +1702,9 @@ ${essayInput.trim()}
                     </button>
                     <button
                       type="button"
-                      onClick={() => setGradingEssayType('small_essay')}
+                      onClick={() => handleSwitchGradingEssayType('small_essay')}
                       className={`px-2.5 py-1 rounded-lg font-bold transition-all cursor-pointer ${
-                        gradingEssayType === 'small_essay'
+                        activeEssayType === 'small_essay'
                           ? 'bg-white dark:bg-slate-700 text-slate-900 dark:text-slate-100 shadow-xs'
                           : 'text-slate-500 dark:text-slate-400'
                       }`}
@@ -1725,9 +1771,9 @@ ${essayInput.trim()}
                     placeholder="请在此输入或粘贴您的考研英语作文作答文本...（支持直接按 Ctrl + V 粘贴手写作文截图）"
                     className="w-full p-4 rounded-2xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-700 focus:bg-white dark:focus:bg-slate-900 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/15 transition-all text-sm sm:text-[15px] font-serif leading-[1.82] outline-none resize-none text-slate-800 dark:text-slate-100"
                   />
-                  <div className="absolute right-3 bottom-3 text-2xs font-mono text-slate-400 bg-white/90 dark:bg-slate-900/90 px-2 py-0.5 rounded-md border border-slate-200 dark:border-slate-700 shadow-xs">
-                    当前: {(essayInput.match(/[a-zA-Z]+/g) || []).length} 词 ·{' '}
-                    {essayInput.split(/\n+/).filter(Boolean).length} 段
+                  <div className="absolute right-3 bottom-3 text-2xs font-mono text-slate-500 dark:text-slate-300 bg-white/90 dark:bg-slate-900/90 px-2 py-0.5 rounded-md border border-slate-200 dark:border-slate-700 shadow-xs">
+                    当前: {(essayInput.match(/[a-zA-Z]+(?:'[a-zA-Z]+)?/g) || []).length} 词（大纲:{' '}
+                    {activeWordRule.label}）· {essayInput.split(/\n+/).filter(Boolean).length} 段
                   </div>
                 </div>
 
@@ -1752,10 +1798,13 @@ ${essayInput.trim()}
                   <button
                     type="button"
                     onClick={() => {
-                      if (activePrompt.sampleDraft) {
-                        setEssayInput(activePrompt.sampleDraft)
-                        setAdoptedReplacements({})
-                      }
+                      const draft =
+                        activePrompt.sampleDraft ||
+                        (activeEssayType === 'small_essay'
+                          ? `Dear Friend,\n\nI am writing this letter in response to your recent message. Thank you very much for sharing such meaningful news with me.\n\nRegarding the key points you asked about, I think it is very important to explain the details clearly so that you can learn more about them in person.\n\nI would be glad to help if you need any further information. Looking forward to hearing from you soon.\n\nYours sincerely,\nLi Ming`
+                          : `As is vividly illustrated above, the topic has aroused wide public attention in our society today.\n\nThere are many reasons behind this important phenomenon. First, rapid social development brings both opportunities and challenges to young people. Second, I think personal attitude and public guidance are very good for building a better future.\n\nIn short, only by balancing practical effort with long-term vision can we achieve steady progress.`)
+                      setEssayInput(draft)
+                      setAdoptedReplacements({})
                     }}
                     className="px-2.5 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 text-xs text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 cursor-pointer font-medium"
                   >
@@ -1814,7 +1863,7 @@ ${essayInput.trim()}
                       disabled={anyGradingBusy || !essayInput.trim()}
                       onClick={handleStartMojuanGrading}
                       className="inline-flex items-center justify-center gap-1.5 px-3 py-2.5 rounded-xl bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-500 hover:to-indigo-500 text-white text-xs font-bold transition-all shadow-xs shadow-purple-600/20 disabled:opacity-50 cursor-pointer active:scale-98"
-                      title="呼叫墨卷领航导师流式深度推演逐段讲评与一档重构范文"
+                      title="呼叫墨卷领航导师流式深度推演逐段讲评与第五档重构范文"
                     >
                       {isMojuanGrading ? (
                         <RefreshCw className="w-3.5 h-3.5 animate-spin" />
@@ -1853,6 +1902,14 @@ ${essayInput.trim()}
                               type="button"
                               onClick={() => {
                                 const full = tpl.structure.map((s) => s.templateText).join('\n\n')
+                                const targetCat = tpl.category.startsWith('big_') ? 'big_essay' : 'small_essay'
+                                const targetExam =
+                                  tpl.examType === 'english_2'
+                                    ? 'english_2'
+                                    : tpl.examType === 'english_1'
+                                      ? 'english_1'
+                                      : undefined
+                                handleSwitchGradingEssayType(targetCat, targetExam)
                                 setEssayInput(full)
                                 setTemplateDrawerOpen(false)
                               }}
@@ -1942,15 +1999,28 @@ ${essayInput.trim()}
               {activeGradingEngine === 'ai_standard' && aiEssayEvaluation ? (
                 <div className="space-y-4 animate-fade-in">
                   <div className="rounded-3xl border border-indigo-200 dark:border-indigo-800 bg-gradient-to-br from-slate-900 via-indigo-950 to-slate-900 text-white p-6 shadow-xl space-y-4">
-                    <div className="flex items-center justify-between">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
                       <span className="text-xs font-bold text-indigo-200 uppercase tracking-wider flex items-center gap-1.5">
                         <Award className="w-4 h-4 text-amber-300" />
-                        <span>考研英语大纲官方阅卷评估</span>
+                        <span>
+                          考研英语大纲官方阅卷评估（
+                          {(aiEssayEvaluation.examType || gradingExamType) === 'english_2' ? '英语二' : '英语一'}
+                          {(aiEssayEvaluation.essayType || activeEssayType) === 'small_essay'
+                            ? '小作文'
+                            : '大作文'}
+                          ）
+                        </span>
                       </span>
                       <span className="px-3 py-1 rounded-full bg-emerald-500/20 border border-emerald-400/40 text-emerald-300 font-mono text-xs font-bold">
                         {aiEssayEvaluation.tier}
                       </span>
                     </div>
+
+                    {aiEssayEvaluation.gradingSource === 'rule_fallback' && (
+                      <div className="rounded-xl bg-amber-500/15 border border-amber-400/40 px-3 py-2 text-2xs text-amber-200 leading-relaxed">
+                        ⚠️ 当前 AI 阅卷通道未就绪或响应超时，系统已按词数、文体格式与句法规则为您自动降级估算得分（仅供参考）。
+                      </div>
+                    )}
 
                     <div className="flex items-baseline gap-2.5">
                       <span className="text-5xl font-black font-mono text-amber-300">
@@ -2142,7 +2212,7 @@ ${essayInput.trim()}
                       <div className="flex items-center justify-between">
                         <h3 className="text-xs font-bold text-slate-900 dark:text-slate-100 flex items-center gap-1.5">
                           <CheckCircle2 className="w-3.5 h-3.5 text-indigo-600 dark:text-indigo-400" />
-                          <span>基于您的立意重构的一档满分范文</span>
+                          <span>基于您的立意重构的第五档满分范文</span>
                         </h3>
                         <button
                           type="button"
@@ -2182,7 +2252,11 @@ ${essayInput.trim()}
                       </div>
                       <div>
                         <div className="text-xs font-bold text-white flex items-center gap-1.5">
-                          <span>墨卷导师 · 考研官方 20 分制流式精批</span>
+                          <span>
+                            墨卷导师 · 考研官方 {activeMaxScore} 分制流式精批（
+                            {gradingExamType === 'english_2' ? '英语二' : '英语一'}
+                            {activeEssayType === 'small_essay' ? '小作文' : '大作文'}）
+                          </span>
                           {isMojuanGrading && (
                             <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-amber-400/20 text-amber-300 text-2xs font-mono animate-pulse">
                               <Sparkles className="w-2.5 h-2.5" /> 逐维推演中

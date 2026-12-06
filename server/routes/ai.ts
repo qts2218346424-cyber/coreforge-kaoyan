@@ -24,7 +24,13 @@ import {
 import { requireAuth } from '../middleware/auth.js'
 import { createMemoryRateLimiter } from '../utils/security.js'
 import { translateEnglishParagraphs } from '../services/english-translator.js'
-import { getEssayMaxScore, getEssayTierForScore, formatRubricForPrompt } from '../../shared/data/englishEssays.js'
+import {
+  getEssayMaxScore,
+  getEssayTierForScore,
+  getEssayWordCountRule,
+  normalizeEssayScore,
+  formatRubricForPrompt,
+} from '../../shared/data/englishEssays.js'
 import {
   assertSafeExternalUrlWithDns,
   maskSecret,
@@ -1188,18 +1194,33 @@ aiRouter.delete('/ai/conversations/:id', requireAuth, (req, res) => {
 // ===== 考研英语大小作文 AI 智能多维精批与范文升华接口 =====
 aiRouter.post('/english/grade-essay', async (req, res) => {
   try {
-    const { essayText, essayType = 'big_essay', examType = 'english_1', questionPrompt, image } = req.body as {
+    const {
+      essayText,
+      essayType: rawEssayType = 'big_essay',
+      examType: rawExamType = 'english_1',
+      questionPrompt,
+      visualDescription,
+      image,
+    } = req.body as {
       essayText?: string
       essayType?: 'big_essay' | 'small_essay'
       examType?: 'english_1' | 'english_2'
       questionPrompt?: string
+      visualDescription?: string
       image?: string
     }
+
+    const essayType: 'big_essay' | 'small_essay' = rawEssayType === 'small_essay' ? 'small_essay' : 'big_essay'
+    const isBig = essayType === 'big_essay'
+    const examKey: 'english_1' | 'english_2' = rawExamType === 'english_2' ? 'english_2' : 'english_1'
+    const aiTarget = getAiClientForModel()
+    const client = aiTarget?.client || anthropic
+    const modelName = aiTarget?.model || config.ai?.model || 'deepseek-v4-pro'
 
     let rawText = essayText?.trim() || ''
 
     // 如果上传了手写图片，先通过多模态 Vision 提取英文字符
-    if (image && typeof image === 'string' && image.length > 50 && anthropic) {
+    if (image && typeof image === 'string' && image.length > 50 && client) {
       try {
         let mediaType = 'image/png'
         let base64Data = image
@@ -1208,8 +1229,8 @@ aiRouter.post('/english/grade-essay', async (req, res) => {
           mediaType = parts[0].replace('data:', '') || 'image/png'
           base64Data = parts[1]
         }
-        const ocrRes = await anthropic.messages.create({
-          model: config.ai?.model || 'deepseek-v4-pro',
+        const ocrRes = await client.messages.create({
+          model: modelName,
           max_tokens: 1500,
           system: '你是一位专业英语答题卡手写体 OCR 识别助手。请完整提取图中考生的英文手写作文全文，不要添加任何额外开场白，保持原汁原味的原生分段与拼写。',
           messages: [
@@ -1241,146 +1262,262 @@ aiRouter.post('/english/grade-essay', async (req, res) => {
       }
     }
 
-    if (!rawText || rawText.length < 15) {
-      res.status(400).json({ error: '作文字数过少，请至少输入 15 个单词以进行系统阅卷诊断。' })
+    const words = rawText.match(/[A-Za-z]+(?:'[A-Za-z]+)?/g) || []
+    const wordCount = words.length
+    if (!rawText || wordCount < 5) {
+      res.status(400).json({ error: '作文字数过少，请至少输入 5 个英文单词或上传清晰的作文图片。' })
       return
     }
 
-    const isBig = essayType === 'big_essay'
-    const examKey = examType === 'english_2' ? 'english_2' : 'english_1'
-    // 官方大纲：小作文 10 分；大作文英一 20 分、英二 15 分
-    const maxScore = getEssayMaxScore(examKey, essayType)
-    const defaultScore = Math.round(maxScore * 0.8)
-    const defaultTier = getEssayTierForScore(defaultScore, examKey, essayType)
-    const words = rawText.match(/\b[A-Za-z'-]+\b/g) || []
-    const sentences = rawText.split(/[.?!]+/).filter(s => s.trim().length > 0)
-    const wordCount = words.length
+    const paragraphs = rawText.split(/\n+/).map((p) => p.trim()).filter(Boolean)
+    const sentences = rawText.split(/[.?!]+/).map((s) => s.trim()).filter(Boolean)
     const sentenceCount = sentences.length || 1
     const avgWordsPerSentence = Number((wordCount / sentenceCount).toFixed(1))
 
-    // 默认高规格离线评估结构，确保无论何种网络状况下都有高可用反馈
-    let evaluation = {
-      extractedText: rawText,
-      totalScore: defaultScore,
-      maxScore,
-      tier: `${defaultTier.tier} (${defaultTier.range}分)`,
-      wordCount,
-      avgWordsPerSentence,
-      dimensions: [
-        { dimension: '词汇多样性与高级感', score: 85, comment: '用词整体准确，若替换部分高频词（如 good, bad, many）为学术词汇更佳。' },
-        { dimension: '语法复杂度与准确性', score: 82, comment: '复合从句运用合理，需注意定语从句与主谓一致细节。' },
-        { dimension: '篇章逻辑与段落连贯', score: 88, comment: '过渡连接词（Furthermore, In a word）使用顺畅，三段式结构规范。' },
-        { dimension: '题旨切合度与立意深度', score: 90, comment: '紧扣真题要旨，立意积极向上，符合阅卷主旋律。' },
-      ],
-      sentenceDiagnostics: [
-        {
-          original: sentences[0]?.trim() || '',
-          corrected: sentences[0]?.trim() || '',
-          errorType: '表达地道性优化',
-          explanation: '首段引出主旨可采用无灵主语或倒装句进一步强化视觉冲击力。',
-        },
-      ],
-      sparkleUpgrades: [
-        {
-          original: 'I think this is very important.',
-          upgrade: 'It is universally acknowledged that this issue carries paramount significance in our contemporary society.',
-          reason: '用经典无灵主语 it is universally acknowledged 替换主观单一的 I think，瞬间提升至第五档真题风貌。',
-        },
-        {
-          original: 'Many people have different opinions.',
-          upgrade: 'Opinions on this controversial phenomenon vary considerably from individual to individual.',
-          reason: '用 vary considerably 替换 have different opinions，体现考研大纲核心书面语。',
-        },
-      ],
-      polishedVersion: rawText,
-      translation: '考研阅卷专家已对您的原文进行高标准润色升华。',
-      flashcardsVocab: [
-        { word: 'paramount', meaning: 'adj. 最重要的，首要的' },
-        { word: 'indispensable', meaning: 'adj. 不可或缺的' },
-        { word: 'contemplate', meaning: 'v. 深入沉思，凝视' },
-      ],
+    // 官方大纲：小作文 10 分（约100词）；大作文英一 20 分（160~200词）、英二 15 分（约150词）
+    const wordRule = getEssayWordCountRule(examKey, essayType)
+    const uniqueRatio = wordCount > 0 ? new Set(words.map((w) => w.toLowerCase())).size / wordCount : 0
+    const complexCount = sentences.filter((s) =>
+      /\b(which|that|who|whom|whose|where|when|why|although|though|even though|whereas|while|because|since|unless|if)\b/i.test(s)
+    ).length
+    const hasSalutation = /^(dear\s+|to\s+whom|hi\s+|hello\s+|notice\b|announcement\b)/im.test(rawText)
+    const hasSignOff = /(yours\s+(sincerely|faithfully|truly)|sincerely|best\s+regards|li\s+ming|student\s+union)/i.test(rawText)
+
+    // 真实规则离线估算分（不硬编码 80% 假分）
+    const estimateFallbackRawScore = (): number => {
+      if (wordCount < 15) return 0
+      let pct = 0.62
+      if (wordCount < wordRule.severeUnderMin) pct -= 0.25
+      else if (wordCount < wordRule.softUnderMin) pct -= 0.1
+      else if (wordCount >= wordRule.officialMin && wordCount <= wordRule.officialMax) pct += 0.08
+      if (uniqueRatio >= 0.55) pct += 0.06
+      if (complexCount / sentenceCount >= 0.35) pct += 0.06
+      if (!isBig) {
+        if (!hasSalutation) pct -= 0.1
+        if (!hasSignOff) pct -= 0.1
+        if (paragraphs.length >= 3) pct += 0.04
+      } else {
+        if (paragraphs.length === 3 || paragraphs.length === 4) pct += 0.05
+        else if (paragraphs.length <= 1) pct -= 0.15
+      }
+      const clampedPct = Math.max(0.15, Math.min(0.82, pct))
+      const raw = clampedPct * getEssayMaxScore(examKey, essayType)
+      return wordCount < wordRule.severeUnderMin
+        ? Math.min(raw, getEssayMaxScore(examKey, essayType) * 0.55)
+        : raw
     }
 
-    if (anthropic) {
-      try {
-        const prompt = `你是一位拥有二十年考研英语一与英语二全国统考阅卷经验的官方阅卷组大组长。
-请严格依照下方《考试大纲》写作评分标准原文，先根据内容和语言确定档次，再在档内给分，对考生的作文草稿进行客观、专业的多维精批。
+    const fallbackNorm = normalizeEssayScore(estimateFallbackRawScore(), examKey, essayType)
+    const fallbackDiagList: Array<{ original: string; corrected: string; errorType: string; explanation: string }> = []
+    if (!isBig && !hasSalutation) {
+      fallbackDiagList.push({
+        original: paragraphs[0] || '',
+        corrected: `Dear Sir or Madam,\n\n${paragraphs[0] || ''}`,
+        errorType: 'A节应用文格式缺失',
+        explanation: '小作文缺少规范英文称呼（如 Dear Paul, / Dear Sir or Madam, / Notice），按大纲属于文体格式失分项。',
+      })
+    }
+    if (!isBig && !hasSignOff) {
+      fallbackDiagList.push({
+        original: paragraphs[paragraphs.length - 1] || '',
+        corrected: `${paragraphs[paragraphs.length - 1] || ''}\n\nYours sincerely,\nLi Ming`,
+        errorType: 'A节应用文落款缺失',
+        explanation: '小作文缺少礼貌落款与规定署名（书信按试卷要求须用 Li Ming，切勿写个人真实姓名）。',
+      })
+    }
+    if (wordCount < wordRule.softUnderMin) {
+      fallbackDiagList.push({
+        original: `当前作答总词数：${wordCount} 词`,
+        corrected: `建议扩充至 ${wordRule.label}`,
+        errorType: '大纲词数不足提示',
+        explanation: `官方《考试大纲》对本节要求为 ${wordRule.label}（标点符号不计入），当前词数偏少，已按评分原则酌情降分。`,
+      })
+    }
 
-【作文类型】：${examKey === 'english_2' ? '英语二' : '英语一'}${isBig ? `大作文（满分 ${maxScore} 分）` : '小作文（应用文，满分 10 分）'}
+    const lenDimScore =
+      wordCount < 15
+        ? 5
+        : wordCount < wordRule.severeUnderMin
+          ? 42
+          : wordCount < wordRule.softUnderMin
+            ? 68
+            : wordCount <= wordRule.softOverMax
+              ? 90
+              : 84
+
+    // 真实降级兜底结构，确保 AI 未连通或超时时仍给出现实、客观、不误导考生的规则报告
+    let evaluation: Record<string, any> = {
+      extractedText: rawText,
+      totalScore: fallbackNorm.score,
+      maxScore: fallbackNorm.maxScore,
+      tier: fallbackNorm.tierLabel,
+      essayType,
+      examType: examKey,
+      wordCountRule: wordRule.label,
+      gradingSource: 'rule_fallback',
+      wordCount,
+      avgWordsPerSentence,
+      dimensions: isBig
+        ? [
+            {
+              dimension: '题旨切合与图画/图表要点阐述',
+              score: lenDimScore,
+              comment: `当前共 ${wordCount} 词（B节大纲要求 ${wordRule.label}）。离线规则引擎无法进行语义审题，请检查是否完整涵盖描述、阐释与评论三要点。`,
+            },
+            {
+              dimension: '词汇多样性与高级表达',
+              score: Math.max(25, Math.min(90, Math.round(uniqueRatio * 105))),
+              comment: `词汇丰富度约 ${(uniqueRatio * 100).toFixed(0)}%，建议避免重复初级形容词与动词。`,
+            },
+            {
+              dimension: '语法复杂度与语言准确性',
+              score: Math.max(25, Math.min(90, Math.round((complexCount / sentenceCount) * 65 + 45))),
+              comment: `复合句占比 ${Math.round((complexCount / sentenceCount) * 100)}%，平均句长 ${avgWordsPerSentence} 词。`,
+            },
+            {
+              dimension: '篇章结构与逻辑衔接',
+              score: paragraphs.length === 3 || paragraphs.length === 4 ? 86 : paragraphs.length === 2 ? 72 : 45,
+              comment: `当前共 ${paragraphs.length} 段。大作文建议采用清晰的三段式论述结构。`,
+            },
+          ]
+        : [
+            {
+              dimension: '内容要点覆盖度',
+              score: lenDimScore,
+              comment: `当前共 ${wordCount} 词（A节大纲要求 ${wordRule.label}）。离线规则引擎已按词数规范度进行校验，请核对题目要点是否全部写齐。`,
+            },
+            {
+              dimension: '文体格式与语体恰当性',
+              score: hasSalutation && hasSignOff ? 88 : hasSalutation || hasSignOff ? 64 : 40,
+              comment: `${hasSalutation ? '✓ 已含称呼/标题' : '✗ 缺称呼/标题'}；${hasSignOff ? '✓ 已含落款署名' : '✗ 缺规范落款'}。`,
+            },
+            {
+              dimension: '语言准确性与语法规范',
+              score: Math.max(25, Math.min(88, Math.round((complexCount / sentenceCount) * 45 + 56))),
+              comment: `平均句长 ${avgWordsPerSentence} 词。小作文重点在于语法零低级失误与句意准确。`,
+            },
+            {
+              dimension: '篇章组织与连贯衔接',
+              score: paragraphs.length >= 3 && paragraphs.length <= 6 ? 85 : paragraphs.length === 2 ? 76 : 48,
+              comment: `当前共 ${paragraphs.length} 段，建议使用首段点明写信目的、中段分点阐述、末段礼貌收尾的书信结构。`,
+            },
+          ],
+      sentenceDiagnostics: fallbackDiagList,
+      sparkleUpgrades: [],
+      polishedVersion: '',
+      translation: '',
+      flashcardsVocab: [],
+    }
+
+    if (client && wordCount >= 15) {
+      try {
+        const promptHeader = questionPrompt
+          ? `【真题题目与指令】：\n"""\n${questionPrompt}\n"""\n`
+          : ''
+        const visualBlock = visualDescription
+          ? `【图画/图表核心要素与任务要点（必须逐条核查考生是否覆盖）】：\n"""\n${visualDescription}\n"""\n`
+          : ''
+
+        const dimensionSchemaPrompt = isBig
+          ? `    { "dimension": "题旨切合与图画/图表要点阐述", "score": 85, "comment": "逐项核查描述、阐释、评论及核心图画/图表要点是否写全写准" },
+    { "dimension": "词汇多样性与高级表达", "score": 82, "comment": "详细考评词汇丰富度、搭配地道性与高级词运用" },
+    { "dimension": "语法复杂度与语言准确性", "score": 80, "comment": "详细考评从句丰富度及语法错误对交际理解的影响" },
+    { "dimension": "篇章结构与逻辑衔接", "score": 86, "comment": "详细考评段落层次与显性/隐性衔接手段" }`
+          : `    { "dimension": "内容要点覆盖度", "score": 85, "comment": "逐项核查题目要求要点是否全部覆盖、有无偏题漏点或照抄指导语整句" },
+    { "dimension": "文体格式与语体恰当性", "score": 88, "comment": "核查称呼、正文、落款格式及 Li Ming 署名要求，评估正式/半正式语体是否得体" },
+    { "dimension": "语言准确性与语法规范", "score": 82, "comment": "评估句法拼写准确度（A节重在表意准确自然，不强求过度堆砌长难句）" },
+    { "dimension": "篇章组织与连贯衔接", "score": 84, "comment": "评估书信/告示分段结构与衔接自然度" }`
+
+        const exampleScore = isBig ? (examKey === 'english_2' ? 11.5 : 15) : 7.5
+        const exampleTier = getEssayTierForScore(exampleScore, examKey, essayType)
+
+        const prompt = `你是一位拥有二十年考研英语一与英语二全国统考阅卷经验的官方阅卷组大组长。
+请严格依照下方《考试大纲》写作评分标准原文，先根据内容和语言确定档次（第五档最高，第一档最低非零档，零档为 0 分），再在档内给出 0.5 分粒度的客观得分，严禁随意给虚高分或混淆档次。
+
+【作文类型】：${examKey === 'english_2' ? '英语二' : '英语一'}${isBig ? ` B节大作文（满分 ${wordRule.label ? `${fallbackNorm.maxScore} 分，大纲词数要求：${wordRule.label}` : fallbackNorm.maxScore}）` : ` A节小作文（应用文，满分 10 分，大纲词数要求：${wordRule.label}）`}
+【考生实际词数】：${wordCount} 词（标点符号不计算在内；若明显偏离大纲词数要求，须按“文章长度不符合要求的，酌情扣分”原则扣分）
 
 【官方写作评分标准】：
 ${formatRubricForPrompt(examKey, essayType)}
-${questionPrompt ? `【真题题目与要求提示】：\n"""\n${questionPrompt}\n"""\n` : ''}
-
+${promptHeader}${visualBlock}
 【考生提交的作文全文】：
 """
 ${rawText}
 """
 
-【阅卷踩分标准与输出规范】：
-请输出且仅输出纯 JSON 格式对象，严禁包含任何前缀或后缀：
+【阅卷踩分与 JSON 输出规范】：
+1. ${isBig ? 'B节大作文须重点核查图画寓意/图表数据要点是否描述准确、解释与评论是否充分、语法与词汇多样性是否达到对应档次要求。' : 'A节小作文须重点核查应用文各内容要点是否齐全、称呼/落款格式与署名（如须用 Li Ming）是否正确、语体是否符合目标读者、是否生硬照抄 Directions 整句。'}
+2. 请输出且仅输出纯 JSON 格式对象，严禁包含任何前缀、后缀或 Markdown 解释：
 {
-  "totalScore": ${isBig ? (examKey === 'english_2' ? 11 : 14) : 7},
-  "maxScore": ${maxScore},
-  "tier": "第X档 (a~b分)，第五档最高",
+  "totalScore": ${exampleScore},
+  "maxScore": ${fallbackNorm.maxScore},
+  "tier": "${exampleTier.tier} (${exampleTier.range}分)",
   "wordCount": ${wordCount},
   "avgWordsPerSentence": ${avgWordsPerSentence},
   "dimensions": [
-    { "dimension": "词汇多样性与高级感", "score": 88, "comment": "详细考评说明" },
-    { "dimension": "语法复杂度与准确性", "score": 84, "comment": "详细考评说明" },
-    { "dimension": "篇章逻辑与段落连贯", "score": 90, "comment": "详细考评说明" },
-    { "dimension": "题旨切合度与立意深度", "score": 92, "comment": "详细考评说明" }
+${dimensionSchemaPrompt}
   ],
   "sentenceDiagnostics": [
     {
-      "original": "考生原文有语法或拼写缺陷的句子",
+      "original": "必须精准摘自考生原文的有语法、拼写、搭配或格式问题的句子",
       "corrected": "修改后的规范表达",
-      "errorType": "主谓不一致 / 时态误用 / 介词搭配不当 / 冠词缺失",
-      "explanation": "详细原因与考点点拨"
+      "errorType": "主谓不一致 / 时态误用 / 介词搭配不当 / 冠词缺失 / 格式或语体不妥",
+      "explanation": "详细原因与大纲采分点拨"
     }
   ],
   "sparkleUpgrades": [
     {
-      "original": "考生原文较平淡的句子",
-      "upgrade": "替换为考研真题高分闪光句型（倒装/强调/分词/无灵主语）",
+      "original": "必须精准摘自考生原文的较平淡表达或句子",
+      "upgrade": "${isBig ? '替换为适合B节议论文的高分闪光表达（倒装/强调/分词/无灵主语等）' : '替换为适合A节应用文的自然得体书面高分表达（礼貌委婉、搭配精准，切忌浮夸空洞）'}",
       "reason": "升级原理解析与提分要点"
     }
   ],
-  "polishedVersion": "严格保留考生原立意和论点的考研一档满分范文全文（用词洗练，句式参差有致）",
-  "translation": "润色满分范文对应的地道中文翻译",
+  "polishedVersion": "严格保留考生原立意并补齐题目全部要点的考研第五档满分示范全文（严格控制在 ${wordRule.label} 范围内）",
+  "translation": "润色第五档范文对应的地道中文参考译文",
   "flashcardsVocab": [
-    { "word": "核心高级词", "meaning": "中文释义" }
+    { "word": "本主题高分核心词或短语", "meaning": "中文释义" }
   ]
 }`
 
-        const aiRes = await anthropic.messages.create({
-          model: config.ai?.model || 'deepseek-v4-pro',
+        const aiRes = await client.messages.create({
+          model: modelName,
           max_tokens: 3500,
-          system: '你是一位极其严谨的全国统考考研英语阅卷组长，严格以 JSON 格式输出客观评分、逐句纠错与满分升华。',
+          system: '你是一位极其严谨的全国统考考研英语阅卷组长，严格遵守《考试大纲》“第五档最高、第一档最低、零档0分”及A/B两节差异化侧重点，只输出纯 JSON。',
           messages: [{ role: 'user', content: prompt }],
         })
 
         const content = aiRes.content
         let text = ''
         if (Array.isArray(content)) {
-          const tb = content.find((b: any) => b.type === 'text') as any
-          text = tb ? (tb.text || '') : ((content[0] as any)?.text || '')
+          text = content
+            .filter((b: any) => b?.type === 'text' && typeof b.text === 'string')
+            .map((b: any) => b.text)
+            .join('\n')
         } else if (typeof content === 'string') {
           text = content
         }
         const cleaned = text.replace(/^```json\s*/i, '').replace(/^```\s*/i, '').replace(/\s*```$/i, '').trim()
-        const parsed = JSON.parse(cleaned)
+        const jsonMatch = cleaned.match(/\{[\s\S]*\}/)
+        const parsed = JSON.parse(jsonMatch ? jsonMatch[0] : cleaned)
         if (parsed && typeof parsed.totalScore === 'number') {
+          const calibrated = normalizeEssayScore(parsed.totalScore, examKey, essayType)
           evaluation = {
             ...evaluation,
             ...parsed,
             extractedText: rawText,
+            totalScore: calibrated.score,
+            maxScore: calibrated.maxScore,
+            tier: calibrated.tierLabel,
+            essayType,
+            examType: examKey,
+            wordCountRule: wordRule.label,
+            gradingSource: 'ai',
             wordCount,
             avgWordsPerSentence,
           }
         }
       } catch (aiErr: any) {
-        console.warn('[Essay Grading] AI 评分异常，采用高可用规则引擎:', aiErr.message)
+        console.warn('[Essay Grading] AI 评分异常，已切换客观规则估算兜底:', aiErr.message)
       }
     }
 
