@@ -289,42 +289,16 @@ export class OpenAICompatibleClient implements AiClient {
         raw = await response.text()
         try { data = raw ? JSON.parse(raw) : {} } catch { /* keep raw error */ }
 
-        // 智能多模态视觉容错降级：若底层模型不支持 image_url 导致 400，自动剥离图片转换为纯文本优雅重试
+        // 多模态视觉明确拒绝护栏：严禁静默剥图导致纯文本模型对着上轮历史瞎答，直接给出明确切换提示
         const hasImageParts = messages.some(m => Array.isArray(m.content) && (m.content as any[]).some(p => p.type === 'image_url'))
         if (!response.ok && hasImageParts) {
           const errMsg = String(data?.error?.message || raw || '').toLowerCase()
           if (response.status === 400 || errMsg.includes('image') || errMsg.includes('multimodal') || errMsg.includes('vision') || errMsg.includes('unsupported')) {
-            console.warn('[OpenAICompatibleClient] Model does not support image_url, falling back to text-only mode...')
-            const sanitizedMessages = messages.map(m => {
-              if (!Array.isArray(m.content)) return m
-              const textParts = (m.content as any[])
-                .filter(p => p.type === 'text')
-                .map(p => p.text || '')
-                .join(' ')
-              return {
-                ...m,
-                content: textParts ? `[已上传题目图片附件]
-${textParts}` : '[已上传考研真题/手写笔记图片附件]',
-              }
-            })
-
-            const fallbackBody = {
-              ...body,
-              messages: sanitizedMessages,
-            }
-
-            response = await fetch(resolveOpenAIChatURL(this.baseURL), {
-              method: 'POST',
-              headers: {
-                Authorization: `Bearer ${this.apiKey}`,
-                'Content-Type': 'application/json',
-              },
-              body: JSON.stringify(fallbackBody),
-              signal: composed.signal,
-            })
-
-            raw = await response.text()
-            try { data = raw ? JSON.parse(raw) : {} } catch { /* keep raw error */ }
+            const visionError = new Error(
+              `当前接口模型（${params.model}）不支持多模态图片识别，请切换至 Antigravity（Gemini 4 Hydrogen）或支持视觉的模型后重试。`
+            ) as Error & { status?: number }
+            visionError.status = response.status
+            throw visionError
           }
         }
       } finally {

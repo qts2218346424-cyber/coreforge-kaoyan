@@ -20,6 +20,122 @@ import {
 import { database } from '../db/database.js'
 export const localAgentsRouter = Router()
 
+function resolveAntigravityBridgeCredentials(): { bridgeToken: string; bridgeURL: string } {
+  let bridgeToken =
+    config.localAgents?.antigravityBridgeToken ||
+    process.env.ANTIGRAVITY_BRIDGE_TOKEN ||
+    ''
+  if (!bridgeToken && process.platform === 'win32') {
+    try {
+      const localSecretPath = path.join('e:\\人设扮演网页游戏\\data\\bridge_tunnel.secret.json')
+      if (fs.existsSync(localSecretPath)) {
+        const parsed = JSON.parse(fs.readFileSync(localSecretPath, 'utf8').replace(/^\uFEFF/, ''))
+        if (typeof parsed?.token === 'string') bridgeToken = parsed.token
+      }
+    } catch {}
+  }
+  const bridgeURL =
+    config.localAgents?.antigravityBridgeURL ||
+    process.env.ANTIGRAVITY_BRIDGE_URL ||
+    'http://127.0.0.1:18765'
+  return { bridgeToken, bridgeURL }
+}
+
+function isVisionCapableTarget(modelName?: string, baseURL?: string): boolean {
+  const m = String(modelName || '').toLowerCase()
+  const u = String(baseURL || '').toLowerCase()
+  if (u.includes('127.0.0.1:18765') || u.includes('localhost:18765') || u.includes('googleapis.com')) {
+    return true
+  }
+  if (m.includes('deepseek') || u.includes('deepseek.com')) {
+    return false
+  }
+  if (/(gemini|gpt-4|gpt-5|gpt-6|o1|o3|o4|claude-3|claude-4|claude-5|claude-sonnet-4|claude-opus-4|qwen.*vl|glm-4v|vision|llava|minicpm-v)/i.test(m)) {
+    return true
+  }
+  return false
+}
+
+async function prepareMessagesWithVisionSupport(params: {
+  messages: Array<{ role: 'user' | 'assistant'; content: any }>
+  hasImages: boolean
+  images?: string[]
+  model: string
+  baseURL?: string
+  signal?: AbortSignal
+  sendStatus: (msg: string) => void
+  allowBridgeOcr?: boolean
+}): Promise<{ ok: true; messages: Array<{ role: 'user' | 'assistant'; content: any }> } | { ok: false; errorMessage: string }> {
+  const { messages, hasImages, images, model, baseURL, signal, sendStatus, allowBridgeOcr = true } = params
+  if (!hasImages || isVisionCapableTarget(model, baseURL)) {
+    return { ok: true, messages }
+  }
+
+  // 非视觉纯文本模型（如 DeepSeek）：若桥接通道可用且允许辅助识图，先通过视觉通道高精度转写图像公式/题干
+  if (allowBridgeOcr && Array.isArray(images) && images.length > 0) {
+    const { bridgeToken, bridgeURL } = resolveAntigravityBridgeCredentials()
+    if (bridgeToken) {
+      try {
+        sendStatus('🖼️ 当前纯文本模型不支持直接看图，正在通过多模态视觉通道识别图片内容…')
+        const bridgeClient = new OpenAICompatibleClient(bridgeToken, bridgeURL)
+        const ocrBlocks: any[] = []
+        for (const img of images) {
+          if (typeof img !== 'string') continue
+          const match = img.match(/^data:(image\/[a-zA-Z0-9+.-]+);base64,(.+)$/)
+          if (match) {
+            ocrBlocks.push({
+              type: 'image',
+              source: { type: 'base64', media_type: match[1], data: match[2] },
+            })
+          }
+        }
+        if (ocrBlocks.length > 0) {
+          ocrBlocks.push({
+            type: 'text',
+            text: '请仔细查看图片，用准确清晰的简体中文和标准 LaTeX 数学公式，完整转录图片中的所有题目文字、手写笔记、公式推导步骤与图表信息。只需客观忠实转录画面全部内容，供后续导师推导使用。',
+          })
+          const ocrRes = await bridgeClient.messages.create({
+            model: 'gemini-4-hydrogen-medium',
+            max_tokens: 2048,
+            reasoning_effort: 'low',
+            timeoutMs: 35_000,
+            signal,
+            messages: [{ role: 'user', content: ocrBlocks }],
+          })
+          const transcript = (ocrRes.content || [])
+            .filter(b => b.type === 'text')
+            .map(b => b.text)
+            .join('\n')
+            .trim()
+          if (transcript) {
+            const sanitized = messages.map((msg, idx) => {
+              if (idx !== messages.length - 1 || !Array.isArray(msg.content)) return msg
+              const textOnly = (msg.content as any[])
+                .filter(b => b?.type === 'text')
+                .map(b => String(b.text || ''))
+                .join('\n')
+              return {
+                ...msg,
+                content: `【📷 多模态视觉识别转录的图片内容（请严格依据以下识别到的画面内容作答）】：\n${transcript}\n\n${textOnly}`,
+              }
+            })
+            return { ok: true, messages: sanitized }
+          }
+        }
+      } catch (ocrErr: any) {
+        console.warn('[Vision OCR fallback failed]:', ocrErr?.message)
+      }
+    }
+  }
+
+  return {
+    ok: false,
+    errorMessage:
+      `⚠️ **当前选用的纯文本模型（\`${model}\`）不支持直接识别图片**\n\n` +
+      `请切换至顶部 **✨ Antigravity（Gemini 4 Hydrogen）**，或由管理员配置支持视觉的多模态模型后重新发送图片。`,
+  }
+}
+
 function buildUserCustomInstructionBlock(vaultPath: string): string {
   const customAi = resolveCustomization(config).ai
   const chunks: string[] = []
@@ -592,6 +708,11 @@ localAgentsRouter.post('/local-agents/chat', async (req, res) => {
       `工作目录：${cwd}`,
       body.agentPrompt ? `【当前研学智能体定位与人设要求】：\n${body.agentPrompt}` : '',
       buildUserCustomInstructionBlock(userVaultPath),
+      hasImages
+        ? '【🖼️ 本轮包含用户上传的图片附件（最高优先级）】：\n' +
+          '用户随本次消息上传了图片，提问直接针对图片画面中的题目、手写公式、笔记或截图内容！\n' +
+          '请务必首先仔细辨识并提取图片里的关键公式、符号与题设细节，再围绕图片展开推导解析；严禁忽略图片或顺着前几轮无关对话内容套答！'
+        : '',
       personalizedCtx.promptBlock,
       body.mode === 'socratic'
         ? '【🧭 苏格拉底启发式导学模式（强制执行）】：\n' +
@@ -855,23 +976,7 @@ localAgentsRouter.post('/local-agents/chat', async (req, res) => {
       requestedModel === 'gemini-4-hydrogen' ||
       requestedModel.startsWith('gemini-4-hydrogen-')
 
-    let bridgeToken =
-      config.localAgents?.antigravityBridgeToken ||
-      process.env.ANTIGRAVITY_BRIDGE_TOKEN ||
-      ''
-    if (!bridgeToken && process.platform === 'win32') {
-      try {
-        const localSecretPath = path.join('e:\\人设扮演网页游戏\\data\\bridge_tunnel.secret.json')
-        if (fs.existsSync(localSecretPath)) {
-          const parsed = JSON.parse(fs.readFileSync(localSecretPath, 'utf8').replace(/^\uFEFF/, ''))
-          if (typeof parsed?.token === 'string') bridgeToken = parsed.token
-        }
-      } catch {}
-    }
-    const bridgeURL =
-      config.localAgents?.antigravityBridgeURL ||
-      process.env.ANTIGRAVITY_BRIDGE_URL ||
-      'http://127.0.0.1:18765'
+    const { bridgeToken, bridgeURL } = resolveAntigravityBridgeCredentials()
 
     let client: any
     let model: string
@@ -956,24 +1061,38 @@ localAgentsRouter.post('/local-agents/chat', async (req, res) => {
       const fallbackTarget = getAiClientForModel()
       const fbModel = fallbackTarget?.endpoint?.defaultModel || fallbackTarget?.endpoint?.models?.[0] || fallbackTarget?.model
       if (fallbackTarget && fbModel && (fallbackTarget.client !== client || fbModel !== model)) {
-        loopErrMsg = null
-        try {
-          sendEvent({ type: 'status', content: '正在为您自动切换高可用轻量通道重推...' })
-          for await (const fbEvent of runAgentLoop(
-            fallbackTarget.client,
-            fbModel,
-            conversationMessages,
-            userVaultPath,
-            antigravityPrompt
-          )) {
-            if (fbEvent.type === 'error') {
-              loopErrMsg = fbEvent.content || '备用通道响应异常'
-              break
+        const preparedFb = await prepareMessagesWithVisionSupport({
+          messages: conversationMessages,
+          hasImages,
+          images: body.images,
+          model: fbModel,
+          baseURL: fallbackTarget.endpoint?.baseURL || config.ai?.baseURL,
+          signal: abortController.signal,
+          sendStatus: msg => sendEvent({ type: 'status', content: msg }),
+          allowBridgeOcr: !usingBridge,
+        })
+        if (!preparedFb.ok) {
+          loopErrMsg = `Antigravity 视觉通道暂不可用（${loopErrMsg}），且备选模型 ${fbModel} 不支持看图。请检查本地桥接连接后重发图片。`
+        } else {
+          loopErrMsg = null
+          try {
+            sendEvent({ type: 'status', content: '正在为您自动切换高可用轻量通道重推...' })
+            for await (const fbEvent of runAgentLoop(
+              fallbackTarget.client,
+              fbModel,
+              preparedFb.messages,
+              userVaultPath,
+              antigravityPrompt
+            )) {
+              if (fbEvent.type === 'error') {
+                loopErrMsg = fbEvent.content || '备用通道响应异常'
+                break
+              }
+              sendEvent(fbEvent)
             }
-            sendEvent(fbEvent)
+          } catch (fbErr: any) {
+            loopErrMsg = fbErr?.message || '备用通道连接异常'
           }
-        } catch (fbErr: any) {
-          loopErrMsg = fbErr?.message || '备用通道连接异常'
         }
       }
     }
@@ -1063,6 +1182,20 @@ localAgentsRouter.post('/local-agents/chat', async (req, res) => {
     if (aiTarget.endpoint && Array.isArray(aiTarget.endpoint.models) && aiTarget.endpoint.models.length > 0 && !aiTarget.endpoint.models.includes(model)) {
       model = aiTarget.endpoint.defaultModel || aiTarget.endpoint.models[0] || model
     }
+    const preparedCodex = await prepareMessagesWithVisionSupport({
+      messages: conversationMessages,
+      hasImages,
+      images: body.images,
+      model,
+      baseURL: aiTarget.endpoint?.baseURL || config.ai?.baseURL,
+      signal: abortController.signal,
+      sendStatus: msg => sendEvent({ type: 'status', content: msg }),
+    })
+    if (!preparedCodex.ok) {
+      handleRunFailure(preparedCodex.errorMessage)
+      res.end()
+      return
+    }
     const codexPrompt = [
       '【智能体核心身份】：你是 OpenAI Codex 软件系统架构师与工程代码专家，现已深度结合至 CoreForge 研核系统中。',
       `【知识库工作区】：当前绑定的本地 Obsidian Vault 路径为：${config.vaultPath}。`,
@@ -1075,7 +1208,7 @@ localAgentsRouter.post('/local-agents/chat', async (req, res) => {
       for await (const event of runAgentLoop(
         client,
         model,
-        conversationMessages,
+        preparedCodex.messages,
         userVaultPath,
         codexPrompt
       )) {
@@ -1114,6 +1247,20 @@ localAgentsRouter.post('/local-agents/chat', async (req, res) => {
     if (aiTarget.endpoint && Array.isArray(aiTarget.endpoint.models) && aiTarget.endpoint.models.length > 0 && !aiTarget.endpoint.models.includes(model)) {
       model = aiTarget.endpoint.defaultModel || aiTarget.endpoint.models[0] || model
     }
+    const preparedWeb = await prepareMessagesWithVisionSupport({
+      messages: conversationMessages,
+      hasImages,
+      images: body.images,
+      model,
+      baseURL: aiTarget.endpoint?.baseURL || config.ai?.baseURL,
+      signal: abortController.signal,
+      sendStatus: msg => sendEvent({ type: 'status', content: msg }),
+    })
+    if (!preparedWeb.ok) {
+      handleRunFailure(preparedWeb.errorMessage)
+      res.end()
+      return
+    }
     const webPrompt = [
       '【语言与回答习惯铁律】：必须全程使用规范、严谨、通顺的简体中文展开深度解答与解析推导，严格符合中文母语考生的思维与阅读习惯，除专业代码/英文缩写外严禁输出整句英文。',
       body.agentPrompt || '',
@@ -1123,7 +1270,7 @@ localAgentsRouter.post('/local-agents/chat', async (req, res) => {
       for await (const event of runAgentLoop(
         client,
         model,
-        conversationMessages,
+        preparedWeb.messages,
         userVaultPath,
         webPrompt
       )) {
@@ -1221,6 +1368,20 @@ localAgentsRouter.post('/local-agents/chat', async (req, res) => {
     if (aiTarget.endpoint && Array.isArray(aiTarget.endpoint.models) && aiTarget.endpoint.models.length > 0 && !aiTarget.endpoint.models.includes(model)) {
       model = aiTarget.endpoint.defaultModel || aiTarget.endpoint.models[0] || model
     }
+    const preparedClaude = await prepareMessagesWithVisionSupport({
+      messages: conversationMessages,
+      hasImages,
+      images: body.images,
+      model,
+      baseURL: aiTarget.endpoint?.baseURL || config.ai?.baseURL,
+      signal: abortController.signal,
+      sendStatus: msg => sendEvent({ type: 'status', content: msg }),
+    })
+    if (!preparedClaude.ok) {
+      handleRunFailure(preparedClaude.errorMessage)
+      res.end()
+      return
+    }
     const claudePrompt = [
       '【智能体核心身份】：你是 Anthropic Claude 全栈系统专家与高级伴学导师，现已深度结合至 CoreForge 研核系统中。',
       `【知识库工作区】：当前绑定的本地 Obsidian Vault 路径为：${config.vaultPath}。\n` +
@@ -1233,7 +1394,7 @@ localAgentsRouter.post('/local-agents/chat', async (req, res) => {
       for await (const event of runAgentLoop(
         client,
         model,
-        conversationMessages,
+        preparedClaude.messages,
         userVaultPath,
         claudePrompt
       )) {
