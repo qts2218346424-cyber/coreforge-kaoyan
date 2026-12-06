@@ -32,6 +32,9 @@ import {
 } from '../../data/englishPracticeData'
 import { ALL_ENGLISH_REAL_PAPERS } from '../../data/examPapers'
 import type { ExamPaper, ExamPaperQuestion } from '../../data/examPapers/types'
+import { parseOrderingInfo, splitPassageText } from '../../data/englishPassageUtils'
+import OrderingChainStrip from './OrderingChainStrip'
+import QuestionStemBlock from './QuestionStemBlock'
 import MarkdownRenderer from '../MarkdownRenderer'
 import EnglishClozeViewer from './EnglishClozeViewer'
 import EnglishReadingViewer from './EnglishReadingViewer'
@@ -145,6 +148,8 @@ interface ParsedRawPassageResult {
   passageKey: string
   cleanStem: string
   isClozeStyle: boolean
+  /** 篇章标题（如 "Text 1"），栏头单独展示，不拼进正文 */
+  passageTitle: string
 }
 
 /**
@@ -161,10 +166,13 @@ function parseRawQuestionPassage(
       passageKey: '',
       cleanStem: '',
       isClozeStyle: false,
+      passageTitle: '',
     }
   }
 
   const explicitPassage = typeof (q as any).passage === 'string' ? (q as any).passage.trim() : ''
+  const passageTitle =
+    typeof (q as any).passageTitle === 'string' ? (q as any).passageTitle.trim() : ''
   const codeBlockRegex = /(?:\*\*(?:篇章语境|篇章节选|阅读原文|文章原文)\*\*[：:\s]*)?```(?:text|en|markdown)?\s*([\s\S]*?)```/i
   const match = q.question.match(codeBlockRegex)
 
@@ -197,6 +205,7 @@ function parseRawQuestionPassage(
       passageKey: '',
       cleanStem: q.question,
       isClozeStyle: false,
+      passageTitle: '',
     }
   }
 
@@ -215,6 +224,7 @@ function parseRawQuestionPassage(
     passageKey,
     cleanStem: stemWithoutRedundantTitle || cleanStem,
     isClozeStyle,
+    passageTitle,
   }
 }
 
@@ -362,12 +372,12 @@ export default function EnglishFullPaperView({
     if (!paper) return []
     if (!paper.passages?.length) return paper.questions
     // 篇章只在试卷中存一份，这里按 passageId 挂到题目上，供左侧原文栏显示
+    // 标题不再拼进正文（否则 "Text 1" 会被当作第一段），标题单独挂在 passageTitle 上由栏头展示
     const passageById = new Map(paper.passages.map((ps) => [ps.id, ps]))
     return paper.questions.map((q) => {
       const ps = q.passageId ? passageById.get(q.passageId) : undefined
       if (!ps) return q
-      const passage = ps.title ? `${ps.title}\n\n${ps.text}` : ps.text
-      return { ...q, passage } as ExamPaperQuestion
+      return { ...q, passage: ps.text, passageTitle: ps.title || '' } as ExamPaperQuestion
     })
   }, [currentPaper])
 
@@ -422,6 +432,15 @@ export default function EnglishFullPaperView({
       }
     }
   }, [parsedRaw.hasPassage, parsedRaw.passageKey])
+
+  // 排序题：从当前篇章 Directions 句 + 文末排序链解析预给段与顺序链（7 卷排序卷）
+  const rawOrdering = useMemo(() => {
+    if (!parsedRaw.hasPassage) return null
+    return parseOrderingInfo(
+      parsedRaw.passageText,
+      samePassageGroup.map((entry) => entry.q)
+    )
+  }, [parsedRaw.hasPassage, parsedRaw.passageText, samePassageGroup])
 
   // 计算原卷答题统计
   const rawStats = useMemo(() => {
@@ -655,12 +674,11 @@ export default function EnglishFullPaperView({
   // 渲染原卷左侧独立篇章段落（支持完形 [1]~[20] 交互跳题或传统阅读自然段标号）
   const renderedRawPassageParagraphs = useMemo(() => {
     if (!parsedRaw.hasPassage) return null
-    const paragraphs = parsedRaw.passageText
-      .split(/\n+/)
-      .map((line) => line.trim())
-      .filter(Boolean)
+    // 段落切分只按空行切（共用 splitPassageText）；开头的 Directions 行与
+    // 排序卷文末附加行从正文剥离，分别作指令条与脚注展示
+    const { instruction, paragraphs, footnote } = splitPassageText(parsedRaw.passageText)
 
-    return paragraphs.map((paraText, pIdx) => {
+    const paragraphNodes = paragraphs.map((paraText, pIdx) => {
       if (!parsedRaw.isClozeStyle) {
         return (
           <div
@@ -746,6 +764,22 @@ export default function EnglishFullPaperView({
         </p>
       )
     })
+
+    return (
+      <>
+        {instruction && (
+          <div className="p-3 rounded-xl bg-indigo-50/70 dark:bg-indigo-950/30 border border-indigo-100 dark:border-indigo-800 text-xs text-indigo-800 dark:text-indigo-200 leading-relaxed">
+            {instruction}
+          </div>
+        )}
+        {paragraphNodes}
+        {footnote && (
+          <div className="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-700 text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
+            {footnote}
+          </div>
+        )}
+      </>
+    )
   }, [
     parsedRaw,
     displayedRawQuestions,
@@ -1622,6 +1656,7 @@ export default function EnglishFullPaperView({
                           <div className="flex items-center gap-2">
                             <BookOpen className="w-4 h-4 text-indigo-600 dark:text-indigo-400" />
                             <span className="text-xs font-black text-slate-900 dark:text-slate-100">
+                              {parsedRaw.passageTitle ? `${parsedRaw.passageTitle} · ` : ''}
                               {currentRawQ.chapter || currentRawQ.sectionName} · 篇章原文精读区
                             </span>
                           </div>
@@ -1650,6 +1685,19 @@ export default function EnglishFullPaperView({
                     {/* 右 5 列：当前小题选项与解析面板 */}
                     <div className="lg:col-span-5 lg:sticky lg:top-4">
                       <div className="rounded-3xl border border-slate-200/90 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 sm:p-6 shadow-xs space-y-4">
+                        {/* 排序题顺序链：预给段固定展示，数字槽位点击跳到对应题号 */}
+                        {rawOrdering?.isOrdering && (
+                          <OrderingChainStrip
+                            ordering={rawOrdering}
+                            onJumpToQuestion={(num) => {
+                              const entry = samePassageGroup.find(
+                                (e) => e.q.paperQuestionNumber === num
+                              )
+                              if (entry) setRawQuestionIndex(entry.idx)
+                            }}
+                          />
+                        )}
+
                         {/* 同篇关联小题快速切换药丸（如第 21~25 题） */}
                         {samePassageGroup.length > 1 && (
                           <div className="space-y-1.5 pb-3 border-b border-slate-100 dark:border-slate-800">
@@ -1726,18 +1774,20 @@ export default function EnglishFullPaperView({
                           </button>
                         </div>
 
-                        {/* 剥离代码块后的干净题干 */}
-                        <div className="font-serif text-[15.5px] font-semibold text-slate-900 dark:text-slate-100 leading-relaxed">
-                          <MarkdownRenderer content={parsedRaw.cleanStem} />
-                        </div>
+                        {/* 剥离代码块后的干净题干：instruction / stem / material 三段分样式渲染 */}
+                        <QuestionStemBlock raw={parsedRaw.cleanStem} />
 
                         {/* 学术衬线选项 */}
                         {currentRawQ.type === 'choice' && currentRawQ.options && (
                           <div className="space-y-2.5 pt-1">
                             {currentRawQ.options.map((opt, oIdx) => {
                               const optKey =
-                                opt.match(/^([A-D])\./)?.[1] || ['A', 'B', 'C', 'D'][oIdx]
-                              const pureOptText = opt.replace(/^[A-D]\.\s*/, '')
+                                opt.match(/^([A-H])\./)?.[1] ||
+                                ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H'][oIdx]
+                              const pureOptText = opt.replace(/^[A-H]\.\s*/, '')
+                              // 排序题已给段：置灰、标注"已给出"、不可点击（选项键拓宽到 A–H）
+                              const isGivenOpt =
+                                rawOrdering?.givenParagraphs.includes(optKey) ?? false
                               const isSelected = rawUserAnswers[currentRawQ.id] === optKey
                               const isCorrect =
                                 rawIsSubmitted &&
@@ -1746,7 +1796,10 @@ export default function EnglishFullPaperView({
 
                               let optStyle =
                                 'border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 hover:border-slate-300 dark:hover:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800/70 text-slate-800 dark:text-slate-200'
-                              if (isSelected) {
+                              if (isGivenOpt) {
+                                optStyle =
+                                  'border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/50 text-slate-400 dark:text-slate-500 opacity-60 cursor-not-allowed'
+                              } else if (isSelected) {
                                 optStyle =
                                   'border-indigo-600 dark:border-indigo-500 bg-indigo-50/60 dark:bg-indigo-950/50 ring-2 ring-indigo-500/20 font-semibold text-indigo-950 dark:text-indigo-100'
                               }
@@ -1763,7 +1816,10 @@ export default function EnglishFullPaperView({
                               return (
                                 <div
                                   key={oIdx}
-                                  onClick={() => handleSelectRawChoice(currentRawQ.id, optKey)}
+                                  onClick={() => {
+                                    if (isGivenOpt) return
+                                    handleSelectRawChoice(currentRawQ.id, optKey)
+                                  }}
                                   className={`p-3.5 rounded-xl border transition-all cursor-pointer flex items-start justify-between gap-3 ${optStyle}`}
                                 >
                                   <div className="flex items-start gap-2.5">
@@ -1790,9 +1846,46 @@ export default function EnglishFullPaperView({
                                       ✗ 错选
                                     </span>
                                   )}
+                                  {isGivenOpt && (
+                                    <span className="rounded-md bg-violet-100 px-1.5 py-0.5 text-[10px] font-bold text-violet-700 dark:bg-violet-900/50 dark:text-violet-300 shrink-0">
+                                      已给出
+                                    </span>
+                                  )}
                                 </div>
                               )
                             })}
+                          </div>
+                        )}
+
+                        {/* 主观题答题区：翻译题（type !== 'choice'）在有原文分支也需要填答案处，
+                            与无原文分支一致，答案记入同一 rawUserAnswers */}
+                        {currentRawQ.type !== 'choice' && (
+                          <div className="pt-2 space-y-2" data-no-word-lookup="true">
+                            <label className="text-xs font-bold text-slate-700 dark:text-slate-200 flex items-center justify-between">
+                              <span>你的答题草稿 / 译文练习：</span>
+                              {onGoToEssayGrading && (
+                                <button
+                                  type="button"
+                                  onClick={onGoToEssayGrading}
+                                  className="text-xs font-bold text-amber-600 dark:text-amber-400 hover:underline inline-flex items-center gap-1 cursor-pointer"
+                                >
+                                  <Sparkles className="w-3 h-3" />
+                                  <span>前往作文智能批改舱 →</span>
+                                </button>
+                              )}
+                            </label>
+                            <textarea
+                              rows={5}
+                              value={rawUserAnswers[currentRawQ.id] || ''}
+                              onChange={(e) =>
+                                setRawUserAnswers((prev) => ({
+                                  ...prev,
+                                  [currentRawQ.id]: e.target.value,
+                                }))
+                              }
+                              placeholder="在此输入你的答题思路、英文写作或中文译文草稿..."
+                              className="w-full p-3.5 rounded-xl bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-700 text-xs sm:text-sm text-slate-800 dark:text-slate-100 focus:ring-2 focus:ring-indigo-500 outline-none leading-relaxed"
+                            />
                           </div>
                         )}
 
@@ -1879,9 +1972,7 @@ export default function EnglishFullPaperView({
                           </div>
                         </div>
 
-                        <div className={`text-slate-800 dark:text-slate-100 ${typographyClass}`}>
-                          <MarkdownRenderer content={currentRawQ.question} />
-                        </div>
+                        <QuestionStemBlock raw={currentRawQ.question} />
 
                         {currentRawQ.type !== 'choice' && (
                           <div className="pt-2 space-y-2" data-no-word-lookup="true">
