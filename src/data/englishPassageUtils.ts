@@ -298,3 +298,174 @@ export function splitQuestionStem(raw: string): SplitStemResult {
     material: materialBlocks.join('\n\n'),
   }
 }
+
+// ── 篇章内重复的题目清单剥离 ─────────────────────────────────────
+// 部分真题数据把新题型的左栏人名（41. Ramni Jamnadass）与右栏选项（A. … G.）
+// 原样拼在 passage 末尾，渲染时会被当成 "PARAGRAPH 8~14"。这些内容在题目的
+// stem / options 里已经有一份，左侧原文栏只该显示文章本身。
+// 排序题的 [A]~[H] 段落就是正文，不能剥离。
+function normalizeLine(s: string): string {
+  return String(s || '')
+    .replace(/[‘’]/g, "'")
+    .replace(/[“”]/g, '"')
+    .replace(/\s+/g, ' ')
+    .trim()
+}
+
+export function stripDuplicatedQuestionLists(
+  passageText: string,
+  questions: Pick<ExamPaperQuestion, 'question' | 'paperQuestionNumber' | 'options'>[],
+): string {
+  const text = String(passageText || '')
+  if (!text || questions.length === 0) return text
+  // 排序题：[A]~[H] 段落即正文（选项里也会整段重复），一律不动
+  if (parseOrderingInfo(text, questions)) return text
+  if (questions.some((q) => /排序/.test(q.question || ''))) return text
+
+  // 选项键：字母 + 内容，兼容 "A. xxx" / "[A] xxx" 两种写法
+  const OPTION_RE = /^\[?\s*([A-H])\s*\]?[.、)]?\s+(\S.{3,})$/
+  const optionKeys = new Set<string>()
+  for (const q of questions) {
+    for (const o of q.options || []) {
+      const m = normalizeLine(o).match(OPTION_RE)
+      if (m) optionKeys.add(`${m[1]}|${m[2]}`)
+    }
+  }
+  const stems = questions.map((q) => normalizeLine(q.question))
+  const stemByNumber = new Map(
+    questions.map((q) => [q.paperQuestionNumber, normalizeLine(q.question)]),
+  )
+  const isItemLabel = (num: number, label: string) => {
+    const clean = label.replace(/\s*_{2,}\s*$/, '').trim()
+    return Boolean(clean) && (stemByNumber.get(num) || '').includes(clean)
+  }
+
+  let removed = 0
+  const kept = text.split('\n').filter((line) => {
+    const n = normalizeLine(line)
+    if (!n) return true
+    const opt = n.match(OPTION_RE)
+    if (opt && optionKeys.has(`${opt[1]}|${opt[2]}`)) {
+      removed++
+      return false
+    }
+    const item = n.match(/^(4[1-5])[.、)]\s*(.{1,80})$/)
+    if (item && isItemLabel(Number(item[1]), item[2])) {
+      removed++
+      return false
+    }
+    // "Left column: 41. Jay Dunwell / 42. Jason Stenquist / ..." 单行合写
+    const inline = [...n.matchAll(/(4[1-5])\.\s*([^/]+?)\s*(?=\/|$)/g)]
+    if (inline.length >= 3 && inline.every((mm) => isItemLabel(Number(mm[1]), mm[2]))) {
+      removed++
+      return false
+    }
+    return true
+  })
+  if (removed === 0) return text
+  // 保险：剥离后正文不足原文一半，说明误把正文当成了选项，放弃剥离
+  if (kept.join('\n').length < text.length * 0.5) return text
+
+  // 选项/人名剥掉后，残留的栏目标签行（"右栏（A–G）："、"Right column:" 等）一并去掉
+  const LABEL_RE =
+    /^(左栏|右栏|备选小标题|小标题选项|选项|Left column|Right column|Subheadings?)[^。.!?]{0,30}[:：]?$/i
+  return kept
+    .filter((line) => !LABEL_RE.test(normalizeLine(line)) || stems.some((st) => st === normalizeLine(line)))
+    .join('\n')
+    .replace(/\n{3,}/g, '\n\n')
+    .trim()
+}
+
+// ── 翻译划线句定位 ──────────────────────────────────────────────
+// 英语一 Part C 原卷是在原文里给 (46)~(50) 五处划线。数据里原文只保留了
+// "(46)" 标记，划线句本身在对应题目的题干里；这里据题干把划线范围找回来。
+export interface PassageMarkPiece {
+  kind: 'text' | 'marker'
+  text: string
+  /** 题号（marker 才有） */
+  num?: number
+  /** marker 之后需划线的原句（翻译题才有） */
+  underlined?: string
+}
+
+/** 从翻译题题干里取出待译原句：{46: "Tracing the history ..."} */
+export function collectUnderlinedSegments(
+  questions: Pick<ExamPaperQuestion, 'question' | 'paperQuestionNumber'>[],
+): Map<number, string> {
+  const map = new Map<number, string>()
+  for (const q of questions) {
+    const num = q.paperQuestionNumber
+    if (!num || num < 46 || num > 50) continue
+    const { material } = splitQuestionStem(q.question || '')
+    const seg = material
+      .replace(/^>\s*/gm, '')
+      .replace(/^[^\n]*(?:划线|underlined)[^\n]*[：:]\s*\n/i, '')
+      .trim()
+    if (seg) map.set(num, seg)
+  }
+  return map
+}
+
+function segmentRegex(segment: string): RegExp | null {
+  const words = normalizeLine(segment)
+    .split(' ')
+    .filter(Boolean)
+    .map((w) =>
+      w
+        .replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+        .replace(/'/g, "['‘’]")
+        .replace(/"/g, '["“”]')
+        .replace(/[—–-]/g, '[—–-]'),
+    )
+  if (words.length < 3) return null
+  return new RegExp(words.join('\\s*'), 'y')
+}
+
+/** 句末兜底：到下一个 . ? ! (后接空白+大写/引号或段尾) 为止 */
+function fallbackSentenceEnd(text: string, from: number): number {
+  const re = /[.?!]["”’']?(?=\s+["“(A-Z]|\s*$)/g
+  re.lastIndex = from
+  const m = re.exec(text)
+  return m ? m.index + m[0].length : text.length
+}
+
+/**
+ * 把段落按 (41)~(50) 标记切片：标记单独成片，翻译题标记后紧跟的划线原句
+ * 作为 underlined 挂在标记片上。没有标记时返回单个 text 片。
+ */
+export function splitPassageMarks(
+  paraText: string,
+  segments?: Map<number, string>,
+): PassageMarkPiece[] {
+  const text = String(paraText || '')
+  const re = /\((4[1-9]|50)\)\s*/g
+  const pieces: PassageMarkPiece[] = []
+  let last = 0
+  let m: RegExpExecArray | null
+  while ((m = re.exec(text)) !== null) {
+    const num = Number(m[1])
+    if (m.index > last) pieces.push({ kind: 'text', text: text.slice(last, m.index) })
+    const bodyStart = m.index + m[0].length
+    let bodyEnd = bodyStart
+    if (num >= 46) {
+      const seg = segments?.get(num)
+      const sr = seg ? segmentRegex(seg) : null
+      if (sr) {
+        sr.lastIndex = bodyStart
+        const hit = sr.exec(text)
+        if (hit) bodyEnd = bodyStart + hit[0].length
+      }
+      if (bodyEnd === bodyStart) bodyEnd = fallbackSentenceEnd(text, bodyStart)
+    }
+    pieces.push({
+      kind: 'marker',
+      num,
+      text: m[0].trim(),
+      underlined: bodyEnd > bodyStart ? text.slice(bodyStart, bodyEnd) : undefined,
+    })
+    last = bodyEnd
+    re.lastIndex = bodyEnd
+  }
+  if (last < text.length) pieces.push({ kind: 'text', text: text.slice(last) })
+  return pieces.length ? pieces : [{ kind: 'text', text }]
+}

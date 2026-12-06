@@ -32,7 +32,16 @@ import {
 } from '../../data/englishPracticeData'
 import { ALL_ENGLISH_REAL_PAPERS } from '../../data/examPapers'
 import type { ExamPaper, ExamPaperQuestion } from '../../data/examPapers/types'
-import { parseOrderingInfo, splitPassageText } from '../../data/englishPassageUtils'
+import {
+  parseOrderingInfo,
+  splitPassageText,
+  stripDuplicatedQuestionLists,
+  collectUnderlinedSegments,
+  isNewTypeQuestion,
+  isTranslationQuestion,
+  NEWTYPE_PASSAGE_IDS,
+} from '../../data/englishPassageUtils'
+import MarkedPassageText from './MarkedPassageText'
 import OrderingChainStrip from './OrderingChainStrip'
 import QuestionStemBlock from './QuestionStemBlock'
 import MarkdownRenderer from '../MarkdownRenderer'
@@ -373,7 +382,14 @@ export default function EnglishFullPaperView({
     if (!paper.passages?.length) return paper.questions
     // 篇章只在试卷中存一份，这里按 passageId 挂到题目上，供左侧原文栏显示
     // 标题不再拼进正文（否则 "Text 1" 会被当作第一段），标题单独挂在 passageTitle 上由栏头展示
-    const passageById = new Map(paper.passages.map((ps) => [ps.id, ps]))
+    // 新题型篇章里重复拼接的左栏人名 / 右栏选项剥掉（题目区已有），避免显示成多余段落
+    const passageById = new Map(
+      paper.passages.map((ps) => {
+        if (!NEWTYPE_PASSAGE_IDS.includes(String(ps.id).toLowerCase())) return [ps.id, ps]
+        const qs = paper.questions.filter((q) => q.passageId === ps.id)
+        return [ps.id, { ...ps, text: stripDuplicatedQuestionLists(ps.text, qs) }]
+      }),
+    )
     return paper.questions.map((q) => {
       const ps = q.passageId ? passageById.get(q.passageId) : undefined
       if (!ps) return q
@@ -671,12 +687,27 @@ export default function EnglishFullPaperView({
       ? 'font-serif text-[17px] sm:text-[18px] leading-[1.94] tracking-[0.012em]'
       : 'font-serif text-[15.5px] sm:text-[16.5px] leading-[1.88] tracking-[0.01em]'
 
+  // 翻译题 (46)~(50) 待译原句，用于在原文中定位并加下划线
+  const underlineSegments = useMemo(
+    () => collectUnderlinedSegments(rawPaperQuestions),
+    [rawPaperQuestions]
+  )
+
   // 渲染原卷左侧独立篇章段落（支持完形 [1]~[20] 交互跳题或传统阅读自然段标号）
   const renderedRawPassageParagraphs = useMemo(() => {
     if (!parsedRaw.hasPassage) return null
     // 段落切分只按空行切（共用 splitPassageText）；开头的 Directions 行与
     // 排序卷文末附加行从正文剥离，分别作指令条与脚注展示
     const { instruction, paragraphs, footnote } = splitPassageText(parsedRaw.passageText)
+
+    // 新题型 / 翻译篇章：(41)~(50) 标记可点击，翻译划线句按原卷加下划线
+    const useMarks = Boolean(
+      currentRawQ && (isNewTypeQuestion(currentRawQ) || isTranslationQuestion(currentRawQ)),
+    )
+    const jumpTo = (num: number) => {
+      const idx = displayedRawQuestions.findIndex((item) => item.paperQuestionNumber === num)
+      if (idx >= 0) setRawQuestionIndex(idx)
+    }
 
     const paragraphNodes = paragraphs.map((paraText, pIdx) => {
       if (!parsedRaw.isClozeStyle) {
@@ -689,7 +720,16 @@ export default function EnglishFullPaperView({
               PARAGRAPH {pIdx + 1}
             </div>
             <p className="text-slate-800 dark:text-slate-100 indent-6 select-text cursor-text">
-              {paraText}
+              {useMarks ? (
+                <MarkedPassageText
+                  text={paraText}
+                  segments={underlineSegments}
+                  activeNum={currentRawQ?.paperQuestionNumber}
+                  onJump={jumpTo}
+                />
+              ) : (
+                paraText
+              )}
             </p>
           </div>
         )
@@ -784,8 +824,9 @@ export default function EnglishFullPaperView({
     parsedRaw,
     displayedRawQuestions,
     rawUserAnswers,
-    currentRawQ?.paperQuestionNumber,
+    currentRawQ,
     rawIsSubmitted,
+    underlineSegments,
   ])
 
   // 复用的题号矩阵色板渲染函数
