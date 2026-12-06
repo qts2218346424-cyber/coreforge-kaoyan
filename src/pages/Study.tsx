@@ -4,7 +4,7 @@ import ChunkErrorBoundary from '../components/ChunkErrorBoundary'
 import SuspenseTimeoutFallback from '../components/ui/SuspenseTimeoutFallback'
 import { createPortal } from 'react-dom'
 import { useNavigate, useSearchParams } from 'react-router-dom'
-import { BookOpen, Code2, XCircle, Plus, Search, RefreshCw, Loader2, Sparkles, Edit3, Network, Flame, FileText, Target } from 'lucide-react'
+import { BookOpen, Code2, XCircle, Search, RefreshCw, Loader2, Sparkles, Edit3, Network, Flame, FileText, Target, Camera, BarChart3, Upload } from 'lucide-react'
 import { api, type BookItem, type BookScope } from '../services/api'
 import { useBodyScrollLock } from '../hooks/useBodyScrollLock'
 import { getAuthHeaders } from '../services/auth'
@@ -134,6 +134,10 @@ export default function Study() {
 
   const [importModalOpen, setImportModalOpen] = useState(false)
 
+  const [importModalDefaultTab, setImportModalDefaultTab] = useState<'books' | 'import_quiz' | 'analytics'>('books')
+
+  const [customQuestionsCount, setCustomQuestionsCount] = useState<number>(0)
+
   const [extractingBook, setExtractingBook] = useState<BookItem | null>(null)
 
   const [batchExtracting, setBatchExtracting] = useState(false)
@@ -230,7 +234,17 @@ export default function Study() {
 
     }
 
-  }, [])
+    if (user) {
+
+      api.getCustomQuestions()
+
+        .then(res => setCustomQuestionsCount((res.questions || []).length))
+
+        .catch(() => {})
+
+    }
+
+  }, [user])
 
 
 
@@ -831,100 +845,201 @@ export default function Study() {
 
     <div className="min-h-full xl:h-full flex flex-col gap-3 sm:gap-4 overflow-visible xl:overflow-hidden pb-4 xl:pb-0">
 
-      {/* Top Banner / Hero - 响应式智能收拢 (严防手机端文字折行溢出格子) */}
+      {/* Top Banner / Hero - 集成智能资料与题库导入中心 */}
 
-      <div className="bg-surface border border-slate-200/80 rounded-xl p-3 sm:p-5 shadow-xs shrink-0 flex flex-col md:flex-row md:items-center justify-between gap-2.5 sm:gap-4">
+      <div className="bg-surface border border-slate-200/80 rounded-xl p-3 sm:p-5 shadow-xs shrink-0 flex flex-col gap-3">
 
-        <div className="min-w-0">
+        <div className="flex flex-col md:flex-row md:items-center justify-between gap-2.5 sm:gap-4">
 
-          <div className="flex items-center gap-1.5 sm:gap-2 flex-wrap">
+          <div className="min-w-0">
 
-            <span className="px-2 py-0.5 rounded-md text-2xs sm:text-2xs font-bold bg-accent-orange/15 text-warm-800 border border-accent-orange/20 whitespace-nowrap leading-tight">
+            <div className="flex items-center gap-1.5 sm:gap-2 flex-wrap">
 
-              研学中心
+              <span className="px-2 py-0.5 rounded-md text-2xs sm:text-2xs font-bold bg-accent-orange/15 text-warm-800 border border-accent-orange/20 whitespace-nowrap leading-tight">
 
-            </span>
+                研学中心
 
-            <span className="text-2xs sm:text-xs text-warm-400 whitespace-nowrap leading-tight">
+              </span>
 
-              408 统考与考研数学教研
+              <span className="text-2xs sm:text-xs text-warm-400 whitespace-nowrap leading-tight">
 
-            </span>
+                408 统考与考研数学教研
+
+              </span>
+
+            </div>
+
+            <h1 className="text-sm sm:text-lg md:text-xl font-bold text-warm-800 mt-1 sm:mt-1.5 flex items-center gap-1.5 sm:gap-2 leading-snug">
+
+              <BookOpen className="w-4 h-4 sm:w-5 sm:h-5 text-accent-orange shrink-0" />
+
+              <span className="truncate">讲义与仿真课件工作台</span>
+
+            </h1>
+
+            <p className="text-xs text-warm-500 mt-1 max-w-2xl hidden sm:block">
+
+              精选核心讲义、真题教材与交互式仿真课件，即学即练。
+
+            </p>
 
           </div>
 
-          <h1 className="text-sm sm:text-lg md:text-xl font-bold text-warm-800 mt-1 sm:mt-1.5 flex items-center gap-1.5 sm:gap-2 leading-snug">
+          <div className="flex items-center gap-1.5 sm:gap-2 shrink-0 self-auto justify-end">
 
-            <BookOpen className="w-4 h-4 sm:w-5 sm:h-5 text-accent-orange shrink-0" />
+            <button
 
-            <span className="truncate">讲义与仿真课件工作台</span>
+              type="button"
 
-          </h1>
+              onClick={() => window.dispatchEvent(new CustomEvent('open-quick-note'))}
 
-          <p className="text-xs text-warm-500 mt-1 max-w-2xl hidden sm:block">
+              className="subframe-btn-secondary h-7 sm:h-8 px-2 sm:px-3 text-2xs sm:text-xs font-semibold cursor-pointer whitespace-nowrap flex items-center gap-1 leading-none shrink-0"
 
-            精选核心讲义、真题教材与交互式仿真课件，即学即练。
+              title="一键呼出随手记，记录心得并归档"
 
-          </p>
+            >
+
+              <Edit3 className="w-3.5 h-3.5 text-slate-600 shrink-0" />
+
+              <span className="hidden xs:inline">记批注</span>
+
+              <span className="xs:hidden">批注</span>
+
+            </button>
+
+            <button
+
+              type="button"
+
+              onClick={loadMaterials}
+
+              disabled={loadingBooks}
+
+              className="h-7 w-7 sm:h-8 sm:w-8 rounded-lg border border-slate-200/90 bg-white text-slate-500 hover:bg-slate-50 hover:text-slate-900 transition-colors disabled:opacity-50 flex items-center justify-center shrink-0 cursor-pointer shadow-xs"
+
+              title="刷新资料库"
+
+            >
+
+              <RefreshCw className={`w-3.5 h-3.5 ${loadingBooks ? 'animate-spin' : ''}`} />
+
+            </button>
+
+          </div>
 
         </div>
 
+        {/* 智能资料与题库导入中心（取代原单按钮导入入口） */}
 
+        <div className="rounded-xl border border-indigo-100/90 bg-gradient-to-r from-indigo-50/75 via-white to-blue-50/60 px-3.5 py-2.5 sm:px-4 sm:py-3 flex flex-col lg:flex-row lg:items-center justify-between gap-2.5 shadow-2xs">
 
-        <div className="flex items-center gap-1.5 sm:gap-2 shrink-0 self-auto justify-end">
-          <button
+          <div className="flex items-center gap-3 min-w-0">
 
-            type="button"
+            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-indigo-600 text-white shadow-xs shadow-indigo-500/20 shrink-0">
 
-            onClick={() => window.dispatchEvent(new CustomEvent('open-quick-note'))}
+              <BookOpen className="h-4 w-4" />
 
-            className="subframe-btn-secondary h-7 sm:h-8 px-2 sm:px-3 text-2xs sm:text-xs font-semibold cursor-pointer whitespace-nowrap flex items-center gap-1 leading-none shrink-0"
+            </div>
 
-            title="一键呼出随手记，记录心得并归档"
+            <div className="min-w-0">
 
-          >
+              <div className="flex items-center gap-2 flex-wrap">
 
-            <Edit3 className="w-3.5 h-3.5 text-slate-600 shrink-0" />
+                <span className="text-xs sm:text-sm font-bold text-slate-900">智能资料与题库导入中心</span>
 
-            <span className="hidden xs:inline">记批注</span>
+                {customQuestionsCount > 0 && (
 
-            <span className="xs:hidden">批注</span>
+                  <span className="text-[11px] font-bold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 whitespace-nowrap">
 
-          </button>
+                    已入库 {customQuestionsCount} 道自定义真题
 
-          <button
+                  </span>
 
-            type="button"
+                )}
 
-            onClick={() => setImportModalOpen(true)}
+              </div>
 
-            className="subframe-btn-black h-7 sm:h-8 px-2 sm:px-3.5 text-2xs sm:text-xs font-medium cursor-pointer whitespace-nowrap flex items-center gap-1 leading-none shrink-0"
+              <p className="text-[11px] sm:text-xs text-slate-500 mt-0.5 truncate sm:whitespace-normal">
 
-          >
+                支持导入手头教材参考书（PDF/MD）、智能文本识别题库、学情画像诊断
 
-            <Plus className="w-3.5 h-3.5 shrink-0" />
+              </p>
 
-            <span>导入</span>
+            </div>
 
-          </button>
+          </div>
 
-          <button
+          <div className="flex flex-wrap items-center gap-2 shrink-0">
 
-            type="button"
+            <button
 
-            onClick={loadMaterials}
+              type="button"
 
-            disabled={loadingBooks}
+              onClick={() => {
 
-            className="h-7 w-7 sm:h-8 sm:w-8 rounded-lg border border-slate-200/90 bg-white text-slate-500 hover:bg-slate-50 hover:text-slate-900 transition-colors disabled:opacity-50 flex items-center justify-center shrink-0 cursor-pointer shadow-xs"
+                setImportModalDefaultTab('import_quiz')
 
-            title="刷新资料库"
+                setImportModalOpen(true)
 
-          >
+              }}
 
-            <RefreshCw className={`w-3.5 h-3.5 ${loadingBooks ? 'animate-spin' : ''}`} />
+              className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-gradient-to-r from-amber-500/10 to-orange-500/10 border border-amber-300 text-amber-800 text-xs font-bold shadow-2xs hover:bg-amber-50 transition-all cursor-pointer whitespace-nowrap"
 
-          </button>
+              title="支持粘贴数学公式截图与 408 图表，AI 视觉自动识别转 LaTeX"
+
+            >
+
+              <Camera className="h-3.5 w-3.5 text-amber-600" />
+
+              <span>📸 拍照/截图导错题</span>
+
+            </button>
+
+            <button
+
+              type="button"
+
+              onClick={() => {
+
+                setImportModalDefaultTab('analytics')
+
+                setImportModalOpen(true)
+
+              }}
+
+              className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white border border-slate-200 text-slate-700 text-xs font-semibold shadow-2xs hover:bg-slate-50 transition-all cursor-pointer whitespace-nowrap"
+
+            >
+
+              <BarChart3 className="h-3.5 w-3.5 text-indigo-600" />
+
+              <span>学情画像</span>
+
+            </button>
+
+            <button
+
+              type="button"
+
+              onClick={() => {
+
+                setImportModalDefaultTab('books')
+
+                setImportModalOpen(true)
+
+              }}
+
+              className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-indigo-600 text-white text-xs font-semibold shadow-xs shadow-indigo-500/20 hover:bg-indigo-500 transition-all cursor-pointer whitespace-nowrap"
+
+            >
+
+              <Upload className="h-3.5 w-3.5" />
+
+              <span>题库与书架</span>
+
+            </button>
+
+          </div>
 
         </div>
 
@@ -1374,6 +1489,8 @@ export default function Study() {
         <ImportResourceModal
 
           isOpen={importModalOpen}
+
+          defaultTab={importModalDefaultTab}
 
           onClose={() => {
 

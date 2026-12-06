@@ -9,7 +9,6 @@ import { useState, useEffect, useRef, useCallback, useMemo, lazy, Suspense } fro
 import { createPortal } from 'react-dom'
 import { useSearchParams, Link, useNavigate } from 'react-router-dom'
 import {
-  Upload,
   ChevronDown,
   ChevronRight,
   Sparkles,
@@ -22,11 +21,9 @@ import {
   X,
   Flame,
   BookOpen,
-  BarChart3,
   Database,
   Save,
   MessageCircle,
-  Camera,
   Code2,
   Layers,
   HelpCircle,
@@ -2225,67 +2222,6 @@ export default function Quiz() {
                 {availableCount > 0 ? `开始做题 (${effectiveCount} 题) →` : selectedSubjects.size === 0 ? '请先勾选组卷科目' : '暂无匹配试题'}
               </button>
             </div>
-          </div>
-        </div>
-
-        {/* Resource Ingestion & Student Analytics Banner Card (移至学科领域上方，去除冗余 408 算法大题入口) */}
-        <div className="bento-card rounded-xl border border-slate-200/80 bg-white shadow-xs p-5 border border-indigo-100 shadow-sm flex flex-col sm:flex-row items-center justify-between gap-4 bg-gradient-to-r from-indigo-50/70 via-white to-blue-50/60">
-          <div className="flex items-center gap-3.5">
-            <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-indigo-600 text-white shadow-sm shadow-indigo-500/20">
-              <BookOpen className="h-5 w-5" />
-            </div>
-            <div>
-              <div className="flex items-center gap-2">
-                <span className="text-sm font-bold text-slate-900">智能资料与题库导入中心</span>
-                {customQuestions.length > 0 && (
-                  <span className="text-2xs font-bold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800">
-                    已入库 {customQuestions.length} 道自定义真题
-                  </span>
-                )}
-              </div>
-              <p className="text-xs text-slate-500 mt-0.5">
-                支持导入手头教材参考书（PDF/MD）、智能文本识别题库、学情画像诊断
-              </p>
-            </div>
-          </div>
-
-          <div className="flex flex-wrap items-center gap-2 shrink-0">
-            <button
-              type="button"
-              onClick={() => {
-                setDefaultModalTab('import_quiz')
-                setImportModalOpen(true)
-              }}
-              className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-gradient-to-r from-amber-500/10 to-orange-500/10 border border-amber-300 text-amber-800 text-xs font-bold shadow-xs hover:bg-amber-50 transition-all cursor-pointer"
-              title="支持粘贴数学公式截图与 408 图表，AI 视觉自动识别转 LaTeX"
-            >
-              <Camera className="h-4 w-4 text-amber-600" />
-              <span>📸 拍照/截图导错题</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => {
-                setDefaultModalTab('analytics')
-                setImportModalOpen(true)
-              }}
-              className="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-white border border-slate-200 text-slate-700 text-xs font-semibold shadow-xs hover:bg-slate-50 transition-all cursor-pointer"
-            >
-              <BarChart3 className="h-4 w-4 text-indigo-600" />
-              <span>学情画像</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => {
-                setDefaultModalTab('books')
-                setImportModalOpen(true)
-              }}
-              className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-indigo-600 text-white text-xs font-semibold shadow-sm shadow-indigo-500/20 hover:bg-indigo-500 transition-all cursor-pointer"
-            >
-              <Upload className="h-4 w-4" />
-              <span>题库与书架</span>
-            </button>
           </div>
         </div>
 

@@ -259,8 +259,10 @@ export default function ImportResourceModal({
   }, [isOpen, user?.id, defaultDomain])
 
   useEffect(() => {
-    setActiveTab(defaultTab)
-  }, [defaultTab])
+    if (isOpen) {
+      setActiveTab(defaultTab)
+    }
+  }, [isOpen, defaultTab])
 
   // ===== Data Fetching =====
 

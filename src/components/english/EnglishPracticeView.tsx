@@ -1,4 +1,5 @@
 import { useState, useMemo, useEffect, useCallback, useRef } from 'react'
+import { createPortal } from 'react-dom'
 import {
   Award,
   ArrowRight,
@@ -426,7 +427,7 @@ function CustomEnglishGroupViewer({
   onBack,
 }: {
   group: CustomQuestionGroup
-  onBack: () => void
+  onBack?: () => void
 }) {
   const [currentIndex, setCurrentIndex] = useState(0)
   const [userAnswers, setUserAnswers] = useState<Record<string, string>>({})
@@ -522,13 +523,15 @@ function CustomEnglishGroupViewer({
       {/* 顶栏 */}
       <div className="flex flex-wrap items-center justify-between gap-3 p-4 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 shadow-2xs">
         <div className="flex items-center gap-2.5 flex-wrap">
-          <button
-            type="button"
-            onClick={onBack}
-            className="px-2.5 py-1 rounded-xl text-xs font-bold bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 transition-colors cursor-pointer"
-          >
-            ← 返回题库
-          </button>
+          {onBack && (
+            <button
+              type="button"
+              onClick={onBack}
+              className="px-2.5 py-1 rounded-xl text-xs font-bold bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 transition-colors cursor-pointer"
+            >
+              ← 返回题库
+            </button>
+          )}
           <span className="px-2 py-0.5 rounded-md bg-teal-50 dark:bg-teal-950/60 border border-teal-200/80 dark:border-teal-800 text-[11px] font-bold text-teal-700 dark:text-teal-300">
             {group.badgeLabel || `📥 我的导入题库 · ${group.subjectLabel}`}
           </span>
@@ -1145,23 +1148,14 @@ export default function EnglishPracticeView({
     totalWritingCount +
     customGroups.length
 
-  if (activeItem) {
-    if (activeItem.type === 'cloze') {
-      return <EnglishClozeViewer exam={activeItem.data} onBack={() => setActiveItem(null)} />
+  useEffect(() => {
+    if (!activeItem) return
+    const prevOverflow = document.body.style.overflow
+    document.body.style.overflow = 'hidden'
+    return () => {
+      document.body.style.overflow = prevOverflow
     }
-    if (activeItem.type === 'reading') {
-      return <EnglishReadingViewer passage={activeItem.data} onBack={() => setActiveItem(null)} />
-    }
-    if (activeItem.type === 'new_type') {
-      return <EnglishNewTypeViewer exam={activeItem.data} onBack={() => setActiveItem(null)} />
-    }
-    if (activeItem.type === 'translation') {
-      return <EnglishTranslationViewer exam={activeItem.data} onBack={() => setActiveItem(null)} />
-    }
-    if (activeItem.type === 'custom_group') {
-      return <CustomEnglishGroupViewer group={activeItem.data} onBack={() => setActiveItem(null)} />
-    }
-  }
+  }, [activeItem])
 
   const navTabs: Array<{ key: ExtendedQuestionType; label: string; count: number; emoji: string }> = [
     { key: 'all', label: '全部题型', count: totalItemsCount, emoji: '⚡' },
@@ -1771,6 +1765,69 @@ export default function EnglishPracticeView({
           </div>
         )}
       </div>
+
+      {/* ── 分题型专项刷题专有全屏界面（Portal 挂载至 document.body，z-[75] 高于全局顶栏与伴学灵动岛） ── */}
+      {activeItem &&
+        typeof document !== 'undefined' &&
+        createPortal(
+          <div className="fixed inset-0 z-[75] bg-[#f8fafc] dark:bg-slate-950 overflow-y-auto overscroll-contain animate-fade-in font-sans">
+            <div className="sticky top-0 z-20 bg-slate-900/95 backdrop-blur-md text-white shadow-md border-b border-slate-800">
+              <div className="max-w-[1440px] mx-auto px-3 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-3">
+                <div className="flex items-center gap-3 min-w-0">
+                  <button
+                    type="button"
+                    onClick={() => setActiveItem(null)}
+                    className="px-3 py-1.5 rounded-xl bg-white/10 hover:bg-white/20 text-xs font-bold transition-colors cursor-pointer shrink-0 whitespace-nowrap"
+                  >
+                    ← 退出专项刷题
+                  </button>
+                  <div className="text-xs font-bold flex items-center gap-2 flex-wrap min-w-0">
+                    <span className="truncate">
+                      {activeItem.type === 'reading'
+                        ? `${activeItem.data.year} 年 · ${activeItem.data.textNumber} · ${activeItem.data.title}`
+                        : activeItem.data.title}
+                    </span>
+                    <span className="text-[10px] bg-indigo-500 px-1.5 py-0.5 rounded font-mono shrink-0">
+                      {activeItem.type === 'cloze'
+                        ? '完形填空专项'
+                        : activeItem.type === 'reading'
+                        ? '传统阅读精练'
+                        : activeItem.type === 'new_type'
+                        ? '新题型实战'
+                        : activeItem.type === 'translation'
+                        ? '英汉翻译实战'
+                        : activeItem.data.subjectLabel || '专项题组'}
+                    </span>
+                  </div>
+                </div>
+
+                {onGoToPapers && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setActiveItem(null)
+                      onGoToPapers()
+                    }}
+                    className="px-3 py-1.5 rounded-xl bg-white/10 hover:bg-white/20 text-xs font-bold transition-colors cursor-pointer shrink-0 whitespace-nowrap"
+                  >
+                    切换至整套真题模考 →
+                  </button>
+                )}
+              </div>
+            </div>
+
+            <div className="max-w-[1440px] mx-auto px-3 sm:px-6 py-4 sm:py-6">
+              {activeItem.type === 'cloze' && <EnglishClozeViewer exam={activeItem.data} />}
+              {activeItem.type === 'reading' && <EnglishReadingViewer passage={activeItem.data} />}
+              {activeItem.type === 'new_type' && <EnglishNewTypeViewer exam={activeItem.data} />}
+              {activeItem.type === 'translation' && <EnglishTranslationViewer exam={activeItem.data} />}
+              {activeItem.type === 'custom_group' && (
+                <CustomEnglishGroupViewer group={activeItem.data} />
+              )}
+            </div>
+          </div>,
+          document.body
+        )}
     </div>
   )
 }

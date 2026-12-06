@@ -52,6 +52,7 @@ import { useVaultEvents } from '../hooks/useVaultEvents'
 import DesktopPet from './Pet/DesktopPet'
 import { usePetEnabled } from './Pet/LuluAvatar'
 import { useAuth } from '../contexts/AuthContext'
+import { useAudioContext } from '../contexts/AudioContext'
 import DangoAvatar, { DangoColorPicker } from './DangoAvatar'
 import { Compass, KeyRound, History as HistoryIcon } from 'lucide-react'
 import { LogOut, Users as UsersIcon, ShieldAlert as ShieldAlertIcon } from 'lucide-react'
@@ -63,6 +64,7 @@ import RailSidebar from './layout/RailSidebar'
 import CompanionDynamicPill, {
   DESKTOP_PET_FLOAT_EVENT,
   getSavedDesktopPetFreeFloat,
+  usePillPlacement,
 } from './layout/CompanionDynamicPill'
 
 import SearchModal from './SearchModal'
@@ -133,6 +135,8 @@ interface LayoutProps {
 
 export default function Layout({ children }: LayoutProps) {
   const [petEnabled, setPetEnabled] = usePetEnabled()
+  const [pillPlacement] = usePillPlacement()
+  const { state: audioState, stop: stopAudio } = useAudioContext()
   const [featureClosedToast, setFeatureClosedToast] = useState<{
     title: string
     description: string
@@ -195,6 +199,16 @@ export default function Layout({ children }: LayoutProps) {
   const countdown = useExamCountdown()
   const location = useLocation()
   const navigate = useNavigate()
+  const prevPetEnabledRef = useRef(petEnabled)
+
+  useEffect(() => {
+    if (prevPetEnabledRef.current && !petEnabled) {
+      if (location.pathname !== '/music' && (audioState.currentTrack || audioState.isPlaying)) {
+        stopAudio()
+      }
+    }
+    prevPetEnabledRef.current = petEnabled
+  }, [petEnabled, location.pathname, audioState.currentTrack, audioState.isPlaying, stopAudio])
   const navigationType = useNavigationType()
   const routeHistoryRef = useRef<string[]>([])
   const forwardHistoryRef = useRef<Array<{ path: string; viaRouterBack: boolean }>>([])
@@ -1166,56 +1180,65 @@ export default function Layout({ children }: LayoutProps) {
           </div>
         </div>
 
-        {/* ── 💻 平板与桌面端轻量化状态栏 Header（主导航已升格至左侧 RailSidebar） ── */}
-        <div className="hidden md:flex mx-auto h-13 sm:h-14 max-w-[1600px] items-center gap-2 lg:gap-3 2xl:gap-4 px-3 sm:px-5 2xl:px-6">
-          {/* 左侧：返回/前进 + 距初试倒计时胶囊 + 当前模块标题 */}
-          <div className="flex items-center gap-2 shrink-0">
+        {/* ── 💻 平板与桌面端极简三段式 Header（左侧上下文 | 正中央真·灵动岛 | 右侧收敛工具组） ── */}
+        <div className="hidden md:grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] mx-auto h-13 sm:h-14 max-w-[1600px] items-center gap-3 px-4 sm:px-5 2xl:px-6">
+          {/* 1. 左侧区：后退前进组合 + 当前模块标题 + 考研倒计时微标 */}
+          <div className="flex items-center gap-2 min-w-0 justify-self-start">
             {(canGoBack || canGoForward) && (
-              <div className="inline-flex items-center gap-1 shrink-0">
+              <div className={`inline-flex items-center h-8 rounded-xl border overflow-hidden divide-x shrink-0 ${
+                isDark ? 'border-white/[0.1] divide-white/[0.1] bg-[#101114]' : 'border-slate-200/85 divide-slate-200/80 bg-slate-50/80'
+              }`}>
                 {canGoBack && (
                   <button
                     type="button"
                     onClick={handleGoBack}
-                    className={`inline-flex items-center justify-center gap-1 h-8 px-2.5 rounded-lg border text-xs font-semibold leading-none transition-all active:scale-95 shrink-0 cursor-pointer ${historyNavBtnThemeClass}`}
+                    className={`inline-flex items-center justify-center gap-1 h-full px-2.5 text-xs font-semibold transition-colors cursor-pointer ${
+                      isDark ? 'text-zinc-200 hover:bg-white/[0.06]' : 'text-slate-700 hover:bg-white'
+                    }`}
                     title="返回上一界面 (Alt + ←)"
                     aria-label="返回上一界面"
                   >
                     <ArrowLeft className="w-3.5 h-3.5 shrink-0" />
-                    <span>返回</span>
+                    <span className="hidden lg:inline">返回</span>
                   </button>
                 )}
                 {canGoForward && (
                   <button
                     type="button"
                     onClick={handleGoForward}
-                    className={`inline-flex items-center justify-center gap-1 h-8 ${
-                      canGoBack ? 'px-2 lg:px-2.5' : 'px-2.5'
-                    } rounded-lg border text-xs font-semibold leading-none transition-all active:scale-95 shrink-0 cursor-pointer ${historyNavBtnThemeClass}`}
+                    className={`inline-flex items-center justify-center gap-1 h-full px-2 text-xs font-semibold transition-colors cursor-pointer ${
+                      isDark ? 'text-zinc-300 hover:bg-white/[0.06]' : 'text-slate-600 hover:bg-white'
+                    }`}
                     title="前进至下一界面 (Alt + →)"
                     aria-label="前进至下一界面"
                   >
-                    <span className={canGoBack ? 'hidden lg:inline' : ''}>前进</span>
                     <ArrowRight className="w-3.5 h-3.5 shrink-0" />
                   </button>
                 )}
               </div>
             )}
 
-            {/* 桌面与平板端常驻微缩倒计时胶囊（<1280px 自动收敛为紧凑图标徽章） */}
+            {currentPage && (
+              <div className="hidden lg:inline-flex items-center gap-1.5 px-1.5 py-1 text-xs font-semibold text-slate-700 truncate max-w-[140px]">
+                <currentPage.icon className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+                <span className="truncate">{currentPage.label}</span>
+              </div>
+            )}
+
             <div
-              className={`inline-flex items-center gap-1.5 h-7 px-2 xl:px-2.5 rounded-full border text-[11px] xl:text-xs font-semibold leading-none tabular-nums shrink-0 transition-colors ${
+              className={`inline-flex items-center gap-1.5 h-7 px-2 xl:px-2.5 rounded-full border text-[11px] font-semibold leading-none tabular-nums shrink-0 transition-colors ${
                 isEyecare
                   ? 'bg-[#EBF0E7] border-[#c5d9c0] text-[#1b4332]'
                   : isDark
                   ? 'bg-white/[0.05] border-[#f27f24]/35 text-[#f9ae65]'
                   : isMinimal
                   ? 'bg-zinc-100 border-zinc-200 text-zinc-800'
-                  : 'bg-amber-50/90 border-amber-200/80 text-amber-900'
+                  : 'bg-amber-50/80 border-amber-200/75 text-amber-900'
               }`}
               title={`${countdown.targetLabel}（${countdown.displayDate}）· 距初试 ${countdown.days} 天`}
             >
               <CalendarClock
-                className={`w-3.5 h-3.5 shrink-0 ${
+                className={`w-3 h-3 shrink-0 ${
                   isEyecare ? 'text-[#2D6A4F]' : isDark ? 'text-[#f27f24]' : isMinimal ? 'text-zinc-700' : 'text-amber-600'
                 }`}
               />
@@ -1224,180 +1247,184 @@ export default function Layout({ children }: LayoutProps) {
                 距初试 <strong className="font-extrabold">{countdown.days}</strong> 天
               </span>
             </div>
+          </div>
 
-            {currentPage && (
-              <div className="hidden lg:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-semibold text-slate-600 truncate max-w-[160px]">
-                <currentPage.icon className="w-3.5 h-3.5 text-slate-400 shrink-0" />
-                <span className="truncate">{currentPage.label}</span>
+          {/* 2. 正中央区：伴学灵动岛（置顶居中形态）或轻量本地库状态微胶囊 */}
+          <div className="flex items-center justify-center min-w-0 px-1">
+            {petEnabled && enabledModules.pet !== false && !isMobile && pillPlacement === 'header' ? (
+              <CompanionDynamicPill
+                placement="header"
+                vaultSummary={`${vaultName} · ${connected ? `${noteCount ?? 0} 篇在线` : '离线模式'}`}
+                networkState={networkState}
+                onProbeNetwork={probeNetworkHealth}
+                onOpenAiAssistant={() => {
+                  setAssistantOpen(true)
+                  openModal('ai-assistant')
+                }}
+              />
+            ) : (
+              <button
+                type="button"
+                onClick={() => void probeNetworkHealth()}
+                role="status"
+                aria-live="polite"
+                title={
+                  networkState === 'offline'
+                    ? '当前离线，点击重试连接'
+                    : networkState === 'reconnecting'
+                    ? '服务正在瞬时重连'
+                    : `${vaultName} · ${connected ? `共 ${noteCount ?? 0} 篇笔记在线` : '离线模式'}`
+                }
+                className={`inline-flex items-center gap-1.5 h-7.5 px-3 rounded-full border text-[11px] font-medium transition-colors shrink-0 cursor-pointer ${
+                  networkState === 'offline'
+                    ? 'border-rose-300/80 bg-rose-50/90 text-rose-700'
+                    : networkState === 'reconnecting'
+                    ? 'border-amber-300/80 bg-amber-50/90 text-amber-800'
+                    : isDark
+                    ? 'border-white/[0.1] bg-white/[0.04] text-zinc-300 hover:bg-white/[0.08]'
+                    : 'border-slate-200/80 bg-slate-50/80 text-slate-600 hover:bg-white'
+                }`}
+              >
+                {networkState === 'reconnecting' ? (
+                  <>
+                    <RefreshCw className="h-3 w-3 animate-spin shrink-0 text-amber-500" />
+                    <span>同步重连中...</span>
+                  </>
+                ) : networkState === 'offline' ? (
+                  <>
+                    <WifiOff className="h-3 w-3 shrink-0 text-rose-500" />
+                    <span>离线模式</span>
+                  </>
+                ) : networkState === 'restored' ? (
+                  <>
+                    <CheckCircle2 className="h-3 w-3 shrink-0 text-emerald-500" />
+                    <span>连接已恢复</span>
+                  </>
+                ) : (
+                  <>
+                    <span className={`h-1.5 w-1.5 rounded-full ${connected ? 'bg-emerald-500' : 'bg-rose-500'}`} />
+                    <span className="truncate max-w-[180px]">
+                      {vaultName} · {connected ? `${noteCount ?? 0} 篇在线` : '离线模式'}
+                    </span>
+                  </>
+                )}
+              </button>
+            )}
+          </div>
+
+          {/* ── 3. 右侧收敛工具区：一体化微工具组(搜索+主题+全屏) + 手机互联 + 百宝箱 + 头像 ── */}
+          <div className="flex items-center gap-1.5 xl:gap-2 shrink-0 justify-self-end">
+            {/* 一体化工具胶囊组：搜索 ⌘K / 主题切换 / 沉浸全屏 */}
+            <div className={`inline-flex items-center h-8 rounded-xl border divide-x shrink-0 ${
+              isDark
+                ? 'border-white/[0.1] divide-white/[0.08] bg-[#101114] text-zinc-300'
+                : 'border-slate-200/85 divide-slate-200/75 bg-slate-50/80 text-slate-600'
+            }`}>
+              <button
+                type="button"
+                data-tour="btn-search"
+                onClick={() => {
+                  setSearchOpen(true)
+                  openModal('search')
+                }}
+                aria-label="全局检索"
+                title="全局搜索知识库与真题（快捷键 Ctrl+K / ⌘K）"
+                className={`inline-flex items-center gap-1.5 h-full px-2.5 text-xs transition-colors cursor-pointer rounded-l-xl ${
+                  isDark ? 'hover:bg-white/[0.06] hover:text-white' : 'hover:bg-white hover:text-slate-900'
+                }`}
+              >
+                <Search className="h-3.5 w-3.5 opacity-70 shrink-0" />
+                <kbd className={`hidden xl:inline-flex items-center text-[10px] font-mono rounded px-1 py-0.2 border ${
+                  isDark ? 'bg-white/[0.06] border-white/10 text-zinc-400' : 'bg-white border-slate-200 text-slate-400'
+                }`}>
+                  ⌘K
+                </kbd>
+              </button>
+
+              <div ref={themeMenuRef} className="relative h-full">
+                <button
+                  type="button"
+                  data-tour="btn-theme"
+                  onClick={() => setThemeMenuOpen(v => !v)}
+                  aria-expanded={themeMenuOpen}
+                  aria-label="切换视觉主题"
+                  className={`inline-flex items-center gap-1 h-full px-2.5 text-xs font-medium transition-colors cursor-pointer ${
+                    !supportsFullscreen || isStandalonePwa ? 'rounded-r-xl' : ''
+                  } ${
+                    isDark ? 'hover:bg-white/[0.06] text-zinc-200' : 'hover:bg-white hover:text-slate-900'
+                  }`}
+                  title={`当前风格：${currentThemeMeta.name}（点击选择 4 种研学主题）`}
+                >
+                  {isDark ? (
+                    <Moon className="h-3.5 w-3.5 text-[#f27f24]" />
+                  ) : isEyecare ? (
+                    <Leaf className="h-3.5 w-3.5 text-emerald-600" />
+                  ) : isVibrant ? (
+                    <Palette className="h-3.5 w-3.5 text-indigo-600" />
+                  ) : (
+                    <Palette className="h-3.5 w-3.5 opacity-70" />
+                  )}
+                  <span className="hidden 2xl:inline">{currentThemeMeta.shortName}</span>
+                </button>
+
+                {themeMenuOpen && (
+                  <div className="absolute right-0 top-full mt-1.5 w-48 rounded-2xl border border-slate-200/80 bg-white/95 p-1.5 shadow-[0_12px_32px_rgba(0,0,0,0.1)] backdrop-blur-xl z-50 animate-fade-in-up">
+                    <div className="px-2 py-1 text-[10px] font-bold text-slate-400 uppercase tracking-wider">
+                      选择研学视觉风格
+                    </div>
+                    <div className="space-y-0.5 mt-0.5">
+                      {(['vibrant', 'minimal', 'eyecare', 'dark'] as const).map(styleKey => {
+                        const meta = themeConfigs[styleKey]
+                        const active = themeStyle === styleKey
+                        return (
+                          <button
+                            key={styleKey}
+                            type="button"
+                            onClick={() => {
+                              setThemeStyle(styleKey)
+                              setThemeMenuOpen(false)
+                            }}
+                            className={`w-full flex items-center justify-between rounded-xl px-2.5 py-1.5 text-xs transition-colors cursor-pointer ${
+                              active
+                                ? 'bg-indigo-50 text-indigo-700 font-bold'
+                                : 'text-slate-700 hover:bg-slate-100/90 font-medium'
+                            }`}
+                          >
+                            <span className="flex items-center gap-2">
+                              <span>{meta.icon}</span>
+                              <span>{meta.name}</span>
+                            </span>
+                            {active && <span className="w-1.5 h-1.5 rounded-full bg-indigo-600" />}
+                          </button>
+                        )
+                      })}
+                    </div>
+                  </div>
+                )}
               </div>
-            )}
-          </div>
 
-          {/* 中间：独立弹性留白与知识库在线胶囊 */}
-          <div className="flex-1 min-w-0 flex items-center justify-center overflow-hidden px-2">
-            <div
-              className="hidden 2xl:inline-flex items-center gap-1.5 subframe-pill text-2xs px-2.5 py-1"
-              title={connected ? `知识库已连接：共 ${noteCount ?? 0} 篇笔记` : '知识库离线'}
-            >
-              <span className={`h-1.5 w-1.5 rounded-full ${connected ? 'bg-emerald-500 animate-pulse' : 'bg-rose-500'}`} />
-              <span className="truncate max-w-[180px]">
-                {vaultName} · {connected ? `${noteCount ?? 0} 篇在线` : '离线模式'}
-              </span>
-            </div>
-          </div>
-
-          {/* ── 右侧极简工具矩阵：视觉风格、搜索 ⌘K、使用手册、内嵌网络点与更多功能 ── */}
-          <div className="ml-auto flex items-center gap-1.5 xl:gap-2 shrink-0">
-            <button
-              type="button"
-              onClick={() => void probeNetworkHealth()}
-              role="status"
-              aria-live="polite"
-              title={
-                networkState === 'offline'
-                  ? '当前离线，点击重试连接'
-                  : networkState === 'reconnecting'
-                  ? '服务正在瞬时重连'
-                  : networkState === 'restored'
-                  ? '连接已恢复'
-                  : `知识库已连接 · ${noteCount ?? 0} 篇笔记`
-              }
-              className={`inline-flex items-center gap-1.5 h-7 px-2 rounded-full border text-[11px] font-medium transition-colors shrink-0 cursor-pointer ${
-                networkState === 'offline'
-                  ? 'border-rose-300/80 bg-rose-50/90 text-rose-700 dark:border-rose-500/40 dark:bg-rose-500/10 dark:text-rose-300'
-                  : networkState === 'reconnecting'
-                  ? 'border-amber-300/80 bg-amber-50/90 text-amber-800 dark:border-amber-500/40 dark:bg-amber-500/10 dark:text-amber-300'
-                  : 'border-emerald-200/80 bg-emerald-50/70 text-emerald-700 dark:border-emerald-500/30 dark:bg-emerald-500/10 dark:text-emerald-300'
-              }`}
-            >
-              {networkState === 'reconnecting' ? (
-                <>
-                  <RefreshCw className="h-3 w-3 animate-spin shrink-0" />
-                  <span className="hidden xl:inline">重连</span>
-                </>
-              ) : networkState === 'offline' ? (
-                <>
-                  <WifiOff className="h-3 w-3 shrink-0" />
-                  <span>离线</span>
-                </>
-              ) : networkState === 'restored' ? (
-                <>
-                  <CheckCircle2 className="h-3 w-3 shrink-0" />
-                  <span className="hidden xl:inline">已恢复</span>
-                </>
-              ) : (
-                <span className="h-2 w-2 rounded-full bg-emerald-500 shrink-0" />
-              )}
-            </button>
-
-            {/* 0. 极简单一主题切换按钮（点击弹出 4 选 1 浮动风格菜单） */}
-            <div ref={themeMenuRef} className="relative shrink-0">
-              <button
-                type="button"
-                data-tour="btn-theme"
-                onClick={() => setThemeMenuOpen(v => !v)}
-                aria-expanded={themeMenuOpen}
-                aria-label="切换视觉主题"
-                className={`inline-flex items-center gap-1.5 h-8 px-2 xl:px-2.5 rounded-xl border text-xs font-bold shadow-xs transition-all cursor-pointer active:scale-95 shrink-0 ${
-                  isDark
-                    ? 'border-white/[0.1] bg-[#101114] text-[#f4f4f5] hover:border-[#f27f24]/45'
-                    : isEyecare
-                    ? 'border-emerald-300 bg-gradient-to-r from-emerald-50 via-teal-50 to-green-50 text-emerald-800 hover:border-emerald-400 shadow-emerald-500/10'
-                    : isVibrant
-                    ? 'border-indigo-200 bg-gradient-to-r from-indigo-50 via-purple-50 to-pink-50 text-indigo-700 hover:border-indigo-300 shadow-indigo-500/10'
-                    : 'border-slate-200 bg-slate-50 hover:bg-white text-slate-600 hover:text-slate-900'
-                }`}
-                title={`当前风格：${currentThemeMeta.name}（点击选择 4 种研学主题）`}
-              >
-                {isDark ? (
-                  <Moon className="h-3.5 w-3.5 text-[#f27f24]" />
-                ) : isEyecare ? (
-                  <Leaf className="h-3.5 w-3.5 text-emerald-600" />
-                ) : isVibrant ? (
-                  <Palette className="h-3.5 w-3.5 text-indigo-600" />
-                ) : (
-                  <Palette className="h-3.5 w-3.5 text-slate-400" />
-                )}
-                <span className="hidden xl:inline">{currentThemeMeta.shortName}</span>
-                <ChevronDown className={`h-3 w-3 opacity-60 transition-transform ${themeMenuOpen ? 'rotate-180' : ''}`} />
-              </button>
-
-              {themeMenuOpen && (
-                <div className="absolute right-0 top-full mt-1.5 w-48 rounded-2xl border border-slate-200/80 bg-white/95 p-1.5 shadow-[0_12px_32px_rgba(0,0,0,0.1)] backdrop-blur-xl z-50 animate-fade-in-up">
-                  <div className="px-2 py-1 text-[10px] font-bold text-slate-400 uppercase tracking-wider">
-                    选择研学视觉风格
-                  </div>
-                  <div className="space-y-0.5 mt-0.5">
-                    {(['vibrant', 'minimal', 'eyecare', 'dark'] as const).map(styleKey => {
-                      const meta = themeConfigs[styleKey]
-                      const active = themeStyle === styleKey
-                      return (
-                        <button
-                          key={styleKey}
-                          type="button"
-                          onClick={() => {
-                            setThemeStyle(styleKey)
-                            setThemeMenuOpen(false)
-                          }}
-                          className={`w-full flex items-center justify-between rounded-xl px-2.5 py-1.5 text-xs transition-colors cursor-pointer ${
-                            active
-                              ? 'bg-indigo-50 text-indigo-700 font-bold'
-                              : 'text-slate-700 hover:bg-slate-100/90 font-medium'
-                          }`}
-                        >
-                          <span className="flex items-center gap-2">
-                            <span>{meta.icon}</span>
-                            <span>{meta.name}</span>
-                          </span>
-                          {active && <span className="w-1.5 h-1.5 rounded-full bg-indigo-600" />}
-                        </button>
-                      )
-                    })}
-                  </div>
-                </div>
+              {supportsFullscreen && !isStandalonePwa && (
+                <button
+                  type="button"
+                  onClick={toggleBrowserFullscreen}
+                  aria-label={isBrowserFullscreen ? '退出全屏模式' : '开启全屏沉浸模式'}
+                  title={isBrowserFullscreen ? '退出浏览器全屏模式 (ESC)' : '开启全屏沉浸模式（隐藏浏览器地址栏）'}
+                  className={`inline-flex items-center justify-center h-full px-2.5 text-xs transition-colors cursor-pointer rounded-r-xl ${
+                    isBrowserFullscreen
+                      ? 'text-indigo-600 bg-indigo-50/70'
+                      : isDark
+                      ? 'hover:bg-white/[0.06] hover:text-white'
+                      : 'hover:bg-white hover:text-slate-900'
+                  }`}
+                >
+                  {isBrowserFullscreen ? (
+                    <Minimize2 className="h-3.5 w-3.5 shrink-0" />
+                  ) : (
+                    <Maximize2 className="h-3.5 w-3.5 opacity-70 shrink-0" />
+                  )}
+                </button>
               )}
             </div>
-
-            {/* 1. 全局快捷搜索框 ⌘K */}
-            <button
-              type="button"
-              data-tour="btn-search"
-              onClick={() => {
-                setSearchOpen(true)
-                openModal('search')
-              }}
-              aria-label="全局检索"
-              title="全局搜索知识库与真题（快捷键 Ctrl+K / ⌘K）"
-              className="inline-flex items-center gap-1.5 xl:gap-2 h-8 px-2 xl:px-2.5 rounded-xl border border-slate-200/80 bg-slate-50/80 hover:bg-white hover:border-slate-300 text-slate-500 hover:text-slate-800 text-xs shadow-xs transition-all cursor-pointer active:scale-95 shrink-0"
-            >
-              <Search className="h-3.5 w-3.5 text-slate-400 shrink-0" />
-              <span className="hidden 2xl:inline font-normal">搜索...</span>
-              <kbd className="hidden xl:inline-flex items-center text-2xs font-mono text-slate-400 bg-white border border-slate-200/90 rounded px-1.5 py-0.5 shadow-xs">
-                ⌘K
-              </kbd>
-            </button>
-
-            {/* 1.5 浏览器沉浸全屏开关 */}
-            {supportsFullscreen && !isStandalonePwa && (
-              <button
-                type="button"
-                onClick={toggleBrowserFullscreen}
-                aria-label={isBrowserFullscreen ? '退出全屏模式' : '开启全屏沉浸模式'}
-                title={isBrowserFullscreen ? '退出浏览器全屏模式 (ESC)' : '开启全屏沉浸模式（隐藏浏览器地址栏）'}
-                className={`inline-flex items-center gap-1 h-8 px-2 rounded-xl border text-xs font-medium shadow-xs transition-all cursor-pointer active:scale-95 shrink-0 ${
-                  isBrowserFullscreen
-                    ? 'border-indigo-300 bg-indigo-50/90 text-indigo-700 hover:bg-indigo-100/80'
-                    : 'border-slate-200/80 bg-slate-50/80 hover:bg-white hover:border-slate-300 text-slate-500 hover:text-slate-800'
-                }`}
-              >
-                {isBrowserFullscreen ? (
-                  <Minimize2 className="h-3.5 w-3.5 text-indigo-600 shrink-0" />
-                ) : (
-                  <Maximize2 className="h-3.5 w-3.5 text-slate-400 shrink-0" />
-                )}
-                <span className="hidden 2xl:inline">{isBrowserFullscreen ? '退出全屏' : '全屏'}</span>
-              </button>
-            )}
 
             {/* 2. 手机 / 平板跨端研学常驻胶囊 */}
             <button
@@ -1410,7 +1437,7 @@ export default function Layout({ children }: LayoutProps) {
               title="📱 手机 / 平板随时随地跨端研学：局域网秒连、自习室外网隧道与桌面 PWA 沉浸指引"
             >
               <Smartphone className="h-3.5 w-3.5 text-emerald-600 shrink-0" />
-              <span>手机互联</span>
+              <span className="hidden xl:inline">手机互联</span>
             </button>
 
             {/* 3. 更多功能下拉菜单集合 (研学快捷动作、导入、图谱、编辑器、工作流与新手指引) */}
@@ -2245,9 +2272,11 @@ export default function Layout({ children }: LayoutProps) {
         document.body
       )}
 
-      {/* 第三层：伴学灵动岛（与桌面宠物及模块显隐开关统一联动） */}
-      {petEnabled && enabledModules.pet !== false && (
+      {/* 第三层：伴学灵动岛（桌面端默认已集成至顶部正中央；移动端或切换为置底时悬浮展示） */}
+      {petEnabled && enabledModules.pet !== false && (isMobile || pillPlacement === 'floating') && (
         <CompanionDynamicPill
+          placement="floating"
+          vaultSummary={`${vaultName} · ${connected ? `${noteCount ?? 0} 篇在线` : '离线模式'}`}
           networkState={networkState}
           onProbeNetwork={probeNetworkHealth}
           onOpenAiAssistant={() => {

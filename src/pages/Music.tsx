@@ -23,6 +23,12 @@ import {
   ChevronUp,
   CheckCircle2,
   Smartphone,
+  Pause,
+  SkipBack,
+  SkipForward,
+  Square,
+  Volume2,
+  VolumeX,
 } from 'lucide-react'
 import WarmCard from '../components/ui/WarmCard'
 import WarmButton from '../components/ui/WarmButton'
@@ -47,6 +53,7 @@ interface BrowserAudio {
 
 const CATEGORY_ICONS: Record<RadioCategory, typeof Headphones> = {
   lofi: Headphones,
+  classical: Music2,
   english: Globe,
   ambient: Cloud,
 }
@@ -55,7 +62,7 @@ export default function Music() {
   const navigate = useNavigate()
   const [searchParams, setSearchParams] = useSearchParams()
   const tabFromUrl = searchParams.get('tab') as MusicTab | null
-  const { setQueue, play, state } = useAudioContext()
+  const { setQueue, play, togglePlay, stop, next, prev, setVolume, state } = useAudioContext()
 
   // 顶层标签：默认优先进入「在线电台 (radio)」，解决空曲库导致用户误以为无音乐的痛点
   const [activeTab, setActiveTab] = useState<MusicTab>(tabFromUrl || 'radio')
@@ -246,8 +253,12 @@ export default function Music() {
     setQueue(tracks, 0)
   }
 
-  // 播放电台
+  // 播放/切换电台（再次点击当前电台可快速暂停或继续）
   const playStation = (station: RadioStation) => {
+    if (state.currentTrack?.id === station.id) {
+      togglePlay()
+      return
+    }
     const allInCategory = RADIO_CATEGORIES.find(c => c.key === station.category)?.stations || ALL_RADIO_STATIONS
     const idx = allInCategory.findIndex(s => s.id === station.id)
     setQueue(allInCategory, idx)
@@ -384,6 +395,110 @@ export default function Music() {
           </button>
         </div>
       </div>
+
+      {/* 全局正在播放随行控制条（支持随时暂停、切台、调音量或主动彻底关闭音乐） */}
+      {state.currentTrack && (
+        <div className="rounded-2xl border border-amber-200/80 dark:border-slate-700 bg-gradient-to-r from-amber-50/90 via-white to-orange-50/70 dark:from-slate-900 dark:via-slate-900 dark:to-slate-800 px-4 py-3 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="flex items-center gap-3 min-w-0">
+            <div className="w-10 h-10 rounded-xl bg-accent-orange/15 text-accent-orange flex items-center justify-center shrink-0 text-lg">
+              {AMBIENT_EMOJIS[state.currentTrack.id] || '🎵'}
+            </div>
+            <div className="min-w-0">
+              <div className="flex items-center gap-2">
+                <span className="text-sm font-bold text-warm-900 dark:text-white truncate">
+                  {state.currentTrack.title}
+                </span>
+                <span className={`text-[10px] font-semibold px-2 py-0.5 rounded-full shrink-0 ${
+                  state.status === 'loading'
+                    ? 'bg-amber-100 text-amber-800'
+                    : state.status === 'error'
+                    ? 'bg-rose-100 text-rose-700'
+                    : state.isPlaying
+                    ? 'bg-emerald-100 text-emerald-700'
+                    : 'bg-slate-200 text-slate-600'
+                }`}>
+                  {state.status === 'loading'
+                    ? '缓冲中...'
+                    : state.status === 'error'
+                    ? '连接异常'
+                    : state.isPlaying
+                    ? '正在播放'
+                    : '已暂停'}
+                </span>
+              </div>
+              <div className="text-xs text-warm-500 dark:text-slate-400 truncate mt-0.5">
+                {state.currentTrack.artist || '专注陪伴频道'}
+              </div>
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2 shrink-0">
+            <div className="inline-flex items-center gap-1 rounded-xl border border-cream-200 dark:border-slate-700 bg-white/90 dark:bg-slate-800 px-1.5 py-1">
+              <button
+                type="button"
+                onClick={prev}
+                title="上一频道 / 上一首"
+                className="p-1.5 rounded-lg text-warm-600 dark:text-slate-300 hover:bg-cream-100 dark:hover:bg-slate-700 cursor-pointer"
+              >
+                <SkipBack className="w-3.5 h-3.5" />
+              </button>
+              <button
+                type="button"
+                onClick={togglePlay}
+                title={state.isPlaying ? '暂停播放' : '继续播放'}
+                className="w-8 h-8 rounded-lg bg-slate-900 dark:bg-accent-orange text-white inline-flex items-center justify-center hover:opacity-90 cursor-pointer"
+              >
+                {state.status === 'loading' ? (
+                  <LoaderCircle className="w-4 h-4 animate-spin" />
+                ) : state.isPlaying ? (
+                  <Pause className="w-4 h-4" />
+                ) : (
+                  <Play className="w-4 h-4 ml-0.5" />
+                )}
+              </button>
+              <button
+                type="button"
+                onClick={next}
+                title="下一频道 / 下一首"
+                className="p-1.5 rounded-lg text-warm-600 dark:text-slate-300 hover:bg-cream-100 dark:hover:bg-slate-700 cursor-pointer"
+              >
+                <SkipForward className="w-3.5 h-3.5" />
+              </button>
+            </div>
+
+            <div className="inline-flex items-center gap-1.5 rounded-xl border border-cream-200 dark:border-slate-700 bg-white/90 dark:bg-slate-800 px-2.5 py-1.5">
+              <button
+                type="button"
+                onClick={() => setVolume(state.volume > 0 ? 0 : 0.7)}
+                className="text-warm-500 hover:text-warm-800 cursor-pointer"
+                title="静音切换"
+              >
+                {state.volume === 0 ? <VolumeX className="w-3.5 h-3.5" /> : <Volume2 className="w-3.5 h-3.5" />}
+              </button>
+              <input
+                type="range"
+                min={0}
+                max={1}
+                step={0.05}
+                value={state.volume}
+                onChange={e => setVolume(Number(e.target.value))}
+                className="w-16 sm:w-20 h-1 accent-accent-orange cursor-pointer"
+                aria-label="全局音量调节"
+              />
+            </div>
+
+            <button
+              type="button"
+              onClick={stop}
+              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-rose-50 hover:bg-rose-100 dark:bg-rose-500/15 dark:hover:bg-rose-500/25 border border-rose-200 dark:border-rose-500/30 text-rose-600 dark:text-rose-300 text-xs font-bold transition-colors cursor-pointer"
+              title="彻底停止并关闭当前音乐或白噪音"
+            >
+              <Square className="w-3.5 h-3.5 fill-current" />
+              <span>关闭音乐</span>
+            </button>
+          </div>
+        </div>
+      )}
 
       {/* 我的曲库视图 */}
       {activeTab === 'library' && (
@@ -836,22 +951,45 @@ export default function Music() {
                           {hasError && (
                             <AlertCircle className="h-3.5 w-3.5 text-accent-rose" />
                           )}
-                          {station.website && (
-                            <a
-                              href={station.website}
-                              target="_blank"
-                              rel="noopener noreferrer"
-                              onClick={e => e.stopPropagation()}
-                              className="inline-flex items-center gap-0.5 text-2xs font-medium px-1.5 py-0.5 rounded-md bg-white/90 dark:bg-slate-700 hover:bg-white text-warm-600 dark:text-slate-300 hover:text-accent-orange border border-cream-300 dark:border-slate-600 shadow-xs transition-all"
-                              title="访问电台官方主页 (外部跳转)"
-                            >
-                              <span>官网</span>
-                              <ExternalLink className="w-2.5 h-2.5" />
-                            </a>
-                          )}
+                          <div className="flex items-center gap-1.5 shrink-0">
+                            {isCurrent && (
+                              <button
+                                type="button"
+                                onClick={e => {
+                                  e.stopPropagation()
+                                  stop()
+                                }}
+                                title="停止并关闭该电台"
+                                className="inline-flex items-center gap-1 text-2xs font-bold px-2 py-0.5 rounded-md bg-rose-50 hover:bg-rose-100 text-rose-600 border border-rose-200/80 transition-colors cursor-pointer"
+                              >
+                                <Square className="w-2.5 h-2.5 fill-current" />
+                                <span>关闭</span>
+                              </button>
+                            )}
+                            {station.website && (
+                              <a
+                                href={station.website}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                onClick={e => e.stopPropagation()}
+                                className="inline-flex items-center gap-0.5 text-2xs font-medium px-1.5 py-0.5 rounded-md bg-white/90 dark:bg-slate-700 hover:bg-white text-warm-600 dark:text-slate-300 hover:text-accent-orange border border-cream-300 dark:border-slate-600 shadow-xs transition-all"
+                                title="访问电台官方主页 (外部跳转)"
+                              >
+                                <span>官网</span>
+                                <ExternalLink className="w-2.5 h-2.5" />
+                              </a>
+                            )}
+                          </div>
                         </div>
 
-                        <div className="text-sm font-medium text-warm-700 dark:text-slate-200 leading-tight">{station.title}</div>
+                        <div className="flex items-center gap-1.5 flex-wrap">
+                          <span className="text-sm font-medium text-warm-700 dark:text-slate-200 leading-tight">{station.title}</span>
+                          {station.speedBadge && (
+                            <span className="text-[10px] font-semibold px-1.5 py-0.2 rounded-full bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border border-emerald-500/20">
+                              {station.speedBadge}
+                            </span>
+                          )}
+                        </div>
                         <div className="text-2xs text-warm-400 dark:text-slate-400 mt-0.5">{station.artist}</div>
                         <div className="text-2xs text-warm-400 dark:text-slate-400 mt-1 truncate opacity-70">{station.description}</div>
                       </button>

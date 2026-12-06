@@ -14,6 +14,7 @@ import {
   Landmark,
   Layers,
   MessageCircle,
+  Network,
   PanelLeftClose,
   PanelLeftOpen,
   RotateCcw,
@@ -63,6 +64,8 @@ const RAIL_GROUPS: RailNavGroup[] = [
     title: '输入与建构',
     items: [
       { id: 'editor', label: 'Obsidian 笔记', to: '/editor', icon: FileEdit, dataTour: 'nav-editor' },
+      { id: 'handouts', label: '核心讲义', to: '/study?tab=handouts', icon: BookOpen, dataTour: 'nav-handouts' },
+      { id: 'graph', label: '3D 知识拓扑', to: '/study?tab=graph', icon: Network },
       { id: 'coursewares', label: '交互式课件库', to: '/study?tab=coursewares', icon: Boxes, dataTour: 'nav-study' },
     ],
   },
@@ -138,6 +141,11 @@ export default function RailSidebar({
     const targetParams = new URLSearchParams(targetQuery)
     const currentParams = new URLSearchParams(location.search)
     for (const [k, v] of targetParams.entries()) {
+      if (k === 'tab' && targetPath === '/study' && v === 'handouts') {
+        const curTab = currentParams.get('tab')
+        if (!curTab || curTab === 'handouts') continue
+        return false
+      }
       if (currentParams.get(k) !== v) return false
     }
     return true

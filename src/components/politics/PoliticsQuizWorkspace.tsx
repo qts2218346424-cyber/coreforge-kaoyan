@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 import {
   AlertTriangle,
   ArrowLeft,
@@ -453,6 +454,18 @@ export default function PoliticsQuizWorkspace({
 
   // 切题时加载该题笔记本内容与答题卡页码联动
   const currentQ = sessionQuestions[currentIndex] || null
+  const isFocusWorkspace =
+    (viewMode === 'session' && Boolean(currentQ)) ||
+    (viewMode === 'result' && Boolean(activeResult))
+
+  useEffect(() => {
+    if (!isFocusWorkspace) return
+    const prevOverflow = document.body.style.overflow
+    document.body.style.overflow = 'hidden'
+    return () => {
+      document.body.style.overflow = prevOverflow
+    }
+  }, [isFocusWorkspace])
   useEffect(() => {
     if (!currentQ) return
     setNoteDraft(questionMeta[currentQ.id]?.note || '')
@@ -846,8 +859,45 @@ export default function PoliticsQuizWorkspace({
         ? Math.round((activeResult.correctCount / activeResult.answeredCount) * 100)
         : 0
 
-    return (
-      <div className="space-y-5 animate-fade-in">
+    const resultContent = (
+      <div className="fixed inset-0 z-[75] bg-[#f8fafc] dark:bg-slate-950 overflow-y-auto overscroll-contain animate-fade-in">
+        {/* 专属战报顶栏控制条（Sticky 吸顶） */}
+        <div className="sticky top-0 z-20 bg-slate-900/95 backdrop-blur-md text-white shadow-md border-b border-slate-800">
+          <div className="max-w-[1440px] mx-auto px-3 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-3">
+            <div className="flex items-center gap-3 min-w-0">
+              <button
+                type="button"
+                onClick={() => setViewMode('hub')}
+                className="px-3 py-1.5 rounded-xl bg-white/10 hover:bg-white/20 text-xs font-bold transition-colors cursor-pointer shrink-0 whitespace-nowrap"
+              >
+                ← 返回刷题中心
+              </button>
+              <div className="text-xs font-bold flex items-center gap-2 flex-wrap min-w-0">
+                <span className="truncate">{activeResult.title}</span>
+                <span className="text-[10px] bg-rose-500 px-1.5 py-0.5 rounded font-mono shrink-0">
+                  {activeResult.mode === 'exam'
+                    ? '全真模考战报'
+                    : activeResult.mode === 'recite'
+                    ? '背题复盘报告'
+                    : '专项精练战报'}
+                </span>
+              </div>
+            </div>
+
+            <button
+              type="button"
+              onClick={() => {
+                onChangeHubTab('mistakes')
+                setViewMode('hub')
+              }}
+              className="px-3 py-1.5 rounded-xl bg-white/10 hover:bg-white/20 text-xs font-bold transition-colors cursor-pointer shrink-0 whitespace-nowrap"
+            >
+              前往政治错题攻克本 →
+            </button>
+          </div>
+        </div>
+
+        <div className="max-w-[1440px] mx-auto px-3 sm:px-6 py-4 sm:py-6 space-y-5">
         {/* 战报主卡 */}
         <div className="bento-card rounded-3xl p-5 sm:p-7 bg-white dark:bg-slate-900/90 border border-slate-200/80 dark:border-slate-700/70 flex flex-col lg:flex-row lg:items-center justify-between gap-5">
           <div className="space-y-2">
@@ -1204,8 +1254,11 @@ export default function PoliticsQuizWorkspace({
             </div>
           )}
         </div>
+        </div>
       </div>
     )
+
+    return typeof document !== 'undefined' ? createPortal(resultContent, document.body) : resultContent
   }
 
   // ═══════════════════════════════════════════════════════════════════════════
@@ -1409,111 +1462,117 @@ export default function PoliticsQuizWorkspace({
       </div>
     )
 
-    return (
-      <div className="space-y-4 animate-fade-in">
-        {/* 顶部沉浸操作栏 */}
-        <div className="bento-card rounded-2xl p-3 sm:p-4 bg-white dark:bg-slate-900/95 border border-slate-200/90 dark:border-slate-700/80 shadow-xs flex flex-wrap items-center justify-between gap-2.5 sticky top-2 z-20 backdrop-blur-md">
-          <div className="flex items-center gap-2.5 min-w-0">
-            <button
-              type="button"
-              onClick={() => {
-                if (answeredInSession > 0) setExitConfirmOpen(true)
-                else {
-                  onSaveDraft(null)
-                  setViewMode('hub')
-                }
-              }}
-              className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-xs font-bold text-slate-700 dark:text-slate-200 cursor-pointer shrink-0"
-            >
-              <ArrowLeft className="w-3.5 h-3.5" />
-              <span>退出</span>
-            </button>
+    const sessionContent = (
+      <div className="fixed inset-0 z-[75] bg-[#f8fafc] dark:bg-slate-950 overflow-y-auto overscroll-contain animate-fade-in">
+        {/* 顶部沉浸操作栏（与全真模考舱统一的吸顶暗色控制条） */}
+        <div className="sticky top-0 z-20 bg-slate-900/95 backdrop-blur-md text-white shadow-md border-b border-slate-800">
+          <div className="max-w-[1440px] mx-auto px-3 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-2.5">
+            <div className="flex items-center gap-2.5 min-w-0">
+              <button
+                type="button"
+                onClick={() => {
+                  if (answeredInSession > 0) setExitConfirmOpen(true)
+                  else {
+                    onSaveDraft(null)
+                    setViewMode('hub')
+                  }
+                }}
+                className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-white/10 hover:bg-white/20 text-xs font-bold text-white transition-colors cursor-pointer shrink-0 whitespace-nowrap"
+              >
+                <ArrowLeft className="w-3.5 h-3.5" />
+                <span>退出做题</span>
+              </button>
 
-            <div className="min-w-0">
-              <div className="text-xs sm:text-sm font-extrabold text-slate-900 dark:text-slate-100 truncate">
-                {sessionTitle}
-              </div>
-              <div className="text-[11px] text-slate-500 dark:text-slate-400 tabular-nums">
-                {isExamMode ? '🔒 全真模考（交卷前不显示正误）' : isReciteMode ? '📖 背题速览模式' : '⚡ 即时精练模式'}
-                {' · '}第 {currentIndex + 1}/{sessionQuestions.length} 题
+              <div className="min-w-0">
+                <div className="text-xs sm:text-sm font-extrabold text-white truncate flex items-center gap-2">
+                  <span className="truncate">{sessionTitle}</span>
+                  <span className="text-[10px] bg-rose-500 px-1.5 py-0.5 rounded font-mono shrink-0">
+                    {isExamMode ? '全真模考实战中' : isReciteMode ? '背题速览' : '专项刷题中'}
+                  </span>
+                </div>
+                <div className="text-[11px] text-slate-300 tabular-nums">
+                  {isExamMode ? '🔒 全真模考（交卷前不显示正误）' : isReciteMode ? '📖 背题速览模式' : '⚡ 即时精练模式'}
+                  {' · '}第 {currentIndex + 1}/{sessionQuestions.length} 题
+                </div>
               </div>
             </div>
-          </div>
 
-          <div className="flex flex-wrap items-center gap-2 shrink-0">
-            {/* 练习/背题一键切换（模考锁定不泄题） */}
-            {!isExamMode && (
-              <div className="inline-flex rounded-xl bg-slate-100 dark:bg-slate-800 p-0.5 border border-slate-200 dark:border-slate-700">
-                <button
-                  type="button"
-                  onClick={() => setSessionMode('practice')}
-                  className={`px-2.5 py-1 rounded-lg text-xs font-bold cursor-pointer ${
-                    sessionMode === 'practice'
-                      ? 'bg-white dark:bg-slate-700 text-slate-900 dark:text-white shadow-2xs'
-                      : 'text-slate-500'
-                  }`}
-                >
-                  做题
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setSessionMode('recite')}
-                  className={`px-2.5 py-1 rounded-lg text-xs font-bold cursor-pointer ${
-                    sessionMode === 'recite'
-                      ? 'bg-amber-500 text-slate-950 shadow-2xs'
-                      : 'text-slate-500'
-                  }`}
-                >
-                  背题
-                </button>
+            <div className="flex flex-wrap items-center gap-2 shrink-0">
+              {/* 练习/背题一键切换（模考锁定不泄题） */}
+              {!isExamMode && (
+                <div className="inline-flex rounded-xl bg-white/10 p-0.5 border border-white/10">
+                  <button
+                    type="button"
+                    onClick={() => setSessionMode('practice')}
+                    className={`px-2.5 py-1 rounded-lg text-xs font-bold cursor-pointer transition-colors ${
+                      sessionMode === 'practice'
+                        ? 'bg-indigo-500 text-white shadow-2xs'
+                        : 'text-slate-300 hover:text-white'
+                    }`}
+                  >
+                    做题
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setSessionMode('recite')}
+                    className={`px-2.5 py-1 rounded-lg text-xs font-bold cursor-pointer transition-colors ${
+                      sessionMode === 'recite'
+                        ? 'bg-amber-500 text-slate-950 shadow-2xs'
+                        : 'text-slate-300 hover:text-white'
+                    }`}
+                  >
+                    背题
+                  </button>
+                </div>
+              )}
+
+              {/* 字号微调 */}
+              <div className="hidden sm:inline-flex items-center rounded-xl bg-white/10 p-0.5 border border-white/10 text-[11px] font-bold">
+                {(['sm', 'md', 'lg'] as const).map((sz) => (
+                  <button
+                    key={sz}
+                    type="button"
+                    onClick={() => setFontScale(sz)}
+                    className={`px-2 py-1 rounded-lg cursor-pointer transition-colors ${
+                      fontScale === sz
+                        ? 'bg-indigo-500 text-white shadow-2xs'
+                        : 'text-slate-300 hover:text-white'
+                    }`}
+                  >
+                    {sz === 'sm' ? 'A-' : sz === 'md' ? 'A' : 'A+'}
+                  </button>
+                ))}
               </div>
-            )}
 
-            {/* 字号微调 */}
-            <div className="hidden sm:inline-flex items-center rounded-xl bg-slate-100 dark:bg-slate-800 p-0.5 border border-slate-200 dark:border-slate-700 text-[11px] font-bold">
-              {(['sm', 'md', 'lg'] as const).map((sz) => (
-                <button
-                  key={sz}
-                  type="button"
-                  onClick={() => setFontScale(sz)}
-                  className={`px-2 py-1 rounded-lg cursor-pointer ${
-                    fontScale === sz
-                      ? 'bg-white dark:bg-slate-700 text-slate-900 dark:text-white shadow-2xs'
-                      : 'text-slate-500'
-                  }`}
-                >
-                  {sz === 'sm' ? 'A-' : sz === 'md' ? 'A' : 'A+'}
-                </button>
-              ))}
+              {/* 计时器 */}
+              <button
+                type="button"
+                onClick={() => setIsPaused((p) => !p)}
+                className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border text-xs font-mono font-bold tabular-nums cursor-pointer transition-colors ${
+                  timerMode === 'countdown' && timeSeconds <= 300
+                    ? 'bg-rose-500/20 border-rose-400/50 text-rose-200 animate-pulse'
+                    : 'bg-white/10 border-white/10 text-white hover:bg-white/20'
+                }`}
+                title={isPaused ? '点击继续计时' : '点击暂停计时'}
+              >
+                {isPaused ? <Play className="w-3.5 h-3.5 text-amber-400" /> : <Pause className="w-3.5 h-3.5 text-amber-400" />}
+                <span>{formatDurationCompact(timeSeconds)}</span>
+              </button>
+
+              {/* 显眼交卷结算按钮 */}
+              <button
+                type="button"
+                onClick={() => setSubmitConfirmOpen(true)}
+                className="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-400 hover:to-teal-400 text-white text-xs font-extrabold shadow-md shadow-emerald-500/30 ring-1 ring-emerald-300/40 cursor-pointer active:scale-95 transition-all"
+              >
+                <CheckCircle2 className="w-3.5 h-3.5" />
+                <span>交卷并评分</span>
+              </button>
             </div>
-
-            {/* 计时器 */}
-            <button
-              type="button"
-              onClick={() => setIsPaused((p) => !p)}
-              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border text-xs font-mono font-bold tabular-nums cursor-pointer ${
-                timerMode === 'countdown' && timeSeconds <= 300
-                  ? 'bg-rose-50 dark:bg-rose-950/50 border-rose-300 text-rose-700 dark:text-rose-300'
-                  : 'bg-slate-50 dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200'
-              }`}
-              title={isPaused ? '点击继续计时' : '点击暂停计时'}
-            >
-              {isPaused ? <Play className="w-3 h-3" /> : <Pause className="w-3 h-3" />}
-              <span>{formatDurationCompact(timeSeconds)}</span>
-            </button>
-
-            {/* 显眼交卷结算按钮 */}
-            <button
-              type="button"
-              onClick={() => setSubmitConfirmOpen(true)}
-              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white text-xs font-extrabold shadow-sm shadow-emerald-600/20 ring-2 ring-emerald-500/20 cursor-pointer active:scale-95 transition-all"
-            >
-              <CheckCircle2 className="w-3.5 h-3.5" />
-              <span>交卷并评分</span>
-            </button>
           </div>
         </div>
 
+        <div className="max-w-[1440px] mx-auto px-3 sm:px-6 py-4 sm:py-6 space-y-4">
         {/* 双栏刷题主区 */}
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
           {/* 左 8 列：核心做题卡 */}
@@ -2054,7 +2113,7 @@ export default function PoliticsQuizWorkspace({
         {/* 移动端答题卡抽屉 */}
         {mobilePaletteOpen && (
           <div
-            className="fixed inset-0 z-50 bg-black/50 backdrop-blur-xs flex items-end justify-center lg:hidden"
+            className="fixed inset-0 z-[85] bg-black/50 backdrop-blur-xs flex items-end justify-center lg:hidden"
             onClick={(e) => {
               if (e.target === e.currentTarget) setMobilePaletteOpen(false)
             }}
@@ -2079,7 +2138,7 @@ export default function PoliticsQuizWorkspace({
 
         {/* 交卷确认弹窗 */}
         {submitConfirmOpen && (
-          <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="fixed inset-0 z-[85] bg-black/50 backdrop-blur-xs flex items-center justify-center p-4">
             <div className="bg-white dark:bg-slate-900 rounded-3xl border border-slate-200 dark:border-slate-700 max-w-md w-full p-6 space-y-4 shadow-xl">
               <h3 className="text-base font-extrabold text-slate-900 dark:text-slate-100">
                 确认交卷并生成成绩单？
@@ -2125,7 +2184,7 @@ export default function PoliticsQuizWorkspace({
 
         {/* 退出确认弹窗 */}
         {exitConfirmOpen && (
-          <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="fixed inset-0 z-[85] bg-black/50 backdrop-blur-xs flex items-center justify-center p-4">
             <div className="bg-white dark:bg-slate-900 rounded-3xl border border-slate-200 dark:border-slate-700 max-w-md w-full p-6 space-y-4 shadow-xl">
               <h3 className="text-base font-extrabold text-slate-900 dark:text-slate-100">
                 暂停本次刷题？
@@ -2166,8 +2225,11 @@ export default function PoliticsQuizWorkspace({
             </div>
           </div>
         )}
+        </div>
       </div>
     )
+
+    return typeof document !== 'undefined' ? createPortal(sessionContent, document.body) : sessionContent
   }
 
   // ═══════════════════════════════════════════════════════════════════════════

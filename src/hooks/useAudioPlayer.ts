@@ -1,14 +1,22 @@
-import { ambientSynthesizer } from '../utils/ambientSynthesizer'
+import { ambientSynthesizer, type SynthPreset } from '../utils/ambientSynthesizer'
 import { useState, useRef, useCallback, useEffect } from 'react'
 
 export interface AudioTrack {
   id: string
-  synthType?: 'rain' | 'waves'
+  synthType?: SynthPreset
   title: string
   artist?: string
   src: string
   type: 'local' | 'ambient' | 'radio'
   duration?: number
+}
+
+function resolveSynthPreset(track: AudioTrack | null | undefined): SynthPreset | null {
+  if (!track) return null
+  if (track.synthType) return track.synthType
+  if (track.title.includes('海浪')) return 'waves'
+  if (track.title.includes('雨声')) return 'rain'
+  return null
 }
 
 export type PlayerStatus = 'idle' | 'loading' | 'playing' | 'paused' | 'error'
@@ -151,14 +159,11 @@ export function useAudioPlayer() {
     })
     audio.addEventListener('error', () => {
       const curTrack = activeTrackRef.current
-      if (curTrack && (curTrack.synthType || curTrack.title.includes('雨声') || curTrack.title.includes('海浪'))) {
-        // 自动激活本地 Web Audio API 高保真白噪音合成器，0 秒无损平滑接管！
-        console.log('[useAudioPlayer] Stream unreachable, activating native Web Audio synthesizer for', curTrack.title)
-        if (curTrack.synthType === 'waves' || curTrack.title.includes('海浪')) {
-          ambientSynthesizer.playWaves(stateRef.current.volume)
-        } else {
-          ambientSynthesizer.playRain(stateRef.current.volume)
-        }
+      if (!curTrack || !audio.getAttribute('src')) return
+      const synthPreset = resolveSynthPreset(curTrack)
+      if (synthPreset) {
+        // 自动激活本地 Web Audio API 高保真白噪音合成器，0 秒无损平滑接管
+        ambientSynthesizer.play(synthPreset, stateRef.current.volume)
         wantsPlaybackRef.current = true
         updateState(current => ({
           ...current,
@@ -205,13 +210,12 @@ export function useAudioPlayer() {
       duration: 0,
     }))
 
-    // 若为本地高保真环境合成白噪音，优先启动合成器保障秒级发声
-    if (track.synthType || track.title.includes('雨声') || track.title.includes('海浪')) {
-      if (track.synthType === 'waves' || track.title.includes('海浪')) {
-        ambientSynthesizer.playWaves(stateRef.current.volume)
-      } else {
-        ambientSynthesizer.playRain(stateRef.current.volume)
-      }
+    // 若为本地高保真环境合成白噪音，优先启动合成器保障 0ms 秒级发声
+    const synthPreset = resolveSynthPreset(track)
+    if (synthPreset) {
+      audio.removeAttribute('src')
+      audio.load()
+      ambientSynthesizer.play(synthPreset, stateRef.current.volume)
       updateState(current => ({
         ...current,
         isPlaying: true,
@@ -246,10 +250,23 @@ export function useAudioPlayer() {
   }, [getAudio, stopProgress, updateState])
 
   const resume = useCallback(() => {
-    const audio = getAudio()
     const track = stateRef.current.currentTrack
     if (!track) return
 
+    const synthPreset = resolveSynthPreset(track)
+    if (synthPreset) {
+      wantsPlaybackRef.current = true
+      ambientSynthesizer.play(synthPreset, stateRef.current.volume)
+      updateState(current => ({
+        ...current,
+        isPlaying: true,
+        status: 'playing',
+        error: null,
+      }))
+      return
+    }
+
+    const audio = getAudio()
     const requestId = ++playRequestRef.current
     wantsPlaybackRef.current = true
     updateState(current => ({
@@ -289,6 +306,9 @@ export function useAudioPlayer() {
   const pause = useCallback(() => {
     playRequestRef.current += 1
     wantsPlaybackRef.current = false
+    try {
+      ambientSynthesizer.stop()
+    } catch {}
     const audio = audioRef.current
     if (audio) audio.pause()
     stopProgress()
@@ -300,12 +320,12 @@ export function useAudioPlayer() {
   }, [stopProgress, updateState])
 
   const togglePlay = useCallback(() => {
-    const audio = audioRef.current
-    if (!audio || !stateRef.current.currentTrack) return
-    if (audio.paused || stateRef.current.status === 'error') {
-      resume()
-    } else {
+    const current = stateRef.current
+    if (!current.currentTrack) return
+    if (current.isPlaying) {
       pause()
+    } else {
+      resume()
     }
   }, [pause, resume])
 
@@ -313,6 +333,7 @@ export function useAudioPlayer() {
     const nextVolume = Math.max(0, Math.min(1, vol))
     const audio = audioRef.current
     if (audio) audio.volume = nextVolume
+    ambientSynthesizer.setVolume(nextVolume)
     updateState(current => ({ ...current, volume: nextVolume }))
   }, [updateState])
 
@@ -384,6 +405,7 @@ export function useAudioPlayer() {
   const stop = useCallback(() => {
     playRequestRef.current += 1
     wantsPlaybackRef.current = false
+    activeTrackRef.current = null
     stopProgress()
     try {
       ambientSynthesizer.stop()
@@ -393,7 +415,6 @@ export function useAudioPlayer() {
       audioRef.current.removeAttribute('src')
       audioRef.current.load()
     }
-    activeTrackRef.current = null
     updateState(current => ({
       ...current,
       currentTrack: null,
@@ -408,7 +429,11 @@ export function useAudioPlayer() {
     return () => {
       playRequestRef.current += 1
       wantsPlaybackRef.current = false
+      activeTrackRef.current = null
       stopProgress()
+      try {
+        ambientSynthesizer.stop()
+      } catch {}
       if (audioRef.current) {
         audioRef.current.pause()
         audioRef.current.removeAttribute('src')
