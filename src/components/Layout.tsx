@@ -10,6 +10,7 @@ import {
   CalendarCheck2,
   CalendarClock,
   ClipboardList,
+  Clock,
   ChevronDown,
   ChevronUp,
   ChevronRight,
@@ -48,6 +49,12 @@ import { useThemeStyle } from '../hooks/useThemeStyle'
 import { useIsMobile } from '../hooks/useIsMobile'
 import { useBodyScrollLock } from '../hooks/useBodyScrollLock'
 import { useExamCountdown } from '../utils/examDate'
+import {
+  addDailyStudySeconds,
+  formatStudyDuration,
+  getDailyStudySeconds,
+  onDailyStudyUpdate,
+} from '../utils/pomodoroSync'
 import { useVaultEvents } from '../hooks/useVaultEvents'
 import DesktopPet from './Pet/DesktopPet'
 import { usePetEnabled } from './Pet/LuluAvatar'
@@ -197,6 +204,21 @@ export default function Layout({ children }: LayoutProps) {
   } = useThemeStyle()
   const { isMobile } = useIsMobile()
   const countdown = useExamCountdown()
+  const [dailyStudySec, setDailyStudySec] = useState<number>(() => getDailyStudySeconds())
+
+  useEffect(() => {
+    setDailyStudySec(getDailyStudySeconds())
+    const unsub = onDailyStudyUpdate(sec => setDailyStudySec(sec))
+    const ticker = window.setInterval(() => {
+      if (typeof document !== 'undefined' && document.visibilityState === 'visible') {
+        setDailyStudySec(addDailyStudySeconds(15))
+      }
+    }, 15000)
+    return () => {
+      unsub()
+      window.clearInterval(ticker)
+    }
+  }, [])
   const location = useLocation()
   const navigate = useNavigate()
   const prevPetEnabledRef = useRef(petEnabled)
@@ -1247,6 +1269,36 @@ export default function Layout({ children }: LayoutProps) {
                 距初试 <strong className="font-extrabold">{countdown.days}</strong> 天
               </span>
             </div>
+
+            {/* 今日已学习时长微胶囊（仅在宽屏顶栏左侧有空余空间时显示） */}
+            <Link
+              to="/pomodoro"
+              className={`hidden xl:inline-flex items-center gap-1.5 h-7 px-2.5 rounded-full border text-[11px] font-semibold leading-none tabular-nums shrink-0 transition-colors whitespace-nowrap ${
+                isEyecare
+                  ? 'bg-[#E5EFE8] border-[#b7d3c0] text-[#1b4332] hover:bg-[#dbe9df]'
+                  : isDark
+                  ? 'bg-emerald-500/[0.08] border-emerald-400/25 text-emerald-300 hover:bg-emerald-500/[0.15]'
+                  : isMinimal
+                  ? 'bg-zinc-100 border-zinc-200 text-zinc-700 hover:bg-zinc-200/70'
+                  : 'bg-emerald-50/85 border-emerald-200/75 text-emerald-800 hover:bg-emerald-100/80'
+              }`}
+              title={`今日在站与专注累计学习 ${formatStudyDuration(dailyStudySec)}（点击进入番茄专注）`}
+            >
+              <Clock
+                className={`w-3 h-3 shrink-0 ${
+                  isEyecare
+                    ? 'text-[#2D6A4F]'
+                    : isDark
+                    ? 'text-emerald-400'
+                    : isMinimal
+                    ? 'text-zinc-600'
+                    : 'text-emerald-600'
+                }`}
+              />
+              <span>
+                今日已学 <strong className="font-extrabold">{formatStudyDuration(dailyStudySec)}</strong>
+              </span>
+            </Link>
           </div>
 
           {/* 2. 正中央区：伴学灵动岛（置顶居中形态）或轻量本地库状态微胶囊 */}

@@ -28,8 +28,10 @@ import { useAuth } from '../../contexts/AuthContext'
 import { useThemeStyle } from '../../hooks/useThemeStyle'
 import { LOFI_STATIONS } from '../../data/ambientSounds'
 import {
+  getDailyPomodoroStats,
   getPomodoroSyncState,
   onPomodoroSync,
+  saveDailyPomodoroStats,
   setPomodoroSyncState,
   type PomodoroSyncState,
 } from '../../utils/pomodoroSync'
@@ -122,8 +124,12 @@ interface CompanionDynamicPillProps {
 
 function formatClock(sec: number): string {
   const safe = Math.max(0, Math.floor(sec))
-  const m = Math.floor(safe / 60)
+  const h = Math.floor(safe / 3600)
+  const m = Math.floor((safe % 3600) / 60)
   const s = safe % 60
+  if (h > 0) {
+    return `${h}:${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`
+  }
   return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`
 }
 
@@ -196,13 +202,18 @@ export default function CompanionDynamicPill({
     return unsub
   }, [])
 
-  // 当番茄钟正在运行时，每秒同步读表保证胶囊数字精准倒计时
+  // 当番茄钟正在运行时，每秒同步读表保证胶囊数字精准倒计时/正计时
   useEffect(() => {
     if (!pomo.isRunning) return
     const timer = window.setInterval(() => {
       const latest = getPomodoroSyncState()
       setPomo(latest)
-      if (latest.timeLeft === 0 && latest.isRunning) {
+      if (latest.timerType !== 'stopwatch' && latest.timeLeft === 0 && latest.isRunning) {
+        if (latest.mode === 'focus') {
+          const mins = Math.max(1, Math.round((latest.totalDuration || 25 * 60) / 60))
+          const stats = getDailyPomodoroStats()
+          saveDailyPomodoroStats(stats.count + 1, stats.minutes + mins)
+        }
         setPomodoroSyncState({ isRunning: false, timeLeft: 0 })
       }
     }, 1000)
@@ -239,6 +250,13 @@ export default function CompanionDynamicPill({
   const togglePomodoroRun = (e?: React.MouseEvent) => {
     e?.stopPropagation()
     const current = getPomodoroSyncState()
+    if (current.timerType === 'stopwatch') {
+      setPomodoroSyncState({
+        isRunning: !current.isRunning,
+        elapsed: Math.max(0, current.elapsed || 0),
+      })
+      return
+    }
     if (current.timeLeft <= 0) {
       setPomodoroSyncState({ isRunning: true, timeLeft: current.totalDuration || 25 * 60 })
       return
@@ -246,14 +264,51 @@ export default function CompanionDynamicPill({
     setPomodoroSyncState({ isRunning: !current.isRunning })
   }
 
+  const switchTimerType = (nextType: 'countdown' | 'stopwatch') => {
+    const current = getPomodoroSyncState()
+    if ((current.timerType || 'countdown') === nextType) return
+    setPomodoroSyncState({
+      isRunning: false,
+      timerType: nextType,
+      elapsed: Math.max(0, current.elapsed || 0),
+    })
+  }
+
   const selectPomodoroPreset = (minutes: number, mode: 'focus' | 'shortBreak') => {
     setPomodoroSyncState({
       isRunning: false,
+      timerType: 'countdown',
       mode,
       timeLeft: minutes * 60,
       totalDuration: minutes * 60,
     })
   }
+
+  const resetPomodoro = () => {
+    const current = getPomodoroSyncState()
+    if (current.timerType === 'stopwatch') {
+      const elapsedSec = Math.max(0, current.elapsed || 0)
+      if (elapsedSec >= 60) {
+        const mins = Math.floor(elapsedSec / 60)
+        const stats = getDailyPomodoroStats()
+        saveDailyPomodoroStats(stats.count + 1, stats.minutes + mins)
+      }
+      setPomodoroSyncState({
+        isRunning: false,
+        timerType: 'stopwatch',
+        elapsed: 0,
+      })
+      return
+    }
+    setPomodoroSyncState({
+      isRunning: false,
+      timerType: 'countdown',
+      timeLeft: current.totalDuration || 25 * 60,
+    })
+  }
+
+  const isStopwatch = pomo.timerType === 'stopwatch'
+  const displayClockSec = isStopwatch ? (pomo.elapsed || 0) : pomo.timeLeft
 
   const startDefaultLofiRadio = () => {
     if (LOFI_STATIONS.length === 0) return
@@ -433,48 +488,98 @@ export default function CompanionDynamicPill({
         isDark ? 'border-white/[0.08] bg-white/[0.03]' : 'border-slate-200/80 bg-slate-50/75'
       }`}>
         <div className="flex items-center justify-between gap-2">
-          <div className="flex items-center gap-1.5">
-            <Timer className="w-3.5 h-3.5 text-orange-500" />
-            <span className="text-xs font-bold">番茄专注钟</span>
-          </div>
-          <span className="text-sm font-mono font-extrabold tabular-nums">
-            {formatClock(pomo.timeLeft)}
-          </span>
-        </div>
-
-        <div className="flex items-center justify-between gap-1.5">
-          <div className="flex items-center gap-1">
-            {[
-              { min: 25, label: '25m', mode: 'focus' as const },
-              { min: 45, label: '45m', mode: 'focus' as const },
-              { min: 5, label: '休息', mode: 'shortBreak' as const },
-            ].map(preset => (
+          <div className="flex items-center gap-2 min-w-0">
+            <div className="flex items-center gap-1.5 shrink-0">
+              <Timer className={`w-3.5 h-3.5 ${isStopwatch ? 'text-emerald-500' : 'text-orange-500'}`} />
+              <span className="text-xs font-bold">番茄专注钟</span>
+            </div>
+            <div
+              className={`inline-flex items-center p-0.5 rounded-lg border text-[10px] font-semibold shrink-0 ${
+                isDark ? 'border-white/10 bg-white/[0.04]' : 'border-slate-200 bg-white'
+              }`}
+              role="group"
+              aria-label="计时模式切换"
+            >
               <button
-                key={preset.label}
                 type="button"
-                onClick={() => selectPomodoroPreset(preset.min, preset.mode)}
-                className={`px-2 py-1 rounded-lg text-[11px] font-mono cursor-pointer transition-colors ${
-                  pomo.totalDuration === preset.min * 60
+                onClick={() => switchTimerType('countdown')}
+                className={`px-1.5 py-0.5 rounded-md cursor-pointer transition-colors ${
+                  !isStopwatch
                     ? isDark
                       ? 'bg-[#f27f24] text-[#07080a] font-bold'
                       : 'bg-slate-900 text-white font-bold'
                     : isDark
-                    ? 'bg-white/[0.05] text-zinc-300 hover:bg-white/[0.1]'
-                    : 'bg-white border border-slate-200 text-slate-600 hover:bg-slate-100'
+                    ? 'text-zinc-400 hover:text-zinc-200'
+                    : 'text-slate-500 hover:text-slate-800'
                 }`}
               >
-                {preset.label}
+                倒计时
               </button>
-            ))}
+              <button
+                type="button"
+                onClick={() => switchTimerType('stopwatch')}
+                className={`px-1.5 py-0.5 rounded-md cursor-pointer transition-colors ${
+                  isStopwatch
+                    ? 'bg-emerald-600 text-white font-bold'
+                    : isDark
+                    ? 'text-zinc-400 hover:text-zinc-200'
+                    : 'text-slate-500 hover:text-slate-800'
+                }`}
+              >
+                正计时
+              </button>
+            </div>
           </div>
+          <span className={`text-sm font-mono font-extrabold tabular-nums ${
+            isStopwatch && pomo.isRunning ? 'text-emerald-500' : ''
+          }`}>
+            {formatClock(displayClockSec)}
+          </span>
+        </div>
 
-          <div className="flex items-center gap-1">
+        <div className="flex items-center justify-between gap-1.5">
+          {isStopwatch ? (
+            <div className={`text-[11px] font-medium truncate ${isDark ? 'text-zinc-400' : 'text-slate-500'}`}>
+              {(pomo.elapsed || 0) >= 60
+                ? `正计时中 · 归零计入 ${Math.floor((pomo.elapsed || 0) / 60)}m`
+                : '自由累计学习（≥1分钟归零入账）'}
+            </div>
+          ) : (
+            <div className="flex items-center gap-1">
+              {[
+                { min: 25, label: '25m', mode: 'focus' as const },
+                { min: 45, label: '45m', mode: 'focus' as const },
+                { min: 5, label: '休息', mode: 'shortBreak' as const },
+              ].map(preset => (
+                <button
+                  key={preset.label}
+                  type="button"
+                  onClick={() => selectPomodoroPreset(preset.min, preset.mode)}
+                  className={`px-2 py-1 rounded-lg text-[11px] font-mono cursor-pointer transition-colors ${
+                    pomo.totalDuration === preset.min * 60
+                      ? isDark
+                        ? 'bg-[#f27f24] text-[#07080a] font-bold'
+                        : 'bg-slate-900 text-white font-bold'
+                      : isDark
+                      ? 'bg-white/[0.05] text-zinc-300 hover:bg-white/[0.1]'
+                      : 'bg-white border border-slate-200 text-slate-600 hover:bg-slate-100'
+                  }`}
+                >
+                  {preset.label}
+                </button>
+              ))}
+            </div>
+          )}
+
+          <div className="flex items-center gap-1 shrink-0">
             <button
               type="button"
               onClick={() => togglePomodoroRun()}
               className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-bold cursor-pointer ${
                 pomo.isRunning
                   ? 'bg-amber-500 text-white'
+                  : isStopwatch
+                  ? 'bg-emerald-600 hover:bg-emerald-700 text-white'
                   : 'bg-indigo-600 hover:bg-indigo-700 text-white'
               }`}
             >
@@ -483,8 +588,8 @@ export default function CompanionDynamicPill({
             </button>
             <button
               type="button"
-              onClick={() => selectPomodoroPreset(25, 'focus')}
-              title="重置 25:00"
+              onClick={resetPomodoro}
+              title={isStopwatch ? '归零（≥1分钟自动计入今日专注）' : '重置倒计时'}
               className="p-1 rounded-lg opacity-70 hover:opacity-100 cursor-pointer"
             >
               <RotateCcw className="w-3.5 h-3.5" />
@@ -676,21 +781,39 @@ export default function CompanionDynamicPill({
           <PetChibiHead className="w-5 h-5" />
         </span>
 
-        {/* 2. 番茄钟实时倒计时 */}
+        {/* 2. 番茄钟实时倒计时 / 正计时 */}
         <button
           type="button"
           onClick={togglePomodoroRun}
-          title={pomo.isRunning ? '暂停番茄倒计时' : '点击立即启动番茄专注'}
+          title={
+            isStopwatch
+              ? pomo.isRunning
+                ? '暂停学习正计时'
+                : '点击继续学习正计时'
+              : pomo.isRunning
+              ? '暂停番茄倒计时'
+              : '点击立即启动番茄专注'
+          }
           className={`inline-flex items-center gap-1 text-xs font-mono font-bold tabular-nums cursor-pointer px-1.5 py-0.5 rounded-full transition-colors shrink-0 ${
             pomo.isRunning
-              ? 'bg-orange-500/20 text-orange-300'
+              ? isStopwatch
+                ? 'bg-emerald-500/20 text-emerald-300'
+                : 'bg-orange-500/20 text-orange-300'
               : isHeader
               ? 'text-white/90 hover:bg-white/10'
               : 'opacity-85 hover:opacity-100'
           }`}
         >
-          <Timer className={`w-3 h-3 ${pomo.isRunning ? 'animate-pulse text-orange-400' : 'opacity-75'}`} />
-          <span>{formatClock(pomo.timeLeft)}</span>
+          <Timer
+            className={`w-3 h-3 ${
+              pomo.isRunning
+                ? isStopwatch
+                  ? 'animate-pulse text-emerald-400'
+                  : 'animate-pulse text-orange-400'
+                : 'opacity-75'
+            }`}
+          />
+          <span>{formatClock(displayClockSec)}</span>
         </button>
 
         <span className={`w-px h-3.5 shrink-0 ${isHeader || isDark ? 'bg-white/15' : 'bg-slate-200'}`} />

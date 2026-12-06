@@ -6,6 +6,8 @@ export interface PomodoroSyncState {
   timeLeft: number
   totalDuration: number
   mode: 'focus' | 'shortBreak' | 'longBreak'
+  timerType?: 'countdown' | 'stopwatch'
+  elapsed?: number
   timestamp: number
 }
 
@@ -17,14 +19,26 @@ export function getPomodoroSyncState(): PomodoroSyncState {
     const raw = localStorage.getItem(STORAGE_KEY)
     if (raw) {
       const parsed = JSON.parse(raw)
-      // 若正在运行，结合时间戳补齐离线经过的时间
-      if (parsed.isRunning && parsed.timestamp) {
-        const elapsedSec = Math.floor((Date.now() - parsed.timestamp) / 1000)
-        parsed.timeLeft = Math.max(0, parsed.timeLeft - elapsedSec)
-        if (parsed.timeLeft === 0) {
-          parsed.isRunning = false
+      const timerType: 'countdown' | 'stopwatch' =
+        parsed.timerType === 'stopwatch' ? 'stopwatch' : 'countdown'
+      const elapsedSec =
+        parsed.isRunning && parsed.timestamp
+          ? Math.max(0, Math.floor((Date.now() - parsed.timestamp) / 1000))
+          : 0
+
+      if (timerType === 'stopwatch') {
+        parsed.elapsed = Math.max(0, Number(parsed.elapsed) || 0) + elapsedSec
+      } else {
+        parsed.elapsed = Math.max(0, Number(parsed.elapsed) || 0)
+        // 若正在运行，结合时间戳补齐离线经过的时间
+        if (elapsedSec > 0) {
+          parsed.timeLeft = Math.max(0, parsed.timeLeft - elapsedSec)
+          if (parsed.timeLeft === 0) {
+            parsed.isRunning = false
+          }
         }
       }
+      parsed.timerType = timerType
       return parsed
     }
   } catch {}
@@ -34,6 +48,8 @@ export function getPomodoroSyncState(): PomodoroSyncState {
     timeLeft: 25 * 60,
     totalDuration: 25 * 60,
     mode: 'focus',
+    timerType: 'countdown',
+    elapsed: 0,
     timestamp: Date.now()
   }
 }
@@ -129,4 +145,78 @@ export function onDailyPomodoroStatsUpdate(cb: (stats: DailyPomodoroStats) => vo
   }
   window.addEventListener(DAILY_STATS_EVENT, handler)
   return () => window.removeEventListener(DAILY_STATS_EVENT, handler)
+}
+
+// ─── 今日在站学习总时长持久化（活跃计时 + 每日番茄专注联动） ──────────────────
+const DAILY_STUDY_KEY = 'coreforge_daily_study_seconds_v1'
+const DAILY_STUDY_EVENT = 'coreforge_daily_study_updated'
+
+interface DailyStudyRecord {
+  date: string
+  seconds: number
+}
+
+function getStoredDailyStudySeconds(): number {
+  const today = getTodayKey()
+  try {
+    const raw = localStorage.getItem(DAILY_STUDY_KEY)
+    if (raw) {
+      const parsed = JSON.parse(raw) as DailyStudyRecord
+      if (parsed && parsed.date === today) {
+        return Math.max(0, Math.floor(Number(parsed.seconds) || 0))
+      }
+    }
+  } catch {}
+  return 0
+}
+
+export function getDailyStudySeconds(): number {
+  const stored = getStoredDailyStudySeconds()
+  const stats = getDailyPomodoroStats()
+  return Math.max(stored, Math.floor(stats.minutes * 60))
+}
+
+export function addDailyStudySeconds(deltaSeconds: number): number {
+  if (!Number.isFinite(deltaSeconds) || deltaSeconds <= 0) {
+    return getDailyStudySeconds()
+  }
+  const today = getTodayKey()
+  const nextSeconds = Math.floor(getDailyStudySeconds() + deltaSeconds)
+  const record: DailyStudyRecord = {
+    date: today,
+    seconds: nextSeconds,
+  }
+  try {
+    localStorage.setItem(DAILY_STUDY_KEY, JSON.stringify(record))
+    window.dispatchEvent(new CustomEvent(DAILY_STUDY_EVENT, { detail: record }))
+  } catch {}
+  return nextSeconds
+}
+
+export function onDailyStudyUpdate(cb: (seconds: number) => void): () => void {
+  const notify = () => cb(getDailyStudySeconds())
+  const storageHandler = (e: StorageEvent) => {
+    if (e.key === DAILY_STUDY_KEY || e.key === DAILY_STATS_KEY) {
+      notify()
+    }
+  }
+  window.addEventListener(DAILY_STUDY_EVENT, notify)
+  window.addEventListener(DAILY_STATS_EVENT, notify)
+  window.addEventListener('storage', storageHandler)
+  return () => {
+    window.removeEventListener(DAILY_STUDY_EVENT, notify)
+    window.removeEventListener(DAILY_STATS_EVENT, notify)
+    window.removeEventListener('storage', storageHandler)
+  }
+}
+
+export function formatStudyDuration(totalSeconds: number): string {
+  const safe = Math.max(0, Math.floor(totalSeconds))
+  const totalMinutes = Math.floor(safe / 60)
+  if (totalMinutes < 60) {
+    return `${totalMinutes}m`
+  }
+  const hours = Math.floor(totalMinutes / 60)
+  const remainMinutes = totalMinutes % 60
+  return remainMinutes > 0 ? `${hours}h ${remainMinutes}m` : `${hours}h`
 }
