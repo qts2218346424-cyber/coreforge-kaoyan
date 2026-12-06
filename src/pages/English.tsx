@@ -502,7 +502,7 @@ ${essayInput.trim()}
 
       if (!res.ok) {
         if (res.status === 402) {
-          throw new Error('伴学积分不足（单次批改消耗 0.1 积分），请签到领积分或联系管理员。')
+          throw new Error('当前 AI 接口额度不足或受限，请在「系统设置」中检查模型 API Key 配置。')
         }
         const errPayload = await res.json().catch(() => ({} as any))
         throw new Error(errPayload?.message || errPayload?.error || `服务连接异常 (HTTP ${res.status})`)

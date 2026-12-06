@@ -3,7 +3,7 @@
   "productName": "CoreForge 研核",
   "description": "CoreForge 研核 · 开源免费的考研错题本 + 复习系统（本地私有、兼容 Obsidian、支持 408/数学/英语/政治）",
   "private": true,
-  "version": "1.6.0",
+  "version": "1.7.0",
   "type": "module",
   "main": "electron/main.cjs",
   "scripts": {

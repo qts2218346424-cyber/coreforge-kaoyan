@@ -391,7 +391,7 @@ ${systemPromptText}
 
         if (!res.ok) {
           if (res.status === 402) {
-            throw new Error('伴学积分不足（单次精析消耗 0.1 积分），请签到领取积分后重试。')
+            throw new Error('当前 AI 接口额度不足或受限，请在「系统设置」中检查模型 API Key 配置。')
           }
           const errPayload = await res.json().catch(() => ({} as any))
           throw new Error(
