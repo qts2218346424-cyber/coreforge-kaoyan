@@ -253,6 +253,7 @@ export class OpenAICompatibleClient implements AiClient {
         model: params.model,
         messages,
         max_tokens: params.max_tokens,
+        stream: false,
       }
       if (params.reasoning_effort) {
         body.reasoning_effort = params.reasoning_effort
@@ -314,7 +315,27 @@ export class OpenAICompatibleClient implements AiClient {
 
       const choice = data?.choices?.[0]?.message
       const content: AiContentBlock[] = []
-      const text = normalizeOpenAIContent(choice?.content)
+      let text = normalizeOpenAIContent(choice?.content)
+      // 兼容部分未遵循 stream:false 仍返回 text/event-stream 的代理，避免静默解析为空
+      if (!text && raw && raw.includes('data:')) {
+        const sseTexts: string[] = []
+        for (const rawLine of raw.split(/\r?\n/)) {
+          const line = rawLine.trim()
+          if (!line.startsWith('data:')) continue
+          const payload = line.slice(5).trim()
+          if (!payload || payload === '[DONE]') continue
+          try {
+            const parsed = JSON.parse(payload)
+            const deltaText = parsed?.choices?.[0]?.delta?.content
+            if (typeof deltaText === 'string' && deltaText.length > 0) {
+              sseTexts.push(deltaText)
+            }
+          } catch {}
+        }
+        if (sseTexts.length > 0) {
+          text = sseTexts.join('')
+        }
+      }
       if (text) content.push({ type: 'text', text })
 
       for (const toolCall of choice?.tool_calls || []) {
@@ -351,17 +372,6 @@ export class OpenAICompatibleClient implements AiClient {
       const hasImageParts = messages.some(
         m => Array.isArray(m.content) && (m.content as any[]).some(p => p.type === 'image_url')
       )
-      // 含图片附件时复用 create() 内置的多模态降级重试逻辑
-      if (hasImageParts) {
-        const fallbackRes = await this.messages.create(params)
-        for (const blk of fallbackRes.content) {
-          if (blk.type === 'text' && blk.text) {
-            yield { type: 'text_delta', text: blk.text }
-          }
-        }
-        yield { type: 'final', content: fallbackRes.content, usage: fallbackRes.usage }
-        return
-      }
 
       const body: Record<string, unknown> = {
         model: params.model,
@@ -401,8 +411,19 @@ export class OpenAICompatibleClient implements AiClient {
           const raw = await response.text().catch(() => '')
           let data: any = {}
           try { data = raw ? JSON.parse(raw) : {} } catch {}
-          const message = data?.error?.message || raw || `HTTP ${response.status}`
-          const error = new Error(message) as Error & { status?: number }
+          const rawMsg = String(data?.error?.message || raw || `HTTP ${response.status}`)
+          const lowerMsg = rawMsg.toLowerCase()
+          if (
+            hasImageParts &&
+            (response.status === 400 || lowerMsg.includes('image') || lowerMsg.includes('multimodal') || lowerMsg.includes('vision') || lowerMsg.includes('unsupported'))
+          ) {
+            const visionError = new Error(
+              `当前接口模型（${params.model}）不支持多模态图片识别，请切换至 Antigravity（Gemini 4 Hydrogen）或支持视觉的模型后重试。`
+            ) as Error & { status?: number }
+            visionError.status = response.status
+            throw visionError
+          }
+          const error = new Error(rawMsg) as Error & { status?: number }
           error.status = response.status
           throw error
         }
