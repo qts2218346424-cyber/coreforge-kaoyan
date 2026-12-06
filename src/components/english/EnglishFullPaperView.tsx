@@ -22,7 +22,12 @@ import {
   X,
   AlertTriangle,
   LogOut,
+  Eye,
+  EyeOff,
+  Loader2,
+  RefreshCw,
 } from 'lucide-react'
+import { useEnglishPassageTranslation } from '../../hooks/useEnglishPassageTranslation'
 import {
   ENGLISH_FULL_EXAM_PAPERS,
   ENGLISH_CLOZE_BANK,
@@ -337,6 +342,7 @@ export default function EnglishFullPaperView({
   }, [allPapers, selectedPaperId])
 
   const [isExamMode, setIsExamMode] = useState<boolean>(false)
+  const [showRawBilingual, setShowRawBilingual] = useState<boolean>(false)
   const [timerSeconds, setTimerSeconds] = useState<number>(180 * 60)
   const [isTimerRunning, setIsTimerRunning] = useState<boolean>(false)
   const [fontScale, setFontScale] = useState<FontScale>('md')
@@ -732,12 +738,33 @@ export default function EnglishFullPaperView({
     [rawPaperQuestions]
   )
 
+  const splitRawPassage = useMemo(
+    () => (parsedRaw.hasPassage ? splitPassageText(parsedRaw.passageText) : null),
+    [parsedRaw.hasPassage, parsedRaw.passageText]
+  )
+
+  const rawPassageSegments = useMemo(
+    () => splitRawPassage?.paragraphs || [],
+    [splitRawPassage]
+  )
+
+  const canShowRawTranslation = !isExamMode || rawIsSubmitted
+  const {
+    translations: rawPassageTranslations,
+    isTranslating: isTranslatingRawPassage,
+    error: rawPassageTransError,
+    retry: retryRawPassageTrans,
+  } = useEnglishPassageTranslation({
+    segments: rawPassageSegments,
+    enabled: Boolean(showRawBilingual && canShowRawTranslation && rawPassageSegments.length > 0),
+  })
+
   // 渲染原卷左侧独立篇章段落（支持完形 [1]~[20] 交互跳题或传统阅读自然段标号）
   const renderedRawPassageParagraphs = useMemo(() => {
-    if (!parsedRaw.hasPassage) return null
+    if (!parsedRaw.hasPassage || !splitRawPassage) return null
     // 段落切分只按空行切（共用 splitPassageText）；开头的 Directions 行与
     // 排序卷文末附加行从正文剥离，分别作指令条与脚注展示
-    const { instruction, paragraphs, footnote } = splitPassageText(parsedRaw.passageText)
+    const { instruction, paragraphs, footnote } = splitRawPassage
 
     // 新题型 / 翻译篇章：(41)~(50) 标记可点击，翻译划线句按原卷加下划线
     const useMarks = Boolean(
@@ -749,6 +776,33 @@ export default function EnglishFullPaperView({
     }
 
     const paragraphNodes = paragraphs.map((paraText, pIdx) => {
+      const rawZhText = (rawPassageTranslations[pIdx] || '').trim()
+      const zhBlock =
+        showRawBilingual && canShowRawTranslation ? (
+          rawZhText ? (
+            <p className="font-sans text-xs sm:text-[13px] text-slate-600 dark:text-slate-300 leading-relaxed pl-3 border-l-2 border-indigo-300 dark:border-indigo-700 mt-1.5">
+              {rawZhText}
+            </p>
+          ) : isTranslatingRawPassage ? (
+            <p className="font-sans text-xs text-indigo-600/80 dark:text-indigo-300/80 leading-relaxed pl-3 border-l-2 border-indigo-200 dark:border-indigo-800 flex items-center gap-1.5 mt-1.5">
+              <Loader2 className="w-3 h-3 animate-spin shrink-0" />
+              <span>正在精译本段中文对照...</span>
+            </p>
+          ) : (
+            <div className="font-sans text-xs text-rose-600 dark:text-rose-400 leading-relaxed pl-3 border-l-2 border-rose-200 dark:border-rose-800 flex items-center justify-between gap-2 mt-1.5">
+              <span>{rawPassageTransError || '译文生成受限，请重试'}</span>
+              <button
+                type="button"
+                onClick={retryRawPassageTrans}
+                className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 text-[11px] font-semibold cursor-pointer shrink-0"
+              >
+                <RefreshCw className="w-3 h-3" />
+                <span>重试</span>
+              </button>
+            </div>
+          )
+        ) : null
+
       if (!parsedRaw.isClozeStyle) {
         return (
           <div
@@ -770,6 +824,7 @@ export default function EnglishFullPaperView({
                 paraText
               )}
             </p>
+            {zhBlock}
           </div>
         )
       }
@@ -838,9 +893,12 @@ export default function EnglishFullPaperView({
       }
 
       return (
-        <p key={pIdx} className="text-slate-800 dark:text-slate-100 indent-6 select-text">
-          {parts}
-        </p>
+        <div key={pIdx} className="space-y-1.5">
+          <p className="text-slate-800 dark:text-slate-100 indent-6 select-text">
+            {parts}
+          </p>
+          {zhBlock}
+        </div>
       )
     })
 
@@ -861,11 +919,18 @@ export default function EnglishFullPaperView({
     )
   }, [
     parsedRaw,
+    splitRawPassage,
     displayedRawQuestions,
     rawUserAnswers,
     currentRawQ,
     rawIsSubmitted,
     underlineSegments,
+    showRawBilingual,
+    canShowRawTranslation,
+    rawPassageTranslations,
+    isTranslatingRawPassage,
+    rawPassageTransError,
+    retryRawPassageTrans,
   ])
 
   // 复用的题号矩阵色板渲染函数
@@ -1754,17 +1819,45 @@ export default function EnglishFullPaperView({
                               {currentRawQ.chapter || currentRawQ.sectionName} · 篇章原文精读区
                             </span>
                           </div>
-                          <span
-                            className={`text-[11px] px-2.5 py-0.5 rounded-lg border font-medium ${
-                              isExamMode && !rawIsSubmitted
-                                ? 'text-amber-700 dark:text-amber-300 bg-amber-50 dark:bg-amber-950/60 border-amber-200/70 dark:border-amber-800/60'
-                                : 'text-indigo-600 dark:text-indigo-300 bg-indigo-50 dark:bg-indigo-950/60 border-indigo-200/60 dark:border-indigo-800/60'
-                            }`}
-                          >
-                            {isExamMode && !rawIsSubmitted
-                              ? '🔒 模考期间禁用点词查词 · 交卷复盘后开放'
-                              : '💡 点词即查生词 · 切题保持阅读位置'}
-                          </span>
+                          <div className="flex items-center gap-2 flex-wrap">
+                            {canShowRawTranslation && (
+                              <button
+                                type="button"
+                                onClick={() => setShowRawBilingual((v) => !v)}
+                                className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-bold transition-colors cursor-pointer ${
+                                  showRawBilingual
+                                    ? 'bg-indigo-600 text-white shadow-2xs'
+                                    : 'bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-700'
+                                }`}
+                              >
+                                {isTranslatingRawPassage ? (
+                                  <Loader2 className="w-3 h-3 animate-spin" />
+                                ) : showRawBilingual ? (
+                                  <EyeOff className="w-3 h-3" />
+                                ) : (
+                                  <Eye className="w-3 h-3" />
+                                )}
+                                <span>
+                                  {showRawBilingual
+                                    ? isTranslatingRawPassage
+                                      ? '正在精译...'
+                                      : '收起译文'
+                                    : '显示译文'}
+                                </span>
+                              </button>
+                            )}
+                            <span
+                              className={`text-[11px] px-2.5 py-0.5 rounded-lg border font-medium ${
+                                isExamMode && !rawIsSubmitted
+                                  ? 'text-amber-700 dark:text-amber-300 bg-amber-50 dark:bg-amber-950/60 border-amber-200/70 dark:border-amber-800/60'
+                                  : 'text-indigo-600 dark:text-indigo-300 bg-indigo-50 dark:bg-indigo-950/60 border-indigo-200/60 dark:border-indigo-800/60'
+                              }`}
+                            >
+                              {isExamMode && !rawIsSubmitted
+                                ? '🔒 模考期间禁用点词查词 · 交卷复盘后开放'
+                                : '💡 点词即查生词 · 切题保持阅读位置'}
+                            </span>
+                          </div>
                         </div>
 
                         <div

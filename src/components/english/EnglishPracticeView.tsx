@@ -14,7 +14,12 @@ import {
   Upload,
   Inbox,
   Calendar,
+  Eye,
+  EyeOff,
+  Loader2,
+  RefreshCw,
 } from 'lucide-react'
+import { useEnglishPassageTranslation } from '../../hooks/useEnglishPassageTranslation'
 import {
   ENGLISH_CLOZE_BANK,
   ENGLISH_READING_BANK,
@@ -434,6 +439,7 @@ function CustomEnglishGroupViewer({
   const [revealedMap, setRevealedMap] = useState<Record<string, boolean>>({})
   const [isAllSubmitted, setIsAllSubmitted] = useState(false)
   const [instantFeedback, setInstantFeedback] = useState(true)
+  const [showBilingual, setShowBilingual] = useState(false)
   const passageScrollRef = useRef<HTMLDivElement | null>(null)
   const lastPassageSigRef = useRef<string>('')
 
@@ -471,6 +477,16 @@ function CustomEnglishGroupViewer({
     () => splitPassageText(effectivePassage),
     [effectivePassage]
   )
+
+  const {
+    translations: dynamicGroupTranslations,
+    isTranslating: isTranslatingGroup,
+    error: groupTransError,
+    retry: retryGroupTrans,
+  } = useEnglishPassageTranslation({
+    segments: splitSharedPassage.paragraphs,
+    enabled: showBilingual && splitSharedPassage.paragraphs.length > 0,
+  })
 
   useEffect(() => {
     const sig = effectivePassage.slice(0, 120)
@@ -541,6 +557,32 @@ function CustomEnglishGroupViewer({
         </div>
 
         <div className="flex items-center gap-2 text-xs flex-wrap">
+          {effectivePassage && (
+            <button
+              type="button"
+              onClick={() => setShowBilingual((v) => !v)}
+              className={`inline-flex items-center gap-1 px-3 py-1.5 rounded-xl font-bold transition-colors cursor-pointer ${
+                showBilingual
+                  ? 'bg-indigo-600 text-white shadow-2xs'
+                  : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700'
+              }`}
+            >
+              {isTranslatingGroup ? (
+                <Loader2 className="w-3.5 h-3.5 animate-spin" />
+              ) : showBilingual ? (
+                <EyeOff className="w-3.5 h-3.5" />
+              ) : (
+                <Eye className="w-3.5 h-3.5" />
+              )}
+              <span>
+                {showBilingual
+                  ? isTranslatingGroup
+                    ? '正在精译...'
+                    : '收起原文译文'
+                  : '双语译文对照'}
+              </span>
+            </button>
+          )}
           <button
             type="button"
             onClick={() => setInstantFeedback((v) => !v)}
@@ -651,20 +693,49 @@ function CustomEnglishGroupViewer({
                     {splitSharedPassage.instruction}
                   </div>
                 )}
-                {splitSharedPassage.paragraphs.map((p, idx) => (
-                  <p key={idx} className="indent-6 select-text cursor-text">
-                    {group.isRealExam && /新题型|翻译/.test(group.subjectLabel) ? (
-                      <MarkedPassageText
-                        text={p}
-                        segments={underlineSegments}
-                        activeNum={currentQ?.number}
-                        onJump={jumpToNumber}
-                      />
-                    ) : (
-                      p
-                    )}
-                  </p>
-                ))}
+                {splitSharedPassage.paragraphs.map((p, idx) => {
+                  const zhText = (dynamicGroupTranslations[idx] || '').trim()
+                  return (
+                    <div key={idx} className="space-y-2">
+                      <p className="indent-6 select-text cursor-text">
+                        {group.isRealExam && /新题型|翻译/.test(group.subjectLabel) ? (
+                          <MarkedPassageText
+                            text={p}
+                            segments={underlineSegments}
+                            activeNum={currentQ?.number}
+                            onJump={jumpToNumber}
+                          />
+                        ) : (
+                          p
+                        )}
+                      </p>
+                      {showBilingual && (
+                        zhText ? (
+                          <p className="font-sans text-xs sm:text-[13px] text-slate-600 dark:text-slate-300 leading-relaxed pl-3 border-l-2 border-indigo-300 dark:border-indigo-700">
+                            {zhText}
+                          </p>
+                        ) : isTranslatingGroup ? (
+                          <p className="font-sans text-xs text-indigo-600/80 dark:text-indigo-300/80 leading-relaxed pl-3 border-l-2 border-indigo-200 dark:border-indigo-800 flex items-center gap-1.5">
+                            <Loader2 className="w-3 h-3 animate-spin shrink-0" />
+                            <span>正在精译本段中文对照...</span>
+                          </p>
+                        ) : (
+                          <div className="font-sans text-xs text-rose-600 dark:text-rose-400 leading-relaxed pl-3 border-l-2 border-rose-200 dark:border-rose-800 flex items-center justify-between gap-2">
+                            <span>{groupTransError || '译文生成受限，请重试'}</span>
+                            <button
+                              type="button"
+                              onClick={retryGroupTrans}
+                              className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 text-[11px] font-semibold cursor-pointer shrink-0"
+                            >
+                              <RefreshCw className="w-3 h-3" />
+                              <span>重试</span>
+                            </button>
+                          </div>
+                        )
+                      )}
+                    </div>
+                  )
+                })}
                 {splitSharedPassage.footnote && (
                   <div className="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-700 font-sans text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
                     {splitSharedPassage.footnote}

@@ -7,8 +7,11 @@ import {
   Eye,
   EyeOff,
   BookOpen,
+  Loader2,
+  RefreshCw,
 } from 'lucide-react'
 import type { EnglishNewTypeExam } from '../../data/englishPracticeData'
+import { useEnglishPassageTranslation } from '../../hooks/useEnglishPassageTranslation'
 import WordLookupPopover, { useEnglishWordLookup } from './WordLookupPopover'
 
 interface EnglishNewTypeViewerProps {
@@ -119,7 +122,27 @@ export default function EnglishNewTypeViewer({
   }, [slotChoices, exam.id])
 
   const bilingualPack = BUILTIN_BILINGUAL_PACK[exam.id]
-  const fullArticleZh = exam.contextArticleZh || bilingualPack?.articleZh || ''
+  const staticFullArticleZh = exam.contextArticleZh || bilingualPack?.articleZh || ''
+
+  const newTypeSegments = useMemo(
+    () => exam.contextArticleEn.split(/\n{2,}/).map((p) => p.trim()).filter(Boolean),
+    [exam.contextArticleEn]
+  )
+
+  const {
+    translations: dynamicNewTypeTranslations,
+    isTranslating: isTranslatingNewType,
+    error: newTypeTransError,
+    retry: retryNewTypeTrans,
+  } = useEnglishPassageTranslation({
+    segments: newTypeSegments,
+    enabled: showBilingual && !staticFullArticleZh.trim(),
+  })
+
+  const fullArticleZh = useMemo(() => {
+    if (staticFullArticleZh.trim()) return staticFullArticleZh.trim()
+    return dynamicNewTypeTranslations.filter(Boolean).join('\n\n')
+  }, [staticFullArticleZh, dynamicNewTypeTranslations])
 
   const usedOptionMap = useMemo(() => {
     const map: Record<string, number> = {}
@@ -479,15 +502,42 @@ export default function EnglishNewTypeViewer({
             </div>
 
             {/* 双语对照全文参考译文面板 */}
-            {showBilingual && fullArticleZh && (
+            {showBilingual && (
               <div className="p-4 sm:p-5 rounded-2xl bg-amber-50/55 dark:bg-amber-950/30 border border-amber-200/80 dark:border-amber-800/60 space-y-2 animate-fade-in">
-                <div className="text-xs font-bold text-amber-900 dark:text-amber-200 flex items-center gap-1.5">
-                  <BookOpen className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400" />
-                  <span>新题型语篇结构中文对照译文:</span>
+                <div className="text-xs font-bold text-amber-900 dark:text-amber-200 flex items-center justify-between gap-2">
+                  <span className="flex items-center gap-1.5">
+                    <BookOpen className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400" />
+                    <span>新题型语篇结构中文对照译文:</span>
+                  </span>
+                  {isTranslatingNewType && (
+                    <span className="inline-flex items-center gap-1 text-[11px] font-medium text-amber-700 dark:text-amber-300">
+                      <Loader2 className="w-3 h-3 animate-spin" />
+                      <span>正在精译中...</span>
+                    </span>
+                  )}
                 </div>
-                <div className="text-xs sm:text-[13px] text-slate-700 dark:text-slate-200 leading-relaxed whitespace-pre-wrap font-sans">
-                  {fullArticleZh}
-                </div>
+                {fullArticleZh ? (
+                  <div className="text-xs sm:text-[13px] text-slate-700 dark:text-slate-200 leading-relaxed whitespace-pre-wrap font-sans">
+                    {fullArticleZh}
+                  </div>
+                ) : isTranslatingNewType ? (
+                  <div className="py-3 text-xs text-amber-700/80 dark:text-amber-300/80 flex items-center gap-2">
+                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                    <span>正在为本篇新题型文章生成流畅双语参考译文...</span>
+                  </div>
+                ) : (
+                  <div className="py-2 flex flex-wrap items-center justify-between gap-2 text-xs text-rose-600 dark:text-rose-400">
+                    <span>{newTypeTransError || '暂未生成对照译文'}</span>
+                    <button
+                      type="button"
+                      onClick={retryNewTypeTrans}
+                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-white dark:bg-slate-800 border border-amber-300 dark:border-amber-700 text-amber-800 dark:text-amber-200 font-semibold cursor-pointer"
+                    >
+                      <RefreshCw className="w-3 h-3" />
+                      <span>重新生成译文</span>
+                    </button>
+                  </div>
+                )}
               </div>
             )}
           </div>

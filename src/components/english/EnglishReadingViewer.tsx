@@ -14,8 +14,11 @@ import {
   Star,
   Check,
   Highlighter,
+  Loader2,
+  RefreshCw,
 } from 'lucide-react'
 import type { EnglishReadingPassage } from '../../data/englishPracticeData'
+import { useEnglishPassageTranslation } from '../../hooks/useEnglishPassageTranslation'
 import WordLookupPopover, {
   useEnglishWordLookup,
   speakEnglishText,
@@ -138,6 +141,36 @@ export default function EnglishReadingViewer({
     handleWordLookupClick,
     handleWordLookupDoubleClick,
   } = useEnglishWordLookup({ disabled: Boolean(disableWordLookup) && !isSubmitted })
+
+  const flatSentenceList = useMemo(() => {
+    const items: Array<{ key: string; en: string; zh: string }> = []
+    passage.paragraphs.forEach((p, pIdx) => {
+      p.sentences.forEach((s, sIdx) => {
+        items.push({ key: `${pIdx}-${sIdx}`, en: s.en || '', zh: s.zh || '' })
+      })
+    })
+    return items
+  }, [passage.paragraphs])
+
+  const sentenceIndexMap = useMemo(() => {
+    const m = new Map<string, number>()
+    flatSentenceList.forEach((it, idx) => m.set(it.key, idx))
+    return m
+  }, [flatSentenceList])
+
+  const readingSegments = useMemo(() => flatSentenceList.map((it) => it.en), [flatSentenceList])
+  const readingPresets = useMemo(() => flatSentenceList.map((it) => it.zh), [flatSentenceList])
+
+  const {
+    translations: dynamicReadingTranslations,
+    isTranslating: isTranslatingReading,
+    error: readingTransError,
+    retry: retryReadingTrans,
+  } = useEnglishPassageTranslation({
+    segments: readingSegments,
+    presetTranslations: readingPresets,
+    enabled: showBilingual,
+  })
 
   // 左侧段落容器引用，用于平滑滚动定位
   const paragraphRefs = useRef<Record<number, HTMLDivElement | null>>({})
@@ -345,8 +378,20 @@ export default function EnglishReadingViewer({
                 : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700'
             }`}
           >
-            {showBilingual ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
-            <span>{showBilingual ? '收起逐句译文' : '双语精读对照'}</span>
+            {isTranslatingReading ? (
+              <Loader2 className="w-3.5 h-3.5 animate-spin" />
+            ) : showBilingual ? (
+              <EyeOff className="w-3.5 h-3.5" />
+            ) : (
+              <Eye className="w-3.5 h-3.5" />
+            )}
+            <span>
+              {showBilingual
+                ? isTranslatingReading
+                  ? '正在精译...'
+                  : '收起逐句译文'
+                : '双语精读对照'}
+            </span>
           </button>
 
           <button
@@ -469,7 +514,7 @@ export default function EnglishReadingViewer({
 
             {/* 逐段逐句学术衬线渲染 */}
             <div className="space-y-6">
-              {passage.paragraphs.map((para) => {
+              {passage.paragraphs.map((para, pIdx) => {
                 const isTargetPara = highlightParagraph === para.paraIndex
                 const activeClues =
                   isTargetPara &&
@@ -531,12 +576,44 @@ export default function EnglishReadingViewer({
                                 : sen.en}
                             </p>
 
-                            {/* 逐句译文：真题暂无译文时显示提示，不留空白框 */}
-                            {showBilingual && (
-                              <p className="font-sans text-xs sm:text-[13px] text-slate-500 dark:text-slate-400 pt-0.5 leading-relaxed pl-2.5 border-l-2 border-slate-200 dark:border-slate-700">
-                                {sen.zh?.trim() ? sen.zh : '暂无译文'}
-                              </p>
-                            )}
+                            {/* 逐句译文：优先展示内置译文，缺失时自动按段精译并永久缓存 */}
+                            {showBilingual && (() => {
+                              const flatIdx = sentenceIndexMap.get(`${pIdx}-${sIdx}`)
+                              const zhText = (
+                                sen.zh?.trim() ||
+                                (flatIdx !== undefined ? dynamicReadingTranslations[flatIdx] : '') ||
+                                ''
+                              ).trim()
+
+                              if (zhText) {
+                                return (
+                                  <p className="font-sans text-xs sm:text-[13px] text-slate-600 dark:text-slate-300 pt-0.5 leading-relaxed pl-2.5 border-l-2 border-indigo-300 dark:border-indigo-700">
+                                    {zhText}
+                                  </p>
+                                )
+                              }
+                              if (isTranslatingReading) {
+                                return (
+                                  <p className="font-sans text-xs text-indigo-600/80 dark:text-indigo-300/80 pt-0.5 leading-relaxed pl-2.5 border-l-2 border-indigo-200 dark:border-indigo-800 flex items-center gap-1.5">
+                                    <Loader2 className="w-3 h-3 animate-spin shrink-0" />
+                                    <span>正在精译本段中文对照...</span>
+                                  </p>
+                                )
+                              }
+                              return (
+                                <div className="font-sans text-xs text-rose-600 dark:text-rose-400 pt-0.5 leading-relaxed pl-2.5 border-l-2 border-rose-200 dark:border-rose-800 flex items-center justify-between gap-2">
+                                  <span>{readingTransError || '译文生成受限，请重试'}</span>
+                                  <button
+                                    type="button"
+                                    onClick={retryReadingTrans}
+                                    className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 text-[11px] font-semibold cursor-pointer shrink-0"
+                                  >
+                                    <RefreshCw className="w-3 h-3" />
+                                    <span>重试</span>
+                                  </button>
+                                </div>
+                              )
+                            })()}
 
                             {/* 结构化长难句语法层次透视卡片（区分主句主干与修饰从句） */}
                             {showHardGrammar && sen.isHard && layers && (

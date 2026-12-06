@@ -22,6 +22,8 @@ import {
   isEffectiveAdmin,
 } from '../services/user-sandbox.js'
 import { requireAuth } from '../middleware/auth.js'
+import { createMemoryRateLimiter } from '../utils/security.js'
+import { translateEnglishParagraphs } from '../services/english-translator.js'
 import { getEssayMaxScore, getEssayTierForScore, formatRubricForPrompt } from '../../shared/data/englishEssays.js'
 import {
   assertSafeExternalUrlWithDns,
@@ -1560,5 +1562,46 @@ ${understanding.slice(0, 1200)}`
     res.json({ mode, probes })
   } catch (err: any) {
     res.status(500).json({ error: err?.message || '费曼追问生成失败' })
+  }
+})
+
+const englishTranslateLimiter = createMemoryRateLimiter({
+  windowMs: 60 * 1000,
+  max: 30,
+  keyPrefix: 'english-translate',
+  message: '全文译文请求过于频繁，请稍后再试',
+})
+
+/**
+ * 考研英语真题全文/逐段双语译文生成与共享持久化缓存接口
+ * POST /api/english/translate-passage
+ */
+aiRouter.post('/english/translate-passage', requireAuth, englishTranslateLimiter, async (req, res) => {
+  try {
+    const rawList = req.body?.paragraphs
+    if (!Array.isArray(rawList) || rawList.length === 0) {
+      res.status(400).json({ error: '缺少待翻译段落列表 (paragraphs)', code: 'BAD_REQUEST' })
+      return
+    }
+    if (rawList.length > 40) {
+      res.status(400).json({ error: '单次最多翻译 40 个段落', code: 'TOO_MANY_PARAGRAPHS' })
+      return
+    }
+
+    const paragraphs = rawList.map((item: unknown) => String(item || '').slice(0, 4000))
+    const totalChars = paragraphs.reduce((sum, p) => sum + p.length, 0)
+    if (totalChars > 25000) {
+      res.status(400).json({ error: '单次待翻译文本总长度超出 25000 字符限制', code: 'TEXT_TOO_LONG' })
+      return
+    }
+
+    const data = await translateEnglishParagraphs(paragraphs)
+    res.json(data)
+  } catch (err: any) {
+    const status = typeof err?.status === 'number' ? err.status : 500
+    res.status(status).json({
+      error: err?.message || '英文译文生成失败，请稍后重试',
+      code: err?.code || 'TRANSLATION_FAILED',
+    })
   }
 })

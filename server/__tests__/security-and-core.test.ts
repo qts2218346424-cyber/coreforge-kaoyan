@@ -1300,3 +1300,28 @@ describe('开源本地版开发者自定义配置与备份导入导出', () => {
     }
   })
 })
+
+describe('英语真题全文译文解析器与缓存哈希 (english-translator)', () => {
+  it('正确计算标准化段哈希并容错解析 JSON / 代码块 / 编号段落译文', async () => {
+    const { hashEnglishParagraph, parseNumberedTranslations } = await import(
+      '../services/english-translator.js'
+    )
+
+    assert.equal(
+      hashEnglishParagraph('For   thousands\n of years.'),
+      hashEnglishParagraph('For thousands of years.')
+    )
+
+    const parsedObj = parseNumberedTranslations(
+      '```json\n{"0": "第一段译文。", "1": "第二段译文。"}\n```',
+      2
+    )
+    assert.deepEqual(parsedObj, ['第一段译文。', '第二段译文。'])
+
+    const parsedArr = parseNumberedTranslations('["段落A", "段落B"]', 2)
+    assert.deepEqual(parsedArr, ['段落A', '段落B'])
+
+    const parsedFallback = parseNumberedTranslations('[0] 中文一\n补充一行\n[1] 中文二', 2)
+    assert.deepEqual(parsedFallback, ['中文一\n补充一行', '中文二'])
+  })
+})
