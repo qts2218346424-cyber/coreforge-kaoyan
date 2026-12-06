@@ -209,7 +209,7 @@ function extractRealPapersBySection(): {
           category: '事实细节',
           // 附带修：此前写死为 1，所有题“定位第 N 段”恒指第 1 段；
           // 现从题干 "Paragraph N" 推断，无则默认 1
-          targetParagraph: inferTargetParagraph(q.question || '', paras.length),
+          targetParagraph: inferTargetParagraph(q.question || '', paras.length, q.explanation, paras),
           locatingKeywords: [],
           options: parseRealChoiceOptions(q.options),
           answer: normalizeRealAnswerLetter(q.correctAnswer),
@@ -432,6 +432,7 @@ function CustomEnglishGroupViewer({
   const [userAnswers, setUserAnswers] = useState<Record<string, string>>({})
   const [revealedMap, setRevealedMap] = useState<Record<string, boolean>>({})
   const [isAllSubmitted, setIsAllSubmitted] = useState(false)
+  const [instantFeedback, setInstantFeedback] = useState(true)
   const passageScrollRef = useRef<HTMLDivElement | null>(null)
   const lastPassageSigRef = useRef<string>('')
 
@@ -508,6 +509,9 @@ function CustomEnglishGroupViewer({
       })
     } else {
       setUserAnswers((prev) => ({ ...prev, [qId]: key }))
+      if (instantFeedback) {
+        setRevealedMap((prev) => ({ ...prev, [qId]: true }))
+      }
     }
   }
 
@@ -533,7 +537,19 @@ function CustomEnglishGroupViewer({
           </span>
         </div>
 
-        <div className="flex items-center gap-2 text-xs">
+        <div className="flex items-center gap-2 text-xs flex-wrap">
+          <button
+            type="button"
+            onClick={() => setInstantFeedback((v) => !v)}
+            className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl font-bold transition-colors cursor-pointer ${
+              instantFeedback
+                ? 'bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800'
+                : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300'
+            }`}
+          >
+            <CheckCircle2 className="w-3.5 h-3.5" />
+            <span>{instantFeedback ? '作答即时解析: 开' : '作答即时解析: 关'}</span>
+          </button>
           <button
             type="button"
             onClick={() => {

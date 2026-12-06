@@ -113,6 +113,8 @@ export default function EnglishReadingViewer({
   })
 
   const [isSubmitted, setIsSubmitted] = useState<boolean>(false)
+  const [instantFeedback, setInstantFeedback] = useState<boolean>(() => !disableWordLookup)
+  const [confirmAction, setConfirmAction] = useState<'reset' | 'submit' | null>(null)
   const [showBilingual, setShowBilingual] = useState<boolean>(false)
   const [showHardGrammar, setShowHardGrammar] = useState<boolean>(false)
   const [showClueHighlight, setShowClueHighlight] = useState<boolean>(true)
@@ -149,9 +151,11 @@ export default function EnglishReadingViewer({
       setAnswers({})
     }
     setIsSubmitted(false)
+    setConfirmAction(null)
+    setInstantFeedback(!disableWordLookup)
     setActiveQuestionId(passage.questions[0]?.id || '')
     setHighlightParagraph(passage.questions[0]?.targetParagraph ?? null)
-  }, [passage.id, passage.questions])
+  }, [passage.id, passage.questions, disableWordLookup])
 
   // 保存作答记录
   useEffect(() => {
@@ -214,24 +218,31 @@ export default function EnglishReadingViewer({
     setHighlightParagraph(paraNum)
   }
 
-  const handleReset = () => {
-    if (window.confirm('确定要清空本篇阅读理解的作答记录吗？')) {
-      setAnswers({})
-      setIsSubmitted(false)
-      try {
-        localStorage.removeItem(`${STORAGE_KEY_READING_PREFIX}${passage.id}`)
-      } catch {
-        // ignore
-      }
+  const executeReset = () => {
+    setAnswers({})
+    setIsSubmitted(false)
+    setConfirmAction(null)
+    try {
+      localStorage.removeItem(`${STORAGE_KEY_READING_PREFIX}${passage.id}`)
+    } catch {
+      // ignore
     }
+  }
+
+  const handleReset = () => {
+    if (Object.keys(answers).length === 0) {
+      executeReset()
+      return
+    }
+    setConfirmAction((prev) => (prev === 'reset' ? null : 'reset'))
   }
 
   const handleSubmit = () => {
     if (stats.attemptedCount < passage.questions.length) {
-      if (!window.confirm(`还有 ${passage.questions.length - stats.attemptedCount} 道题未作答，确定要交卷吗？`)) {
-        return
-      }
+      setConfirmAction('submit')
+      return
     }
+    setConfirmAction(null)
     setIsSubmitted(true)
     setShowClueHighlight(true)
   }
@@ -351,6 +362,26 @@ export default function EnglishReadingViewer({
             <span>{showHardGrammar ? '🔍 收起长难句透视' : '🔍 长难句语法透视'}</span>
           </button>
 
+          {!disableWordLookup ? (
+            <button
+              type="button"
+              onClick={() => setInstantFeedback((v) => !v)}
+              className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl font-bold transition-all cursor-pointer ${
+                instantFeedback
+                  ? 'bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800'
+                  : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700'
+              }`}
+              title="分题型专项默认作答后即时核对单题解析；关闭则统一在交卷判分后看解析"
+            >
+              <CheckCircle2 className="w-3.5 h-3.5" />
+              <span>{instantFeedback ? '作答即时解析: 开' : '作答即时解析: 关'}</span>
+            </button>
+          ) : (
+            <span className="px-2.5 py-1 rounded-xl bg-amber-50 dark:bg-amber-950/50 border border-amber-200 dark:border-amber-800 text-[11px] font-semibold text-amber-800 dark:text-amber-300">
+              全真模考交卷后统一开放精解
+            </span>
+          )}
+
           <button
             type="button"
             onClick={handleReset}
@@ -378,6 +409,41 @@ export default function EnglishReadingViewer({
             </div>
           )}
         </div>
+
+        {/* 内联二次确认提示条（不依赖浏览器原生 confirm，杜绝 WebView 静默拦截） */}
+        {confirmAction && (
+          <div className="w-full pt-3 border-t border-slate-100 dark:border-slate-800 flex flex-wrap items-center justify-between gap-2 text-xs">
+            <span className="font-semibold text-amber-800 dark:text-amber-200">
+              {confirmAction === 'reset'
+                ? '确认清空本篇阅读的所有已选答案与作答状态吗？'
+                : `还有 ${passage.questions.length - stats.attemptedCount} 道题未作答，确认立即交卷判分吗？`}
+            </span>
+            <div className="flex items-center gap-2 shrink-0">
+              <button
+                type="button"
+                onClick={() => setConfirmAction(null)}
+                className="px-3 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 font-semibold cursor-pointer"
+              >
+                取消
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  if (confirmAction === 'reset') {
+                    executeReset()
+                  } else {
+                    setConfirmAction(null)
+                    setIsSubmitted(true)
+                    setShowClueHighlight(true)
+                  }
+                }}
+                className="px-3 py-1 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white font-bold cursor-pointer"
+              >
+                {confirmAction === 'reset' ? '确认重置' : '确认交卷'}
+              </button>
+            </div>
+          </div>
+        )}
       </div>
 
       {/* 左右分栏（支持点击任意英文单词即点即查） */}
@@ -597,6 +663,7 @@ export default function EnglishReadingViewer({
                 const userChoice = answers[q.id]
                 const isCorrect = userChoice === q.answer
                 const isCurrentlyFocused = activeQuestionId === q.id
+                const showSingleResult = isSubmitted || (!disableWordLookup && instantFeedback && Boolean(userChoice))
 
                 return (
                   <div
@@ -645,7 +712,7 @@ export default function EnglishReadingViewer({
                         let optClass =
                           'w-full text-left p-3 rounded-xl border font-serif text-[14.5px] leading-relaxed transition-all flex items-start gap-2.5 cursor-pointer '
 
-                        if (isSubmitted) {
+                        if (showSingleResult) {
                           if (optKey === q.answer) {
                             optClass +=
                               'bg-emerald-50 dark:bg-emerald-950/50 border-emerald-400 dark:border-emerald-600 text-emerald-950 dark:text-emerald-100 font-semibold ring-1 ring-emerald-500/20'
@@ -690,7 +757,7 @@ export default function EnglishReadingViewer({
                     </div>
 
                     {/* 答案与同义替换精析 */}
-                    {isSubmitted && (
+                    {showSingleResult && (
                       <div
                         className={`p-3.5 rounded-2xl border text-xs leading-relaxed space-y-2 animate-fade-in ${
                           isCorrect

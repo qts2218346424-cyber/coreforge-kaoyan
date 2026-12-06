@@ -8,6 +8,70 @@ import rehypeKatex from 'rehype-katex'
 import 'katex/dist/katex.min.css'
 import 'highlight.js/styles/github-dark.css'
 import { Copy, Check, ChevronDown, Sparkles } from 'lucide-react'
+
+let katexFontsWarmed = false
+function warmKatexFonts(onReady?: () => void) {
+  if (typeof document === 'undefined' || !('fonts' in document) || katexFontsWarmed) return
+  const specs = [
+    '400 1em KaTeX_Main',
+    '700 1em KaTeX_Main',
+    'italic 400 1em KaTeX_Math',
+    'italic 700 1em KaTeX_Math',
+    '400 1em KaTeX_AMS',
+    '400 1em KaTeX_Size1',
+    '400 1em KaTeX_Size2',
+  ]
+  katexFontsWarmed = true
+  Promise.allSettled(specs.map((f) => document.fonts.load(f))).then(() => {
+    onReady?.()
+  })
+}
+
+function MarkdownImageWithSkeleton({ src, alt, ...props }: { src: string; alt?: string; [k: string]: any }) {
+  const [loaded, setLoaded] = useState(false)
+  const [errored, setErrored] = useState(false)
+  const isExamFigure = src.startsWith('/images/exam-figures/')
+  return (
+    <span className="block my-3 text-center">
+      <span
+        className={`relative inline-flex items-center justify-center max-w-full rounded-xl border border-cream-200 dark:border-slate-800 shadow-sm bg-white dark:bg-slate-900 overflow-hidden ${
+          !loaded && !errored ? 'min-w-[220px] min-h-[150px]' : ''
+        }`}
+      >
+        {!loaded && !errored && (
+          <span
+            aria-hidden="true"
+            className="absolute inset-0 flex flex-col items-center justify-center gap-2 bg-slate-100/90 dark:bg-slate-800/80 animate-pulse px-4"
+          >
+            <span className="w-8 h-8 rounded-full border-2 border-indigo-400/50 border-t-indigo-600 animate-spin" />
+            <span className="text-[11px] font-medium text-slate-500 dark:text-slate-400">
+              正在载入真题配图…
+            </span>
+          </span>
+        )}
+        {errored ? (
+          <span className="px-4 py-6 text-xs text-slate-500 dark:text-slate-400">
+            配图加载失败（{alt || '真题插图'}）
+          </span>
+        ) : (
+          <img
+            src={src}
+            alt={alt || '笔记插图'}
+            loading={isExamFigure ? 'eager' : 'lazy'}
+            decoding="async"
+            onLoad={() => setLoaded(true)}
+            onError={() => setErrored(true)}
+            className={`inline-block max-w-full object-contain max-h-[520px] transition-opacity duration-200 ${
+              loaded ? 'opacity-100' : 'opacity-0'
+            }`}
+            {...props}
+          />
+        )}
+      </span>
+      {alt && <span className="block mt-1 text-xs text-slate-400 dark:text-slate-500 italic">{alt}</span>}
+    </span>
+  )
+}
 import {
   fetchValidWikilinks,
   hasValidWikilinksLoaded,
@@ -1002,6 +1066,7 @@ export const MarkdownRenderer = memo(function MarkdownRenderer({
   const [wikilinkRev, setWikilinkRev] = useState(0)
 
   useEffect(() => {
+    warmKatexFonts()
     let mounted = true
     void fetchValidWikilinks().then(() => {
       if (mounted) setWikilinkRev(v => v + 1)
@@ -1068,29 +1133,7 @@ export const MarkdownRenderer = memo(function MarkdownRenderer({
 
         }
 
-        return (
-
-          <span className="block my-3 text-center">
-
-            <img
-
-              src={finalSrc}
-
-              alt={alt || '笔记插图'}
-
-              className="inline-block max-w-full rounded-xl border border-cream-200 dark:border-slate-800 shadow-sm object-contain max-h-[520px] hover:shadow-sm transition-shadow bg-white dark:bg-slate-900"
-
-              loading="lazy"
-
-              {...props}
-
-            />
-
-            {alt && <span className="block mt-1 text-xs text-slate-400 dark:text-slate-500 italic">{alt}</span>}
-
-          </span>
-
-        )
+        return <MarkdownImageWithSkeleton src={finalSrc} alt={alt} {...props} />
 
       },
 

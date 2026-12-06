@@ -43,8 +43,9 @@ export default function MarkedPassageText({
             </button>
             {pc.underlined && (
               <span
-                className={`underline decoration-2 underline-offset-[5px] decoration-indigo-500/80 dark:decoration-indigo-400/80 ${
-                  active ? 'bg-indigo-50 dark:bg-indigo-950/40 rounded-sm' : ''
+                data-underlined="true"
+                className={`inline underline decoration-2 underline-offset-[5px] decoration-indigo-600/85 dark:decoration-indigo-400/90 border-b-2 border-indigo-500/75 dark:border-indigo-400/80 pb-[1px] ${
+                  active ? 'bg-indigo-100/75 dark:bg-indigo-950/60 rounded-xs px-0.5' : ''
                 }`}
               >
                 {pc.underlined}

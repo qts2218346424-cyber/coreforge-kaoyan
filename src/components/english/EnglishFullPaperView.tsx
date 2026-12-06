@@ -20,6 +20,8 @@ import {
   History,
   Trash2,
   X,
+  AlertTriangle,
+  LogOut,
 } from 'lucide-react'
 import {
   ENGLISH_FULL_EXAM_PAPERS,
@@ -344,6 +346,9 @@ export default function EnglishFullPaperView({
   const [pendingStartModularSection, setPendingStartModularSection] =
     useState<SectionKey | null>(null)
   const [pendingDraftInfo, setPendingDraftInfo] = useState<EnglishMockDraft | null>(null)
+  // 内置退出模考确认 & 交卷二次确认弹窗（彻底规避 WebView 屏蔽 window.confirm）
+  const [exitConfirmModalOpen, setExitConfirmModalOpen] = useState<boolean>(false)
+  const [submitConfirmModalOpen, setSubmitConfirmModalOpen] = useState<boolean>(false)
 
   // ── 模块化套卷状态 ───────────────────────────────────────────
   const [activeModularSection, setActiveModularSection] = useState<SectionKey>('cloze')
@@ -486,10 +491,17 @@ export default function EnglishFullPaperView({
     }
   }, [rawPaperQuestions, rawUserAnswers])
 
-  // 倒计时计时器
+  const rawAnsweredCount = useMemo(
+    () => rawPaperQuestions.filter((q) => Boolean(rawUserAnswers[q.id]?.trim())).length,
+    [rawPaperQuestions, rawUserAnswers]
+  )
+
+  const isSubmittedLock = currentPaper?.kind === 'full_raw' && rawIsSubmitted
+
+  // 倒计时计时器（全卷交卷复盘后强制停表锁定）
   useEffect(() => {
     let timer: ReturnType<typeof setInterval> | null = null
-    if (isExamMode && isTimerRunning && timerSeconds > 0) {
+    if (isExamMode && isTimerRunning && !isSubmittedLock && timerSeconds > 0) {
       timer = setInterval(() => {
         setTimerSeconds((prev) => Math.max(0, prev - 1))
       }, 1000)
@@ -497,7 +509,7 @@ export default function EnglishFullPaperView({
     return () => {
       if (timer) clearInterval(timer)
     }
-  }, [isExamMode, isTimerRunning, timerSeconds])
+  }, [isExamMode, isTimerRunning, isSubmittedLock, timerSeconds])
 
   // 进入全屏模考界面时锁定底层页面滚动
   useEffect(() => {
@@ -665,12 +677,39 @@ export default function EnglishFullPaperView({
     enterFreshExam(targetSec)
   }
 
-  const handleExitExam = () => {
-    persistCurrentDraft(timerSeconds)
-    if (window.confirm('确定要退出当前全真模考吗？您的作答进度与剩余时间已自动保存，下次进入可选择继续作答或重新开始。')) {
+  const performExitExam = useCallback(
+    (goToPractice?: boolean) => {
+      persistCurrentDraft(timerSeconds)
+      setExitConfirmModalOpen(false)
+      setSubmitConfirmModalOpen(false)
       setIsExamMode(false)
       setIsTimerRunning(false)
+      if (typeof window !== 'undefined') {
+        window.scrollTo({ top: 0, behavior: 'auto' })
+      }
+      if (goToPractice && onGoToPractice) {
+        onGoToPractice()
+      }
+    },
+    [persistCurrentDraft, timerSeconds, onGoToPractice]
+  )
+
+  const handleExitExam = () => {
+    persistCurrentDraft(timerSeconds)
+    const canExitDirectly =
+      currentPaper?.kind === 'full_raw' ? rawIsSubmitted || rawAnsweredCount === 0 : false
+    if (canExitDirectly) {
+      performExitExam(false)
+      return
     }
+    setExitConfirmModalOpen(true)
+  }
+
+  const handleConfirmSubmitRawPaper = () => {
+    setRawIsSubmitted(true)
+    setIsTimerRunning(false)
+    setSubmitConfirmModalOpen(false)
+    persistCurrentDraft(timerSeconds)
   }
 
   const handleSelectRawChoice = (questionId: string, optKey: string) => {
@@ -886,8 +925,11 @@ export default function EnglishFullPaperView({
     <div className="space-y-6 animate-fade-in font-sans">
       <WordLookupPopover state={lookupState} onClose={closeLookup} />
 
-      {/* 头部：考研英语学科整卷库与模考舱 */}
-      <div className="rounded-3xl border border-slate-200/90 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 sm:p-6 shadow-xs space-y-4">
+      {/* 模考打开期间隐藏大厅与选卷区，杜绝堆叠遮挡并消除粘性顶栏拦截 */}
+      {!isExamMode && (
+        <>
+          {/* 头部：考研英语学科整卷库与模考舱 */}
+          <div className="scroll-mt-20 rounded-3xl border border-slate-200/90 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 sm:p-6 shadow-xs space-y-4">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div>
             <div className="flex items-center gap-2">
@@ -1355,12 +1397,14 @@ export default function EnglishFullPaperView({
             </div>
           )}
       </div>
+        </>
+      )}
 
-      {/* ── 全真模考独立全屏新界面（Portal 挂载至 document.body，沉浸无干扰） ── */}
+      {/* ── 全真模考独立全屏新界面（Portal 挂载至 document.body，z-[75] 高于全局顶栏与伴学灵动岛） ── */}
       {isExamMode &&
         typeof document !== 'undefined' &&
         createPortal(
-          <div className="fixed inset-0 z-50 bg-[#f8fafc] dark:bg-slate-950 overflow-y-auto overscroll-contain animate-fade-in">
+          <div className="fixed inset-0 z-[75] bg-[#f8fafc] dark:bg-slate-950 overflow-y-auto overscroll-contain animate-fade-in">
             {/* 模考顶栏控制条（Sticky 吸顶） */}
             <div className="sticky top-0 z-20 bg-slate-900/95 backdrop-blur-md text-white shadow-md border-b border-slate-800">
               <div className="max-w-[1440px] mx-auto px-3 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-3">
@@ -1401,19 +1445,26 @@ export default function EnglishFullPaperView({
 
                   <div className="flex items-center gap-2 font-mono text-sm font-bold bg-white/10 px-3 py-1 rounded-xl">
                     <Clock className="w-4 h-4 text-amber-400" />
-                    <span className={timerSeconds < 600 ? 'text-rose-400 animate-pulse' : 'text-white'}>
+                    <span className={timerSeconds < 600 && !isSubmittedLock ? 'text-rose-400 animate-pulse' : 'text-white'}>
                       {formatTime(timerSeconds)}
                     </span>
+                    {isSubmittedLock && (
+                      <span className="ml-1 px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-300 text-[10px] font-sans font-semibold">
+                        已停表
+                      </span>
+                    )}
                   </div>
 
-                  <button
-                    type="button"
-                    onClick={() => setIsTimerRunning(!isTimerRunning)}
-                    className="p-1.5 rounded-lg bg-white/10 hover:bg-white/20 transition-colors cursor-pointer text-xs"
-                    title={isTimerRunning ? '暂停计时' : '继续计时'}
-                  >
-                    {isTimerRunning ? <Pause className="w-3.5 h-3.5" /> : <Play className="w-3.5 h-3.5" />}
-                  </button>
+                  {!isSubmittedLock && (
+                    <button
+                      type="button"
+                      onClick={() => setIsTimerRunning(!isTimerRunning)}
+                      className="p-1.5 rounded-lg bg-white/10 hover:bg-white/20 transition-colors cursor-pointer text-xs"
+                      title={isTimerRunning ? '暂停计时' : '继续计时'}
+                    >
+                      {isTimerRunning ? <Pause className="w-3.5 h-3.5" /> : <Play className="w-3.5 h-3.5" />}
+                    </button>
+                  )}
 
                   {currentPaper.kind === 'full_raw' && (
                     rawIsSubmitted ? (
@@ -1424,10 +1475,7 @@ export default function EnglishFullPaperView({
                     ) : (
                       <button
                         type="button"
-                        onClick={() => {
-                          setRawIsSubmitted(true)
-                          setIsTimerRunning(false)
-                        }}
+                        onClick={() => setSubmitConfirmModalOpen(true)}
                         className="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-400 hover:to-teal-400 text-white text-xs font-extrabold shadow-md shadow-emerald-500/30 ring-1 ring-emerald-300/40 transition-all cursor-pointer active:scale-95 shrink-0"
                       >
                         <CheckCircle2 className="w-3.5 h-3.5" />
@@ -1624,31 +1672,36 @@ export default function EnglishFullPaperView({
                       )}
                     </button>
 
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setRawIsSubmitted(true)
-                        setIsTimerRunning(false)
-                      }}
-                      className="px-4 py-1.5 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white text-xs font-extrabold transition-all shadow-md shadow-emerald-600/25 ring-2 ring-emerald-500/20 cursor-pointer flex items-center gap-1.5 active:scale-95"
-                    >
-                      <CheckCircle2 className="w-3.5 h-3.5" />
-                      <span>提交并全卷评分</span>
-                    </button>
-
-                    {rawIsSubmitted && (
+                    {!rawIsSubmitted ? (
                       <button
                         type="button"
-                        onClick={() => {
-                          setRawIsSubmitted(false)
-                          setRawUserAnswers({})
-                          setRawShowExplanations({})
-                        }}
-                        className="p-1.5 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300 text-xs transition-colors cursor-pointer"
-                        title="清空重刷"
+                        onClick={() => setSubmitConfirmModalOpen(true)}
+                        className="px-4 py-1.5 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white text-xs font-extrabold transition-all shadow-md shadow-emerald-600/25 ring-2 ring-emerald-500/20 cursor-pointer flex items-center gap-1.5 active:scale-95"
                       >
-                        <RotateCcw className="w-3.5 h-3.5" />
+                        <CheckCircle2 className="w-3.5 h-3.5" />
+                        <span>提交并全卷评分</span>
                       </button>
+                    ) : (
+                      <>
+                        <span className="px-3 py-1.5 rounded-xl bg-emerald-50 dark:bg-emerald-950/50 border border-emerald-200 dark:border-emerald-800 text-emerald-700 dark:text-emerald-300 text-xs font-bold inline-flex items-center gap-1">
+                          <CheckCircle2 className="w-3.5 h-3.5" />
+                          <span>全卷已评 · 精解开放中</span>
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setRawIsSubmitted(false)
+                            setRawUserAnswers({})
+                            setRawShowExplanations({})
+                            setTimerSeconds((currentPaper?.durationMinutes || 180) * 60)
+                            setIsTimerRunning(true)
+                          }}
+                          className="p-1.5 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300 text-xs transition-colors cursor-pointer"
+                          title="清空重刷"
+                        >
+                          <RotateCcw className="w-3.5 h-3.5" />
+                        </button>
+                      </>
                     )}
                   </div>
                 </div>
@@ -2188,6 +2241,149 @@ export default function EnglishFullPaperView({
                   className="w-full py-2.5 px-4 rounded-2xl text-slate-500 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 font-semibold text-xs transition-colors cursor-pointer"
                 >
                   取消
+                </button>
+              </div>
+            </div>
+          </div>,
+          document.body
+        )}
+
+      {/* ── 退出模考确认弹窗（Portal z-[90]，替代原生 window.confirm） ── */}
+      {exitConfirmModalOpen &&
+        typeof document !== 'undefined' &&
+        createPortal(
+          <div
+            className="fixed inset-0 z-[90] bg-slate-950/60 backdrop-blur-xs flex items-center justify-center p-4 animate-in fade-in"
+            onClick={(e) => {
+              if (e.target === e.currentTarget) setExitConfirmModalOpen(false)
+            }}
+          >
+            <div className="bg-white dark:bg-slate-900 rounded-3xl border border-slate-200 dark:border-slate-800 shadow-2xl max-w-md w-full p-6 space-y-5 font-sans">
+              <div className="flex items-start justify-between gap-3">
+                <div className="flex items-center gap-3">
+                  <div className="w-10 h-10 rounded-2xl bg-amber-50 dark:bg-amber-950/60 text-amber-600 dark:text-amber-400 flex items-center justify-center shrink-0">
+                    <LogOut className="w-5 h-5" />
+                  </div>
+                  <div>
+                    <h3 className="text-base font-black text-slate-900 dark:text-slate-100">
+                      确认退出全真模考？
+                    </h3>
+                    <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                      当前作答进度与剩余倒计时已自动保存至本地草稿，下次可断点续考。
+                    </p>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setExitConfirmModalOpen(false)}
+                  className="p-1.5 rounded-xl text-slate-400 hover:text-slate-600 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+
+              {currentPaper.kind === 'full_raw' && (
+                <div className="rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/80 dark:border-slate-700 p-3.5 text-xs flex items-center justify-between">
+                  <span className="text-slate-500 dark:text-slate-400">当前已作答题数</span>
+                  <span className="font-mono font-bold text-indigo-600 dark:text-indigo-400">
+                    {rawAnsweredCount} / {rawPaperQuestions.length} 题
+                  </span>
+                </div>
+              )}
+
+              <div className="flex flex-col gap-2.5">
+                <button
+                  type="button"
+                  onClick={() => setExitConfirmModalOpen(false)}
+                  className="w-full py-2.5 px-4 rounded-2xl bg-indigo-600 hover:bg-indigo-500 text-white font-bold text-xs transition-all cursor-pointer"
+                >
+                  继续当前考试
+                </button>
+                <button
+                  type="button"
+                  onClick={() => performExitExam(false)}
+                  className="w-full py-2.5 px-4 rounded-2xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-200 font-bold text-xs transition-all cursor-pointer"
+                >
+                  退出模考，返回真题套卷库
+                </button>
+                {onGoToPractice && (
+                  <button
+                    type="button"
+                    onClick={() => performExitExam(true)}
+                    className="w-full py-2.5 px-4 rounded-2xl bg-indigo-50 dark:bg-indigo-950/40 hover:bg-indigo-100 dark:hover:bg-indigo-900/50 text-indigo-700 dark:text-indigo-300 border border-indigo-200/70 dark:border-indigo-800/60 font-bold text-xs inline-flex items-center justify-center gap-1.5 transition-all cursor-pointer"
+                  >
+                    <span>保存并前往分题型专项刷题</span>
+                    <ArrowRight className="w-3.5 h-3.5" />
+                  </button>
+                )}
+              </div>
+            </div>
+          </div>,
+          document.body
+        )}
+
+      {/* ── 交卷二次确认弹窗（Portal z-[90]，防止 0 题或误触直接交卷） ── */}
+      {submitConfirmModalOpen &&
+        typeof document !== 'undefined' &&
+        createPortal(
+          <div
+            className="fixed inset-0 z-[90] bg-slate-950/60 backdrop-blur-xs flex items-center justify-center p-4 animate-in fade-in"
+            onClick={(e) => {
+              if (e.target === e.currentTarget) setSubmitConfirmModalOpen(false)
+            }}
+          >
+            <div className="bg-white dark:bg-slate-900 rounded-3xl border border-slate-200 dark:border-slate-800 shadow-2xl max-w-md w-full p-6 space-y-5 font-sans">
+              <div className="flex items-start justify-between gap-3">
+                <div className="flex items-center gap-3">
+                  <div className="w-10 h-10 rounded-2xl bg-emerald-50 dark:bg-emerald-950/60 text-emerald-600 dark:text-emerald-400 flex items-center justify-center shrink-0">
+                    <AlertTriangle className="w-5 h-5" />
+                  </div>
+                  <div>
+                    <h3 className="text-base font-black text-slate-900 dark:text-slate-100">
+                      确认提交并结算全卷？
+                    </h3>
+                    <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                      {currentPaper.title}
+                    </p>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setSubmitConfirmModalOpen(false)}
+                  className="p-1.5 rounded-xl text-slate-400 hover:text-slate-600 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+
+              <div className="rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/80 dark:border-slate-700 p-4 space-y-2 text-xs">
+                <div className="flex items-center justify-between">
+                  <span className="text-slate-500 dark:text-slate-400">已作答进度</span>
+                  <span className="font-mono font-bold text-indigo-600 dark:text-indigo-400">
+                    {rawAnsweredCount} / {rawPaperQuestions.length} 题
+                  </span>
+                </div>
+                {rawPaperQuestions.length - rawAnsweredCount > 0 && (
+                  <div className="pt-1.5 border-t border-slate-200/70 dark:border-slate-700 text-amber-700 dark:text-amber-300 font-semibold leading-relaxed">
+                    ⚠️ 当前仍有 {rawPaperQuestions.length - rawAnsweredCount} 题尚未作答。确认交卷后计时器将立即停表，并进入只读精解复盘模式。
+                  </div>
+                )}
+              </div>
+
+              <div className="flex items-center gap-2.5">
+                <button
+                  type="button"
+                  onClick={() => setSubmitConfirmModalOpen(false)}
+                  className="flex-1 py-2.5 px-4 rounded-2xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 font-bold text-xs transition-colors cursor-pointer"
+                >
+                  返回继续作答
+                </button>
+                <button
+                  type="button"
+                  onClick={handleConfirmSubmitRawPaper}
+                  className="flex-1 py-2.5 px-4 rounded-2xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white font-bold text-xs shadow-sm transition-all cursor-pointer"
+                >
+                  确认交卷并停表
                 </button>
               </div>
             </div>

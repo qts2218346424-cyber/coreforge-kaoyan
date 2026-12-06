@@ -86,17 +86,18 @@ export default function EnglishTranslationViewer({
     setRevealedAnswers((prev) => ({ ...prev, [num]: !prev[num] }))
   }
 
+  const [confirmReset, setConfirmReset] = useState(false)
+
   const handleReset = () => {
-    if (window.confirm('确定要清空翻译作答内容吗？')) {
-      setUserInputs({})
-      setRevealedAnswers({})
-      setAiGradingText({})
-      setAiGradingError({})
-      try {
-        localStorage.removeItem(`${STORAGE_KEY_TRANS_PREFIX}${exam.id}`)
-      } catch {
-        // ignore
-      }
+    setUserInputs({})
+    setRevealedAnswers({})
+    setAiGradingText({})
+    setAiGradingError({})
+    setConfirmReset(false)
+    try {
+      localStorage.removeItem(`${STORAGE_KEY_TRANS_PREFIX}${exam.id}`)
+    } catch {
+      // ignore
     }
   }
 
@@ -268,14 +269,34 @@ ${draft}
             ))}
           </div>
 
-          <button
-            type="button"
-            onClick={handleReset}
-            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl text-slate-500 dark:text-slate-400 hover:text-rose-600 dark:hover:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/40 transition-colors cursor-pointer"
-          >
-            <RotateCcw className="w-3.5 h-3.5" />
-            <span>清空作答</span>
-          </button>
+          {confirmReset ? (
+            <div className="inline-flex items-center gap-1.5 rounded-xl bg-rose-50 dark:bg-rose-950/50 border border-rose-200 dark:border-rose-800 px-2 py-1 text-xs">
+              <span className="text-rose-700 dark:text-rose-300 font-semibold">确认清空？</span>
+              <button
+                type="button"
+                onClick={handleReset}
+                className="px-2 py-0.5 rounded-lg bg-rose-600 hover:bg-rose-500 text-white font-bold cursor-pointer"
+              >
+                确定
+              </button>
+              <button
+                type="button"
+                onClick={() => setConfirmReset(false)}
+                className="px-2 py-0.5 rounded-lg text-slate-600 dark:text-slate-300 hover:bg-slate-200/70 dark:hover:bg-slate-700 cursor-pointer"
+              >
+                取消
+              </button>
+            </div>
+          ) : (
+            <button
+              type="button"
+              onClick={() => setConfirmReset(true)}
+              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl text-slate-500 dark:text-slate-400 hover:text-rose-600 dark:hover:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/40 transition-colors cursor-pointer"
+            >
+              <RotateCcw className="w-3.5 h-3.5" />
+              <span>清空作答</span>
+            </button>
+          )}
         </div>
       </div>
 

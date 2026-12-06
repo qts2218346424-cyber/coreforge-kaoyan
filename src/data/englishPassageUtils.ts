@@ -191,12 +191,69 @@ export function parseOrderingInfo(
 }
 
 // ── 阅读定位段推断 ───────────────────────────────────────────────
-// 题干里常写 "According to Paragraph 3" / "in Paragraph 2"，据此定位；无则默认 1。
-export function inferTargetParagraph(stem: string, paraCount: number): number {
+// 综合匹配：
+// 1. 英文题干中的 "Paragraph 3" / "Para. 2"
+// 2. 解析中的中文段落线索（"首段"/"第一段"、"末段"/"最后一段"、"第3段"/"第三段"）
+// 3. 题干专有名词（如人名 Brooks / Orlando）在正文段落中的命中位置
+// 无则默认 1。
+const CN_NUM_MAP: Record<string, number> = {
+  一: 1,
+  二: 2,
+  三: 3,
+  四: 4,
+  五: 5,
+  六: 6,
+  七: 7,
+  八: 8,
+  九: 9,
+  十: 10,
+}
+
+const ENTITY_STOPWORDS = new Set([
+  'What', 'Which', 'Who', 'Whom', 'Whose', 'Where', 'When', 'Why', 'How',
+  'According', 'Paragraph', 'Author', 'Text', 'Passage', 'The', 'From',
+  'In', 'On', 'At', 'By', 'For', 'To', 'As', 'It', 'This', 'That', 'These',
+])
+
+export function inferTargetParagraph(
+  stem: string,
+  paraCount: number,
+  explanation?: string,
+  paragraphs?: string[],
+): number {
+  const safeCount = Math.max(1, paraCount)
+  const clamp = (n: number) => Math.max(1, Math.min(n, safeCount))
+
   const m = String(stem || '').match(/(?:Paragraph|Para\.?)\s+(\d+)/i)
-  const n = m ? parseInt(m[1], 10) : 1
-  if (!Number.isFinite(n) || n < 1) return 1
-  return Math.min(n, Math.max(1, paraCount))
+  if (m) {
+    const n = parseInt(m[1], 10)
+    if (Number.isFinite(n) && n >= 1) return clamp(n)
+  }
+
+  const exp = String(explanation || '')
+  if (exp) {
+    if (/(?:最后一段|末段|尾段)/.test(exp)) return safeCount
+    if (/(?:首段|第一段|第\s*1\s*段)/.test(exp)) return 1
+    const cnMatch = exp.match(/第\s*([二三四五六七八九十]|\d+)\s*段/)
+    if (cnMatch) {
+      const token = cnMatch[1]
+      const parsed = /^\d+$/.test(token) ? parseInt(token, 10) : CN_NUM_MAP[token]
+      if (parsed && parsed >= 1) return clamp(parsed)
+    }
+  }
+
+  if (paragraphs && paragraphs.length > 0) {
+    const entityTokens = [...String(stem || '').matchAll(/\b([A-Z][a-zA-Z]{2,})\b/g)]
+      .map((em) => em[1])
+      .filter((w) => !ENTITY_STOPWORDS.has(w))
+    for (const entity of entityTokens) {
+      const re = new RegExp(`\\b${entity.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`)
+      const hitIdx = paragraphs.findIndex((p) => re.test(p))
+      if (hitIdx >= 0) return clamp(hitIdx + 1)
+    }
+  }
+
+  return 1
 }
 
 // ── 题干拆分：instruction / stem / material ─────────────────────

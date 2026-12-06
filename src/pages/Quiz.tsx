@@ -72,6 +72,7 @@ const ScoreGapCard = lazy(() => import('../components/score/ScoreGapCard'))
 import { convertErrorToActiveQuestion } from '../features/quiz/utils/errorQuestions'
 import type { ErrorNotebookStats } from '../services/api'
 import { resolveAlgorithmSandboxTarget, type AlgorithmQuestion } from '../data/algorithmQuestions'
+import { buildSafeQuestionPreview } from '../utils/latexPreview'
 
 // 内存级题库缓存，切页秒开不闪烁
 let cachedCustomQuestionsList: ActiveQuizQuestion[] | null = null
@@ -1900,7 +1901,7 @@ export default function Quiz() {
     const effectiveCount = Math.min(questionCount, Math.max(1, maxQuestions))
 
     return (
-      <div className="mx-auto max-w-[1520px] w-full min-w-0 space-y-4 sm:space-y-6 pb-36 md:pb-0 animate-fade-in-up">
+      <div className="mx-auto max-w-[1520px] w-full min-w-0 space-y-4 sm:space-y-6 pb-36 md:pb-24 animate-fade-in-up">
         {/* ── 📌 上次刷题进度未完成 · 一键回溯看板 ── */}
         {savedProgress && (
           <div className="bento-card rounded-2xl border-2 border-indigo-200/90 bg-gradient-to-r from-indigo-50/80 via-white to-sky-50/70 p-4 sm:p-5 shadow-xs relative overflow-hidden transition-all">
@@ -1943,15 +1944,30 @@ export default function Quiz() {
                   </span>
                 </div>
 
-                {/* 进度条 */}
-                <div className="w-full max-w-lg bg-slate-200/80 h-2 rounded-full overflow-hidden mt-1">
-                  <div
-                    className="bg-indigo-600 h-full rounded-full transition-all duration-300"
-                    style={{
-                      width: `${Math.min(100, Math.max(4, Math.round(((savedProgress.currentIndex + 1) / Math.max(1, savedProgress.questions.length)) * 100)))}%`
-                    }}
-                  />
-                </div>
+                {/* 已答进度条 */}
+                {(() => {
+                  const answeredCount = Object.keys(savedProgress.answers || {}).filter((k) =>
+                    Boolean(savedProgress.answers[k])
+                  ).length
+                  const answeredPct = Math.min(
+                    100,
+                    Math.max(0, Math.round((answeredCount / Math.max(1, savedProgress.questions.length)) * 100))
+                  )
+                  return (
+                    <div className="w-full max-w-lg flex items-center gap-2 mt-1">
+                      <span className="text-[11px] font-medium text-slate-500 shrink-0">已答进度</span>
+                      <div className="flex-1 bg-slate-200/80 h-2 rounded-full overflow-hidden">
+                        <div
+                          className="bg-emerald-500 h-full rounded-full transition-all duration-300"
+                          style={{ width: `${answeredPct}%` }}
+                        />
+                      </div>
+                      <span className="text-[11px] font-mono font-semibold text-emerald-700 shrink-0 tabular-nums">
+                        {answeredPct}%
+                      </span>
+                    </div>
+                  )
+                })()}
               </div>
 
               {/* 操作按钮区 */}
@@ -3053,7 +3069,7 @@ export default function Quiz() {
     }
 
     return (
-      <div className="mx-auto max-w-[1560px] w-full min-w-0 space-y-3 sm:space-y-4 pb-28 lg:pb-0 animate-fade-in-up">
+      <div className="mx-auto max-w-[1560px] w-full min-w-0 space-y-3 sm:space-y-4 pb-28 lg:pb-24 animate-fade-in-up">
         {/* ── 📱 移动端专属微型刷题控制条 (专为手机单手设计) ── */}
         <div className="sm:hidden bento-card rounded-2xl bg-white px-3 py-2 flex items-center justify-between gap-1.5 shadow-xs border border-slate-200/90 relative min-w-0 max-w-full">
           <div className="flex items-center gap-1.5 min-w-0 flex-1">
@@ -3953,11 +3969,7 @@ export default function Quiz() {
                         const yearBadge = match.year
                           ? `${match.year} ${q.scope?.[0] || q.subject}`
                           : q.paperTitle || q.subject
-                        const stemPreview = q.question
-                          .replace(/^【[^】]{2,40}】/, '')
-                          .replace(/\s+/g, ' ')
-                          .trim()
-                          .slice(0, 72)
+                        const stemPreview = buildSafeQuestionPreview(q.question, 84)
 
                         return (
                           <button
@@ -3985,7 +3997,7 @@ export default function Quiz() {
                                 {match.relationReason}
                               </span>
                             </div>
-                            <div className="text-xs text-slate-700 line-clamp-2 leading-relaxed group-hover:text-slate-900">
+                            <div className="text-xs text-slate-700 max-h-[3.8em] overflow-hidden leading-relaxed group-hover:text-slate-900 quiz-stem-scroll">
                               <MarkdownRenderer content={stemPreview} inline />
                             </div>
                           </button>
@@ -4737,7 +4749,7 @@ export default function Quiz() {
     const gradeEmoji = percentage >= 80 ? '🎉' : percentage >= 60 ? '💪' : '📚'
 
     return (
-      <div className="mx-auto max-w-[1280px] w-full min-w-0 space-y-5 sm:space-y-6 pb-28 lg:pb-0 animate-fade-in-up">
+      <div className="mx-auto max-w-[1280px] w-full min-w-0 space-y-5 sm:space-y-6 pb-28 lg:pb-24 animate-fade-in-up">
         {/* Results Hero Header */}
         <div className="bento-card rounded-2xl border border-slate-200/80 bg-white shadow-xs p-5 sm:p-7 flex flex-col md:flex-row md:items-center justify-between gap-5 sm:gap-6">
           <div className="flex-1 min-w-0 w-full">
