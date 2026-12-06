@@ -21,6 +21,7 @@ export const avlTreeCourseware: InteractiveCoursewareItem = {
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <style>
   :root {
+    color-scheme: dark;
     --bg-color: #0b0f19;
     --card-bg: #121827;
     --border-color: #1f293d;
@@ -32,12 +33,26 @@ export const avlTreeCourseware: InteractiveCoursewareItem = {
     --warning: #f59e0b;
     --danger: #ef4444;
   }
-  * { box-sizing: border-box; margin: 0; padding: 0; }
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+    scrollbar-width: thin;
+    scrollbar-color: rgba(148, 163, 184, 0.28) transparent;
+  }
+  *::-webkit-scrollbar { width: 5px; height: 5px; }
+  *::-webkit-scrollbar-track { background: transparent; }
+  *::-webkit-scrollbar-thumb {
+    background: rgba(148, 163, 184, 0.28);
+    border-radius: 999px;
+  }
+  *::-webkit-scrollbar-thumb:hover { background: rgba(56, 189, 248, 0.45); }
+  html, body { color-scheme: dark; }
   body {
     background: var(--bg-color);
     color: var(--text-primary);
     font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-    padding: 16px;
+    padding: 12px;
     height: 100vh;
     display: flex;
     flex-direction: column;
@@ -47,17 +62,17 @@ export const avlTreeCourseware: InteractiveCoursewareItem = {
     display: flex;
     justify-content: space-between;
     align-items: center;
-    padding-bottom: 12px;
+    padding-bottom: 8px;
     border-bottom: 1px solid var(--border-color);
-    margin-bottom: 12px;
+    margin-bottom: 10px;
     flex-shrink: 0;
   }
   h1 { font-size: 16px; font-weight: 700; color: var(--accent); display: flex; align-items: center; gap: 8px; }
   .badge { background: rgba(56,189,248,0.15); color: #38bdf8; font-size: 11px; padding: 2px 8px; border-radius: 999px; border: 1px solid rgba(56,189,248,0.3); }
   .layout {
     display: grid;
-    grid-template-columns: 340px 1fr;
-    gap: 12px;
+    grid-template-columns: 310px 1fr;
+    gap: 10px;
     flex: 1;
     min-height: 0;
   }
@@ -65,10 +80,10 @@ export const avlTreeCourseware: InteractiveCoursewareItem = {
     background: var(--card-bg);
     border: 1px solid var(--border-color);
     border-radius: 12px;
-    padding: 14px;
+    padding: 12px;
     display: flex;
     flex-direction: column;
-    gap: 12px;
+    gap: 10px;
     overflow-y: auto;
   }
   .canvas-panel {
@@ -122,7 +137,7 @@ export const avlTreeCourseware: InteractiveCoursewareItem = {
     font-family: monospace;
     font-size: 11px;
     color: #38bdf8;
-    max-height: 140px;
+    max-height: 112px;
     overflow-y: auto;
     line-height: 1.5;
   }

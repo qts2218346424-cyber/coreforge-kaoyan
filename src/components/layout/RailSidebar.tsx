@@ -14,7 +14,6 @@ import {
   Landmark,
   Layers,
   MessageCircle,
-  Network,
   PanelLeftClose,
   PanelLeftOpen,
   RotateCcw,
@@ -64,7 +63,6 @@ const RAIL_GROUPS: RailNavGroup[] = [
     title: '输入与建构',
     items: [
       { id: 'editor', label: 'Obsidian 笔记', to: '/editor', icon: FileEdit, dataTour: 'nav-editor' },
-      { id: 'graph', label: '3D 知识拓扑', to: '/study?tab=graph', icon: Network },
       { id: 'coursewares', label: '交互式课件库', to: '/study?tab=coursewares', icon: Boxes, dataTour: 'nav-study' },
     ],
   },
@@ -168,7 +166,7 @@ export default function RailSidebar({
   return (
     <aside
       aria-label="主控舱侧边导航"
-      className={`hidden md:flex flex-col shrink-0 sticky top-0 h-dvh border-r backdrop-blur-xl z-30 transition-[width] duration-200 ease-out motion-reduce:transition-none ${sidebarSurface} ${
+      className={`hidden md:flex flex-col shrink-0 sticky top-0 h-dvh border-r z-30 transition-[width] duration-200 ease-out motion-reduce:transition-none ${sidebarSurface} ${
         collapsed ? 'w-[64px]' : 'w-[220px]'
       }`}
     >

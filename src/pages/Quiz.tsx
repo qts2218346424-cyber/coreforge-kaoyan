@@ -1,4 +1,10 @@
 import { getAuthHeaders, getStoredUser } from '../services/auth'
+import { useAuth } from '../contexts/AuthContext'
+import {
+  isDomainEnabled,
+  isMathSubSubjectEnabled,
+  getPreferredMathCategory,
+} from '../utils/examProfile'
 import { useState, useEffect, useRef, useCallback, useMemo, lazy, Suspense } from 'react'
 import { createPortal } from 'react-dom'
 import { useSearchParams, Link, useNavigate } from 'react-router-dom'
@@ -235,15 +241,28 @@ function clearQuizProgressFromStorage(): void {
 // ── Main Component ──────────────────────────────────────────────────────────
 
 export default function Quiz() {
+  const { user, examProfile: authExamProfile } = useAuth()
+  const examProfile = authExamProfile || user?.examProfile
   const [searchParams] = useSearchParams()
   const navigate = useNavigate()
   const [view, setView] = useState<ViewMode>('start')
 
   // Subject and category filters（组卷模式默认全不选，由用户自行勾选）
   const [domainFilter, setDomainFilter] = useState<'all' | ResourceDomain>('all')
-  const [mathCategory, setMathCategory] = useState<MathCategory | 'all'>('all')
+  const [mathCategory, setMathCategory] = useState<MathCategory | 'all'>(() => getPreferredMathCategory(examProfile))
   const [selectedSubjects, setSelectedSubjects] = useState<Set<AllSubject>>(() => new Set())
   const [quizQuestionFormat, setQuizQuestionFormat] = useState<QuestionFormatFilter>('all')
+
+  // 当学情画像变动时同步数学卷种默认项与越权领域筛选
+  useEffect(() => {
+    const preferredMath = getPreferredMathCategory(examProfile)
+    if (preferredMath !== 'all') {
+      setMathCategory(preferredMath)
+    }
+    if (domainFilter !== 'all' && !isDomainEnabled(examProfile, domainFilter)) {
+      setDomainFilter('all')
+    }
+  }, [examProfile, domainFilter])
 
   // Practice mode & question count
   const [mode, setMode] = useState<QuizMode>('practice')
@@ -673,10 +692,14 @@ export default function Quiz() {
     showExamToast(`已启动【${keywordParam || subjectParam}】提分急救专练（共 ${finalSelected.length} 题）`, 'info')
   }, [searchParams, unifiedQuestionPool, showExamToast])
 
-  const populatedTopics = useMemo(
-    () => buildPopulatedTopicCategories(unifiedQuestionPool, mathCategory),
-    [unifiedQuestionPool, mathCategory]
-  )
+  const populatedTopics = useMemo(() => {
+    const raw = buildPopulatedTopicCategories(unifiedQuestionPool, mathCategory)
+    return raw.filter(t => {
+      if (!isDomainEnabled(examProfile, t.domain)) return false
+      if (t.domain === 'math' && !isMathSubSubjectEnabled(examProfile, t.subjectGroup)) return false
+      return true
+    })
+  }, [unifiedQuestionPool, mathCategory, examProfile])
 
   const availableSubjectInfos = useMemo(() => {
     const knownKeys = new Set(ALL_SUBJECTS.map(s => s.key))
@@ -693,11 +716,18 @@ export default function Quiz() {
         })
       }
     }
-    return [...ALL_SUBJECTS, ...dynamicExtras]
-  }, [customQuestions])
+    return [...ALL_SUBJECTS, ...dynamicExtras].filter(s => {
+      if (!isDomainEnabled(examProfile, s.domain)) return false
+      if (s.domain === 'math' && !isMathSubSubjectEnabled(examProfile, s.key)) return false
+      return true
+    })
+  }, [customQuestions, examProfile])
 
   const allAvailableQuestions = useMemo(() => {
     return unifiedQuestionPool.filter(q => {
+      const qDomain = q.domain || 'general'
+      if (!isDomainEnabled(examProfile, qDomain)) return false
+      if (qDomain === 'math' && !isMathSubSubjectEnabled(examProfile, q.subject)) return false
       if (!selectedSubjects.has(q.subject)) return false
       if (domainFilter !== 'all' && q.domain !== domainFilter) return false
       if (q.domain === 'math' && mathCategory !== 'all') {
@@ -711,7 +741,7 @@ export default function Quiz() {
       }
       return true
     })
-  }, [unifiedQuestionPool, selectedSubjects, domainFilter, mathCategory, quizQuestionFormat, selectedCsChapters])
+  }, [unifiedQuestionPool, selectedSubjects, domainFilter, mathCategory, quizQuestionFormat, selectedCsChapters, examProfile])
 
   const displayedSubjects = useMemo(() => {
     if (domainFilter === 'all') {
@@ -2272,6 +2302,7 @@ export default function Quiz() {
               >
                 全部学科
               </button>
+              {isDomainEnabled(examProfile, 'math') && (
               <button
                 onClick={() => handleDomainFilterChange('math')}
                 className={`rounded-md px-3 py-1.5 text-xs font-medium transition-all cursor-pointer ${
@@ -2280,6 +2311,8 @@ export default function Quiz() {
               >
                 📐 考研数学
               </button>
+              )}
+              {isDomainEnabled(examProfile, 'cs_408') && (
               <button
                 onClick={() => handleDomainFilterChange('cs_408')}
                 className={`rounded-md px-3 py-1.5 text-xs font-medium transition-all cursor-pointer ${
@@ -2288,6 +2321,8 @@ export default function Quiz() {
               >
                 🖥️ 408 计算机
               </button>
+              )}
+              {isDomainEnabled(examProfile, 'english') && (
               <button
                 onClick={() => handleDomainFilterChange('english')}
                 className={`rounded-md px-3 py-1.5 text-xs font-medium transition-all cursor-pointer ${
@@ -2296,6 +2331,8 @@ export default function Quiz() {
               >
                 📘 考研英语
               </button>
+              )}
+              {isDomainEnabled(examProfile, 'politics') && (
               <button
                 onClick={() => handleDomainFilterChange('politics')}
                 className={`rounded-md px-3 py-1.5 text-xs font-medium transition-all cursor-pointer ${
@@ -2304,6 +2341,7 @@ export default function Quiz() {
               >
                 📕 考研政治
               </button>
+              )}
               <button
                 onClick={() => handleDomainFilterChange('general')}
                 className={`rounded-md px-3 py-1.5 text-xs font-medium transition-all cursor-pointer ${
@@ -2314,10 +2352,15 @@ export default function Quiz() {
               </button>
             </div>
 
-            {(domainFilter === 'math' || domainFilter === 'all') && (
+            {isDomainEnabled(examProfile, 'math') && (domainFilter === 'math' || domainFilter === 'all') && (
               <div className="flex items-center gap-1 ml-2 rounded-lg border border-slate-200/80 bg-slate-100/90 p-1 text-xs">
                 <span className="text-slate-400 pl-2 pr-1 text-2xs">卷种:</span>
-                {(['all', '数一', '数二', '数三'] as const).map((cat) => (
+                {(['all', '数一', '数二', '数三'] as const)
+                  .filter(cat => {
+                    const pref = getPreferredMathCategory(examProfile)
+                    return pref === 'all' || cat === 'all' || cat === pref
+                  })
+                  .map((cat) => (
                   <button
                     key={cat}
                     onClick={() => setMathCategory(cat)}
@@ -2333,6 +2376,7 @@ export default function Quiz() {
           </div>
 
           <div className="flex items-center gap-2.5">
+            {isDomainEnabled(examProfile, 'english') && (
             <Link
               to="/english"
               className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-indigo-50 hover:bg-indigo-100 text-indigo-700 text-xs font-semibold border border-indigo-200/60 transition-colors shadow-xs"
@@ -2340,6 +2384,8 @@ export default function Quiz() {
               <span>📖 考研英语专攻</span>
               <ArrowRight className="w-3 h-3" />
             </Link>
+            )}
+            {isDomainEnabled(examProfile, 'politics') && (
             <Link
               to="/politics"
               className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 text-xs font-semibold border border-rose-200/60 transition-colors shadow-xs"
@@ -2347,6 +2393,7 @@ export default function Quiz() {
               <span>🏛️ 考研政治专攻</span>
               <ArrowRight className="w-3 h-3" />
             </Link>
+            )}
             <button
               type="button"
               onClick={() => setSelectedSubjects(new Set(displayedSubjects.map(s => s.key)))}

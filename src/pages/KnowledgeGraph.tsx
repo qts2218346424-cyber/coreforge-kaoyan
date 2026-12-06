@@ -22,6 +22,8 @@ import {
   type MasteryPoint
 } from '../data/masteryData'
 import { useThemeStyle } from '../hooks/useThemeStyle'
+import { useAuth } from '../contexts/AuthContext'
+import { isDomainEnabled, isMathSubSubjectEnabled } from '../utils/examProfile'
 
 const allGroupColors: Record<string, string> = {
   ...groupColors,
@@ -199,6 +201,8 @@ export default function KnowledgeGraph({
   const [pickerDomain, setPickerDomain] = useState<'all' | 'cs_408' | 'math' | 'politics'>('all')
   const [pickerSearch, setPickerSearch] = useState('')
   const [rescueIndex, setRescueIndex] = useState(0)
+  const { user, examProfile: authExamProfile } = useAuth()
+  const examProfile = authExamProfile || user?.examProfile
 
   // 📖 色谱图与知识图谱专用使用说明弹窗状态
   const [showGuideModal, setShowGuideModal] = useState(false)
@@ -1590,15 +1594,25 @@ export default function KnowledgeGraph({
                   className="py-1.5 px-2.5 bg-surface/90 backdrop-blur-md border border-cream-200 rounded-xl text-xs text-warm-700 outline-none focus:border-accent-orange transition-colors shadow-sm cursor-pointer"
                 >
                   <option value="all">全部学科</option>
-                  <option value="cs_408">408 计算机</option>
-                  <option value="数据结构">数据结构</option>
-                  <option value="计算机组成原理">计组与流水线</option>
-                  <option value="操作系统">操作系统</option>
-                  <option value="计算机网络">计算机网络</option>
-                  <option value="math">考研数学</option>
-                  <option value="高等数学">高等数学</option>
-                  <option value="线性代数">线性代数</option>
-                  <option value="概率论">概率统计</option>
+                  {isDomainEnabled(examProfile, 'cs_408') && (
+                    <>
+                      <option value="cs_408">408 计算机</option>
+                      <option value="数据结构">数据结构</option>
+                      <option value="计算机组成原理">计组与流水线</option>
+                      <option value="操作系统">操作系统</option>
+                      <option value="计算机网络">计算机网络</option>
+                    </>
+                  )}
+                  {isDomainEnabled(examProfile, 'math') && (
+                    <>
+                      <option value="math">考研数学</option>
+                      <option value="高等数学">高等数学</option>
+                      <option value="线性代数">线性代数</option>
+                      {isMathSubSubjectEnabled(examProfile, '概率论') && (
+                        <option value="概率论">概率统计</option>
+                      )}
+                    </>
+                  )}
                 </select>
               )}
               <div className="relative">
@@ -1898,11 +1912,11 @@ export default function KnowledgeGraph({
             <div className="px-5 py-3 border-b border-slate-100 dark:border-slate-800 flex flex-col sm:flex-row sm:items-center gap-2.5 shrink-0">
               <div className="flex items-center gap-1.5 flex-wrap">
                 {([
-                  { key: 'all', label: `全部 (${INTERACTIVE_COURSEWARES.length})` },
-                  { key: 'cs_408', label: '408 计算机' },
-                  { key: 'math', label: '考研数学' },
-                  { key: 'politics', label: '考研政治' },
-                ] as const).map(tabItem => (
+                  { key: 'all' as const, label: `全部 (${INTERACTIVE_COURSEWARES.filter(cw => isDomainEnabled(examProfile, (cw.domain || 'general') as any)).length})` },
+                  ...(isDomainEnabled(examProfile, 'cs_408') ? [{ key: 'cs_408' as const, label: '408 计算机' }] : []),
+                  ...(isDomainEnabled(examProfile, 'math') ? [{ key: 'math' as const, label: '考研数学' }] : []),
+                  ...(isDomainEnabled(examProfile, 'politics') ? [{ key: 'politics' as const, label: '考研政治' }] : []),
+                ]).map(tabItem => (
                   <button
                     key={tabItem.key}
                     type="button"
@@ -1931,6 +1945,9 @@ export default function KnowledgeGraph({
 
             <div className="p-4 sm:p-5 overflow-y-auto grid grid-cols-1 sm:grid-cols-2 gap-3">
               {INTERACTIVE_COURSEWARES.filter(cw => {
+                const cwDomain = (cw.domain || 'general') as 'cs_408' | 'math' | 'english' | 'politics' | 'general'
+                if (!isDomainEnabled(examProfile, cwDomain)) return false
+                if (cwDomain === 'math' && !isMathSubSubjectEnabled(examProfile, cw.subject)) return false
                 if (pickerDomain !== 'all' && cw.domain !== pickerDomain) return false
                 const q = pickerSearch.trim().toLowerCase()
                 if (!q) return true

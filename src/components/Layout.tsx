@@ -414,10 +414,13 @@ export default function Layout({ children }: LayoutProps) {
       if (vv) {
         const heightDiff = window.innerHeight - vv.height
         if (heightDiff > 100) {
-          setKeyboardViewport({
-            height: Math.round(vv.height),
-            offsetTop: Math.max(0, Math.round(vv.offsetTop)),
-          })
+          const nextHeight = Math.round(vv.height)
+          const nextOffsetTop = Math.max(0, Math.round(vv.offsetTop))
+          setKeyboardViewport((prev) =>
+            prev && prev.height === nextHeight && prev.offsetTop === nextOffsetTop
+              ? prev
+              : { height: nextHeight, offsetTop: nextOffsetTop }
+          )
           setIsSoftKeyboardLikelyOpen(true)
           if (window.scrollY > 0) {
             window.scrollTo(0, 0)
@@ -425,7 +428,7 @@ export default function Layout({ children }: LayoutProps) {
           return
         }
       }
-      setKeyboardViewport(null)
+      setKeyboardViewport((prev) => (prev === null ? prev : null))
       const isCoarsePointer = typeof window.matchMedia === 'function' && window.matchMedia('(pointer: coarse)').matches
       const smallHeightWithFocus =
         isInputFocused &&
@@ -1497,17 +1500,6 @@ export default function Layout({ children }: LayoutProps) {
                       </Link>
                       )}
 
-                      {enabledModules.graph !== false && (
-                      <Link
-                        to="/graph"
-                        onClick={() => setMoreOpen(false)}
-                        className="w-full flex items-center gap-2 rounded-xl px-2.5 py-1.5 text-xs text-slate-700 hover:bg-slate-100 transition-colors cursor-pointer"
-                      >
-                        <Network className="h-3.5 w-3.5 text-indigo-600" />
-                        <span className="font-medium">知识图谱网络</span>
-                      </Link>
-                      )}
-
                       <button
                         type="button"
                         onClick={() => {
@@ -1522,29 +1514,11 @@ export default function Layout({ children }: LayoutProps) {
                       </button>
                     </div>
 
-                    {/* 分组 2: 效率与冲刺工具 */}
+                    {/* 分组 2: 效率与整理工具 */}
                     <div className="px-2.5 pt-2 pb-1 text-2xs font-bold text-slate-400 uppercase tracking-wider border-t border-slate-100 mt-1">
-                      效率与冲刺工具
+                      效率与整理工具
                     </div>
                     <div className="grid grid-cols-2 gap-1">
-                      <Link
-                        to="/plan"
-                        onClick={() => setMoreOpen(false)}
-                        className="flex items-center gap-1.5 rounded-xl px-2 py-1.5 text-xs text-slate-700 hover:bg-slate-100 transition-colors cursor-pointer"
-                      >
-                        <CalendarCheck2 className="h-3.5 w-3.5 text-emerald-600 shrink-0" />
-                        <span className="font-medium truncate">学习计划</span>
-                      </Link>
-                      {enabledModules.retest !== false && (
-                      <Link
-                        to="/retest"
-                        onClick={() => setMoreOpen(false)}
-                        className="flex items-center gap-1.5 rounded-xl px-2 py-1.5 text-xs text-slate-700 hover:bg-slate-100 transition-colors cursor-pointer"
-                      >
-                        <GraduationCap className="h-3.5 w-3.5 text-indigo-600 shrink-0" />
-                        <span className="font-medium truncate">复试冲刺</span>
-                      </Link>
-                      )}
                       {enabledModules.pomodoro !== false && (
                       <Link
                         to="/pomodoro"
@@ -1575,35 +1549,13 @@ export default function Layout({ children }: LayoutProps) {
                         <span className="font-medium truncate">知识整理</span>
                       </Link>
                       )}
-                      <Link
-                        to="/settings"
-                        onClick={() => setMoreOpen(false)}
-                        className="flex items-center gap-1.5 rounded-xl px-2 py-1.5 text-xs text-slate-700 hover:bg-slate-100 transition-colors cursor-pointer"
-                      >
-                        <Settings className="h-3.5 w-3.5 text-slate-500 shrink-0" />
-                        <span className="font-medium truncate">系统设置</span>
-                      </Link>
                     </div>
 
-                    {/* 分组 3: 新手指引与全站全景面板 */}
+                    {/* 分组 3: 全站全景面板 */}
                     <div className="px-2.5 pt-2 pb-0.5 text-2xs font-bold text-slate-400 uppercase tracking-wider border-t border-slate-100 mt-1">
-                      指引与全景
+                      全站全景
                     </div>
                     <div className="space-y-0.5">
-                      <button
-                        type="button"
-                        data-tour="btn-guide"
-                        onClick={() => {
-                          setMoreOpen(false)
-                          setGuideOptions({ tab: 'tour' })
-                          setGuideOpen(true)
-                          openModal('user-guide')
-                        }}
-                        className="w-full flex items-center gap-2 rounded-xl px-2.5 py-1.5 text-xs text-slate-700 hover:bg-slate-100 transition-colors cursor-pointer"
-                      >
-                        <BookOpen className="h-3.5 w-3.5 text-indigo-600" />
-                        <span className="font-medium">使用手册与实景导览</span>
-                      </button>
                       <button
                         type="button"
                         onClick={() => {

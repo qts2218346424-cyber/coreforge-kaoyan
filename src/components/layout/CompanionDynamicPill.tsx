@@ -227,7 +227,7 @@ export default function CompanionDynamicPill({
           onClick={() => updateMinimized(false)}
           title="展开伴学灵动岛"
           aria-label="展开伴学灵动岛"
-          className={`w-9 h-9 rounded-full border backdrop-blur-xl flex items-center justify-center opacity-70 hover:opacity-100 hover:scale-105 active:scale-95 transition-all cursor-pointer ${pillSurface}`}
+          className={`w-9 h-9 rounded-full border backdrop-blur-md flex items-center justify-center opacity-75 hover:opacity-100 hover:scale-105 active:scale-95 transition-all cursor-pointer ${pillSurface}`}
         >
           <PetChibiHead className="w-6 h-6" />
         </button>
@@ -242,7 +242,7 @@ export default function CompanionDynamicPill({
         <div
           role="dialog"
           aria-label="心流伴学控制面板"
-          className={`mb-2.5 w-[min(92vw,340px)] rounded-2xl border backdrop-blur-2xl p-4 space-y-3.5 animate-fade-in-up ${pillSurface} ${
+          className={`mb-2.5 w-[min(92vw,340px)] rounded-2xl border backdrop-blur-md p-4 space-y-3.5 animate-fade-in-up ${pillSurface} ${
             dockCorner === 'center' ? 'md:mx-auto' : 'ml-auto'
           }`}
         >
@@ -529,7 +529,7 @@ export default function CompanionDynamicPill({
         }}
         aria-expanded={expanded}
         aria-label="展开伴学灵动岛"
-        className={`h-9 inline-flex items-center gap-2 sm:gap-2.5 pl-1.5 pr-3 rounded-full border backdrop-blur-2xl cursor-pointer select-none transition-all duration-200 hover:scale-[1.02] active:scale-[0.98] motion-reduce:transition-none ${pillSurface}`}
+        className={`h-9 inline-flex items-center gap-2 sm:gap-2.5 pl-1.5 pr-3 rounded-full border backdrop-blur-md cursor-pointer select-none transition-transform duration-150 hover:scale-[1.02] active:scale-[0.98] motion-reduce:transition-none ${pillSurface}`}
       >
         {/* 1. 微缩奶龙/大肥鱼头像 */}
         <span className="w-6 h-6 rounded-full bg-amber-500/15 flex items-center justify-center shrink-0">

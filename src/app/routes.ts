@@ -142,7 +142,7 @@ export function safeLazy<T extends React.ComponentType<any>>(
 let idlePrefetchScheduled = false
 
 /**
- * 在浏览器空闲期低优先级静默预热高频核心路由，省流或 2G 网络自动跳过
+ * 在浏览器深度空闲期错峰预热高频核心路由，避免与首屏交互抢占主线程（省流或 2G 自动跳过）
  */
 export function prefetchCoreRoutesOnIdle(currentPathname?: string) {
   if (idlePrefetchScheduled || typeof window === 'undefined') return
@@ -156,16 +156,18 @@ export function prefetchCoreRoutesOnIdle(currentPathname?: string) {
   const targets = ['/dashboard', '/study', '/quiz', '/chat'].filter(p => p !== currentPathname)
   const scheduleIdle =
     (window as any).requestIdleCallback ||
-    ((cb: () => void) => window.setTimeout(cb, 2000))
+    ((cb: () => void) => window.setTimeout(cb, 120))
 
-  scheduleIdle(() => {
+  window.setTimeout(() => {
     targets.forEach((routePath, idx) => {
       window.setTimeout(() => {
-        if (!document.hidden) {
-          prefetchRoute(routePath)
-        }
-      }, idx * 450)
+        scheduleIdle(() => {
+          if (!document.hidden) {
+            prefetchRoute(routePath)
+          }
+        })
+      }, idx * 1600)
     })
-  })
+  }, 3500)
 }
 

@@ -9,6 +9,7 @@ import { api, type BookItem, type BookScope } from '../services/api'
 import { useBodyScrollLock } from '../hooks/useBodyScrollLock'
 import { getAuthHeaders } from '../services/auth'
 import { useAuth } from '../contexts/AuthContext'
+import { isDomainEnabled, isMathSubSubjectEnabled } from '../utils/examProfile'
 import { CURATED_HANDOUTS, type HandoutItem } from '../data/handoutsData'
 import { INTERACTIVE_COURSEWARES, type InteractiveCoursewareItem } from '../data/interactiveCourseware'
 
@@ -63,7 +64,8 @@ type LegacyOrTab = Tab | 'coursewares' | 'pdfs' | 'topology' | 'mastery'
 
 export default function Study() {
 
-  const { user } = useAuth()
+  const { user, examProfile: authExamProfile } = useAuth()
+  const activeExamProfile = authExamProfile || user?.examProfile
 
   const navigate = useNavigate()
 
@@ -589,8 +591,12 @@ export default function Study() {
   // Filtered Handouts
 
   const filteredHandouts = useMemo(() => {
+    const activeProfile = activeExamProfile
 
     return allHandouts.filter(h => {
+      const hDomain = (h.domain || 'general') as 'cs_408' | 'math' | 'english' | 'politics' | 'general'
+      if (!isDomainEnabled(activeProfile, hDomain)) return false
+      if (hDomain === 'math' && !isMathSubSubjectEnabled(activeProfile, h.subject)) return false
 
       // Subject filter
 
@@ -634,15 +640,18 @@ export default function Study() {
 
     })
 
-  }, [allHandouts, subjectFilter, searchQuery])
+  }, [allHandouts, subjectFilter, searchQuery, activeExamProfile])
 
 
 
   // Filtered PDFs
 
   const filteredPdfs = useMemo(() => {
+    const activeProfile = activeExamProfile
 
     return pdfBooks.filter(b => {
+      const bDomain = (b.domain || 'general') as 'cs_408' | 'math' | 'english' | 'politics' | 'general'
+      if (!isDomainEnabled(activeProfile, bDomain)) return false
 
       if (subjectFilter !== 'all') {
 
@@ -670,15 +679,19 @@ export default function Study() {
 
     })
 
-  }, [pdfBooks, subjectFilter, searchQuery])
+  }, [pdfBooks, subjectFilter, searchQuery, activeExamProfile])
 
 
 
   // Filtered Coursewares
 
   const filteredCoursewares = useMemo(() => {
+    const activeProfile = activeExamProfile
 
     return INTERACTIVE_COURSEWARES.filter(c => {
+      const cDomain = (c.domain || 'general') as 'cs_408' | 'math' | 'english' | 'politics' | 'general'
+      if (!isDomainEnabled(activeProfile, cDomain)) return false
+      if (cDomain === 'math' && !isMathSubSubjectEnabled(activeProfile, c.subject)) return false
 
       if (subjectFilter !== 'all') {
 
@@ -708,7 +721,7 @@ export default function Study() {
 
     })
 
-  }, [subjectFilter, searchQuery])
+  }, [subjectFilter, searchQuery, activeExamProfile])
 
 
 
@@ -1015,35 +1028,40 @@ export default function Study() {
 
             <option value="all">全部学科</option>
 
-            <option value="cs_408">408 计算机</option>
+            {isDomainEnabled(activeExamProfile, 'cs_408') && (
+              <>
+                <option value="cs_408">408 计算机</option>
+                <option value="数据结构">数据结构</option>
+                <option value="计算机组成原理">计组与流水线</option>
+                <option value="操作系统">操作系统</option>
+                <option value="计算机网络">计算机网络</option>
+              </>
+            )}
 
-            <option value="数据结构">数据结构</option>
+            {isDomainEnabled(activeExamProfile, 'math') && (
+              <>
+                <option value="math">考研数学</option>
+                <option value="高等数学">高等数学</option>
+                <option value="线性代数">线性代数</option>
+                {isMathSubSubjectEnabled(activeExamProfile, '概率论') && (
+                  <option value="概率论">概率统计</option>
+                )}
+              </>
+            )}
 
-            <option value="计算机组成原理">计组与流水线</option>
+            {isDomainEnabled(activeExamProfile, 'politics') && (
+              <>
+                <option value="politics">考研政治</option>
+                <option value="政治史纲">政治史纲</option>
+                <option value="马克思主义基本原理">马克思主义基本原理</option>
+                <option value="马克思著作">马克思经典著作</option>
+                <option value="时事政治">时事政治</option>
+              </>
+            )}
 
-            <option value="操作系统">操作系统</option>
-
-            <option value="计算机网络">计算机网络</option>
-
-            <option value="math">考研数学</option>
-
-            <option value="高等数学">高等数学</option>
-
-            <option value="线性代数">线性代数</option>
-
-            <option value="概率论">概率统计</option>
-
-            <option value="politics">考研政治</option>
-
-            <option value="政治史纲">政治史纲</option>
-
-            <option value="马克思主义基本原理">马克思主义基本原理</option>
-
-            <option value="马克思著作">马克思经典著作</option>
-
-            <option value="时事政治">时事政治</option>
-
-            <option value="english">考研英语</option>
+            {isDomainEnabled(activeExamProfile, 'english') && (
+              <option value="english">考研英语</option>
+            )}
 
             <option value="general">其他考研资料</option>
 

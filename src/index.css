@@ -189,14 +189,12 @@ body {
 /* Big-tech Glassmorphism & Aurora primitives */
 .glass-panel {
   background: #FFFFFF;
-  backdrop-filter: blur(8px);
-  -webkit-backdrop-filter: blur(8px);
   border: 1px solid rgba(229, 231, 235, 0.85);
   box-shadow: 0 1px 2px 0 rgba(0, 0, 0, 0.03);
 }
 
 .glass-panel-hover {
-  transition: all 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+  transition: transform 0.2s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.2s cubic-bezier(0.16, 1, 0.3, 1);
 }
 .glass-panel-hover:hover {
   transform: translateY(-3px);
@@ -205,8 +203,8 @@ body {
 
 .glass-header {
   background: rgba(255, 255, 255, 0.94);
-  backdrop-filter: blur(16px);
-  -webkit-backdrop-filter: blur(16px);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
   border-bottom: 1px solid rgba(229, 231, 235, 0.85);
 }
 
@@ -892,16 +890,14 @@ body {
   animation: slideUpSheet 0.28s cubic-bezier(0.16, 1, 0.3, 1);
 }
 
-/* Bento Card 精致层次表面（带微光顶缘高光，对齐 Apple / Linear 现代桌面质感） */
+/* Bento Card 精致层次表面（移除实心卡片上的无效高斯模糊，保持零阻塞极速滚动） */
 .bento-card {
   background: #FFFFFF;
   border: 1px solid rgba(226, 232, 240, 0.92);
   box-shadow:
     0 1px 2px 0 rgba(15, 23, 42, 0.03),
     inset 0 1px 0 0 rgba(255, 255, 255, 0.8);
-  backdrop-filter: blur(8px);
-  -webkit-backdrop-filter: blur(8px);
-  transition: transform 0.2s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.2s cubic-bezier(0.16, 1, 0.3, 1), border-color 0.2s ease, background-color 0.2s ease;
+  transition: transform 0.18s cubic-bezier(0.16, 1, 0.3, 1), border-color 0.15s ease, box-shadow 0.18s ease;
 }
 
 @media (hover: hover) {
@@ -1207,19 +1203,19 @@ html {
   color: #f7f8f8;
 }
 
-/* 小米澎湃 OS × Linear 自适应毛玻璃顶栏 */
+/* 小米澎湃 OS × Linear 自适应轻量毛玻璃顶栏（降载 blur 8px 保 60fps） */
 .apple-glass-nav,
 .flagship-nav-light {
-  background-color: rgba(255, 255, 255, 0.84);
-  backdrop-filter: saturate(180%) blur(40px);
-  -webkit-backdrop-filter: saturate(180%) blur(40px);
+  background-color: rgba(255, 255, 255, 0.9);
+  backdrop-filter: saturate(150%) blur(8px);
+  -webkit-backdrop-filter: saturate(150%) blur(8px);
   border-bottom: 1px solid rgba(29, 29, 31, 0.08);
 }
 
 .flagship-nav-dark {
-  background-color: rgba(8, 9, 10, 0.9) !important;
-  backdrop-filter: saturate(180%) blur(24px);
-  -webkit-backdrop-filter: saturate(180%) blur(24px);
+  background-color: rgba(8, 9, 10, 0.92) !important;
+  backdrop-filter: saturate(150%) blur(8px);
+  -webkit-backdrop-filter: saturate(150%) blur(8px);
   border-bottom: 1px solid rgba(255, 255, 255, 0.14) !important;
   color: #f7f8f8 !important;
 }
@@ -1419,21 +1415,18 @@ html {
   box-shadow: 0 0 38px rgba(41, 151, 255, 0.42), 0 8px 24px rgba(0, 0, 0, 0.45);
 }
 
-/* 轻量滚动渐显入场（含文字清晰化过渡） */
+/* 轻量滚动渐显入场（纯 GPU opacity + transform 合成层，移除逐帧模糊掉帧） */
 .flagship-reveal {
   opacity: 0;
-  transform: translate3d(0, 18px, 0);
-  filter: blur(4px);
+  transform: translate3d(0, 14px, 0);
   transition:
-    opacity 680ms cubic-bezier(0.16, 1, 0.3, 1),
-    transform 680ms cubic-bezier(0.16, 1, 0.3, 1),
-    filter 680ms cubic-bezier(0.16, 1, 0.3, 1);
+    opacity 520ms cubic-bezier(0.16, 1, 0.3, 1),
+    transform 520ms cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 .flagship-reveal-visible {
   opacity: 1;
-  transform: translate3d(0, 0, 0);
-  filter: blur(0px);
+  transform: none;
 }
 
 @media (prefers-reduced-motion: reduce) {

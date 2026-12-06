@@ -60,6 +60,7 @@ export function useVaultEvents(onEvent?: EventHandler, enabled = true) {
       es.close()
       eventSourceRef.current = null
 
+      // 页面切后台或浏览器离线时暂停重连，待恢复可见/在线时再由监听触发立即重连
       if (typeof navigator !== 'undefined' && navigator.onLine === false) return
       if (typeof document !== 'undefined' && document.hidden) return
 

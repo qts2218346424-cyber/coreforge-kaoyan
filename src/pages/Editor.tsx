@@ -1,4 +1,5 @@
 import { useAuth } from '../contexts/AuthContext'
+import { getDefaultScaffoldTracks } from '../utils/examProfile'
 import { useState, useEffect, useCallback, useRef, useMemo } from 'react'
 import { createPortal } from 'react-dom'
 import { useLocation, useNavigate } from 'react-router-dom'
@@ -198,7 +199,8 @@ function collectFolders(nodes: TreeNode[]): string[] {
 // ─── Main Component ───────────────────────────────────────────────────────────
 
 export default function Editor() {
-  const { user } = useAuth()
+  const { user, examProfile: authExamProfile } = useAuth()
+  const activeProfile = authExamProfile || user?.examProfile
   const location = useLocation()
   const navigate = useNavigate()
   const isAdmin = user?.role === 'admin'
@@ -234,8 +236,17 @@ export default function Editor() {
   const [slashLinkMode, setSlashLinkMode] = useState(false)
   const [scaffoldModalOpen, setScaffoldModalOpen] = useState(false)
   const [officialSyllabusOpen, setOfficialSyllabusOpen] = useState(false)
-  const [scaffoldTracks, setScaffoldTracks] = useState<string[]>(['408', 'math1', 'english1', 'politics'])
-  const [customSubjectInput, setCustomSubjectInput] = useState('')
+  const [scaffoldTracks, setScaffoldTracks] = useState<string[]>(() => getDefaultScaffoldTracks(activeProfile).tracks)
+  const [customSubjectInput, setCustomSubjectInput] = useState(() => getDefaultScaffoldTracks(activeProfile).customSubject)
+  useEffect(() => {
+    if (scaffoldModalOpen) {
+      const defaults = getDefaultScaffoldTracks(activeProfile)
+      setScaffoldTracks(defaults.tracks)
+      if (defaults.customSubject) {
+        setCustomSubjectInput(defaults.customSubject)
+      }
+    }
+  }, [scaffoldModalOpen, activeProfile])
   const [scaffolding, setScaffolding] = useState(false)
   const [feynmanLoading, setFeynmanLoading] = useState(false)
   const [feynmanProbes, setFeynmanProbes] = useState<string[]>([])

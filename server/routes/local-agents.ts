@@ -2,6 +2,7 @@ import { Router } from 'express'
 import fs from 'fs'
 import path from 'path'
 import { config, anthropic, getAiClientForModel, getUserNotes, resolveCustomization, resolveDefaultBuiltinAiConfig } from '../context.js'
+import { hasSubstantiveNoteContent } from '../services/llm-wiki-engine.js'
 import { detectAllLocalAgents, detectLocalAgents, runLocalAgent, type LocalAgentProvider } from '../local-agent-bridge.js'
 import { OpenAICompatibleClient } from '../ai-client.js'
 import { runAgentLoop } from '../agent.js'
@@ -291,9 +292,9 @@ function buildPersonalizedStudyContext(params: {
         })
         .filter(
           x =>
+            hasSubstantiveNoteContent(x.note) &&
             x.score >= 6 &&
-            (x.titleOrTagHit || x.bodyHitCount >= 2) &&
-            (x.note.content || '').trim().length >= 30
+            (x.titleOrTagHit || x.bodyHitCount >= 2),
         )
         .sort((a, b) => b.score - a.score)
         .slice(0, 3)
@@ -304,7 +305,7 @@ function buildPersonalizedStudyContext(params: {
           const cleanBody = note.content
             .replace(/^---\r?\n[\s\S]*?\r?\n---\r?\n?/, '')
             .trim()
-          const excerpt = cleanBody.slice(0, 420)
+          const excerpt = cleanBody.slice(0, 620)
           citedNotes.push({
             title: note.title,
             path: note.path,

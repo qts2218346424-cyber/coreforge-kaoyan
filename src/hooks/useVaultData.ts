@@ -9,19 +9,49 @@ import {
   type TreeNode,
 } from '../services/api'
 
-// ── 模块级 SWR 内存快照单例缓存（跨路由切换 0 毫秒即时秒显，告别转圈） ─────────────
+// ── 模块级 SWR 内存快照 + 15 秒 TTL + 并发请求去重（跨路由切换零等待且免重复请求） ──
+const STALE_MS = 15_000
+
 let cachedStats: VaultStats | null = null
+let cachedStatsAt = 0
+let inFlightStats: Promise<VaultStats> | null = null
+
 let cachedHealth: HealthReport | null = null
+let cachedHealthAt = 0
+let inFlightHealth: Promise<HealthReport> | null = null
+
 let cachedGraph: GraphData | null = null
+let cachedGraphAt = 0
+let inFlightGraph: Promise<GraphData> | null = null
+
 let cachedTree: TreeNode[] | null = null
+let cachedTreeAt = 0
+let inFlightTree: Promise<TreeNode[]> | null = null
+
 let cachedHealthStatus: boolean | null = null
+let cachedHealthStatusAt = 0
+let inFlightHealthStatus: Promise<boolean> | null = null
 
 export function clearVaultDataCache(): void {
   cachedStats = null
+  cachedStatsAt = 0
+  inFlightStats = null
+
   cachedHealth = null
+  cachedHealthAt = 0
+  inFlightHealth = null
+
   cachedGraph = null
+  cachedGraphAt = 0
+  inFlightGraph = null
+
   cachedTree = null
+  cachedTreeAt = 0
+  inFlightTree = null
+
   cachedHealthStatus = null
+  cachedHealthStatusAt = 0
+  inFlightHealthStatus = null
 }
 
 interface UseVaultGraphResult {
@@ -36,12 +66,25 @@ export function useVaultGraph(): UseVaultGraphResult {
   const [loading, setLoading] = useState(() => !cachedGraph)
   const [error, setError] = useState<string | null>(null)
 
-  const load = useCallback(() => {
+  const load = useCallback((force = false) => {
+    if (!force && cachedGraph && Date.now() - cachedGraphAt < STALE_MS) {
+      setData(cachedGraph)
+      setLoading(false)
+      return
+    }
     if (!cachedGraph) setLoading(true)
     setError(null)
-    api.getGraph()
-      .then((res) => {
+    if (force || !inFlightGraph) {
+      inFlightGraph = api.getGraph().then((res) => {
         cachedGraph = res
+        cachedGraphAt = Date.now()
+        return res
+      }).finally(() => {
+        inFlightGraph = null
+      })
+    }
+    inFlightGraph
+      .then((res) => {
         setData(res)
       })
       .catch((err) => {
@@ -51,9 +94,10 @@ export function useVaultGraph(): UseVaultGraphResult {
       .finally(() => setLoading(false))
   }, [])
 
-  useEffect(() => { load() }, [load])
+  useEffect(() => { load(false) }, [load])
 
-  return { data, loading, error, reload: load }
+  const reload = useCallback(() => load(true), [load])
+  return { data, loading, error, reload }
 }
 
 interface UseVaultHealthResult {
@@ -68,12 +112,25 @@ export function useVaultHealth(): UseVaultHealthResult {
   const [loading, setLoading] = useState(() => !cachedHealth)
   const [error, setError] = useState<string | null>(null)
 
-  const load = useCallback(() => {
+  const load = useCallback((force = false) => {
+    if (!force && cachedHealth && Date.now() - cachedHealthAt < STALE_MS) {
+      setReport(cachedHealth)
+      setLoading(false)
+      return
+    }
     if (!cachedHealth) setLoading(true)
     setError(null)
-    api.getHealth()
-      .then((res) => {
+    if (force || !inFlightHealth) {
+      inFlightHealth = api.getHealth().then((res) => {
         cachedHealth = res
+        cachedHealthAt = Date.now()
+        return res
+      }).finally(() => {
+        inFlightHealth = null
+      })
+    }
+    inFlightHealth
+      .then((res) => {
         setReport(res)
       })
       .catch((err) => {
@@ -83,9 +140,10 @@ export function useVaultHealth(): UseVaultHealthResult {
       .finally(() => setLoading(false))
   }, [])
 
-  useEffect(() => { load() }, [load])
+  useEffect(() => { load(false) }, [load])
 
-  return { report, loading, error, reload: load }
+  const reload = useCallback(() => load(true), [load])
+  return { report, loading, error, reload }
 }
 
 interface UseVaultStatsResult {
@@ -100,12 +158,25 @@ export function useVaultStats(): UseVaultStatsResult {
   const [loading, setLoading] = useState(() => !cachedStats)
   const [error, setError] = useState<string | null>(null)
 
-  const load = useCallback(() => {
+  const load = useCallback((force = false) => {
+    if (!force && cachedStats && Date.now() - cachedStatsAt < STALE_MS) {
+      setStats(cachedStats)
+      setLoading(false)
+      return
+    }
     if (!cachedStats) setLoading(true)
     setError(null)
-    api.getStats()
-      .then((res) => {
+    if (force || !inFlightStats) {
+      inFlightStats = api.getStats().then((res) => {
         cachedStats = res
+        cachedStatsAt = Date.now()
+        return res
+      }).finally(() => {
+        inFlightStats = null
+      })
+    }
+    inFlightStats
+      .then((res) => {
         setStats(res)
       })
       .catch((err) => {
@@ -115,9 +186,10 @@ export function useVaultStats(): UseVaultStatsResult {
       .finally(() => setLoading(false))
   }, [])
 
-  useEffect(() => { load() }, [load])
+  useEffect(() => { load(false) }, [load])
 
-  return { stats, loading, error, reload: load }
+  const reload = useCallback(() => load(true), [load])
+  return { stats, loading, error, reload }
 }
 
 interface UseVaultFilesResult {
@@ -164,12 +236,25 @@ export function useVaultTree(): UseVaultTreeResult {
   const [loading, setLoading] = useState(() => !cachedTree)
   const [error, setError] = useState<string | null>(null)
 
-  const load = useCallback(() => {
+  const load = useCallback((force = false) => {
+    if (!force && cachedTree && Date.now() - cachedTreeAt < STALE_MS) {
+      setTree(cachedTree)
+      setLoading(false)
+      return
+    }
     if (!cachedTree) setLoading(true)
     setError(null)
-    api.getTree()
-      .then((res) => {
+    if (force || !inFlightTree) {
+      inFlightTree = api.getTree().then((res) => {
         cachedTree = res
+        cachedTreeAt = Date.now()
+        return res
+      }).finally(() => {
+        inFlightTree = null
+      })
+    }
+    inFlightTree
+      .then((res) => {
         setTree(res)
       })
       .catch((err) => {
@@ -179,13 +264,13 @@ export function useVaultTree(): UseVaultTreeResult {
       .finally(() => setLoading(false))
   }, [])
 
-  useEffect(() => { load() }, [load])
+  useEffect(() => { load(false) }, [load])
 
   useEffect(() => {
-    const handleSync = () => { load() }
+    const handleSync = () => { load(true) }
     const handleStorage = (e: StorageEvent) => {
       if (e.key === null || e.key === 'coreforge_vault_updated') {
-        load()
+        load(true)
       }
     }
     window.addEventListener('vault-updated', handleSync)
@@ -196,16 +281,29 @@ export function useVaultTree(): UseVaultTreeResult {
     }
   }, [load])
 
-  return { tree, loading, error, reload: load }
+  const reload = useCallback(() => load(true), [load])
+  return { tree, loading, error, reload }
 }
 
-// 检查 API 后端服务连通性（带内存快照）
+// 检查 API 后端服务连通性（带内存快照与 15s TTL 去重）
 export function useApiHealth() {
   const [healthy, setHealthy] = useState<boolean | null>(() => cachedHealthStatus)
 
   useEffect(() => {
-    checkApiHealth().then((res) => {
-      cachedHealthStatus = res
+    if (cachedHealthStatus !== null && Date.now() - cachedHealthStatusAt < STALE_MS) {
+      setHealthy(cachedHealthStatus)
+      return
+    }
+    if (!inFlightHealthStatus) {
+      inFlightHealthStatus = checkApiHealth().then((res) => {
+        cachedHealthStatus = res
+        cachedHealthStatusAt = Date.now()
+        return res
+      }).finally(() => {
+        inFlightHealthStatus = null
+      })
+    }
+    inFlightHealthStatus.then((res) => {
       setHealthy(res)
     })
   }, [])

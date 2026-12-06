@@ -1331,37 +1331,39 @@ export default function Settings() {
 
           {/* 研学视觉色彩风格偏好 */}
           <section className="bento-card bg-white border border-slate-200/80 rounded-xl shadow-xs p-5 space-y-3">
-            <div className="text-sm font-bold text-slate-800 flex items-center justify-between">
+            <div className="text-sm font-bold text-slate-800 flex items-center justify-between flex-wrap gap-2">
               <div className="flex items-center gap-2">
-                <Palette className="w-4 h-4 text-indigo-600" />
+                <Palette className="w-4 h-4 text-indigo-600 shrink-0" />
                 <span>研学界面视觉风格</span>
               </div>
-              <span className="text-2xs font-semibold text-indigo-700 bg-indigo-50 border border-indigo-200 px-2 py-0.5 rounded-full">
-                实时生效并跨端同步
+              <span className="text-2xs font-semibold text-indigo-700 bg-indigo-50 border border-indigo-200 px-2.5 py-0.5 rounded-full whitespace-nowrap shrink-0">
+                实时生效并自动记住偏好
               </span>
             </div>
             <p className="text-xs text-slate-500">
               定制您偏好的工作台界面色彩风格，自由切换活力、极简、护眼与暗黑模式，全天候守护备考视力：
             </p>
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 pt-1">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5 pt-1">
               {/* 1. 鲜艳活力风 */}
               <button
                 type="button"
                 onClick={() => setThemeStyle('vibrant')}
-                className={`p-3.5 rounded-xl border text-left transition-all cursor-pointer relative overflow-hidden ${
+                className={`p-4 rounded-xl border text-left flex flex-col justify-between transition-all cursor-pointer relative overflow-hidden ${
                   themeStyle === 'vibrant'
                     ? 'border-indigo-600 bg-gradient-to-br from-indigo-50/80 via-purple-50/30 to-pink-50/20 ring-1 ring-indigo-500 shadow-xs'
                     : 'border-slate-200 bg-white hover:bg-slate-50'
                 }`}
               >
-                <div className="flex items-center justify-between mb-1">
-                  <div className="font-bold text-xs text-indigo-950 flex items-center gap-1.5">
-                    <span>🎨 鲜艳活力风</span>
-                    <span className="text-2xs bg-indigo-600 text-white px-1.5 py-0.2 rounded font-normal">多彩</span>
+                <div className="flex items-center justify-between gap-2 mb-2">
+                  <div className="flex items-center gap-2 min-w-0">
+                    <span className="whitespace-nowrap font-bold text-[13px] text-indigo-950">🎨 鲜艳活力风</span>
+                    <span className="whitespace-nowrap shrink-0 text-[10.5px] leading-none px-2 py-1 rounded-full bg-indigo-600 text-white font-medium">
+                      多彩
+                    </span>
                   </div>
-                  {themeStyle === 'vibrant' && <CheckCircle className="w-3.5 h-3.5 text-indigo-600 shrink-0" />}
+                  {themeStyle === 'vibrant' && <CheckCircle className="w-4 h-4 text-indigo-600 shrink-0" />}
                 </div>
-                <div className="text-2xs text-slate-500 leading-relaxed">
+                <div className="text-xs text-slate-500 leading-relaxed">
                   408科技蓝、政治正气红、数学极光紫，色彩鲜明，多巴胺记忆更高效。
                 </div>
               </button>
@@ -1370,19 +1372,22 @@ export default function Settings() {
               <button
                 type="button"
                 onClick={() => setThemeStyle('minimal')}
-                className={`p-3.5 rounded-xl border text-left transition-all cursor-pointer relative overflow-hidden ${
+                className={`p-4 rounded-xl border text-left flex flex-col justify-between transition-all cursor-pointer relative overflow-hidden ${
                   themeStyle === 'minimal'
                     ? 'border-slate-800 bg-slate-50 ring-1 ring-slate-800 shadow-xs'
                     : 'border-slate-200 bg-white hover:bg-slate-50'
                 }`}
               >
-                <div className="flex items-center justify-between mb-1">
-                  <div className="font-bold text-xs text-slate-900 flex items-center gap-1.5">
-                    <span>♟️ 经典极简黑白</span>
+                <div className="flex items-center justify-between gap-2 mb-2">
+                  <div className="flex items-center gap-2 min-w-0">
+                    <span className="whitespace-nowrap font-bold text-[13px] text-slate-900">♟️ 经典极简黑白</span>
+                    <span className="whitespace-nowrap shrink-0 text-[10.5px] leading-none px-2 py-1 rounded-full bg-slate-800 text-white font-medium">
+                      极简
+                    </span>
                   </div>
-                  {themeStyle === 'minimal' && <CheckCircle className="w-3.5 h-3.5 text-slate-800 shrink-0" />}
+                  {themeStyle === 'minimal' && <CheckCircle className="w-4 h-4 text-slate-800 shrink-0" />}
                 </div>
-                <div className="text-2xs text-slate-500 leading-relaxed">
+                <div className="text-xs text-slate-500 leading-relaxed">
                   严谨冷淡灰度 Subframe 黑白极简设计，专注纯文本与低饱和沉浸排版。
                 </div>
               </button>
@@ -1391,43 +1396,49 @@ export default function Settings() {
               <button
                 type="button"
                 onClick={() => setThemeStyle('eyecare')}
-                className={`p-3.5 rounded-xl border text-left transition-all cursor-pointer relative overflow-hidden ${
+                className={`p-4 rounded-xl border text-left flex flex-col justify-between transition-all cursor-pointer relative overflow-hidden ${
                   themeStyle === 'eyecare'
                     ? 'border-emerald-600 bg-gradient-to-br from-emerald-50/90 via-teal-50/40 to-green-50/30 ring-1 ring-emerald-500 shadow-xs'
                     : 'border-slate-200 bg-white hover:bg-slate-50'
                 }`}
               >
-                <div className="flex items-center justify-between mb-1">
-                  <div className="font-bold text-xs text-emerald-950 flex items-center gap-1.5">
-                    <span>🍃 温润纸质护眼</span>
-                    <span className="text-[10px] bg-emerald-600 text-white px-1.5 py-0.2 rounded font-normal">护眼</span>
+                <div className="flex items-center justify-between gap-2 mb-2">
+                  <div className="flex items-center gap-2 min-w-0">
+                    <span className="whitespace-nowrap font-bold text-[13px] text-emerald-950">🍃 温润纸质护眼</span>
+                    <span className="whitespace-nowrap shrink-0 text-[10.5px] leading-none px-2 py-1 rounded-full bg-emerald-600 text-white font-medium">
+                      护眼
+                    </span>
                   </div>
-                  {themeStyle === 'eyecare' && <CheckCircle className="w-3.5 h-3.5 text-emerald-600 shrink-0" />}
+                  {themeStyle === 'eyecare' && <CheckCircle className="w-4 h-4 text-emerald-600 shrink-0" />}
                 </div>
-                <div className="text-[11px] text-slate-500 leading-relaxed">
+                <div className="text-xs text-slate-500 leading-relaxed">
                   精调柔和豆沙绿与纸质色温，有效过滤高能蓝光，长时备考不酸胀。
                 </div>
               </button>
 
-              {/* 4. 深邃夜间暗黑风 */}
+              {/* 4. 暗夜余烬玻璃风 */}
               <button
                 type="button"
                 onClick={() => setThemeStyle('dark')}
-                className={`p-3.5 rounded-xl border text-left transition-all cursor-pointer relative overflow-hidden ${
+                className={`p-4 rounded-xl border text-left flex flex-col justify-between transition-all cursor-pointer relative overflow-hidden ${
                   themeStyle === 'dark'
-                    ? 'border-sky-500 bg-slate-900 text-white ring-1 ring-sky-400 shadow-xs'
+                    ? 'border-[#f27f24] bg-[#07080a] text-white ring-1 ring-[#f27f24]/60 shadow-xs'
                     : 'border-slate-200 bg-white hover:bg-slate-50'
                 }`}
               >
-                <div className="flex items-center justify-between mb-1">
-                  <div className={`font-bold text-xs flex items-center gap-1.5 ${themeStyle === 'dark' ? 'text-sky-300' : 'text-slate-900'}`}>
-                    <span>🌙 深邃夜间暗黑</span>
-                    <span className="text-[10px] bg-sky-600 text-white px-1.5 py-0.2 rounded font-normal">夜战</span>
+                <div className="flex items-center justify-between gap-2 mb-2">
+                  <div className="flex items-center gap-2 min-w-0">
+                    <span className={`whitespace-nowrap font-bold text-[13px] ${themeStyle === 'dark' ? 'text-[#f9ae65]' : 'text-slate-900'}`}>
+                      🌙 暗夜余烬玻璃
+                    </span>
+                    <span className="whitespace-nowrap shrink-0 text-[10.5px] leading-none px-2 py-1 rounded-full bg-[#f27f24] text-[#07080a] font-semibold">
+                      夜战
+                    </span>
                   </div>
-                  {themeStyle === 'dark' && <CheckCircle className="w-3.5 h-3.5 text-sky-400 shrink-0" />}
+                  {themeStyle === 'dark' && <CheckCircle className="w-4 h-4 text-[#f27f24] shrink-0" />}
                 </div>
-                <div className={`text-[11px] leading-relaxed ${themeStyle === 'dark' ? 'text-slate-300' : 'text-slate-500'}`}>
-                  纯净深空夜色搭配柔和温润白字，消除刺眼强光，夜战沉浸专注。
+                <div className={`text-xs leading-relaxed ${themeStyle === 'dark' ? 'text-zinc-300' : 'text-slate-500'}`}>
+                  纯黑炭影、四重玻璃内高光与暖橙余烬微光，告别蓝紫极光，深夜研学沉浸专注。
                 </div>
               </button>
             </div>
