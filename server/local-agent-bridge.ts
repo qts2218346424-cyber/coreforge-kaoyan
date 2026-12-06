@@ -9,6 +9,9 @@ import { scanHostLocalModels, getDeletedModels, DEPRECATED_OR_UNAVAILABLE_MODELS
 export type LocalAgentProvider = 'antigravity' | 'claude-code' | 'codex' | 'ollama' | 'lm-studio' | 'web'
 
 export interface LocalAgentConfig {
+  defaultProvider?: LocalAgentProvider
+  defaultModel?: string
+  defaultThinkingEffort?: 'medium' | 'high'
   antigravityCommand?: string
   antigravityBridgeURL?: string
   antigravityBridgeToken?: string

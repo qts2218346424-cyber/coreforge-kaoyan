@@ -8,6 +8,11 @@ import rehypeKatex from 'rehype-katex'
 import 'katex/dist/katex.min.css'
 import 'highlight.js/styles/github-dark.css'
 import { Copy, Check, ChevronDown, Sparkles } from 'lucide-react'
+import {
+  fetchValidWikilinks,
+  hasValidWikilinksLoaded,
+  resolveValidWikilink,
+} from '../services/api'
 
 const LATEX_CMD_DOUBLE_BS_RE = /\\\\(?=(?:frac|dfrac|tfrac|cfrac|int|iint|iiint|oint|lim|sum|prod|sqrt|sin|cos|tan|cot|sec|csc|arcsin|arccos|arctan|ln|log|exp|alpha|beta|gamma|delta|epsilon|varepsilon|zeta|eta|theta|vartheta|iota|kappa|lambda|mu|nu|xi|pi|rho|sigma|tau|upsilon|phi|varphi|chi|psi|omega|Gamma|Delta|Theta|Lambda|Xi|Pi|Sigma|Upsilon|Phi|Psi|Omega|infty|partial|nabla|cdot|cdots|ldots|vdots|ddots|times|div|pm|mp|le|ge|leq|geq|ne|neq|approx|equiv|sim|simeq|cong|propto|to|rightarrow|leftarrow|Rightarrow|Leftarrow|leftrightarrow|Leftrightarrow|mapsto|in|notin|subset|subseteq|cup|cap|setminus|emptyset|forall|exists|neg|land|lor|left|right|big|Big|bigg|Bigg|text|textrm|textbf|mathrm|mathbf|boldsymbol|mathit|mathcal|mathbb|vec|hat|bar|tilde|overline|underline|overbrace|underbrace|begin|end|binom|choose|det|dim|gcd|hom|ker|max|min|sup|inf|arg|deg|mod|pmod|operatorname|quad|qquad|,)\b)/g
 
@@ -392,6 +397,7 @@ interface MarkdownRendererProps {
   inline?: boolean
   isStreaming?: boolean
   defaultThinkingOpen?: boolean
+  wikilinkMode?: 'strict' | 'editor'
 }
 
 /**
@@ -989,17 +995,34 @@ export const MarkdownRenderer = memo(function MarkdownRenderer({
 
   defaultThinkingOpen = false,
 
+  wikilinkMode = 'strict',
+
 }: MarkdownRendererProps) {
 
-  if (!content) return null
+  const [wikilinkRev, setWikilinkRev] = useState(0)
 
-
+  useEffect(() => {
+    let mounted = true
+    void fetchValidWikilinks().then(() => {
+      if (mounted) setWikilinkRev(v => v + 1)
+    })
+    const onUpdated = () => {
+      void fetchValidWikilinks(true).then(() => {
+        if (mounted) setWikilinkRev(v => v + 1)
+      })
+    }
+    window.addEventListener('coreforge-wikilinks-updated', onUpdated)
+    return () => {
+      mounted = false
+      window.removeEventListener('coreforge-wikilinks-updated', onUpdated)
+    }
+  }, [])
 
   // 1. 提取并分离思考过程
 
   const { thinking, isThinkingActive, mainContent } = useMemo(() => {
 
-    return extractThinking(content)
+    return extractThinking(content || '')
 
   }, [content])
 
@@ -1078,6 +1101,43 @@ export const MarkdownRenderer = memo(function MarkdownRenderer({
         if (href && href.startsWith('#wikilink:')) {
 
           const targetNote = decodeURIComponent(href.replace('#wikilink:', ''))
+          const resolved = resolveValidWikilink(targetNote)
+          const loaded = hasValidWikilinksLoaded()
+
+          // 若知识库中尚无此有效笔记：
+          // - 在 AI 伴学/常规阅览(strict)下：不展示虚假可点笔记链接，直接呈现清晰的重点概念文本，避免点入无意义空页
+          // - 在笔记编辑器预览(editor)下：保留克制的“待充实”虚线标示，点击引导至 AI 深度撰写页
+          if (!resolved && loaded) {
+            if (wikilinkMode !== 'editor') {
+              return (
+                <span className="font-semibold text-warm-900 dark:text-slate-100">
+                  {children}
+                </span>
+              )
+            }
+            return (
+              <span
+                onClick={(e) => {
+                  e.preventDefault()
+                  e.stopPropagation()
+                  window.dispatchEvent(new CustomEvent('wikilink-clicked', { detail: { target: targetNote } }))
+                  if (!window.location.pathname.includes('/editor')) {
+                    window.location.href = `/editor?path=${encodeURIComponent(targetNote)}`
+                  }
+                }}
+                className="inline-flex items-center gap-1 px-1.5 py-0.5 mx-0.5 rounded-md bg-amber-500/10 text-amber-700 dark:text-amber-300 border border-dashed border-amber-500/40 hover:bg-amber-500/20 font-medium cursor-pointer transition-all active:scale-95 text-[0.95em]"
+                title={`「${targetNote}」尚未收录实质笔记，点击可使用 AI 深度撰写或手动创建`}
+              >
+                <span className="text-2xs text-amber-500">+</span>
+                <span>{children}</span>
+              </span>
+            )
+          }
+
+          const jumpTarget = resolved ? resolved.path : targetNote
+          const tooltipTitle = resolved
+            ? `点击打开真实笔记：${resolved.title} (${resolved.path})`
+            : `点击打开关联笔记：[[${targetNote}]]`
 
           return (
 
@@ -1089,11 +1149,11 @@ export const MarkdownRenderer = memo(function MarkdownRenderer({
 
                 e.stopPropagation()
 
-                window.dispatchEvent(new CustomEvent('wikilink-clicked', { detail: { target: targetNote } }))
+                window.dispatchEvent(new CustomEvent('wikilink-clicked', { detail: { target: jumpTarget } }))
 
                 if (!window.location.pathname.includes('/editor')) {
 
-                  window.location.href = `/editor?path=${encodeURIComponent(targetNote)}`
+                  window.location.href = `/editor?path=${encodeURIComponent(jumpTarget)}`
 
                 }
 
@@ -1101,7 +1161,7 @@ export const MarkdownRenderer = memo(function MarkdownRenderer({
 
               className="inline-flex items-center gap-1 px-1.5 py-0.5 mx-0.5 rounded-md bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 border border-indigo-500/20 hover:bg-indigo-500/20 hover:border-indigo-500/40 font-medium cursor-pointer transition-all active:scale-95 text-[0.95em]"
 
-              title={`点击在知识库编辑器中快速打开或创建关联笔记：[[${targetNote}]]`}
+              title={tooltipTitle}
 
             >
 
@@ -1401,7 +1461,9 @@ export const MarkdownRenderer = memo(function MarkdownRenderer({
 
     }
 
-  }, [])
+  }, [wikilinkMode, wikilinkRev])
+
+  if (!content) return null
 
 
 

@@ -1,5 +1,5 @@
 import { createPortal } from 'react-dom'
-import React, { useState, useMemo } from 'react'
+import React, { useState, useMemo, useEffect } from 'react'
 import {
   X,
   Code2,
@@ -26,20 +26,38 @@ interface AlgorithmSandboxModalProps {
   isOpen: boolean
   onClose: () => void
   initialQuestionId?: string
+  customQuestion?: AlgorithmQuestion | null
+  isExamMode?: boolean
+  onApplyToAnswer?: (formattedAnswer: string) => void
 }
 
 export default function AlgorithmSandboxModal({
   isOpen,
   onClose,
   initialQuestionId,
+  customQuestion,
+  isExamMode = false,
+  onApplyToAnswer,
 }: AlgorithmSandboxModalProps) {
+  const mergedQuestions = useMemo(() => {
+    if (!customQuestion) return ALGORITHM_QUESTIONS_408
+    const exists = ALGORITHM_QUESTIONS_408.some((q) => q.id === customQuestion.id)
+    return exists ? ALGORITHM_QUESTIONS_408 : [customQuestion, ...ALGORITHM_QUESTIONS_408]
+  }, [customQuestion])
+
+  const [dsFilter, setDsFilter] = useState<'all' | '链表' | '数组' | '二叉树' | '图'>('all')
   const [selectedId, setSelectedId] = useState<string>(
-    initialQuestionId || ALGORITHM_QUESTIONS_408[0].id
+    initialQuestionId || customQuestion?.id || ALGORITHM_QUESTIONS_408[0].id
   )
 
   const activeQuestion = useMemo(() => {
-    return ALGORITHM_QUESTIONS_408.find((q) => q.id === selectedId) || ALGORITHM_QUESTIONS_408[0]
-  }, [selectedId])
+    return mergedQuestions.find((q) => q.id === selectedId) || mergedQuestions[0]
+  }, [mergedQuestions, selectedId])
+
+  const visibleQuestions = useMemo(() => {
+    if (dsFilter === 'all') return mergedQuestions
+    return mergedQuestions.filter((q) => q.dataStructureType === dsFilter || q.id === activeQuestion.id)
+  }, [mergedQuestions, dsFilter, activeQuestion.id])
 
   // 作答状态（各题目独立草稿）
   const [userIdeas, setUserIdeas] = useState<Record<string, string>>({})
@@ -53,6 +71,24 @@ export default function AlgorithmSandboxModal({
   const [gradeResults, setGradeResults] = useState<Record<string, any>>({})
   const [activeTab, setActiveTab] = useState<'editor' | 'review'>('editor')
   const [copiedCode, setCopiedCode] = useState(false)
+  const [appliedToast, setAppliedToast] = useState(false)
+
+  // 当弹窗打开或外部指定题目变化时，精确同步目标题目并预填 starterCode
+  useEffect(() => {
+    if (!isOpen) return
+    const targetId =
+      (initialQuestionId && mergedQuestions.some((q) => q.id === initialQuestionId) && initialQuestionId) ||
+      (customQuestion && mergedQuestions.some((q) => q.id === customQuestion.id) && customQuestion.id) ||
+      mergedQuestions[0]?.id
+    if (targetId) {
+      setSelectedId(targetId)
+      const qObj = mergedQuestions.find((q) => q.id === targetId)
+      if (qObj) {
+        setUserCodes((prev) => (prev[targetId] ? prev : { ...prev, [targetId]: qObj.starterCode }))
+      }
+      setActiveTab('editor')
+    }
+  }, [isOpen, initialQuestionId, customQuestion, mergedQuestions])
 
   if (!isOpen) return null
 
@@ -61,15 +97,47 @@ export default function AlgorithmSandboxModal({
   const currentComplexity = userComplexities[activeQuestion.id] ?? ''
   const currentResult = gradeResults[activeQuestion.id]
 
+  // 动态按本题总分分配三步分值（兼容 13 分和 15 分）
+  const ideaMax = 4
+  const complexityMax = activeQuestion.score >= 15 ? 3 : 2
+  const codeMax = Math.max(4, activeQuestion.score - ideaMax - complexityMax)
+
   const handleSelectQuestion = (q: AlgorithmQuestion) => {
     setSelectedId(q.id)
     if (!userCodes[q.id]) {
       setUserCodes((prev) => ({ ...prev, [q.id]: q.starterCode }))
     }
-    setActiveTab(gradeResults[q.id] ? 'review' : 'editor')
+    setActiveTab(!isExamMode && gradeResults[q.id] ? 'review' : 'editor')
+  }
+
+  const handleCodeKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
+    if (e.key === 'Tab') {
+      e.preventDefault()
+      const el = e.currentTarget
+      const start = el.selectionStart
+      const end = el.selectionEnd
+      const next = currentCode.slice(0, start) + '    ' + currentCode.slice(end)
+      setUserCodes((prev) => ({ ...prev, [activeQuestion.id]: next }))
+      requestAnimationFrame(() => {
+        el.selectionStart = el.selectionEnd = start + 4
+      })
+    }
+  }
+
+  const handleApplyToExamAnswer = () => {
+    if (!onApplyToAnswer) return
+    const parts: string[] = []
+    if (currentIdea.trim()) parts.push(`（1）算法设计思想：\n${currentIdea.trim()}`)
+    if (currentCode.trim()) parts.push(`（2）C/C++ 核心算法实现：\n\`\`\`c\n${currentCode.trim()}\n\`\`\``)
+    if (currentComplexity.trim()) parts.push(`（3）时空复杂度分析：\n${currentComplexity.trim()}`)
+    if (parts.length === 0) return
+    onApplyToAnswer(parts.join('\n\n'))
+    setAppliedToast(true)
+    setTimeout(() => setAppliedToast(false), 1800)
   }
 
   const handleStartGrade = async () => {
+    if (isExamMode) return
     if (!currentCode.trim()) {
       alert('请先编写核心算法代码')
       return
@@ -81,12 +149,13 @@ export default function AlgorithmSandboxModal({
         headers: { 'Content-Type': 'application/json', ...getAuthHeaders() },
         body: JSON.stringify({
           questionId: activeQuestion.id,
-          questionTitle: `${activeQuestion.year}年统考第42题: ${activeQuestion.title}`,
+          questionTitle: activeQuestion.year > 0 ? `${activeQuestion.year}年统考第${activeQuestion.questionNumber}题: ${activeQuestion.title}` : activeQuestion.title,
           questionPrompt: activeQuestion.fullPrompt,
           designIdea: currentIdea,
           code: currentCode,
           complexity: currentComplexity,
           standardAnswer: activeQuestion.optimalCode,
+          maxScore: activeQuestion.score,
         }),
       })
       const data = await res.json()
@@ -115,19 +184,24 @@ export default function AlgorithmSandboxModal({
               <Code2 className="w-5 h-5" />
             </div>
             <div>
-              <div className="flex items-center gap-2">
+              <div className="flex flex-wrap items-center gap-2">
                 <h2 className="text-base font-black tracking-tight text-white">
-                  408 算法设计大题冲刺 · 第42题专属沙箱
+                  408 算法设计大题冲刺 · 实战调试沙箱
                 </h2>
                 <span className="text-2xs font-bold px-2 py-0.5 rounded-full bg-indigo-500 text-white shadow-xs">
-                  全国统考真题
+                  {activeQuestion.year > 0 ? `${activeQuestion.year} 统考第${activeQuestion.questionNumber}题` : '当前算法大题'}
                 </span>
                 <span className="text-2xs font-mono font-semibold px-2 py-0.5 rounded-full bg-white/10 text-indigo-200">
                   满分 {activeQuestion.score} 分
                 </span>
+                {isExamMode && (
+                  <span className="text-2xs font-bold px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300 border border-amber-400/30">
+                    模拟考试演草模式
+                  </span>
+                )}
               </div>
               <p className="text-2xs text-slate-300 mt-0.5">
-                历年经典算法设计真题全收录 · 智能阅卷专家三步踩分（设计思想4分+代码实现8分+复杂度3分）
+                2009–2026 历年 408 算法设计真题全覆盖 · 踩分标准（设计思想 {ideaMax} 分 + 代码实现 {codeMax} 分 + 复杂度 {complexityMax} 分）
               </p>
             </div>
           </div>
@@ -143,34 +217,52 @@ export default function AlgorithmSandboxModal({
           </div>
         </div>
 
-        {/* ── 年份快捷选单 ── */}
-        <div className="flex items-center gap-2 px-6 py-2.5 bg-slate-50 border-b border-slate-200/80 overflow-x-auto no-scrollbar shrink-0">
-          <span className="text-xs font-bold text-slate-400 whitespace-nowrap flex items-center gap-1">
+        {/* ── 分类筛选与历年真题快捷选单 ── */}
+        <div className="flex flex-col sm:flex-row sm:items-center gap-2 px-4 sm:px-6 py-2.5 bg-slate-50 border-b border-slate-200/80 shrink-0">
+          <div className="flex items-center gap-1.5 shrink-0">
             <Flame className="w-3.5 h-3.5 text-amber-500" />
-            历年真题库:
-          </span>
-          {ALGORITHM_QUESTIONS_408.map((q) => {
-            const isSelected = q.id === activeQuestion.id
-            const hasGraded = Boolean(gradeResults[q.id])
-            return (
+            <span className="text-xs font-bold text-slate-500 whitespace-nowrap">
+              {mergedQuestions.length} 道大题:
+            </span>
+            {(['all', '链表', '数组', '二叉树', '图'] as const).map((tp) => (
               <button
-                key={q.id}
+                key={tp}
                 type="button"
-                onClick={() => handleSelectQuestion(q)}
-                className={`px-3 py-1.5 rounded-xl text-xs font-semibold whitespace-nowrap transition-all flex items-center gap-1.5 cursor-pointer ${
-                  isSelected
-                    ? 'bg-slate-900 text-white shadow-xs font-bold'
+                onClick={() => setDsFilter(tp)}
+                className={`px-2 py-0.5 rounded-lg text-2xs font-semibold cursor-pointer transition-colors ${
+                  dsFilter === tp
+                    ? 'bg-indigo-600 text-white'
                     : 'bg-white text-slate-600 border border-slate-200 hover:bg-slate-100'
                 }`}
               >
-                <span>{q.year}年</span>
-                <span className="text-2xs opacity-80">{q.title.slice(0, 8)}...</span>
-                {hasGraded && (
-                  <span className="w-2 h-2 rounded-full bg-emerald-500 ring-2 ring-white" />
-                )}
+                {tp === 'all' ? '全部' : tp}
               </button>
-            )
-          })}
+            ))}
+          </div>
+          <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar min-w-0 flex-1">
+            {visibleQuestions.map((q) => {
+              const isSelected = q.id === activeQuestion.id
+              const hasGraded = Boolean(gradeResults[q.id])
+              return (
+                <button
+                  key={q.id}
+                  type="button"
+                  onClick={() => handleSelectQuestion(q)}
+                  className={`px-2.5 py-1 rounded-xl text-xs font-semibold whitespace-nowrap transition-all flex items-center gap-1.5 cursor-pointer shrink-0 ${
+                    isSelected
+                      ? 'bg-slate-900 text-white shadow-xs font-bold'
+                      : 'bg-white text-slate-600 border border-slate-200 hover:bg-slate-100'
+                  }`}
+                >
+                  <span>{q.year > 0 ? `${q.year}年` : '当前题'}</span>
+                  <span className="text-2xs opacity-80">{q.title.slice(0, 7)}...</span>
+                  {hasGraded && (
+                    <span className="w-2 h-2 rounded-full bg-emerald-500 ring-2 ring-white" />
+                  )}
+                </button>
+              )
+            })}
+          </div>
         </div>
 
         {/* ── 主体双栏内容 ── */}
@@ -180,7 +272,7 @@ export default function AlgorithmSandboxModal({
             <div>
               <div className="flex items-center gap-2 mb-1.5">
                 <span className="text-2xs font-bold px-2 py-0.5 rounded-md bg-indigo-50 text-indigo-700 border border-indigo-200">
-                  {activeQuestion.year} 年统考第 42 题
+                  {activeQuestion.year > 0 ? `${activeQuestion.year} 年统考第 ${activeQuestion.questionNumber} 题` : '做题中心关联算法大题'}
                 </span>
                 <span className="text-2xs font-semibold px-2 py-0.5 rounded-md bg-slate-200 text-slate-700">
                   {activeQuestion.dataStructureType}专项
@@ -234,14 +326,16 @@ export default function AlgorithmSandboxModal({
               </div>
             </div>
 
-            {/* 阅卷踩分警示 */}
-            <div className="rounded-2xl border border-amber-200 bg-amber-50/60 p-3.5 text-xs text-amber-900 leading-relaxed">
-              <div className="font-bold flex items-center gap-1 mb-1 text-amber-800">
-                <AlertCircle className="w-3.5 h-3.5" />
-                <span>408 阅卷踩分潜规则提醒</span>
+            {/* 阅卷踩分警示（全真模考期间隐藏以免泄题） */}
+            {!isExamMode && activeQuestion.bruteForceAnalysis && (
+              <div className="rounded-2xl border border-amber-200 bg-amber-50/60 p-3.5 text-xs text-amber-900 leading-relaxed">
+                <div className="font-bold flex items-center gap-1 mb-1 text-amber-800">
+                  <AlertCircle className="w-3.5 h-3.5" />
+                  <span>408 阅卷踩分潜规则提醒</span>
+                </div>
+                {activeQuestion.bruteForceAnalysis}
               </div>
-              {activeQuestion.bruteForceAnalysis}
-            </div>
+            )}
           </div>
 
           {/* 右侧：代码编辑与阅卷批改台 (7列) */}
@@ -263,7 +357,8 @@ export default function AlgorithmSandboxModal({
                 <button
                   type="button"
                   onClick={() => setActiveTab('review')}
-                  disabled={!currentResult}
+                  disabled={isExamMode || !currentResult}
+                  title={isExamMode ? '模拟考试期间禁用 AI 评分与参考答案，交卷后开放' : undefined}
                   className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer disabled:opacity-40 flex items-center gap-1 ${
                     activeTab === 'review'
                       ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
@@ -271,29 +366,47 @@ export default function AlgorithmSandboxModal({
                   }`}
                 >
                   <Award className="w-3.5 h-3.5" />
-                  <span>阅卷专家评分卡 {currentResult ? `(${currentResult.totalScore}/${activeQuestion.score}分)` : ''}</span>
+                  <span>
+                    {isExamMode
+                      ? '交卷后解锁阅卷评分'
+                      : `阅卷专家评分卡 ${currentResult ? `(${currentResult.totalScore}/${activeQuestion.score}分)` : ''}`}
+                  </span>
                 </button>
               </div>
 
               {activeTab === 'editor' && (
-                <button
-                  type="button"
-                  onClick={handleStartGrade}
-                  disabled={isGrading}
-                  className="flex items-center gap-1.5 px-4 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-xs shadow-sm shadow-indigo-500/25 transition-all cursor-pointer disabled:opacity-50"
-                >
-                  {isGrading ? (
-                    <>
-                      <RefreshCw className="w-3.5 h-3.5 animate-spin" />
-                      <span>408 阅卷老师正在采点评分...</span>
-                    </>
-                  ) : (
-                    <>
-                      <Sparkles className="w-3.5 h-3.5" />
-                      <span>提交考研阅卷专家判分</span>
-                    </>
+                <div className="flex items-center gap-2">
+                  {onApplyToAnswer && (
+                    <button
+                      type="button"
+                      onClick={handleApplyToExamAnswer}
+                      className="flex items-center gap-1 px-3 py-1.5 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 font-bold text-xs transition-all cursor-pointer"
+                    >
+                      {appliedToast ? <Check className="w-3.5 h-3.5" /> : <ChevronRight className="w-3.5 h-3.5" />}
+                      <span>{appliedToast ? '已回填答题框' : '同步回答题框'}</span>
+                    </button>
                   )}
-                </button>
+                  {!isExamMode && (
+                    <button
+                      type="button"
+                      onClick={handleStartGrade}
+                      disabled={isGrading}
+                      className="flex items-center gap-1.5 px-4 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-xs shadow-sm shadow-indigo-500/25 transition-all cursor-pointer disabled:opacity-50"
+                    >
+                      {isGrading ? (
+                        <>
+                          <RefreshCw className="w-3.5 h-3.5 animate-spin" />
+                          <span>408 阅卷老师正在采点评分...</span>
+                        </>
+                      ) : (
+                        <>
+                          <Sparkles className="w-3.5 h-3.5" />
+                          <span>提交考研阅卷专家判分</span>
+                        </>
+                      )}
+                    </button>
+                  )}
+                </div>
               )}
             </div>
 
@@ -305,7 +418,7 @@ export default function AlgorithmSandboxModal({
                   <div className="flex items-center justify-between">
                     <label className="text-xs font-bold text-slate-800 flex items-center gap-1">
                       <span>(1) 算法基本设计思想阐述</span>
-                      <span className="text-2xs text-indigo-600 bg-indigo-50 px-1.5 py-0.2 rounded font-mono">满分 4 分</span>
+                      <span className="text-2xs text-indigo-600 bg-indigo-50 px-1.5 py-0.2 rounded font-mono">满分 {ideaMax} 分</span>
                     </label>
                     <span className="text-2xs text-slate-400">清晰阐述双指针、折半或数学原理</span>
                   </div>
@@ -323,7 +436,7 @@ export default function AlgorithmSandboxModal({
                   <div className="flex items-center justify-between">
                     <label className="text-xs font-bold text-slate-800 flex items-center gap-1">
                       <span>(2) 核心算法 C / C++ 代码实现</span>
-                      <span className="text-2xs text-indigo-600 bg-indigo-50 px-1.5 py-0.2 rounded font-mono">满分 8 分</span>
+                      <span className="text-2xs text-indigo-600 bg-indigo-50 px-1.5 py-0.2 rounded font-mono">满分 {codeMax} 分</span>
                     </label>
                     <span className="text-2xs text-slate-400">注意边界条件（NULL、极端数据）</span>
                   </div>
@@ -334,6 +447,7 @@ export default function AlgorithmSandboxModal({
                     </div>
                     <textarea
                       value={currentCode}
+                      onKeyDown={handleCodeKeyDown}
                       onChange={(e) => setUserCodes((prev) => ({ ...prev, [activeQuestion.id]: e.target.value }))}
                       placeholder="// 在此键入核心代码..."
                       className="flex-1 w-full p-4 font-mono text-xs text-emerald-300 bg-transparent resize-none focus:outline-none leading-relaxed"
@@ -341,12 +455,12 @@ export default function AlgorithmSandboxModal({
                   </div>
                 </div>
 
-                {/* 3. 时空复杂度说明 (3分) */}
+                {/* 3. 时空复杂度说明 */}
                 <div className="space-y-1.5">
                   <div className="flex items-center justify-between">
                     <label className="text-xs font-bold text-slate-800 flex items-center gap-1">
                       <span>(3) 时间与空间复杂度分析</span>
-                      <span className="text-2xs text-indigo-600 bg-indigo-50 px-1.5 py-0.2 rounded font-mono">满分 3 分</span>
+                      <span className="text-2xs text-indigo-600 bg-indigo-50 px-1.5 py-0.2 rounded font-mono">满分 {complexityMax} 分</span>
                     </label>
                     <span className="text-2xs text-slate-400">给出大 O 渐近复杂度并说明理由</span>
                   </div>
@@ -377,11 +491,11 @@ export default function AlgorithmSandboxModal({
                           {currentResult.isOptimal ? '🏅 达到统考最优解标准' : '⚠️ 算法解法存在优化空间'}
                         </h4>
                         <span className={`text-2xs font-bold px-2 py-0.5 rounded-full ${
-                          currentResult.totalScore >= 12
+                          currentResult.totalScore >= Math.round(activeQuestion.score * 0.8)
                             ? 'bg-emerald-100 text-emerald-800'
                             : 'bg-amber-100 text-amber-800'
                         }`}>
-                          {currentResult.totalScore >= 12 ? '高分档位' : '中分档位'}
+                          {currentResult.totalScore >= Math.round(activeQuestion.score * 0.8) ? '高分档位' : '中分档位'}
                         </span>
                       </div>
                       <p className="text-xs text-slate-500 mt-1 leading-relaxed">
@@ -405,7 +519,7 @@ export default function AlgorithmSandboxModal({
                     <div className="flex items-center justify-between text-xs">
                       <span className="text-slate-500 font-semibold">① 设计思想</span>
                       <span className="font-mono font-bold text-indigo-600">
-                        {currentResult.dimensions?.designIdea?.score ?? 3} / 4 分
+                        {currentResult.dimensions?.designIdea?.score ?? 3.5} / {currentResult.dimensions?.designIdea?.max ?? ideaMax} 分
                       </span>
                     </div>
                     <p className="text-2xs text-slate-600 leading-snug">
@@ -417,7 +531,7 @@ export default function AlgorithmSandboxModal({
                     <div className="flex items-center justify-between text-xs">
                       <span className="text-slate-500 font-semibold">② 代码实现</span>
                       <span className="font-mono font-bold text-indigo-600">
-                        {currentResult.dimensions?.codeImplementation?.score ?? 7} / 8 分
+                        {currentResult.dimensions?.codeImplementation?.score ?? (codeMax - 1)} / {currentResult.dimensions?.codeImplementation?.max ?? codeMax} 分
                       </span>
                     </div>
                     <p className="text-2xs text-slate-600 leading-snug">
@@ -429,7 +543,7 @@ export default function AlgorithmSandboxModal({
                     <div className="flex items-center justify-between text-xs">
                       <span className="text-slate-500 font-semibold">③ 复杂度说明</span>
                       <span className="font-mono font-bold text-indigo-600">
-                        {currentResult.dimensions?.complexityAnalysis?.score ?? 2.5} / 3 分
+                        {currentResult.dimensions?.complexityAnalysis?.score ?? (complexityMax - 0.5)} / {currentResult.dimensions?.complexityAnalysis?.max ?? complexityMax} 分
                       </span>
                     </div>
                     <p className="text-2xs text-slate-600 leading-snug">

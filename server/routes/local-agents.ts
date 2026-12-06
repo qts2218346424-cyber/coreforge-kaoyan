@@ -1,7 +1,7 @@
 import { Router } from 'express'
 import fs from 'fs'
 import path from 'path'
-import { config, anthropic, getAiClientForModel, getUserNotes, normalizeAllowedAiProviders } from '../context.js'
+import { config, anthropic, getAiClientForModel, getUserNotes, resolveDefaultBuiltinAiConfig } from '../context.js'
 import { detectAllLocalAgents, detectLocalAgents, runLocalAgent, type LocalAgentProvider } from '../local-agent-bridge.js'
 import { OpenAICompatibleClient } from '../ai-client.js'
 import { runAgentLoop } from '../agent.js'
@@ -311,7 +311,7 @@ localAgentsRouter.get('/local-agents/status', async (req, res) => {
     res.json({
       agents,
       defaultCwd: isAdmin ? (config.localAgents?.defaultCwd || config.vaultPath) : '专属研学工作区',
-      allowedAiProviders: normalizeAllowedAiProviders(config.allowedAiProviders, !isCloudMultiTenant()),
+      defaultBuiltinAi: resolveDefaultBuiltinAiConfig(config),
     })
   } catch (err: any) {
     res.status(500).json({ error: err.message })
@@ -464,8 +464,11 @@ localAgentsRouter.post('/local-agents/chat', async (req, res) => {
       return
     }
     const body = req.body as {
-      provider?: LocalAgentProvider
+      provider?: LocalAgentProvider | 'default'
       prompt?: string
+      message?: string
+      agentId?: string
+      useAdminDefault?: boolean
       cwd?: string
       sessionId?: string
       model?: string
@@ -482,31 +485,51 @@ localAgentsRouter.post('/local-agents/chat', async (req, res) => {
       thinkingEffort?: 'low' | 'medium' | 'high'
       enableTargetedContext?: boolean
     }
-    const hasText = Boolean(body.prompt?.trim())
+    const rawPromptText =
+      typeof body.prompt === 'string' && body.prompt.trim()
+        ? body.prompt.trim()
+        : typeof body.message === 'string'
+          ? body.message.trim()
+          : ''
+    const hasText = Boolean(rawPromptText)
     const hasImages = Boolean(Array.isArray(body.images) && body.images.length > 0)
     if (!hasText && !hasImages) {
       res.status(400).json({ error: 'Missing prompt or image' })
       return
     }
-    const userPromptText = body.prompt?.trim() || (hasImages ? '请深度解析此图片中的内容并解答' : '')
-    if (body.provider !== 'antigravity' && body.provider !== 'claude-code' && body.provider !== 'codex' && body.provider !== 'web' && body.provider !== 'ollama' && body.provider !== 'lm-studio') {
+    const userPromptText = rawPromptText || (hasImages ? '请深度解析此图片中的内容并解答' : '')
+
+    // 若调用方未显式指定 provider（或指定 default），自动使用默认精读引擎（默认 Antigravity Gemini 4 Hydrogen 中思考）
+    const defaultBuiltin = resolveDefaultBuiltinAiConfig(config)
+    const rawProvider = typeof body.provider === 'string' ? body.provider.trim() : ''
+    const useBuiltinDefault = !rawProvider || rawProvider === 'default' || body.useAdminDefault === true
+    const resolvedProvider = (useBuiltinDefault ? defaultBuiltin.provider : rawProvider) as LocalAgentProvider
+    if (
+      resolvedProvider !== 'antigravity' &&
+      resolvedProvider !== 'claude-code' &&
+      resolvedProvider !== 'codex' &&
+      resolvedProvider !== 'web' &&
+      resolvedProvider !== 'ollama' &&
+      resolvedProvider !== 'lm-studio'
+    ) {
       res.status(400).json({ error: 'Unsupported local agent provider' })
       return
     }
 
-    const userVaultPath = getRequestVaultPath(req)
-    const isAdmin = isEffectiveAdmin(req)
-    if (!isAdmin) {
-      const allowedProviders = normalizeAllowedAiProviders(config.allowedAiProviders, !isCloudMultiTenant())
-      if (!allowedProviders.includes(body.provider as any)) {
-        res.status(403).json({
-          error: 'PROVIDER_NOT_ALLOWED',
-          message: `管理员当前未向普通学员开放「${body.provider}」推理引擎，请切换已开放的引擎或联系管理员授权。`,
-          allowedAiProviders: allowedProviders,
-        })
-        return
+    body.provider = resolvedProvider
+    if (!body.model || !String(body.model).trim()) {
+      if (useBuiltinDefault || resolvedProvider === defaultBuiltin.provider) {
+        if (defaultBuiltin.model) body.model = defaultBuiltin.model
       }
     }
+    if (!body.thinkingEffort && body.deepThink !== true) {
+      if (useBuiltinDefault || resolvedProvider === defaultBuiltin.provider) {
+        body.thinkingEffort = defaultBuiltin.thinkingEffort
+      }
+    }
+
+    const userVaultPath = getRequestVaultPath(req)
+    const isAdmin = isEffectiveAdmin(req)
     const requestedCwd = isAdmin ? (body.cwd || config.localAgents?.defaultCwd || userVaultPath) : userVaultPath
     const cwd = fs.existsSync(requestedCwd) && fs.statSync(requestedCwd).isDirectory()
       ? path.resolve(requestedCwd)
@@ -853,9 +876,17 @@ localAgentsRouter.post('/local-agents/chat', async (req, res) => {
 
       client = aiTarget.client
       model = aiTarget.model
-      // 如果当前端点明确配置了可用模型列表且不包含前端传入的虚拟模型别名，自动映射为端点默认模型
-      if (aiTarget.endpoint && Array.isArray(aiTarget.endpoint.models) && aiTarget.endpoint.models.length > 0 && !aiTarget.endpoint.models.includes(model)) {
-        model = aiTarget.endpoint.defaultModel || aiTarget.endpoint.models[0] || model
+      // 如果当前端点不包含虚拟模型别名或无 Gemini 原生端点，自动回退为该云端端点实际支持的默认模型
+      const isHydrogenAlias = model === 'gemini-4-hydrogen' || model.startsWith('gemini-4-hydrogen-')
+      const hasExplicitModels = Boolean(aiTarget.endpoint && Array.isArray(aiTarget.endpoint.models) && aiTarget.endpoint.models.length > 0)
+      if (hasExplicitModels && !aiTarget.endpoint!.models.includes(model)) {
+        model = aiTarget.endpoint!.defaultModel || aiTarget.endpoint!.models[0] || model
+      } else if (isHydrogenAlias && !geminiEp) {
+        const defaultTarget = getAiClientForModel()
+        if (defaultTarget) {
+          client = defaultTarget.client
+          model = defaultTarget.endpoint?.defaultModel || defaultTarget.endpoint?.models?.[0] || defaultTarget.model
+        }
       }
     }
 

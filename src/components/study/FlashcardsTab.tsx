@@ -22,7 +22,8 @@ import {
   Smile,
   Frown,
   Gamepad2,
-  FileText
+  FileText,
+  Check
 } from 'lucide-react'
 import MarkdownRenderer from '../MarkdownRenderer'
 import FlashcardGameModal from './FlashcardGameModal'
@@ -90,6 +91,15 @@ export default function FlashcardsTab() {
   const [aiConceptInput, setAiConceptInput] = useState('')
   const [aiSubject, setAiSubject] = useState('操作系统')
   const [isGeneratingAi, setIsGeneratingAi] = useState(false)
+
+  // 指定保存闪卡到知识库弹窗 & 单卡快捷保存状态
+  const [exportModalOpen, setExportModalOpen] = useState(false)
+  const [selectedExportIds, setSelectedExportIds] = useState<Set<string>>(new Set())
+  const [exportSearch, setExportSearch] = useState('')
+  const [exportSubjectFilter, setExportSubjectFilter] = useState<string>('all')
+  const [isExporting, setIsExporting] = useState(false)
+  const [exportingSingleId, setExportingSingleId] = useState<string | null>(null)
+  const [savedSingleIds, setSavedSingleIds] = useState<Set<string>>(new Set())
 
   // 加载卡片列表
   const loadCards = useCallback(async () => {
@@ -260,21 +270,60 @@ export default function FlashcardsTab() {
     }
   }
 
-  // 导出到 Obsidian
-  const handleExportObsidian = async () => {
+  // 打开选择保存闪卡到知识库弹窗（默认仅预选当前筛选结果或易忘卡片，避免无脑全量覆盖）
+  const openExportModal = () => {
+    const preselected = filteredCards.length > 0
+      ? filteredCards.map(c => c.id)
+      : cards.filter(c => c.isForgotten).map(c => c.id)
+    setSelectedExportIds(new Set(preselected))
+    setExportSearch('')
+    setExportSubjectFilter(subjectFilter !== 'all' ? subjectFilter : 'all')
+    setExportModalOpen(true)
+  }
+
+  // 导出指定闪卡到个人知识库 (wiki/03-记忆闪卡/)
+  const handleExportObsidian = async (targetIds: string[], singleCardId?: string) => {
+    if (!targetIds.length) {
+      alert('请至少勾选 1 张要保存到知识库的闪卡！')
+      return
+    }
+    if (singleCardId) {
+      setExportingSingleId(singleCardId)
+    } else {
+      setIsExporting(true)
+    }
     try {
       const res = await fetch('/api/flashcards/export-obsidian', {
         method: 'POST',
-        headers: getAuthHeaders(),
+        headers: {
+          'Content-Type': 'application/json',
+          ...getAuthHeaders(),
+        },
+        body: JSON.stringify({ cardIds: targetIds }),
       })
       const data = await res.json()
       if (data.success) {
-        alert(data.message || '已成功导出为 Markdown 笔记至 Obsidian 知识库！')
+        if (singleCardId) {
+          setSavedSingleIds(prev => new Set(prev).add(singleCardId))
+          setTimeout(() => {
+            setSavedSingleIds(prev => {
+              const next = new Set(prev)
+              next.delete(singleCardId)
+              return next
+            })
+          }, 2500)
+        } else {
+          setExportModalOpen(false)
+          alert(data.message || `已成功将 ${data.exportedCount ?? targetIds.length} 张闪卡保存到知识库！`)
+        }
       } else if (data.error) {
         alert(data.error)
       }
     } catch (err: any) {
-      alert('导出异常: ' + err.message)
+      alert('保存至知识库异常: ' + err.message)
+    } finally {
+      setIsExporting(false)
+      setExportingSingleId(null)
     }
   }
 
@@ -562,11 +611,13 @@ export default function FlashcardsTab() {
           </button>
 
           <button
-            onClick={handleExportObsidian}
-            className="p-2 rounded-xl border border-cream-200 text-warm-500 hover:text-warm-800 hover:bg-cream-100 transition-colors cursor-pointer"
-            title="将所有闪卡同步导出到 Obsidian 知识库 (wiki/03-记忆闪卡/)"
+            onClick={openExportModal}
+            disabled={cards.length === 0}
+            className="flex items-center gap-1 px-2.5 py-2 rounded-xl border border-cream-200 text-warm-600 hover:text-warm-900 hover:bg-cream-100 disabled:opacity-40 transition-colors cursor-pointer text-xs font-semibold"
+            title="自主勾选要保存到个人知识库 (wiki/03-记忆闪卡/) 的闪卡"
           >
-            <FolderDown className="w-4 h-4" />
+            <FolderDown className="w-3.5 h-3.5" />
+            <span className="hidden sm:inline">存知识库</span>
           </button>
         </div>
 
@@ -671,6 +722,27 @@ export default function FlashcardsTab() {
                   </div>
 
                   <div className="flex items-center gap-1 shrink-0">
+                    <button
+                      onClick={e => {
+                        e.stopPropagation()
+                        void handleExportObsidian([card.id], card.id)
+                      }}
+                      disabled={exportingSingleId === card.id}
+                      className={`p-1 rounded-md transition-colors cursor-pointer ${
+                        savedSingleIds.has(card.id)
+                          ? 'text-emerald-600 bg-emerald-50'
+                          : 'text-warm-400 hover:text-indigo-600 hover:bg-indigo-50'
+                      }`}
+                      title={savedSingleIds.has(card.id) ? '已保存到知识库 (wiki/03-记忆闪卡/)' : '仅将此卡片保存到个人知识库'}
+                    >
+                      {exportingSingleId === card.id ? (
+                        <RefreshCw className="w-3.5 h-3.5 animate-spin" />
+                      ) : savedSingleIds.has(card.id) ? (
+                        <Check className="w-3.5 h-3.5" />
+                      ) : (
+                        <FolderDown className="w-3.5 h-3.5" />
+                      )}
+                    </button>
                     <button
                       onClick={e => handleToggleForgotten(card.id, card.isForgotten, e)}
                       className={`p-1 rounded-md transition-colors cursor-pointer ${
@@ -1072,6 +1144,196 @@ export default function FlashcardsTab() {
         }}
         onRefreshCards={loadCards}
       />
+
+      {/* 7. 指定保存闪卡到知识库弹窗 */}
+      {exportModalOpen && createPortal(
+        <div
+          className="fixed inset-0 z-50 bg-black/50 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4"
+          onClick={() => !isExporting && setExportModalOpen(false)}
+        >
+          <div
+            onClick={e => e.stopPropagation()}
+            className="bg-white rounded-3xl border border-cream-300 shadow-xl w-full max-w-2xl p-4 sm:p-6 max-h-[88dvh] flex flex-col animate-in fade-in zoom-in-95 duration-150"
+          >
+            <div className="flex items-center justify-between border-b border-cream-200 pb-3 mb-3 shrink-0">
+              <div>
+                <h3 className="text-sm font-bold text-warm-900 flex items-center gap-1.5">
+                  <FolderDown className="w-4 h-4 text-indigo-600" />
+                  <span>选择要保存到知识库的闪卡</span>
+                </h3>
+                <p className="text-2xs text-warm-400 mt-0.5">
+                  仅把勾选的卡片写入 <code className="px-1 py-0.5 rounded bg-cream-100 text-warm-700">wiki/03-记忆闪卡/</code>，未勾选的卡片不会写入
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => !isExporting && setExportModalOpen(false)}
+                className="p-1 text-warm-400 hover:text-warm-700 cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            {/* 快捷预设勾选 + 筛选 */}
+            <div className="space-y-2.5 mb-3 shrink-0">
+              <div className="flex flex-wrap items-center gap-1.5 text-2xs">
+                <span className="text-warm-400 font-medium mr-0.5">快捷勾选：</span>
+                <button
+                  type="button"
+                  onClick={() => setSelectedExportIds(new Set(filteredCards.map(c => c.id)))}
+                  className="px-2 py-1 rounded-lg bg-indigo-50 hover:bg-indigo-100 text-indigo-700 font-semibold cursor-pointer"
+                >
+                  当前筛选 ({filteredCards.length})
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setSelectedExportIds(new Set(cards.filter(c => c.isForgotten).map(c => c.id)))}
+                  className="px-2 py-1 rounded-lg bg-amber-50 hover:bg-amber-100 text-amber-700 font-semibold cursor-pointer"
+                >
+                  仅易忘星标 ({cards.filter(c => c.isForgotten).length})
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setSelectedExportIds(new Set(cards.filter(c => c.masteryLevel < 3).map(c => c.id)))}
+                  className="px-2 py-1 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 font-semibold cursor-pointer"
+                >
+                  未牢固掌握 ({cards.filter(c => c.masteryLevel < 3).length})
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setSelectedExportIds(new Set(cards.map(c => c.id)))}
+                  className="px-2 py-1 rounded-lg bg-cream-100 hover:bg-cream-200 text-warm-700 font-semibold cursor-pointer"
+                >
+                  全选 ({cards.length})
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setSelectedExportIds(new Set())}
+                  className="px-2 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-600 font-semibold cursor-pointer"
+                >
+                  清空
+                </button>
+              </div>
+
+              <div className="flex flex-col sm:flex-row gap-2">
+                <div className="relative flex-1">
+                  <Search className="w-3.5 h-3.5 text-warm-400 absolute left-2.5 top-1/2 -translate-y-1/2" />
+                  <input
+                    type="text"
+                    value={exportSearch}
+                    onChange={e => setExportSearch(e.target.value)}
+                    placeholder="按标题或章节搜索要保存的闪卡..."
+                    className="w-full pl-8 pr-3 py-1.5 rounded-xl border border-cream-300 text-xs bg-white outline-none focus:border-indigo-500"
+                  />
+                </div>
+                <select
+                  value={exportSubjectFilter}
+                  onChange={e => setExportSubjectFilter(e.target.value)}
+                  className="rounded-xl border border-cream-300 px-2.5 py-1.5 text-xs bg-white text-warm-700 outline-none focus:border-indigo-500 cursor-pointer"
+                >
+                  <option value="all">全部学科</option>
+                  {Array.from(new Set(cards.map(c => c.subject))).map(sub => (
+                    <option key={sub} value={sub}>{sub}</option>
+                  ))}
+                </select>
+              </div>
+            </div>
+
+            {/* 可勾选卡片列表 */}
+            <div className="flex-1 min-h-0 overflow-y-auto border border-cream-200 rounded-2xl divide-y divide-cream-100">
+              {cards
+                .filter(c => {
+                  if (exportSubjectFilter !== 'all' && c.subject !== exportSubjectFilter) return false
+                  const q = exportSearch.trim().toLowerCase()
+                  if (!q) return true
+                  return (
+                    c.title.toLowerCase().includes(q) ||
+                    c.subject.toLowerCase().includes(q) ||
+                    (c.chapter || '').toLowerCase().includes(q)
+                  )
+                })
+                .map(card => {
+                  const checked = selectedExportIds.has(card.id)
+                  return (
+                    <label
+                      key={card.id}
+                      className={`flex items-center gap-2.5 px-3 py-2.5 cursor-pointer transition-colors text-xs ${
+                        checked ? 'bg-indigo-50/60 hover:bg-indigo-50' : 'hover:bg-cream-50'
+                      }`}
+                    >
+                      <input
+                        type="checkbox"
+                        checked={checked}
+                        onChange={() => {
+                          setSelectedExportIds(prev => {
+                            const next = new Set(prev)
+                            if (next.has(card.id)) next.delete(card.id)
+                            else next.add(card.id)
+                            return next
+                          })
+                        }}
+                        className="w-4 h-4 rounded border-cream-300 text-indigo-600 focus:ring-indigo-500 shrink-0 cursor-pointer"
+                      />
+                      <span className="px-1.5 py-0.5 rounded text-2xs font-bold bg-cream-100 text-warm-700 shrink-0">
+                        {card.subject}
+                      </span>
+                      <span className="flex-1 min-w-0 truncate font-medium text-warm-800">
+                        {card.title}
+                      </span>
+                      {card.isForgotten && (
+                        <Star className="w-3.5 h-3.5 text-amber-500 fill-amber-500 shrink-0" />
+                      )}
+                      <span className={`px-1.5 py-0.5 rounded text-2xs font-semibold shrink-0 ${
+                        card.masteryLevel >= 3
+                          ? 'bg-emerald-50 text-emerald-700'
+                          : card.masteryLevel >= 1
+                          ? 'bg-indigo-50 text-indigo-700'
+                          : 'bg-amber-50 text-amber-700'
+                      }`}>
+                        {card.masteryLevel >= 3 ? '已牢固' : card.masteryLevel >= 1 ? '掌握中' : '易忘'}
+                      </span>
+                    </label>
+                  )
+                })}
+            </div>
+
+            {/* 弹窗底部操作栏 */}
+            <div className="flex items-center justify-between gap-3 pt-3 mt-3 border-t border-cream-200 shrink-0">
+              <span className="text-xs text-warm-500">
+                已选择 <strong className="text-indigo-700">{selectedExportIds.size}</strong> / {cards.length} 张闪卡
+              </span>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  disabled={isExporting}
+                  onClick={() => setExportModalOpen(false)}
+                  className="px-3 py-1.5 rounded-xl border border-cream-300 text-xs font-medium text-warm-600 hover:bg-cream-100 cursor-pointer"
+                >
+                  取消
+                </button>
+                <button
+                  type="button"
+                  disabled={isExporting || selectedExportIds.size === 0}
+                  onClick={() => void handleExportObsidian(Array.from(selectedExportIds))}
+                  className="px-4 py-1.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold shadow-xs disabled:opacity-45 cursor-pointer flex items-center gap-1.5"
+                >
+                  {isExporting ? (
+                    <>
+                      <RefreshCw className="w-3.5 h-3.5 animate-spin" />
+                      <span>正在保存...</span>
+                    </>
+                  ) : (
+                    <>
+                      <FolderDown className="w-3.5 h-3.5" />
+                      <span>保存所选 {selectedExportIds.size} 张到知识库</span>
+                    </>
+                  )}
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      , document.body)}
     </div>
   )
 }

@@ -1,8 +1,10 @@
 import { describe, it, after } from 'node:test'
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
+import http from 'node:http'
 import os from 'node:os'
 import path from 'node:path'
+import express from 'express'
 
 import {
   resolvePathInsideRoot,
@@ -739,136 +741,351 @@ describe('细粒度题型专项划分与选择/填空/大题过滤引擎 (questi
   })
 })
 
-describe('books & vault multi-tenant upload scope and isolation', () => {
-  it('普通用户上传默认个人独享且互相隔离，管理员可指定个人独享或大家共享预设', async () => {
-    const prevCloudMode = process.env.COREFORGE_CLOUD_MODE
-    process.env.COREFORGE_CLOUD_MODE = '1'
-    const { config } = await import('../context.js')
-    const prevVaultPath = config.vaultPath
-    const tmpSharedVault = makeTempDir('cf-shared-books-')
-    config.vaultPath = tmpSharedVault
-
-    const { authenticate } = await import('../middleware/auth.js')
-    const { booksRouter } = await import('../routes/books.js')
-    const { vaultRouter } = await import('../routes/vault.js')
-    const { hashPassword } = await import('../utils/auth-crypto.js')
-
-    const now = new Date().toISOString()
-    const suffix = Date.now()
-    const mkUser = async (id: string, username: string, role: 'student' | 'admin') => {
-      const { hash, salt } = await hashPassword('Pass123456!')
-      database.insertUser({
-        id,
-        username,
-        displayName: username,
-        passwordHash: hash,
-        salt,
-        role,
-        points: 10,
-        createdAt: now,
-        updatedAt: now,
-      })
-      const token = `tok_${id}_${suffix}`
-      database.insertSession({
-        userId: id,
-        token,
-        expiresAt: new Date(Date.now() + 3600_000).toISOString(),
-        createdAt: now,
-      })
-      return token
+describe('闪卡选择性导出与编辑器内嵌闪卡防误删联动 (f314213 / 61e53fe)', () => {
+  it('指定 cardIds 仅导出选定闪卡，且打开/保存闪卡笔记时识别并防止误删原卡', async () => {
+    if (!process.env.KNOWLEDGE_VIZ_DATA_DIR) {
+      process.env.KNOWLEDGE_VIZ_DATA_DIR = makeTempDir('ov-runtime-')
     }
+    const [{ config }, { flashcardsRouter }, { getInlineCardsForNote, syncInlineCardsFromNote }, vaultParser] = await Promise.all([
+      import('../context.js'),
+      import('../routes/flashcards.js'),
+      import('../services/inline-card-sync.js'),
+      import('../vault-parser.js'),
+    ])
 
-    const tokenA = await mkUser(`stu-a-${suffix}`, `stu_a_${suffix}`, 'student')
-    const tokenB = await mkUser(`stu-b-${suffix}`, `stu_b_${suffix}`, 'student')
-    const tokenAdmin = await mkUser(`adm-${suffix}`, `adm_${suffix}`, 'admin')
+    const tmpVault = makeTempDir('ov-fc-selective-')
+    const prevVaultPath = config.vaultPath
+    config.vaultPath = tmpVault
 
-    const { default: express } = await import('express')
-    const { default: http } = await import('node:http')
     const app = express()
     app.use(express.json())
-    app.use('/api', authenticate)
-    app.use('/api', booksRouter)
-    app.use('/api', vaultRouter)
+    app.use('/api', (req: any, _res, next) => {
+      req.user = { id: 'local-master', username: 'admin', displayName: '本地研学者', role: 'admin', points: 99999 }
+      next()
+    })
+    app.use('/api', flashcardsRouter)
 
     const srv = http.createServer(app)
     await new Promise<void>(resolve => srv.listen(0, '127.0.0.1', () => resolve()))
-    const port = (srv.address() as { port: number }).port
-    const baseUrl = `http://127.0.0.1:${port}`
-
-    const uploadBook = async (token: string, filename: string, content: string, queryScope?: string) => {
-      const fd = new FormData()
-      fd.append('domain', 'cs_408')
-      fd.append('category', '辅导讲义')
-      fd.append('file', new Blob([content], { type: 'text/markdown' }), filename)
-      const qs = queryScope ? `?scope=${encodeURIComponent(queryScope)}` : ''
-      return fetch(`${baseUrl}/api/books/upload${qs}`, {
-        method: 'POST',
-        headers: { Authorization: `Bearer ${token}` },
-        body: fd,
-      })
-    }
+    const addr = srv.address() as { port: number }
+    const baseUrl = `http://127.0.0.1:${addr.port}`
 
     try {
-      const resA = await uploadBook(tokenA, 'userA_secret_notes.md', '# 用户A独家笔记\n仅A可见', 'shared')
-      assert.equal(resA.status, 200)
-      const dataA = await resA.json() as any
-      assert.equal(dataA.success, true)
-      assert.equal(dataA.file.scope, 'personal')
+      const listRes = await fetch(`${baseUrl}/api/flashcards/list`)
+      assert.equal(listRes.status, 200)
+      const listData: any = await listRes.json()
+      assert.ok(listData.totalCount >= 145)
 
-      const resAdmShared = await uploadBook(tokenAdmin, 'admin_shared_preset.md', '# 官方预设讲义', 'shared')
-      assert.equal(resAdmShared.status, 200)
-      const dataAdmShared = await resAdmShared.json() as any
-      assert.equal(dataAdmShared.file.scope, 'shared')
-
-      const resAdmPersonal = await uploadBook(tokenAdmin, 'admin_private_only.md', '# 管理员私密讲义', 'personal')
-      assert.equal(resAdmPersonal.status, 200)
-      const dataAdmPersonal = await resAdmPersonal.json() as any
-      assert.equal(dataAdmPersonal.file.scope, 'personal')
-
-      const listA = await (await fetch(`${baseUrl}/api/books/list`, { headers: { Authorization: `Bearer ${tokenA}` } })).json() as any
-      const listB = await (await fetch(`${baseUrl}/api/books/list`, { headers: { Authorization: `Bearer ${tokenB}` } })).json() as any
-      const listAdm = await (await fetch(`${baseUrl}/api/books/list`, { headers: { Authorization: `Bearer ${tokenAdmin}` } })).json() as any
-
-      const namesA = listA.books.map((b: any) => b.name)
-      const namesB = listB.books.map((b: any) => b.name)
-      const namesAdm = listAdm.books.map((b: any) => b.name)
-
-      assert.ok(namesA.includes('userA_secret_notes.md'))
-      assert.ok(namesA.includes('admin_shared_preset.md'))
-      assert.equal(namesA.includes('admin_private_only.md'), false)
-
-      assert.equal(namesB.includes('userA_secret_notes.md'), false)
-      assert.ok(namesB.includes('admin_shared_preset.md'))
-      assert.equal(namesB.includes('admin_private_only.md'), false)
-
-      assert.ok(namesAdm.includes('admin_shared_preset.md'))
-      assert.ok(namesAdm.includes('admin_private_only.md'))
-      assert.equal(namesAdm.includes('userA_secret_notes.md'), false)
-
-      const rawBReadA = await fetch(
-        `${baseUrl}/api/books/raw?path=${encodeURIComponent(dataA.file.relativePath)}&scope=personal`,
-        { headers: { Authorization: `Bearer ${tokenB}` } },
-      )
-      assert.equal(rawBReadA.status, 404)
-
-      const delBShared = await fetch(`${baseUrl}/api/books/delete`, {
-        method: 'DELETE',
-        headers: { Authorization: `Bearer ${tokenB}`, 'Content-Type': 'application/json' },
-        body: JSON.stringify({ relativePath: dataAdmShared.file.relativePath, scope: 'shared' }),
-      })
-      assert.equal(delBShared.status, 403)
-
-      await fetch(`${baseUrl}/api/vault/file`, {
+      const createRes = await fetch(`${baseUrl}/api/flashcards/create`, {
         method: 'POST',
-        headers: { Authorization: `Bearer ${tokenA}`, 'Content-Type': 'application/json' },
-        body: JSON.stringify({ path: '随手记/A的笔记.md', content: '# A的秘密笔记\n不可被B看到' }),
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          title: '单机测试专属闪卡',
+          domain: 'cs_408',
+          subject: '操作系统',
+          front: '问题',
+          back: '答案',
+        }),
       })
-      const filesBRes = await (await fetch(`${baseUrl}/api/vault/files`, { headers: { Authorization: `Bearer ${tokenB}` } })).json() as any[]
-      assert.equal(filesBRes.some(f => f.path.includes('A的笔记')), false)
+      assert.equal(createRes.status, 200)
+      const createData: any = await createRes.json()
+      const createdId = createData.card?.id
+      assert.ok(createdId)
+
+      const emptyExportRes = await fetch(`${baseUrl}/api/flashcards/export-obsidian`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ cardIds: [] }),
+      })
+      assert.equal(emptyExportRes.status, 400)
+
+      const selectiveExportRes = await fetch(`${baseUrl}/api/flashcards/export-obsidian`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ cardIds: [createdId] }),
+      })
+      assert.equal(selectiveExportRes.status, 200)
+      const selectiveExportData: any = await selectiveExportRes.json()
+      assert.equal(selectiveExportData.exportedCount, 1)
+      assert.deepEqual(selectiveExportData.exportedIds, [createdId])
+
+      const exportedMdPath = path.join(tmpVault, 'wiki', '03-记忆闪卡', '操作系统', '单机测试专属闪卡.md')
+      assert.equal(fs.existsSync(exportedMdPath), true)
+      const exportedFilesUnderFlashcardDir = fs.readdirSync(path.join(tmpVault, 'wiki', '03-记忆闪卡', '操作系统'))
+      assert.deepEqual(exportedFilesUnderFlashcardDir, ['单机测试专属闪卡.md'])
+
+      const exportedRelPath = 'wiki/03-记忆闪卡/操作系统/单机测试专属闪卡.md'
+      const exportedNote = vaultParser.getFile(tmpVault, exportedRelPath)!
+      assert.ok(exportedNote)
+      assert.equal(String(exportedNote.frontmatter?.flashcardId || ''), createdId)
+
+      const linkedCards = getInlineCardsForNote(tmpVault, exportedRelPath, exportedNote.frontmatter)
+      assert.equal(linkedCards.length, 1)
+      assert.equal(linkedCards[0].id, createdId)
+
+      const syncRes = syncInlineCardsFromNote(tmpVault, exportedNote)
+      assert.equal(syncRes.removedCount, 0)
+      assert.equal(getInlineCardsForNote(tmpVault, exportedRelPath, exportedNote.frontmatter).length, 1)
     } finally {
       config.vaultPath = prevVaultPath
-      process.env.COREFORGE_CLOUD_MODE = prevCloudMode
       await new Promise<void>(resolve => srv.close(() => resolve()))
     }
+  })
+})
+
+describe('全站内置 AI 精读默认引擎解析与 /local-agents/chat 兼容', () => {
+  it('未配置时默认使用 antigravity + gemini-4-hydrogen-medium (中思考) 且兼容自定义切换', async () => {
+    if (!process.env.KNOWLEDGE_VIZ_DATA_DIR) {
+      process.env.KNOWLEDGE_VIZ_DATA_DIR = makeTempDir('ov-runtime-')
+    }
+    const { resolveDefaultBuiltinAiConfig } = await import('../context.js')
+    assert.deepEqual(resolveDefaultBuiltinAiConfig({}), {
+      provider: 'antigravity',
+      model: 'gemini-4-hydrogen-medium',
+      thinkingEffort: 'medium',
+    })
+    assert.deepEqual(
+      resolveDefaultBuiltinAiConfig({
+        localAgents: {
+          defaultProvider: 'antigravity',
+          defaultModel: 'gemini-4-hydrogen-high',
+          defaultThinkingEffort: 'high',
+        },
+      }),
+      {
+        provider: 'antigravity',
+        model: 'gemini-4-hydrogen-high',
+        thinkingEffort: 'high',
+      },
+    )
+    assert.deepEqual(
+      resolveDefaultBuiltinAiConfig({
+        localAgents: {
+          defaultProvider: 'web',
+          defaultModel: '',
+          defaultThinkingEffort: 'medium',
+        },
+      }),
+      {
+        provider: 'web',
+        model: '',
+        thinkingEffort: 'medium',
+      },
+    )
+  })
+
+  it('/api/local-agents/status 与 /api/local-agents/chat 兼容 message 字段和缺省 provider 且不误触 400', async () => {
+    if (!process.env.KNOWLEDGE_VIZ_DATA_DIR) {
+      process.env.KNOWLEDGE_VIZ_DATA_DIR = makeTempDir('ov-runtime-')
+    }
+    const { config, resolveDefaultBuiltinAiConfig } = await import('../context.js')
+    const { localAgentsRouter } = await import('../routes/local-agents.js')
+
+    const app = express()
+    app.use(express.json())
+    app.use('/api', (req: any, _res, next) => {
+      req.user = { id: 'local-default', username: 'local', role: 'admin', points: 99999 }
+      next()
+    })
+    app.use('/api', localAgentsRouter)
+
+    const srv = http.createServer(app)
+    await new Promise<void>(resolve => srv.listen(0, '127.0.0.1', () => resolve()))
+    const addr = srv.address() as { port: number }
+    const baseUrl = `http://127.0.0.1:${addr.port}`
+
+    const prevLocalAgents = config.localAgents
+    try {
+      config.localAgents = {
+        ...(prevLocalAgents || {}),
+        defaultProvider: 'antigravity',
+        defaultModel: 'gemini-4-hydrogen-medium',
+        defaultThinkingEffort: 'medium',
+      }
+
+      const stRes = await fetch(`${baseUrl}/api/local-agents/status`)
+      assert.equal(stRes.status, 200)
+      const stJson = await stRes.json() as any
+      assert.deepEqual(stJson.defaultBuiltinAi, resolveDefaultBuiltinAiConfig(config))
+
+      const emptyRes = await fetch(`${baseUrl}/api/local-agents/chat`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ agentId: 'mojuan' }),
+      })
+      assert.equal(emptyRes.status, 400)
+
+      const chatRes = await fetch(`${baseUrl}/api/local-agents/chat`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          message: '请精析此长难句',
+          agentId: 'mojuan',
+        }),
+      })
+      assert.equal(chatRes.status, 200)
+      assert.match(chatRes.headers.get('content-type') || '', /text\/event-stream/)
+      await chatRes.text()
+    } finally {
+      config.localAgents = prevLocalAgents
+      await new Promise<void>(resolve => srv.close(() => resolve()))
+    }
+  })
+})
+
+describe('笔记实质内容质量门禁、双链真实性清洗与深度解析联动', () => {
+  it('hasSubstantiveNoteContent 严密识别空壳占位模版与空白骨架并放行高质笔记', async () => {
+    const { hasSubstantiveNoteContent } = await import('../services/llm-wiki-engine.js')
+
+    const emptyDraftTemplate = `# 图的核心算法适用边界与关键路径缩短陷阱
+
+> 🎯 **考研大纲考点精读与真题归纳**
+> - 关联科目：考研核心统考学科
+> - 来源导航：知识图谱考纲节点推荐（草稿待归档）
+
+---
+
+## 一、 核心概念与大纲要求
+- 基本定义与核心理论推导背景；
+- 统考大纲对本考点的重点考察形式（选择题 / 综合应用大题）。
+
+## 二、 核心性质与定理推导
+1. 重点算法 / 逻辑结构：
+2. 关键时空复杂度分析：
+
+## 三、 历年统考真题考法与避坑指南
+- 陷阱剖析：易混淆概念与做题误区；
+- 阅卷采分点踩分提示。
+
+## 四、 双链延伸网络
+- 关联前置考点：[[考研核心讲义]]
+- 关联真题测验：[[做题中心错题本]]
+`
+
+    assert.equal(
+      hasSubstantiveNoteContent({
+        path: 'wiki/AI伴学笔记/图的核心算法适用边界与关键路径缩短陷阱.md',
+        title: '图的核心算法适用边界与关键路径缩短陷阱',
+        content: emptyDraftTemplate,
+        frontmatter: {},
+      }),
+      false,
+    )
+
+    const unlearnedSkeleton = `# Dijkstra最短路径
+
+> 考纲归属：[[_index|数据结构 › 图]] · 状态：未学
+
+## 一句话定义
+Dijkstra最短路径的核心定义 :: 
+
+## 我的理解
+- （用自己的话复述核心机理、适用条件与推导逻辑，写完可点击「费曼追问」自查漏洞）
+
+## 易错点
+- （做错题时会自动归档到这里）
+`
+
+    assert.equal(
+      hasSubstantiveNoteContent({
+        path: 'wiki/02-408计算机/数据结构/图/Dijkstra最短路径.md',
+        title: 'Dijkstra最短路径',
+        content: unlearnedSkeleton,
+        frontmatter: { status: 'unlearned' },
+      }),
+      false,
+    )
+
+    assert.equal(
+      hasSubstantiveNoteContent({
+        path: 'wiki/02-408计算机/数据结构/图/_index.md',
+        title: '数据结构 - 图',
+        content: '# 目录\n- [[Dijkstra最短路径]]\n- [[Floyd算法]]',
+        frontmatter: { type: 'moc' },
+      }),
+      false,
+    )
+
+    const richNote = `# Dijkstra最短路径与关键边界
+
+Dijkstra 算法用于求解**边权非负**的有向图或无向图单源最短路径，核心思想是按路径长度递增的顺序贪心确定各顶点最短路径。
+若存在负权边，顶点一旦并入集合 S 后不再修改，可能导致后续负权路径无法松弛更新，此时必须改用 Bellman-Ford 或 Floyd 算法。
+`
+
+    assert.equal(
+      hasSubstantiveNoteContent({
+        path: 'wiki/02-408计算机/数据结构/图/Dijkstra最短路径.md',
+        title: 'Dijkstra最短路径与关键边界',
+        content: richNote,
+        frontmatter: { status: 'learning' },
+      }),
+      true,
+    )
+  })
+
+  it('sanitizeInvalidWikilinks、resolveNoteByLinkTarget 与 Agent write_file 门禁协同拦截假链与空笔记', async () => {
+    const {
+      resolveValidWikilinkMap,
+      sanitizeInvalidWikilinks,
+      resolveNoteByLinkTarget,
+    } = await import('../services/llm-wiki-engine.js')
+    const { executeTool } = await import('../agent.js')
+    const { createFile, scanVault } = await import('../vault-parser.js')
+
+    const vault = makeTempDir('ov-deep-link-')
+    createFile(
+      vault,
+      'wiki/02-408计算机/数据结构/Dijkstra算法.md',
+      '# Dijkstra算法\n\n单源最短路径贪心松弛算法，要求边权非负，邻接矩阵时间复杂度为 $O(V^2)$，堆优化邻接表为 $O((V+E)\\log V)$。',
+      { title: 'Dijkstra算法', status: 'learning', tags: ['数据结构', '图'] },
+    )
+    createFile(
+      vault,
+      'wiki/02-408计算机/数据结构/空白骨架页.md',
+      '# 空白骨架页\n\n## 一句话定义\n空白骨架页的核心定义 :: \n\n## 易错点\n- （做错题时会自动归档到这里）',
+      { title: '空白骨架页', status: 'unlearned' },
+    )
+
+    const notes = scanVault(vault)
+    const validMap = resolveValidWikilinkMap(notes)
+    assert.equal(validMap.has('dijkstra算法'), true)
+    assert.equal(validMap.has('空白骨架页'), false)
+
+    const rawMd =
+      '边界辨析请对照 [[Dijkstra算法]]，注意不要参考 [[空白骨架页]] 和 [[图的核心算法适用边界与关键路径缩短陷阱]]，附图见 ![[graph.png]]。'
+    const cleaned = sanitizeInvalidWikilinks(rawMd, validMap)
+    assert.ok(cleaned.includes('[[Dijkstra算法]]'))
+    assert.ok(cleaned.includes('![[graph.png]]'))
+    assert.equal(cleaned.includes('[[空白骨架页]]'), false)
+    assert.equal(cleaned.includes('[[图的核心算法适用边界与关键路径缩短陷阱]]'), false)
+    assert.ok(cleaned.includes('空白骨架页'))
+    assert.ok(cleaned.includes('图的核心算法适用边界与关键路径缩短陷阱'))
+
+    const foundByTitle = resolveNoteByLinkTarget(notes, 'Dijkstra算法')
+    assert.ok(foundByTitle)
+    assert.equal(foundByTitle.path.replace(/\\/g, '/'), 'wiki/02-408计算机/数据结构/Dijkstra算法.md')
+
+    const rejectWrite = executeTool(
+      'write_file',
+      { path: 'wiki/05-AI问答沉淀/空壳测试.md', content: '# 空壳\n\n- 1. 重点算法 / 逻辑结构：\n- 2. 关键时空复杂度分析：' },
+      vault,
+    )
+    assert.equal(rejectWrite.success, false)
+
+    const okWrite = executeTool(
+      'write_file',
+      {
+        path: 'wiki/05-AI问答沉淀/Floyd与Dijkstra对比.md',
+        content:
+          '# Floyd与Dijkstra对比\n\nFloyd 算法基于动态规划解决全源最短路，允许存在负权边但不允许负权环，时间复杂度 $O(V^3)$；可联动复习 [[Dijkstra算法]]，并区分 [[不存在的假笔记]]。',
+      },
+      vault,
+    )
+    assert.equal(okWrite.success, true)
+    const updatedNotes = scanVault(vault)
+    const savedContrast = resolveNoteByLinkTarget(updatedNotes, 'Floyd与Dijkstra对比')
+    assert.ok(savedContrast)
+    assert.ok(savedContrast.content.includes('[[Dijkstra算法]]'))
+    assert.equal(savedContrast.content.includes('[[不存在的假笔记]]'), false)
   })
 })

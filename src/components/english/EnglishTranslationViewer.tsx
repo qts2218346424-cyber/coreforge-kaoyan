@@ -150,7 +150,7 @@ ${draft}
           ...authService.getAuthHeaders(),
         },
         body: JSON.stringify({
-          message: promptMessage,
+          prompt: promptMessage,
           agentId: 'mojuan',
           history: [],
           projectName: '考研英语研学中枢 · 英译汉精批',
@@ -162,7 +162,8 @@ ${draft}
         if (res.status === 402) {
           throw new Error('伴学积分不足（单次批改消耗 0.1 积分），请先每日签到领取积分。')
         }
-        throw new Error(`AI 阅卷服务响应异常 (HTTP ${res.status})`)
+        const errPayload = await res.json().catch(() => ({} as any))
+        throw new Error(errPayload?.message || errPayload?.error || `AI 阅卷服务响应异常 (HTTP ${res.status})`)
       }
 
       const reader = res.body?.getReader()
@@ -175,21 +176,29 @@ ${draft}
         const { done, value } = await reader.read()
         if (done) break
         buffer += decoder.decode(value, { stream: true })
-        const lines = buffer.split('\n\n')
+        const lines = buffer.split(/\r?\n/)
         buffer = lines.pop() || ''
 
         for (const line of lines) {
           const trimmed = line.trim()
           if (!trimmed.startsWith('data:')) continue
+          const rawJson = trimmed.slice(5).trim()
+          if (!rawJson || rawJson === '[DONE]') continue
           try {
-            const payload = JSON.parse(trimmed.replace(/^data:\s*/, ''))
-            if (payload.type === 'delta' && payload.text) {
-              accumulated += payload.text
+            const payload = JSON.parse(rawJson)
+            const deltaText =
+              payload.type === 'text' && typeof payload.content === 'string'
+                ? payload.content
+                : payload.type === 'delta' && typeof payload.text === 'string'
+                  ? payload.text
+                  : ''
+            if (deltaText) {
+              accumulated += deltaText
               setAiGradingText((prev) => ({ ...prev, [item.number]: accumulated }))
             } else if (payload.type === 'error') {
               setAiGradingError((prev) => ({
                 ...prev,
-                [item.number]: payload.message || 'AI 点评过程中出现异常',
+                [item.number]: payload.content || payload.message || 'AI 点评过程中出现异常',
               }))
             }
           } catch {

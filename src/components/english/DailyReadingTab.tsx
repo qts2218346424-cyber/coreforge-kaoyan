@@ -1,5 +1,4 @@
 import { useState, useMemo, useEffect, useRef, useCallback } from 'react'
-import { createPortal } from 'react-dom'
 import {
   Maximize2,
   Minimize2,
@@ -379,7 +378,7 @@ ${systemPromptText}
             ...authService.getAuthHeaders(),
           },
           body: JSON.stringify({
-            message: finalMessage,
+            prompt: finalMessage,
             agentId: 'mojuan',
             history: chatMessages
               .slice(-4)
@@ -394,7 +393,10 @@ ${systemPromptText}
           if (res.status === 402) {
             throw new Error('伴学积分不足（单次精析消耗 0.1 积分），请签到领取积分后重试。')
           }
-          throw new Error(`AI 伴读服务响应异常 (HTTP ${res.status})`)
+          const errPayload = await res.json().catch(() => ({} as any))
+          throw new Error(
+            errPayload?.message || errPayload?.error || `AI 伴读服务响应异常 (HTTP ${res.status})`
+          )
         }
 
         const reader = res.body?.getReader()
@@ -407,23 +409,31 @@ ${systemPromptText}
           const { done, value } = await reader.read()
           if (done) break
           buffer += decoder.decode(value, { stream: true })
-          const chunks = buffer.split('\n\n')
+          const chunks = buffer.split(/\r?\n/)
           buffer = chunks.pop() || ''
 
           for (const chunk of chunks) {
             const trimmed = chunk.trim()
             if (!trimmed.startsWith('data:')) continue
+            const rawJson = trimmed.slice(5).trim()
+            if (!rawJson || rawJson === '[DONE]') continue
             try {
-              const payload = JSON.parse(trimmed.replace(/^data:\s*/, ''))
-              if (payload.type === 'delta' && payload.text) {
-                accumulated += payload.text
+              const payload = JSON.parse(rawJson)
+              const deltaText =
+                payload.type === 'text' && typeof payload.content === 'string'
+                  ? payload.content
+                  : payload.type === 'delta' && typeof payload.text === 'string'
+                    ? payload.text
+                    : ''
+              if (deltaText) {
+                accumulated += deltaText
                 setChatMessages((prev) =>
                   prev.map((m) =>
                     m.id === assistantMsgId ? { ...m, content: accumulated } : m
                   )
                 )
               } else if (payload.type === 'error') {
-                throw new Error(payload.message || 'AI 流式输出中断')
+                throw new Error(payload.content || payload.message || 'AI 流式输出中断')
               }
             } catch (innerErr: any) {
               if (innerErr?.message && !innerErr.message.includes('JSON')) {
@@ -1298,13 +1308,37 @@ ${systemPromptText}
         </div>
       )}
 
-      {/* ── 主体双栏：左侧段落句句精读（支持点词即查） + 右侧 AI 伴读导师舱 ── */}
-      <div className="grid grid-cols-1 md:grid-cols-12 gap-4 items-start">
-        <div
-          onClick={handleWordLookupClick}
-          onDoubleClick={handleWordLookupDoubleClick}
-          className="md:col-span-7 space-y-4"
-        >
+      {/* ── 主体双栏：左侧段落句句精读（支持点词即查） + 右侧/移动端下侧无遮罩 AI 伴读导师舱 ── */}
+      {(() => {
+        const isMobileSplitActive = mobileCompanionOpen && windowMode !== 'minimized'
+        return (
+          <div className="grid grid-cols-1 md:grid-cols-12 gap-3 md:gap-4 items-start">
+            {/* 移动端上下分屏提示条 */}
+            {isMobileSplitActive && (
+              <div className="md:hidden col-span-1 flex items-center justify-between gap-2 px-3 py-1.5 rounded-xl bg-indigo-50/90 dark:bg-indigo-950/60 border border-indigo-200/80 dark:border-indigo-800/80 text-[11px] font-bold text-indigo-800 dark:text-indigo-200">
+                <span className="truncate">📖 上下同屏对照：上方外刊可独立滑动与点词</span>
+                <button
+                  type="button"
+                  onClick={() => setWindowMode('minimized')}
+                  className="shrink-0 px-2 py-0.5 rounded-lg bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700 hover:text-indigo-600 cursor-pointer"
+                >
+                  收起分屏
+                </button>
+              </div>
+            )}
+
+            <div
+              onClick={handleWordLookupClick}
+              onDoubleClick={handleWordLookupDoubleClick}
+              className={`md:col-span-7 space-y-4 ${
+                isMobileSplitActive
+                  ? `${
+                      windowMode === 'full' ? 'max-h-[30dvh]' : 'max-h-[42dvh]'
+                    } md:max-h-none overflow-y-auto md:overflow-visible overscroll-contain rounded-3xl md:rounded-none border border-indigo-200/70 md:border-0 dark:border-indigo-900/60 p-1.5 md:p-0 bg-slate-50/50 md:bg-transparent dark:bg-slate-950/40 md:dark:bg-transparent transition-all`
+                  : ''
+              }`}
+              style={isMobileSplitActive ? { touchAction: 'pan-y', WebkitOverflowScrolling: 'touch' } : undefined}
+            >
           {currentArticle.paragraphs.map((p) => {
             return (
               <div
@@ -1444,13 +1478,121 @@ ${systemPromptText}
           })}
         </div>
 
-        {/* 右侧：AI 伴读导师工作舱 */}
+        {/* 右侧：电脑端粘性 AI 伴读导师工作舱 */}
         <div className="hidden md:block md:col-span-5 space-y-3.5 sticky top-20">
           {renderCompanionCard(false)}
         </div>
-      </div>
 
-      {/* 移动端常驻灵动 AI 伴读悬浮胶囊 */}
+        {/* 移动端页内上下分屏伴读舱（紧跟正文下方，完全不遮挡上方刊物内容） */}
+        {isMobileSplitActive && (
+          <div
+            className="md:hidden col-span-1 bg-white dark:bg-slate-900 rounded-3xl shadow-md border border-indigo-200/80 dark:border-slate-800 flex flex-col overflow-hidden transition-all duration-300"
+            style={{ height: windowMode === 'full' ? '54dvh' : '43dvh' }}
+          >
+            <div className="px-3.5 py-2 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between shrink-0 bg-slate-50/90 dark:bg-slate-800/80">
+              <div className="flex items-center gap-2 min-w-0">
+                <Bot className="w-4 h-4 text-indigo-600 dark:text-indigo-400 shrink-0" />
+                <span className="text-xs font-black text-slate-900 dark:text-slate-100 truncate">
+                  考研英语 AI 伴读
+                </span>
+                {activeSentence && (
+                  <span className="text-2xs text-amber-700 dark:text-amber-300 bg-amber-100 dark:bg-amber-950/60 px-1.5 py-0.5 rounded-full font-mono shrink-0">
+                    第{activeSentence.sentenceIndex}句
+                  </span>
+                )}
+              </div>
+
+              <div className="flex items-center gap-1 shrink-0">
+                <button
+                  type="button"
+                  onClick={() => setWindowMode(windowMode === 'full' ? 'half' : 'full')}
+                  className="px-2 py-1 rounded-lg text-[11px] font-bold text-indigo-600 dark:text-indigo-400 hover:bg-indigo-50 dark:hover:bg-slate-700 transition-all cursor-pointer flex items-center gap-1"
+                  aria-label="调整上下分屏比例"
+                >
+                  {windowMode === 'full' ? (
+                    <>
+                      <Minimize2 className="w-3.5 h-3.5" />
+                      <span>均衡比例</span>
+                    </>
+                  ) : (
+                    <>
+                      <Maximize2 className="w-3.5 h-3.5" />
+                      <span>放大伴读</span>
+                    </>
+                  )}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setWindowMode('minimized')}
+                  className="p-1.5 rounded-lg text-slate-500 hover:bg-slate-200/80 dark:hover:bg-slate-700 transition-all cursor-pointer"
+                  aria-label="最小化伴读"
+                >
+                  <Minus className="w-4 h-4" />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setMobileCompanionOpen(false)}
+                  className="p-1.5 rounded-lg text-slate-400 hover:text-slate-800 dark:hover:text-slate-200 transition-all cursor-pointer"
+                  aria-label="关闭伴读"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+            </div>
+
+            <div className="px-3 py-1.5 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between shrink-0 bg-white dark:bg-slate-900">
+              <div className="inline-flex w-full rounded-xl bg-slate-100 dark:bg-slate-800 p-0.5 text-xs font-bold">
+                <button
+                  type="button"
+                  onClick={() => setSideTab('companion')}
+                  className={`flex-1 py-1 rounded-lg transition-all cursor-pointer text-center ${
+                    sideTab === 'companion'
+                      ? 'bg-white dark:bg-slate-700 text-slate-900 dark:text-slate-100 shadow-xs font-extrabold'
+                      : 'text-slate-500 dark:text-slate-400'
+                  }`}
+                >
+                  伴读对话
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setSideTab('vocab')}
+                  className={`flex-1 py-1 rounded-lg transition-all cursor-pointer text-center ${
+                    sideTab === 'vocab'
+                      ? 'bg-white dark:bg-slate-700 text-slate-900 dark:text-slate-100 shadow-xs font-extrabold'
+                      : 'text-slate-500 dark:text-slate-400'
+                  }`}
+                >
+                  生词({currentArticle.keyVocab.length})
+                </button>
+                {currentArticle.mockQuestions.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => setSideTab('quiz')}
+                    className={`flex-1 py-1 rounded-lg transition-all cursor-pointer text-center ${
+                      sideTab === 'quiz'
+                        ? 'bg-white dark:bg-slate-700 text-slate-900 dark:text-slate-100 shadow-xs font-extrabold'
+                        : 'text-slate-500 dark:text-slate-400'
+                    }`}
+                  >
+                    真题模考
+                  </button>
+                )}
+              </div>
+            </div>
+
+            <div
+              className="flex-1 min-h-0 overflow-y-auto overscroll-contain p-3 space-y-2.5"
+              style={{ touchAction: 'pan-y', WebkitOverflowScrolling: 'touch' }}
+            >
+              {renderCompanionCard(true)}
+            </div>
+          </div>
+        )}
+      </div>
+        )
+      })()}
+
+      {/* 移动端常驻灵动 AI 伴读悬浮胶囊（未展开或收起分屏时展示） */}
       {(!mobileCompanionOpen || windowMode === 'minimized') && (
         <div className="md:hidden fixed right-3 bottom-20 z-40 animate-fade-in">
           <button
@@ -1466,7 +1608,7 @@ ${systemPromptText}
               <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-emerald-400" />
             </span>
             <Bot className="w-4 h-4 text-white" />
-            <span className="text-xs font-black">AI 伴读</span>
+            <span className="text-xs font-black">分屏伴读</span>
             {activeSentence && (
               <span className="px-1.5 py-0.2 rounded-full bg-amber-400 text-slate-950 text-2xs font-black">
                 第{activeSentence.sentenceIndex}句
@@ -1475,117 +1617,6 @@ ${systemPromptText}
           </button>
         </div>
       )}
-
-      {/* 移动端 AI 伴读抽屉 */}
-      {mobileCompanionOpen &&
-        windowMode !== 'minimized' &&
-        typeof document !== 'undefined' &&
-        createPortal(
-          <div
-            className="fixed inset-0 z-50 flex flex-col justify-end md:hidden bg-slate-950/45 backdrop-blur-xs transition-opacity duration-200"
-            onClick={() => setWindowMode('minimized')}
-          >
-            <div
-              onClick={(e) => e.stopPropagation()}
-              className={`w-full bg-white dark:bg-slate-900 rounded-t-3xl shadow-xl border-t border-slate-200 dark:border-slate-800 flex flex-col transition-all duration-300 ease-out overflow-hidden ${
-                windowMode === 'full' ? 'h-[92dvh]' : 'h-[58dvh]'
-              }`}
-            >
-              <div className="px-4 py-2 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between shrink-0 bg-slate-50/90 dark:bg-slate-800/80 rounded-t-3xl">
-                <div className="flex items-center gap-2 min-w-0">
-                  <Bot className="w-4 h-4 text-indigo-600 dark:text-indigo-400 shrink-0" />
-                  <span className="text-xs font-black text-slate-900 dark:text-slate-100 truncate">
-                    考研英语 AI 伴读
-                  </span>
-                  {activeSentence && (
-                    <span className="text-2xs text-amber-700 dark:text-amber-300 bg-amber-100 dark:bg-amber-950/60 px-1.5 py-0.5 rounded-full font-mono shrink-0">
-                      第{activeSentence.sentenceIndex}句
-                    </span>
-                  )}
-                </div>
-
-                <div className="flex items-center gap-1 shrink-0">
-                  <button
-                    type="button"
-                    onClick={() => setWindowMode('minimized')}
-                    className="p-1.5 rounded-lg text-slate-500 hover:bg-slate-200/80 dark:hover:bg-slate-700 transition-all cursor-pointer"
-                    aria-label="最小化伴读"
-                  >
-                    <Minus className="w-4 h-4" />
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setWindowMode(windowMode === 'full' ? 'half' : 'full')}
-                    className="p-1.5 rounded-lg text-slate-500 hover:bg-slate-200/80 dark:hover:bg-slate-700 transition-all cursor-pointer"
-                    aria-label="切换全屏"
-                  >
-                    {windowMode === 'full' ? (
-                      <Minimize2 className="w-4 h-4 text-indigo-600 dark:text-indigo-400" />
-                    ) : (
-                      <Maximize2 className="w-4 h-4 text-indigo-600 dark:text-indigo-400" />
-                    )}
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setMobileCompanionOpen(false)}
-                    className="p-1.5 rounded-lg text-slate-400 hover:text-slate-800 dark:hover:text-slate-200 transition-all cursor-pointer"
-                    aria-label="关闭伴读"
-                  >
-                    <X className="w-4 h-4" />
-                  </button>
-                </div>
-              </div>
-
-              <div className="px-3.5 py-2 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between shrink-0 bg-white dark:bg-slate-900">
-                <div className="inline-flex w-full rounded-xl bg-slate-100 dark:bg-slate-800 p-0.5 text-xs font-bold">
-                  <button
-                    type="button"
-                    onClick={() => setSideTab('companion')}
-                    className={`flex-1 py-1.5 rounded-lg transition-all cursor-pointer text-center ${
-                      sideTab === 'companion'
-                        ? 'bg-white dark:bg-slate-700 text-slate-900 dark:text-slate-100 shadow-xs font-extrabold'
-                        : 'text-slate-500 dark:text-slate-400'
-                    }`}
-                  >
-                    伴读对话
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setSideTab('vocab')}
-                    className={`flex-1 py-1.5 rounded-lg transition-all cursor-pointer text-center ${
-                      sideTab === 'vocab'
-                        ? 'bg-white dark:bg-slate-700 text-slate-900 dark:text-slate-100 shadow-xs font-extrabold'
-                        : 'text-slate-500 dark:text-slate-400'
-                    }`}
-                  >
-                    生词({currentArticle.keyVocab.length})
-                  </button>
-                  {currentArticle.mockQuestions.length > 0 && (
-                    <button
-                      type="button"
-                      onClick={() => setSideTab('quiz')}
-                      className={`flex-1 py-1.5 rounded-lg transition-all cursor-pointer text-center ${
-                        sideTab === 'quiz'
-                          ? 'bg-white dark:bg-slate-700 text-slate-900 dark:text-slate-100 shadow-xs font-extrabold'
-                          : 'text-slate-500 dark:text-slate-400'
-                      }`}
-                    >
-                      真题模考
-                    </button>
-                  )}
-                </div>
-              </div>
-
-              <div
-                className="flex-1 min-h-0 overflow-y-auto overscroll-contain p-3.5 space-y-3"
-                style={{ touchAction: 'pan-y', WebkitOverflowScrolling: 'touch' }}
-              >
-                {renderCompanionCard(true)}
-              </div>
-            </div>
-          </div>,
-          document.body
-        )}
     </div>
   )
 }

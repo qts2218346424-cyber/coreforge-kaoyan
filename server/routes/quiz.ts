@@ -421,13 +421,14 @@ ${text ? `学生补充的文字说明："""${text}"""` : ''}
 // ===== 2.6 408 算法设计大题（第42题）AI 阅卷专家判分接口 =====
 quizRouter.post('/quiz/grade-algorithm', async (req, res) => {
   try {
-    const { questionTitle, questionPrompt, designIdea, code, complexity, standardAnswer } = req.body as {
+    const { questionTitle, questionPrompt, designIdea, code, complexity, standardAnswer, maxScore: rawMaxScore } = req.body as {
       questionTitle: string
       questionPrompt: string
       designIdea: string
       code: string
       complexity: string
       standardAnswer?: string
+      maxScore?: number
     }
 
     if (!code || code.trim().length < 5) {
@@ -435,15 +436,19 @@ quizRouter.post('/quiz/grade-algorithm', async (req, res) => {
       return
     }
 
-    const maxScore = 15 // 408 算法大题满分通常为 13 或 15 分
+    const maxScore = rawMaxScore === 13 || rawMaxScore === 15 ? rawMaxScore : 15
+    const ideaMax = 4
+    const complexityMax = maxScore >= 15 ? 3 : 2
+    const codeMax = maxScore - ideaMax - complexityMax
+
     let feedback = {
-      totalScore: 12,
+      totalScore: Math.max(1, maxScore - 2),
       maxScore,
       isOptimal: true,
       dimensions: {
-        designIdea: { score: 3.5, max: 4, comment: '基本设计思想阐述清晰，整体解题策略符合统考要求。' },
-        codeImplementation: { score: 6.5, max: 8, comment: '核心算法逻辑严密，指针及数组边界处理得当。' },
-        complexityAnalysis: { score: 2.0, max: 3, comment: '时空复杂度推导准确，表达规范。' },
+        designIdea: { score: 3.5, max: ideaMax, comment: '基本设计思想阐述清晰，整体解题策略符合统考要求。' },
+        codeImplementation: { score: Number((codeMax - 1).toFixed(1)), max: codeMax, comment: '核心算法逻辑严密，指针及数组边界处理得当。' },
+        complexityAnalysis: { score: Number((complexityMax - 0.5).toFixed(1)), max: complexityMax, comment: '时空复杂度推导准确，表达规范。' },
       },
       deductions: [] as string[],
       optimalComparison: '学生采用的解法与 408 统考最优解空间与时间开销相当。',
@@ -453,7 +458,7 @@ quizRouter.post('/quiz/grade-algorithm', async (req, res) => {
 
     if (anthropic) {
       try {
-        const gradePrompt = `你是一位深谙全国计算机统考 408（数据结构第 42 题算法设计题）评分细则的资深阅卷组专家。
+        const gradePrompt = `你是一位深谙全国计算机统考 408（数据结构算法设计大题）评分细则的资深阅卷组专家。
 请依据全国硕士研究生招生考试计算机学科专业基础综合官方阅卷踩分标准，对考生的作答进行逐项客观采点评分。
 
 【真题题目】：${questionTitle}
@@ -479,28 +484,24 @@ ${complexity || '（考生未填写复杂度说明）'}
 """
 
 【阅卷踩分标准】：
-满分 15 分（或 13 分）：
-一、基本设计思想（4分）：
-- 若采用最优算法（如双指针遍历一次、二分或哈希）且表述清晰：3~4分；
-- 若采用暴力穷举法（如双重循环暴力搜索），说明扣分原因，封顶给 1~2 分；
-二、核心代码实现（8分）：
-- 函数签名与返回类型正确（1分）；
-- 核心循环与主干逻辑正确（4~5分）；
-- 边界条件（如空指针、k超出范围、单节点）处理周密（2分）；
-- 代码语法基本合规，未出现致命逻辑死锁（1分）；
-三、时间与空间复杂度（3分）：
-- 时间复杂度准确并给出理由（2分）；
-- 空间复杂度准确（1分）；
+本题满分严格为 ${maxScore} 分（其中基本设计思想 ${ideaMax} 分、核心代码实现 ${codeMax} 分、时空复杂度 ${complexityMax} 分，若原题仅含思想与代码两小问，请将复杂度融合在整体评估内仍严格保证三项得分之和等于 totalScore <= ${maxScore}）：
+一、基本设计思想（${ideaMax}分）：
+- 若采用最优算法且表述清晰：给 ${ideaMax - 0.5}~${ideaMax} 分；
+- 若采用暴力穷举法，说明扣分原因，封顶给 1~2 分；
+二、核心代码实现（${codeMax}分）：
+- 函数签名与返回类型正确、主干循环与逻辑正确、边界条件（NULL/越界/单结点）处理周密；
+三、时间与空间复杂度（${complexityMax}分）：
+- 时间复杂度与空间复杂度准确并给出理由；
 
 必须只输出纯 JSON 对象，格式如下：
 {
-  "totalScore": 13,
-  "maxScore": 15,
+  "totalScore": ${Math.max(1, maxScore - 2)},
+  "maxScore": ${maxScore},
   "isOptimal": true,
   "dimensions": {
-    "designIdea": { "score": 3.5, "max": 4, "comment": "思想点评" },
-    "codeImplementation": { "score": 7.0, "max": 8, "comment": "代码实现点评" },
-    "complexityAnalysis": { "score": 2.5, "max": 3, "comment": "复杂度点评" }
+    "designIdea": { "score": 3.5, "max": ${ideaMax}, "comment": "思想点评" },
+    "codeImplementation": { "score": ${codeMax - 1}, "max": ${codeMax}, "comment": "代码实现点评" },
+    "complexityAnalysis": { "score": ${complexityMax - 0.5}, "max": ${complexityMax}, "comment": "复杂度点评" }
   },
   "deductions": ["扣分点1（例如未判断空链表扣1分）", "扣分点2"],
   "optimalComparison": "若为暴力解法，明确对比最优解的时空开销差异",

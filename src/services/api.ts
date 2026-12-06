@@ -5,9 +5,24 @@ const BASE = '/api'
 const GATEWAY_RETRY_STATUSES = new Set([502, 503, 504])
 const inFlightGetText = new Map<string, Promise<string>>()
 let isReconnectingBannerActive = false
+let reconnectingAutoClearTimer: ReturnType<typeof setTimeout> | null = null
 
-function emitNetworkStatus(state: 'reconnecting' | 'online', message?: string) {
+function emitNetworkStatus(state: 'reconnecting' | 'online' | 'idle', message?: string) {
   if (typeof window === 'undefined') return
+  if (state === 'reconnecting') {
+    if (reconnectingAutoClearTimer) clearTimeout(reconnectingAutoClearTimer)
+    reconnectingAutoClearTimer = setTimeout(() => {
+      if (isReconnectingBannerActive) {
+        isReconnectingBannerActive = false
+        emitNetworkStatus('idle')
+      }
+    }, 8000)
+  } else {
+    if (reconnectingAutoClearTimer) {
+      clearTimeout(reconnectingAutoClearTimer)
+      reconnectingAutoClearTimer = null
+    }
+  }
   try {
     window.dispatchEvent(new CustomEvent('coreforge-network-status', { detail: { state, message } }))
   } catch { /* ignore */ }
@@ -125,7 +140,15 @@ async function fetchTextWithTimeout(
         continue
       }
       if (timedOut) {
+        if (isReconnectingBannerActive) {
+          isReconnectingBannerActive = false
+          emitNetworkStatus('idle')
+        }
         throw new Error('请求超时，请检查网络或稍后重试')
+      }
+      if (isReconnectingBannerActive) {
+        isReconnectingBannerActive = false
+        emitNetworkStatus('idle')
       }
       throw err
     } finally {
@@ -298,6 +321,98 @@ export interface FileDetail {
   tags: string[]
   modified: string
   wordCount: number
+  isSubstantive?: boolean
+  backlinks?: Array<{ path: string; title: string }>
+  relatedNotes?: Array<{ path: string; title: string; sharedTags: string[]; score: number }>
+  noteCards?: any[]
+}
+
+export interface ValidWikilinkItem {
+  title: string
+  path: string
+  subject?: string
+  tags: string[]
+}
+
+let _validWikilinksLoaded = false
+let _validWikilinksLastAt = 0
+let _validWikilinksPromise: Promise<Map<string, ValidWikilinkItem>> | null = null
+let _validWikilinksMap = new Map<string, ValidWikilinkItem>()
+
+export function invalidateValidWikilinksCache() {
+  _validWikilinksLastAt = 0
+  _validWikilinksPromise = null
+  if (typeof window !== 'undefined') {
+    try {
+      window.dispatchEvent(new CustomEvent('coreforge-wikilinks-updated'))
+    } catch {}
+  }
+}
+
+export function hasValidWikilinksLoaded(): boolean {
+  return _validWikilinksLoaded
+}
+
+export function resolveValidWikilink(rawTarget: string): ValidWikilinkItem | null {
+  const clean = String(rawTarget || '')
+    .split('#')[0]
+    .split('^')[0]
+    .trim()
+    .replace(/\\/g, '/')
+    .replace(/^\/+/, '')
+    .replace(/\.md$/i, '')
+    .toLowerCase()
+  if (!clean) return null
+  const byFull = _validWikilinksMap.get(clean)
+  if (byFull) return byFull
+  const base = clean.includes('/') ? clean.slice(clean.lastIndexOf('/') + 1) : clean
+  return _validWikilinksMap.get(base) || null
+}
+
+export function stripInvalidWikilinksLocal(markdown: string): string {
+  if (!markdown || !_validWikilinksLoaded) return markdown
+  return markdown.replace(
+    /(!?)\[\[([^\]|]+)(?:\|([^\]]+))?\]\]/g,
+    (full, bang, target, alias) => {
+      if (bang === '!') return full
+      if (resolveValidWikilink(target)) return full
+      return String(alias || target || '').trim()
+    }
+  )
+}
+
+export async function fetchValidWikilinks(force = false): Promise<Map<string, ValidWikilinkItem>> {
+  const now = Date.now()
+  if (!force && _validWikilinksLoaded && now - _validWikilinksLastAt < 60_000) {
+    return _validWikilinksMap
+  }
+  if (!force && _validWikilinksPromise) {
+    return _validWikilinksPromise
+  }
+  _validWikilinksPromise = (async () => {
+    try {
+      const res = await fetchJSON<{ items: ValidWikilinkItem[] }>('/vault/valid-wikilinks')
+      const next = new Map<string, ValidWikilinkItem>()
+      for (const item of res?.items || []) {
+        const titleKey = String(item.title || '').trim().toLowerCase()
+        const normPath = String(item.path || '').replace(/\\/g, '/').trim()
+        const pathNoMd = normPath.replace(/\.md$/i, '').toLowerCase()
+        const baseNoMd = (pathNoMd.includes('/') ? pathNoMd.slice(pathNoMd.lastIndexOf('/') + 1) : pathNoMd).trim()
+        if (titleKey && !next.has(titleKey)) next.set(titleKey, item)
+        if (baseNoMd && !next.has(baseNoMd)) next.set(baseNoMd, item)
+        if (pathNoMd && !next.has(pathNoMd)) next.set(pathNoMd, item)
+      }
+      _validWikilinksMap = next
+      _validWikilinksLoaded = true
+      _validWikilinksLastAt = Date.now()
+      return _validWikilinksMap
+    } catch {
+      return _validWikilinksMap
+    } finally {
+      _validWikilinksPromise = null
+    }
+  })()
+  return _validWikilinksPromise
 }
 
 export interface TreeNode {
@@ -516,34 +631,6 @@ export interface CloudEndpoint {
   defaultModel?: string
 }
 
-export type AllowedAiProvider = 'antigravity' | 'codex' | 'claude-code' | 'web'
-
-export const ALL_AI_PROVIDERS: AllowedAiProvider[] = ['antigravity', 'codex', 'claude-code', 'web']
-
-export const AI_PROVIDER_OPTIONS: ReadonlyArray<{
-  key: AllowedAiProvider
-  label: string
-  short: string
-  desc: string
-}> = [
-  { key: 'antigravity', label: '✨ Antigravity', short: '✨ Antigravity', desc: 'Gemini 4 Hydrogen / 3.8 桥接推理' },
-  { key: 'codex', label: '🤖 Codex', short: '🤖 Codex', desc: '代码架构与 408 算法推理专线' },
-  { key: 'claude-code', label: '⚡ Claude Code', short: '⚡ Claude Code', desc: '深度学术剖析与长程推导引擎' },
-  { key: 'web', label: '☁️ 云端接口', short: '☁️ 云端', desc: '系统配置的通用云端大模型接口' },
-]
-
-export function normalizeAllowedAiProviders(raw?: unknown): AllowedAiProvider[] {
-  if (!Array.isArray(raw)) return ['web']
-  const valid = new Set<AllowedAiProvider>(ALL_AI_PROVIDERS)
-  const list: AllowedAiProvider[] = []
-  for (const item of raw) {
-    if (typeof item === 'string' && valid.has(item as AllowedAiProvider) && !list.includes(item as AllowedAiProvider)) {
-      list.push(item as AllowedAiProvider)
-    }
-  }
-  return list.length > 0 ? list : ['web']
-}
-
 export interface AppSettings {
   vaultPath: string
   port: number
@@ -558,7 +645,6 @@ export interface AppSettings {
     endpoints?: CloudEndpoint[]
     activeEndpointId?: string
   }
-  allowedAiProviders?: AllowedAiProvider[]
   configPath?: string
 }
 
@@ -1255,17 +1341,41 @@ export const api = {
   deleteFolder: (folderPath: string) =>
     delJSON<{ ok: boolean; deletedPath: string }>('/vault/folder', { path: folderPath }),
 
-  createFile: (filePath: string, content: string, frontmatter?: Record<string, unknown>) =>
-    postJSON<FileDetail>('/vault/file', { path: filePath, content, frontmatter }),
+  createFile: async (filePath: string, content: string, frontmatter?: Record<string, unknown>) => {
+    const res = await postJSON<FileDetail>('/vault/file', { path: filePath, content, frontmatter })
+    invalidateValidWikilinksCache()
+    return res
+  },
 
-  updateFile: (filePath: string, content: string, frontmatter?: Record<string, unknown>) =>
-    putJSON<FileDetail>('/vault/file', { path: filePath, content, frontmatter }),
+  updateFile: async (filePath: string, content: string, frontmatter?: Record<string, unknown>) => {
+    const res = await putJSON<FileDetail>('/vault/file', { path: filePath, content, frontmatter })
+    invalidateValidWikilinksCache()
+    return res
+  },
 
-  deleteFile: (filePath: string) =>
-    delJSON<{ ok: boolean; deletedPath: string }>('/vault/file', { path: filePath }),
+  deleteFile: async (filePath: string) => {
+    const res = await delJSON<{ ok: boolean; deletedPath: string }>('/vault/file', { path: filePath })
+    invalidateValidWikilinksCache()
+    return res
+  },
 
-  renameFile: (oldPath: string, newPath: string) =>
-    patchJSON<{ ok: boolean; newPath: string; linksUpdated: number }>('/vault/file/rename', { oldPath, newPath }),
+  renameFile: async (oldPath: string, newPath: string) => {
+    const res = await patchJSON<{ ok: boolean; newPath: string; linksUpdated: number }>('/vault/file/rename', { oldPath, newPath })
+    invalidateValidWikilinksCache()
+    return res
+  },
+
+  getValidWikilinks: () => fetchJSON<{ items: ValidWikilinkItem[]; count: number }>('/vault/valid-wikilinks'),
+
+  generateDeepNote: (payload: { topic: string; subjectHint?: string; existingPath?: string }) =>
+    postJSON<{
+      success: boolean
+      topic: string
+      suggestedPath: string
+      content: string
+      relatedCount: number
+      linkedMistakesCount: number
+    }>('/vault/generate-deep-note', payload),
 
   // Document Ingest
   getIngestStatus: () => fetchJSON<IngestStatus>('/ingest/status'),
@@ -1405,9 +1515,8 @@ export const api = {
       endpoints?: CloudEndpoint[]
       activeEndpointId?: string
     }
-    allowedAiProviders?: AllowedAiProvider[]
   }) =>
-    putJSON<{ ok: boolean; vaultPath: string; aiConfigured: boolean; allowedAiProviders?: AllowedAiProvider[] }>('/settings', settings),
+    putJSON<{ ok: boolean; vaultPath: string; aiConfigured: boolean }>('/settings', settings),
 
   // Filesystem browse (for folder picker)
   fsBrowse: (dirPath?: string) => {
@@ -1442,7 +1551,7 @@ export const api = {
     postJSON<{ ok: boolean; latency: number; message: string }>('/test-proxy', { proxy }),
 
   getLocalAgentStatus: () =>
-    fetchJSON<{ agents: LocalAgentStatus[]; defaultCwd: string; allowedAiProviders?: AllowedAiProvider[] }>('/local-agents/status'),
+    fetchJSON<{ agents: LocalAgentStatus[]; defaultCwd: string }>('/local-agents/status'),
 
   syncLocalAgentModels: () =>
     postJSON<{ success: boolean; agents: LocalAgentStatus[]; defaultCwd: string }>('/local-agents/sync-models', {}),

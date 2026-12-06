@@ -679,7 +679,7 @@ export default function WordLookupPopover({
             ...authService.getAuthHeaders(),
           },
           body: JSON.stringify({
-            message: prompt,
+            prompt,
             agentId: 'mojuan',
             history: [],
             projectName: '考研英语即点即查词典',
@@ -691,7 +691,8 @@ export default function WordLookupPopover({
           if (res.status === 402) {
             throw new Error('伴学积分不足，无法调用 AI 语境解析')
           }
-          throw new Error(`AI 查词连接失败 (${res.status})`)
+          const errPayload = await res.json().catch(() => ({} as any))
+          throw new Error(errPayload?.message || errPayload?.error || `AI 查词连接失败 (${res.status})`)
         }
 
         const reader = res.body?.getReader()
@@ -704,19 +705,27 @@ export default function WordLookupPopover({
           const { done, value } = await reader.read()
           if (done) break
           buffer += decoder.decode(value, { stream: true })
-          const chunks = buffer.split('\n\n')
+          const chunks = buffer.split(/\r?\n/)
           buffer = chunks.pop() || ''
 
           for (const chunk of chunks) {
             const trimmed = chunk.trim()
             if (!trimmed.startsWith('data:')) continue
+            const rawJson = trimmed.slice(5).trim()
+            if (!rawJson || rawJson === '[DONE]') continue
             try {
-              const payload = JSON.parse(trimmed.replace(/^data:\s*/, ''))
-              if (payload.type === 'delta' && payload.text) {
-                accumulated += payload.text
+              const payload = JSON.parse(rawJson)
+              const deltaText =
+                payload.type === 'text' && typeof payload.content === 'string'
+                  ? payload.content
+                  : payload.type === 'delta' && typeof payload.text === 'string'
+                    ? payload.text
+                    : ''
+              if (deltaText) {
+                accumulated += deltaText
                 setAiContextResult(accumulated)
               } else if (payload.type === 'error') {
-                setAiError(payload.message || 'AI 解析异常')
+                setAiError(payload.content || payload.message || 'AI 解析异常')
               }
             } catch {
               // ignore malformed chunk

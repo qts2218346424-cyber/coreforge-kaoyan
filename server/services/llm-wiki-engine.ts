@@ -54,6 +54,179 @@ export function isWikiSystemFile(relPath: string): boolean {
   return false
 }
 
+const TEMPLATE_PLACEHOLDER_PATTERNS: RegExp[] = [
+  />\s*🎯\s*\*\*考研大纲考点精读与真题归纳\*\*/g,
+  />\s*-\s*关联科目：考研核心统考学科/g,
+  />\s*-\s*来源导航：知识图谱考纲节点推荐（草稿待归档）/g,
+  />\s*考纲归属：\[\[[^\]]+\]\]\s*·\s*状态：未学/g,
+  /基本定义与核心理论推导背景[；;]?/g,
+  /统考大纲对本考点的重点考察形式[（(]选择题\s*\/\s*综合应用大题[)）][。.]?/g,
+  /重点算法\s*\/\s*逻辑结构[：:]/g,
+  /关键时空复杂度分析[：:]/g,
+  /陷阱剖析[：:]\s*易混淆概念与做题误区[；;]?/g,
+  /阅卷采分点踩分提示[。.]?/g,
+  /关联前置考点[：:]\s*\[\[考研核心讲义\]\]/g,
+  /关联真题测验[：:]\s*\[\[做题中心错题本\]\]/g,
+  /[（(]用自己的话复述核心机理、适用条件与推导逻辑，写完可点击「费曼追问」自查漏洞[)）]/g,
+  /[（(]做错题时会自动归档到这里[)）]/g,
+  /[（(]本考点暂无错题记录，作答做错后点击「存为错题」将自动沉淀到这里[)）]/g,
+  /^.*的核心定义\s*::\s*$/gm,
+  /^##\s*(一句话定义|我的理解|易错点|我的卡片|相关真题|一、\s*核心概念与大纲要求|二、\s*核心性质与定理推导|三、\s*历年统考真题考法与避坑指南|四、\s*双链延伸网络)\s*$/gm,
+]
+
+/**
+ * 判定一篇笔记是否具备「实际知识意义的内容」：
+ * 严密过滤系统页、空白考纲骨架页、未填充占位模板或过短的无效水页，
+ * 避免无意义空壳混入 RAG 上下文、AI 索引与双链推荐。
+ */
+export function hasSubstantiveNoteContent(
+  note: Pick<VaultNote, 'path' | 'title' | 'content' | 'frontmatter'>,
+): boolean {
+  if (!note || isWikiSystemFile(note.path)) return false
+
+  let text = String(note.content || '')
+    .replace(/^---\r?\n[\s\S]*?\r?\n---\r?\n?/, '')
+    .trim()
+  if (!text) return false
+
+  let matchedPlaceholder = false
+  for (const pat of TEMPLATE_PLACEHOLDER_PATTERNS) {
+    pat.lastIndex = 0
+    if (pat.test(text)) {
+      matchedPlaceholder = true
+      pat.lastIndex = 0
+      text = text.replace(pat, '')
+    }
+  }
+
+  // 去掉首行一级标题与无实义的模板结构标签
+  text = text
+    .replace(/^#\s+[^\r\n]*$/gm, '')
+    .replace(/^>\s*[^\r\n]*$/gm, '')
+    .replace(/^-{3,}$/gm, '')
+    .replace(/^\s*[-*]\s*\d*\.?\s*$/gm, '')
+    .replace(/^\s*\d+\.\s*$/gm, '')
+    .replace(/\[\[(考研核心讲义|做题中心错题本)\]\]/g, '')
+    .replace(/\s+/g, ' ')
+    .trim()
+
+  const status = String(note.frontmatter?.status || '').trim().toLowerCase()
+  const contentWithoutEmptyDef = String(note.content || '').replace(/^.*的核心定义[ \t]*::[ \t]*$/gm, '')
+  const hasFilledCard = /^[^\r\n:]{3,}[ \t]*::[ \t]*\S[^\r\n]*$/m.test(contentWithoutEmptyDef)
+  const plainChars = text.replace(/[#>*`|~_\-\[\]()]/g, '').replace(/\s+/g, '').trim()
+
+  // 1. 若属于未学骨架页或命中了空模板占位符：必须补充了足够实质正文(>= 20字)或有效闪卡才视为有内容
+  if (status === 'unlearned' || matchedPlaceholder) {
+    if (hasFilledCard) return true
+    return plainChars.length >= 20
+  }
+
+  // 2. 普通手写笔记/问答沉淀：非空壳且至少包含 4 个实质字符或完整问答卡片即算有效笔记
+  if (hasFilledCard) return true
+  return plainChars.length >= 4
+}
+
+export interface ValidWikilinkTarget {
+  title: string
+  path: string
+  subject?: string
+  tags: string[]
+}
+
+/**
+ * 构建当前知识库「真实有效（有实质内容）」的双链目标查找表（小写索引）
+ */
+export function resolveValidWikilinkMap(notes: VaultNote[]): Map<string, ValidWikilinkTarget> {
+  const map = new Map<string, ValidWikilinkTarget>()
+  for (const n of notes) {
+    if (!hasSubstantiveNoteContent(n)) continue
+    const entry: ValidWikilinkTarget = {
+      title: n.title,
+      path: n.path.replace(/\\/g, '/'),
+      subject: typeof n.frontmatter?.subject === 'string' ? n.frontmatter.subject : undefined,
+      tags: Array.isArray(n.tags) ? n.tags.slice(0, 5) : [],
+    }
+    const keys = [
+      n.title.trim().toLowerCase(),
+      path.posix.basename(entry.path, '.md').trim().toLowerCase(),
+      entry.path.trim().toLowerCase(),
+      entry.path.replace(/\.md$/i, '').trim().toLowerCase(),
+    ].filter(Boolean)
+    for (const k of keys) {
+      if (!map.has(k)) map.set(k, entry)
+    }
+  }
+  return map
+}
+
+/**
+ * 清洗 Markdown 中的无效/虚假 [[双链]]：
+ * 仅保留确实存在于知识库有效笔记集合里的双链，将臆想或空壳目标退化为纯文本。
+ */
+export function sanitizeInvalidWikilinks(
+  markdown: string,
+  validTargets: Map<string, unknown> | Set<string>,
+): string {
+  if (!markdown) return ''
+  const hasTarget = (rawKey: string): boolean => {
+    const k = rawKey.split('#')[0].split('^')[0].trim().replace(/\.md$/i, '').toLowerCase()
+    if (!k) return false
+    if (validTargets instanceof Map) {
+      return validTargets.has(k) || validTargets.has(`${k}.md`)
+    }
+    return validTargets.has(k) || validTargets.has(`${k}.md`)
+  }
+
+  return markdown.replace(
+    /(!?)\[\[([^\]|]+)(?:\|([^\]]+))?\]\]/g,
+    (full, bang, target, alias) => {
+      // 保留图片附件嵌入 ![[img.png]]
+      if (bang === '!') return full
+      const cleanTarget = String(target || '').trim()
+      if (hasTarget(cleanTarget)) {
+        return full
+      }
+      const display = String(alias || cleanTarget).trim()
+      return display || cleanTarget
+    },
+  )
+}
+
+/**
+ * 按路径或 [[标题]] 智能解析知识库中的真实笔记文件，避免仅有标题时返回 404
+ */
+export function resolveNoteByLinkTarget(notes: VaultNote[], rawTarget: string): VaultNote | null {
+  const norm = String(rawTarget || '')
+    .replace(/\\/g, '/')
+    .replace(/^\/+/, '')
+    .split('#')[0]
+    .split('^')[0]
+    .trim()
+  if (!norm) return null
+
+  const lower = norm.toLowerCase()
+  const lowerWithMd = lower.endsWith('.md') ? lower : `${lower}.md`
+  const lowerNoMd = lower.replace(/\.md$/i, '')
+  const baseNoMd = path.posix.basename(lowerNoMd)
+
+  // 1. 精确路径命中
+  const exactPath = notes.find(n => {
+    const np = n.path.replace(/\\/g, '/').toLowerCase()
+    return np === lower || np === lowerWithMd
+  })
+  if (exactPath) return exactPath
+
+  // 2. 按标题或文件名匹配（优先选择具备实质内容的笔记）
+  const matches = notes.filter(n => {
+    const t = n.title.trim().toLowerCase()
+    const b = path.posix.basename(n.path.replace(/\\/g, '/'), '.md').trim().toLowerCase()
+    return t === lowerNoMd || b === baseNoMd
+  })
+  if (matches.length === 0) return null
+  const substantive = matches.find(m => hasSubstantiveNoteContent(m))
+  return substantive || matches[0]
+}
+
 function formatDate(d = new Date()): string {
   return d.toISOString().split('T')[0]
 }
@@ -215,22 +388,50 @@ export function ensureWikiIndex(
 export function getWikiIndexDigest(vaultPath: string, maxChars = 3200): string {
   try {
     if (!vaultPath || !fs.existsSync(vaultPath)) return ''
-    const indexFullPath = resolvePathInsideRoot(vaultPath, WIKI_INDEX_REL_PATH)
-    if (!fs.existsSync(indexFullPath)) {
-      ensureWikiIndex(vaultPath, { force: true })
+    const allNotes = scanVault(vaultPath)
+    ensureWikiIndex(vaultPath, { notes: allNotes })
+
+    // 仅将「确实有实质内容」的高质量笔记列入 AI 可引用总目录，彻底排除空白考纲骨架与空模板
+    const substantiveNotes = allNotes
+      .filter(n => hasSubstantiveNoteContent(n))
+      .sort((a, b) => a.path.localeCompare(b.path, 'zh-CN'))
+    const emptyShellCount = Math.max(
+      0,
+      allNotes.filter(n => !isWikiSystemFile(n.path)).length - substantiveNotes.length,
+    )
+
+    if (substantiveNotes.length === 0) {
+      return emptyShellCount > 0
+        ? `当前知识库尚无已充实干货内容的笔记（另有 ${emptyShellCount} 篇空白待学考纲骨架，未列入可引用列表；请勿引用不存在或空壳的 [[双链]]）。`
+        : ''
     }
-    if (!fs.existsSync(indexFullPath)) return ''
 
-    const raw = fs.readFileSync(indexFullPath, 'utf-8')
-    const parsed = matter(raw)
-    const body = (parsed.content || '').trim()
-    if (!body) return ''
+    const grouped = new Map<string, VaultNote[]>()
+    for (const note of substantiveNotes) {
+      const group = getGroupLabel(note.path)
+      const list = grouped.get(group) || []
+      list.push(note)
+      grouped.set(group, list)
+    }
 
-    const totalNotes = parsed.data?.total_notes ?? '?'
+    const lines: string[] = [
+      `共检索到 **${substantiveNotes.length}** 篇已具备实质内容的有效笔记（仅允许使用下方实际列出的真实标题做 [[双链]] 引用；严禁自己编造不存在的 [[双链]]${emptyShellCount > 0 ? `，另有 ${emptyShellCount} 篇空白待学骨架已自动屏蔽` : ''}）：`,
+      '',
+    ]
+    for (const [group, list] of grouped.entries()) {
+      lines.push(`### ${group} (${list.length})`)
+      for (const n of list) {
+        const summary = extractNoteSummary(n, 48)
+        lines.push(`- [[${n.title}]] (\`${n.path}\`) · ${summary}`)
+      }
+      lines.push('')
+    }
+
+    const body = lines.join('\n').trim()
     if (body.length <= maxChars) {
       return body
     }
-    return `${body.slice(0, maxChars)}\n\n...(索引已截断，共 ${totalNotes} 篇笔记，完整目录见 ${WIKI_INDEX_REL_PATH} 或使用 search_notes 检索)`
+    return `${body.slice(0, maxChars)}\n\n...(索引已截断，共 ${substantiveNotes.length} 篇有效笔记，完整检索请使用 search_notes 工具)`
   } catch {
     return ''
   }
@@ -355,7 +556,7 @@ export function crossUpdateRelatedNotes(
 
     const candidates: Array<{ note: VaultNote; score: number }> = []
     for (const n of notes) {
-      if (isWikiSystemFile(n.path)) continue
+      if (isWikiSystemFile(n.path) || !hasSubstantiveNoteContent(n)) continue
       if (n.path.replace(/\\/g, '/').toLowerCase() === newPathNorm) continue
 
       let score = 0
@@ -450,7 +651,7 @@ export function getNoteNetworkContext(
         backlinks.push({ path: n.path, title: n.title })
       }
 
-      if (isWikiSystemFile(n.path)) continue
+      if (isWikiSystemFile(n.path) || !hasSubstantiveNoteContent(n)) continue
 
       const sharedTags = n.tags.filter(t => targetTags.has(t.toLowerCase()))
       let sharedLinksCount = 0

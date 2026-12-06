@@ -153,11 +153,15 @@ export function syncInlineCardsFromNote(vaultPath: string, note: VaultNote): Inl
 
   for (const card of existingAll) {
     const belongsToThisNote = card.sourceNotePath?.replace(/\\/g, '/') === normPath
-    if (belongsToThisNote && !parsedIds.has(card.id)) {
+    const isInlineCard = Boolean(card.inlineKey || card.id.startsWith('inline-'))
+    if (belongsToThisNote && isInlineCard && !parsedIds.has(card.id)) {
       removedCount++
       continue
     }
     nextAll.push(card)
+    if (belongsToThisNote && !isInlineCard) {
+      syncedNoteCards.push(card)
+    }
   }
 
   for (const p of parsed) {
@@ -234,13 +238,54 @@ export function syncInlineCardsFromNote(vaultPath: string, note: VaultNote): Inl
 }
 
 /**
- * 查询某篇笔记关联的所有行内 SM-2 闪卡状态
+ * 查询某篇笔记关联的所有 SM-2 闪卡状态（包含行内写卡与导出绑定/同名闪卡笔记）
  */
-export function getInlineCardsForNote(vaultPath: string, notePath: string): FlashcardItem[] {
+export function getInlineCardsForNote(
+  vaultPath: string,
+  notePath: string,
+  noteFrontmatter?: Record<string, any>
+): FlashcardItem[] {
   if (!vaultPath || !notePath) return []
   const normPath = notePath.replace(/\\/g, '/')
   const all = loadFlashcardsForVault(vaultPath)
-  return all
-    .filter(c => c.sourceNotePath?.replace(/\\/g, '/') === normPath)
-    .sort((a, b) => (a.sourceLine || 0) - (b.sourceLine || 0))
+  const seen = new Set<string>()
+  const matched: FlashcardItem[] = []
+
+  const pushUnique = (card: FlashcardItem | undefined) => {
+    if (!card || seen.has(card.id)) return
+    seen.add(card.id)
+    matched.push(card)
+  }
+
+  // 1. 优先通过 sourceNotePath 精确匹配（包含行内卡及导出回写绑定的闪卡）
+  for (const c of all) {
+    if (c.sourceNotePath?.replace(/\\/g, '/') === normPath) {
+      pushUnique(c)
+    }
+  }
+
+  // 2. 通过 frontmatter.flashcardId 精确匹配
+  const fmId = noteFrontmatter?.flashcardId ? String(noteFrontmatter.flashcardId).trim() : ''
+  if (fmId) {
+    pushUnique(all.find(c => c.id === fmId))
+  }
+
+  // 3. 兼容历史已导出的闪卡笔记（type: flashcard 或位于 wiki/03-记忆闪卡/ 下）
+  const isExportedFlashcardNote =
+    noteFrontmatter?.type === 'flashcard' || normPath.startsWith('wiki/03-记忆闪卡/')
+  if (isExportedFlashcardNote && matched.length === 0) {
+    const baseName = normPath.split('/').pop()?.replace(/\.md$/i, '') || ''
+    const fmTitle = noteFrontmatter?.title ? String(noteFrontmatter.title).trim() : ''
+    for (const c of all) {
+      const cleanCardTitle = c.title.replace(/[\\/:*?"<>|]/g, '_')
+      if (
+        (fmTitle && (c.title === fmTitle || cleanCardTitle === fmTitle)) ||
+        (baseName && (c.title === baseName || cleanCardTitle === baseName))
+      ) {
+        pushUnique(c)
+      }
+    }
+  }
+
+  return matched.sort((a, b) => (a.sourceLine || 0) - (b.sourceLine || 0))
 }

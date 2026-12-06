@@ -285,7 +285,7 @@ export default function PoliticsBoosterView({
     setAiGradingError(null)
     setAiGradingMap((prev) => ({ ...prev, [activeSubjective.id]: '' }))
 
-    let preferredProvider = 'antigravity'
+    let preferredProvider: string | undefined
     try {
       const savedProv = localStorage.getItem('coreforge_agent_provider')
       if (
@@ -332,7 +332,7 @@ export default function PoliticsBoosterView({
           ...authService.getAuthHeaders(),
         },
         body: JSON.stringify({
-          provider: preferredProvider,
+          ...(preferredProvider ? { provider: preferredProvider } : {}),
           prompt: gradingPrompt,
           agentPrompt:
             '你是权威、严谨又善于鼓励考生的考研政治主观题阅卷组长。请全程使用纯正简体中文按采分点精准评阅，突出官方标准政治术语。',

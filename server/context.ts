@@ -7,7 +7,7 @@ import chokidar, { type FSWatcher } from 'chokidar'
 import type express from 'express'
 import { scanVault, type VaultNote } from './vault-parser.js'
 import { createAiClient, getAiProvider, type AiClient, type AiConfig, type CloudEndpoint } from './ai-client.js'
-import type { LocalAgentConfig } from './local-agent-bridge.js'
+import type { LocalAgentConfig, LocalAgentProvider } from './local-agent-bridge.js'
 import { VaultScheduler } from './scheduler.js'
 import { loadScheduleConfig } from './schedule-store.js'
 import { database } from './db/database.js'
@@ -28,28 +28,53 @@ export const configPaths = [
     : '',
 ].filter(Boolean)
 
-export type AllowedUserAiProvider = 'antigravity' | 'codex' | 'claude-code' | 'web'
+export interface DefaultBuiltinAiConfig {
+  provider: LocalAgentProvider
+  model: string
+  thinkingEffort: 'medium' | 'high'
+}
 
-export const ALL_USER_AI_PROVIDERS: AllowedUserAiProvider[] = [
-  'antigravity',
-  'codex',
-  'claude-code',
-  'web',
-]
+export function resolveDefaultBuiltinAiConfig(
+  cfg: Pick<ServerConfig, 'localAgents'> = config
+): DefaultBuiltinAiConfig {
+  const la = cfg.localAgents || {}
+  const allowedSet = new Set<LocalAgentProvider>([
+    'antigravity',
+    'claude-code',
+    'codex',
+    'web',
+    'ollama',
+    'lm-studio',
+  ])
+  const rawProv = typeof la.defaultProvider === 'string' ? la.defaultProvider.trim() : ''
+  const provider: LocalAgentProvider = allowedSet.has(rawProv as LocalAgentProvider)
+    ? (rawProv as LocalAgentProvider)
+    : 'antigravity'
 
-export function normalizeAllowedAiProviders(raw?: unknown, fallbackAll = false): AllowedUserAiProvider[] {
-  if (!Array.isArray(raw)) {
-    return fallbackAll ? [...ALL_USER_AI_PROVIDERS] : ['web']
+  let model = typeof la.defaultModel === 'string' ? la.defaultModel.trim() : ''
+  if (!model) {
+    if (provider === 'antigravity') model = 'gemini-4-hydrogen-medium'
+    else if (provider === 'ollama') model = 'deepseek-r1:latest'
+    else if (provider === 'lm-studio') model = 'local-model'
   }
-  const validSet = new Set<AllowedUserAiProvider>(ALL_USER_AI_PROVIDERS)
-  const deduped: AllowedUserAiProvider[] = []
-  for (const item of raw) {
-    if (typeof item === 'string' && validSet.has(item as AllowedUserAiProvider) && !deduped.includes(item as AllowedUserAiProvider)) {
-      deduped.push(item as AllowedUserAiProvider)
-    }
+
+  let thinkingEffort: 'medium' | 'high' =
+    la.defaultThinkingEffort === 'high' ? 'high' : 'medium'
+  if (
+    la.defaultThinkingEffort !== 'medium' &&
+    la.defaultThinkingEffort !== 'high' &&
+    model.endsWith('-high')
+  ) {
+    thinkingEffort = 'high'
   }
-  if (deduped.length > 0) return deduped
-  return fallbackAll ? [...ALL_USER_AI_PROVIDERS] : ['web']
+  if (
+    provider === 'antigravity' &&
+    (model === 'gemini-4-hydrogen' || model.startsWith('gemini-4-hydrogen-'))
+  ) {
+    model = thinkingEffort === 'high' ? 'gemini-4-hydrogen-high' : 'gemini-4-hydrogen-medium'
+  }
+
+  return { provider, model, thinkingEffort }
 }
 
 export interface ServerConfig {
@@ -60,7 +85,6 @@ export interface ServerConfig {
   proxy?: string
   ai?: AiConfig
   localAgents?: LocalAgentConfig
-  allowedAiProviders?: AllowedUserAiProvider[]
 }
 
 export let config: ServerConfig = {

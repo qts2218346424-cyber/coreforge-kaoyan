@@ -492,7 +492,7 @@ ${essayInput.trim()}
           ...authService.getAuthHeaders(),
         },
         body: JSON.stringify({
-          message: promptMessage,
+          prompt: promptMessage,
           agentId: 'mojuan',
           history: [],
           projectName: '考研英语研学中枢 · 作文批改舱',
@@ -504,7 +504,8 @@ ${essayInput.trim()}
         if (res.status === 402) {
           throw new Error('伴学积分不足（单次批改消耗 0.1 积分），请签到领积分或联系管理员。')
         }
-        throw new Error(`服务连接异常 (HTTP ${res.status})`)
+        const errPayload = await res.json().catch(() => ({} as any))
+        throw new Error(errPayload?.message || errPayload?.error || `服务连接异常 (HTTP ${res.status})`)
       }
 
       const reader = res.body?.getReader()
@@ -517,28 +518,38 @@ ${essayInput.trim()}
         const { done, value } = await reader.read()
         if (done) break
         buffer += decoder.decode(value, { stream: true })
-        const lines = buffer.split('\n\n')
+        const lines = buffer.split(/\r?\n/)
         buffer = lines.pop() || ''
 
         for (const line of lines) {
           const trimmed = line.trim()
           if (!trimmed.startsWith('data:')) continue
-          const rawData = trimmed.replace(/^data:\s*/, '')
+          const rawData = trimmed.slice(5).trim()
+          if (!rawData || rawData === '[DONE]') continue
           try {
             const data = JSON.parse(rawData)
-            if (data.type === 'delta' && data.text) {
-              accumulated += data.text
+            const deltaText =
+              data.type === 'text' && typeof data.content === 'string'
+                ? data.content
+                : data.type === 'delta' && typeof data.text === 'string'
+                  ? data.text
+                  : ''
+            if (deltaText) {
+              accumulated += deltaText
               setMojuanStreamingText(accumulated)
+            } else if (data.type === 'status' && typeof data.content === 'string') {
+              setMojuanStatusNotice(data.content)
             } else if (data.type === 'points_updated') {
+              const remainPts = typeof data.points === 'number' ? data.points : data.remainingPoints
               if (data.deducted > 0) {
                 setMojuanStatusNotice(
-                  `批改完成，已扣除 ${data.deducted} 伴学积分 (剩余 ${data.remainingPoints?.toFixed(1)} 分)`
+                  `批改完成，已扣除 ${data.deducted} 伴学积分${typeof remainPts === 'number' ? ` (剩余 ${remainPts.toFixed(1)} 分)` : ''}`
                 )
-              } else {
-                setMojuanStatusNotice('由于本次返回未达标或超时，系统已自动保留您的伴学积分，未扣除费用。')
+              } else if (data.refunded > 0) {
+                setMojuanStatusNotice(data.refundMessage || '由于本次返回异常，系统已自动原路返还您的伴学积分。')
               }
             } else if (data.type === 'error') {
-              setMojuanError(data.message || '批改过程遇到异常')
+              setMojuanError(data.content || data.message || '批改过程遇到异常')
             }
           } catch {
             // ignore chunk parse error

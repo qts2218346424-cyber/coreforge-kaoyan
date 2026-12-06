@@ -1,4 +1,5 @@
 import React, { useRef, useEffect, useState, useCallback } from 'react'
+import { createPortal } from 'react-dom'
 import {
   PenTool,
   Eraser,
@@ -9,12 +10,16 @@ import {
   Highlighter,
   Maximize2,
   Minimize2,
+  BookOpen,
 } from 'lucide-react'
 
 export interface DoodleScratchpadCanvasProps {
   questionId: string
   questionIndex: number
   initialDataUrl?: string
+  defaultHeight?: number
+  questionPreview?: React.ReactNode
+  defaultShowPreview?: boolean
   onChange?: (dataUrl: string) => void
   onClear?: () => void
   className?: string
@@ -39,6 +44,9 @@ export default function DoodleScratchpadCanvas({
   questionId,
   questionIndex,
   initialDataUrl,
+  defaultHeight = 360,
+  questionPreview,
+  defaultShowPreview = false,
   onChange,
   onClear,
   className = '',
@@ -54,8 +62,12 @@ export default function DoodleScratchpadCanvas({
   const [showGrid, setShowGrid] = useState(true)
   const [history, setHistory] = useState<string[]>([])
   const [isFullscreen, setIsFullscreen] = useState(false)
+  const [showPreview, setShowPreview] = useState<boolean>(defaultShowPreview)
 
   const lastPointRef = useRef<{ x: number; y: number } | null>(null)
+  const lastEmittedRef = useRef<string | undefined>(undefined)
+  const lastQuestionIdRef = useRef<string>(questionId)
+  const canvasSizeRef = useRef<{ width: number; height: number }>({ width: 0, height: 0 })
 
   // 保存历史快照
   const saveSnapshot = useCallback(() => {
@@ -67,23 +79,39 @@ export default function DoodleScratchpadCanvas({
       if (next.length > 20) next.shift()
       return next
     })
+    lastEmittedRef.current = data
     onChange?.(data)
   }, [onChange])
 
-  // 初始化画布尺寸与 DPR
+  // 初始化画布尺寸与 DPR（仅当尺寸确实变化且大于 0 时重绘）
   const resizeCanvas = useCallback(() => {
     const canvas = canvasRef.current
     const container = containerRef.current
     if (!canvas || !container) return
 
-    const dpr = window.devicePixelRatio || 1
     const rect = container.getBoundingClientRect()
-    const width = Math.floor(rect.width) || 400
-    const height = isFullscreen ? window.innerHeight - 140 : 360
+    const width = Math.floor(rect.width)
+    if (width <= 0) return
 
+    const height = isFullscreen
+      ? questionPreview && showPreview
+        ? Math.max(300, window.innerHeight - 340)
+        : Math.max(360, window.innerHeight - 130)
+      : defaultHeight
+
+    if (
+      canvasSizeRef.current.width === width &&
+      canvasSizeRef.current.height === height
+    ) {
+      return
+    }
+
+    const dpr = window.devicePixelRatio || 1
     // 保存当前绘图内容
-    const prevData = canvas.toDataURL()
+    const prevData =
+      canvas.width > 0 && canvas.height > 0 ? canvas.toDataURL('image/png') : ''
 
+    canvasSizeRef.current = { width, height }
     canvas.width = width * dpr
     canvas.height = height * dpr
     canvas.style.width = `${width}px`
@@ -91,38 +119,65 @@ export default function DoodleScratchpadCanvas({
 
     const ctx = canvas.getContext('2d')
     if (ctx) {
-      ctx.scale(dpr, dpr)
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
       ctx.lineCap = 'round'
       ctx.lineJoin = 'round'
 
       // 恢复旧内容
-      if (prevData && prevData !== 'data:,') {
+      const restoreSrc =
+        prevData && prevData !== 'data:,'
+          ? prevData
+          : initialDataUrl && initialDataUrl.startsWith('data:image')
+          ? initialDataUrl
+          : ''
+      if (restoreSrc) {
         const img = new Image()
-        img.src = prevData
+        img.src = restoreSrc
         img.onload = () => {
           ctx.drawImage(img, 0, 0, width, height)
         }
       }
     }
-  }, [isFullscreen])
+  }, [isFullscreen, defaultHeight, initialDataUrl, questionPreview, showPreview])
 
-  // 监听容器大小自适应
+  // 监听容器大小自适应（含抽屉展开动画、平板旋转与全屏切换）
   useEffect(() => {
     resizeCanvas()
     const handleResize = () => resizeCanvas()
     window.addEventListener('resize', handleResize)
-    return () => window.removeEventListener('resize', handleResize)
+
+    let ro: ResizeObserver | null = null
+    if (typeof ResizeObserver !== 'undefined' && containerRef.current) {
+      ro = new ResizeObserver(() => resizeCanvas())
+      ro.observe(containerRef.current)
+    }
+
+    return () => {
+      window.removeEventListener('resize', handleResize)
+      if (ro) ro.disconnect()
+    }
   }, [resizeCanvas])
 
-  // 当换题时，加载该题的历史涂鸦
+  // 当换题或外部草稿变化时，加载该题的历史涂鸦（避免自身绘制触发无意义重绘丢失撤销栈）
   useEffect(() => {
+    if (
+      questionId === lastQuestionIdRef.current &&
+      initialDataUrl === lastEmittedRef.current
+    ) {
+      return
+    }
+
+    lastQuestionIdRef.current = questionId
+    lastEmittedRef.current = initialDataUrl
+
     const canvas = canvasRef.current
     if (!canvas) return
     const ctx = canvas.getContext('2d')
     if (!ctx) return
 
-    const width = canvas.width / (window.devicePixelRatio || 1)
-    const height = canvas.height / (window.devicePixelRatio || 1)
+    const dpr = window.devicePixelRatio || 1
+    const width = canvas.width / dpr
+    const height = canvas.height / dpr
 
     ctx.clearRect(0, 0, width, height)
 
@@ -233,6 +288,7 @@ export default function DoodleScratchpadCanvas({
       img.onload = () => ctx.drawImage(img, 0, 0, width, height)
     }
     setHistory(nextHistory)
+    lastEmittedRef.current = prevSnap || ''
     onChange?.(prevSnap || '')
   }
 
@@ -245,6 +301,7 @@ export default function DoodleScratchpadCanvas({
     const height = canvas.height / (window.devicePixelRatio || 1)
     ctx.clearRect(0, 0, width, height)
     setHistory([])
+    lastEmittedRef.current = ''
     onChange?.('')
     onClear?.()
   }
@@ -259,11 +316,11 @@ export default function DoodleScratchpadCanvas({
     link.click()
   }
 
-  return (
+  const boardContent = (
     <div
       ref={containerRef}
       className={`relative flex flex-col rounded-2xl border border-slate-200/90 bg-white shadow-xs overflow-hidden transition-all ${
-        isFullscreen ? 'fixed inset-4 z-50 shadow-xl border-slate-300' : ''
+        isFullscreen ? 'fixed inset-2 sm:inset-4 z-[70] shadow-2xl border-slate-300' : ''
       } ${className}`}
     >
       {/* 顶部工具栏：颜色、笔触、橡皮擦、网格、撤销、清空 */}
@@ -339,8 +396,24 @@ export default function DoodleScratchpadCanvas({
           </button>
         </div>
 
-        {/* 右侧：网格、撤销、清空、全屏 */}
+        {/* 右侧：原题速览开关、网格、撤销、清空、全屏 */}
         <div className="flex items-center gap-1">
+          {questionPreview && (
+            <button
+              type="button"
+              onClick={() => setShowPreview((v) => !v)}
+              className={`px-2 py-1 rounded-lg border text-xs font-semibold flex items-center gap-1 transition-all cursor-pointer ${
+                showPreview
+                  ? 'bg-indigo-50 border-indigo-300 text-indigo-700 shadow-2xs'
+                  : 'bg-white border-slate-200 text-slate-600 hover:text-slate-900'
+              }`}
+              title={showPreview ? '收起原题对照区' : '展开原题对照区'}
+            >
+              <BookOpen className="w-3.5 h-3.5" />
+              <span>{showPreview ? '隐藏原题' : '看原题'}</span>
+            </button>
+          )}
+
           {/* 方格网格背景切换 */}
           <button
             type="button"
@@ -389,6 +462,17 @@ export default function DoodleScratchpadCanvas({
         </div>
       </div>
 
+      {/* 清晰原题速览区（展开后方便边看原题边演算） */}
+      {questionPreview && showPreview && (
+        <div
+          className={`border-b border-slate-200 bg-white px-3.5 py-2.5 overflow-y-auto text-slate-900 select-text shadow-2xs ${
+            isFullscreen ? 'max-h-[28vh]' : 'max-h-[24dvh]'
+          }`}
+        >
+          {questionPreview}
+        </div>
+      )}
+
       {/* 手写 Canvas 视窗 */}
       <div
         className={`relative w-full overflow-hidden select-none touch-none ${
@@ -397,7 +481,11 @@ export default function DoodleScratchpadCanvas({
             : 'bg-white'
         }`}
         style={{
-          height: isFullscreen ? 'calc(100vh - 200px)' : '360px',
+          height: isFullscreen
+            ? questionPreview && showPreview
+              ? 'max(300px, calc(100vh - 340px))'
+              : 'calc(100vh - 130px)'
+            : `${defaultHeight}px`,
         }}
       >
         <canvas
@@ -431,4 +519,15 @@ export default function DoodleScratchpadCanvas({
       </div>
     </div>
   )
+
+  if (isFullscreen && typeof document !== 'undefined') {
+    return createPortal(
+      <div className="fixed inset-0 z-[70] bg-slate-950/55 backdrop-blur-xs">
+        {boardContent}
+      </div>,
+      document.body
+    )
+  }
+
+  return boardContent
 }

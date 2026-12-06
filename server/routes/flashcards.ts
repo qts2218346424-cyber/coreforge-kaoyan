@@ -344,10 +344,34 @@ ${inputDesc}
 })
 
 // 8. 导出闪卡到当前用户专属知识库 (wiki/03-记忆闪卡/)
+// 支持通过 req.body.cardIds 指定要保存的卡片 ID 列表；未传 cardIds 时保持兼容全量导出
 flashcardsRouter.post('/flashcards/export-obsidian', (req, res) => {
   try {
     const vaultDir = resolveFlashcardVaultDir(req)
-    const cards = loadFlashcardsForVault(vaultDir)
+    const allCards = loadFlashcardsForVault(vaultDir)
+    let cards = allCards
+
+    const rawCardIds = req.body?.cardIds
+    if (rawCardIds !== undefined) {
+      if (!Array.isArray(rawCardIds)) {
+        res.status(400).json({ error: 'cardIds 参数格式错误，需为字符串数组' })
+        return
+      }
+      const requestedIds = Array.from(
+        new Set(rawCardIds.map(id => String(id || '').trim()).filter(Boolean))
+      )
+      if (requestedIds.length === 0) {
+        res.status(400).json({ error: '请至少选择 1 张要保存到知识库的闪卡' })
+        return
+      }
+      const idSet = new Set(requestedIds)
+      cards = allCards.filter(c => idSet.has(c.id))
+      if (cards.length === 0) {
+        res.status(404).json({ error: '未找到所选闪卡，请刷新后重试' })
+        return
+      }
+    }
+
     const targetDir = 'wiki/03-记忆闪卡'
     let exportedCount = 0
 
@@ -357,6 +381,7 @@ flashcardsRouter.post('/flashcards/export-obsidian', (req, res) => {
       const content = `---
 title: ${card.title}
 type: flashcard
+flashcardId: ${card.id}
 domain: ${card.domain}
 subject: ${card.subject}
 chapter: ${card.chapter || '核心考点'}
@@ -391,13 +416,20 @@ ${card.pitfall ? `\n> **${card.pitfall}**\n` : ''}
 
       createFile(vaultDir, filePath, content)
       markSelfWrite(filePath)
+      card.sourceNotePath = filePath
       exportedCount++
+    }
+
+    if (exportedCount > 0) {
+      saveFlashcardsForVault(vaultDir, allCards)
     }
 
     invalidateCache(req.user?.id)
     res.json({
       success: true,
-      message: `已将 ${exportedCount} 张个人记忆闪卡同步写入专属知识库！`,
+      exportedCount,
+      exportedIds: cards.map(c => c.id),
+      message: `已将选中的 ${exportedCount} 张个人记忆闪卡写入专属知识库 (${targetDir})！`,
       targetDir
     })
   } catch (err: any) {

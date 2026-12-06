@@ -256,6 +256,8 @@ export default function FlashcardGameModal({
   const [initialTotal, setInitialTotal] = useState(0)
   const [firstPassCorrectIds, setFirstPassCorrectIds] = useState<Set<string>>(() => new Set())
   const [everWrongCards, setEverWrongCards] = useState<FlashcardItem[]>([])
+  const [sessionDeck, setSessionDeck] = useState<FlashcardItem[]>([])
+  const [sessionOutcomes, setSessionOutcomes] = useState<Record<string, 'known' | 'fuzzy' | 'forgot'>>({})
   const [score, setScore] = useState(0)
   const [streak, setStreak] = useState(0)
   const [maxStreakInGame, setMaxStreakInGame] = useState(0)
@@ -272,6 +274,7 @@ export default function FlashcardGameModal({
   const [isStepLocked, setIsStepLocked] = useState(false)
   const [expandedSummaryIds, setExpandedSummaryIds] = useState<Record<string, boolean>>({})
 
+  const wasOpenRef = useRef<boolean>(false)
   const autoNextTimerRef = useRef<number | null>(null)
   const submittedReviewRef = useRef<boolean>(false)
 
@@ -289,12 +292,16 @@ export default function FlashcardGameModal({
     } catch {}
   }, [soundEnabled])
 
-  // 当弹窗打开时初始化默认过滤范围
+  // 仅在弹窗从关闭变为打开的瞬间初始化大厅设置，避免答题同步 cards / 结算刷新卡片时打断对局或跳出总结页
   useEffect(() => {
     if (!open) {
+      wasOpenRef.current = false
       clearAutoTimer()
       return
     }
+    if (wasOpenRef.current) return
+    wasOpenRef.current = true
+
     setPhase('setup')
     setSetupDomain(initialDomain)
     setPoolStrategy(initialStrategy)
@@ -434,6 +441,8 @@ export default function FlashcardGameModal({
     setInitialTotal(deck.length)
     setFirstPassCorrectIds(new Set())
     setEverWrongCards([])
+    setSessionDeck(deck)
+    setSessionOutcomes({})
     setScore(0)
     setStreak(0)
     setMaxStreakInGame(0)
@@ -527,6 +536,7 @@ export default function FlashcardGameModal({
         onCardUpdated(data.card)
         setQueue(prev => prev.map(c => c.id === card.id ? data.card : c))
         setEverWrongCards(prev => prev.map(c => c.id === card.id ? data.card : c))
+        setSessionDeck(prev => prev.map(c => c.id === card.id ? data.card : c))
       }
     } catch (err) {
       console.error('Toggle star failed:', err)
@@ -568,6 +578,7 @@ export default function FlashcardGameModal({
     const remembered = choice === 'known'
     const grade = choice === 'known' ? 5 : choice === 'fuzzy' ? 2 : 1
     syncReviewToServer(cur.id, remembered, grade)
+    setSessionOutcomes(prev => ({ ...prev, [cur.id]: choice }))
 
     setRecallFeedback(choice)
     let nextScore = score
@@ -633,6 +644,7 @@ export default function FlashcardGameModal({
 
     const isCorrect = option.id === cur.id
     syncReviewToServer(cur.id, isCorrect, isCorrect ? 4 : 1)
+    setSessionOutcomes(prev => ({ ...prev, [cur.id]: isCorrect ? 'known' : 'forgot' }))
 
     let nextScore = score
     let nextStreak = streak
@@ -766,7 +778,9 @@ export default function FlashcardGameModal({
   if (!open) return null
 
   const currentCard = queue[currentIdx]
-  const firstPassRate = initialTotal > 0 ? Math.round((firstPassCorrectIds.size / initialTotal) * 100) : 0
+  const answeredTotalCount = Object.keys(sessionOutcomes).length
+  const rateDenominator = answeredTotalCount > 0 ? answeredTotalCount : initialTotal
+  const firstPassRate = rateDenominator > 0 ? Math.round((firstPassCorrectIds.size / rateDenominator) * 100) : 0
   const rankBadge = firstPassRate >= 90 ? 'S' : firstPassRate >= 75 ? 'A' : firstPassRate >= 60 ? 'B' : 'C'
 
   const toggleSubjectItem = (sub: string) => {
@@ -839,6 +853,20 @@ export default function FlashcardGameModal({
                   {score} 分
                 </div>
               </div>
+            )}
+
+            {phase === 'playing' && Object.keys(sessionOutcomes).length > 0 && (
+              <button
+                type="button"
+                onClick={() => {
+                  const answeredCount = Object.values(sessionOutcomes).filter(v => v === 'known').length
+                  finishGame(score, maxStreakInGame, answeredCount)
+                }}
+                className="px-2.5 py-1.5 rounded-xl border border-cream-300 bg-white hover:bg-cream-100 text-warm-700 text-2xs sm:text-xs font-semibold transition-all active:scale-[0.98] cursor-pointer"
+                title="结束当前挑战并进入总结与复盘战报"
+              >
+                结束复盘
+              </button>
             )}
 
             <button
@@ -1580,10 +1608,11 @@ export default function FlashcardGameModal({
                 {rankBadge}
               </div>
               <h3 className="text-lg font-bold text-warm-900">
-                本轮闪卡挑战通关！
+                {Object.keys(sessionOutcomes).length >= initialTotal ? '本轮闪卡挑战通关！' : '本轮闪卡复盘结算'}
               </h3>
               <p className="text-xs text-warm-600">
-                共完成 <strong className="text-warm-900 tabular-nums">{initialTotal}</strong> 张知识点闪卡
+                共抽取 <strong className="text-warm-900 tabular-nums">{initialTotal}</strong> 张 · 已作答{' '}
+                <strong className="text-warm-900 tabular-nums">{Object.keys(sessionOutcomes).length}</strong> 张
                 {reviewRound > 1 && ` · 经历 ${reviewRound - 1} 轮错卡回炉彻底清零`}
               </p>
             </div>
@@ -1621,7 +1650,7 @@ export default function FlashcardGameModal({
                   {everWrongCards.map(card => {
                     const expanded = Boolean(expandedSummaryIds[card.id])
                     return (
-                      <div key={card.id} className="rounded-2xl border border-cream-200 bg-white overflow-hidden">
+                      <div key={card.id} className="rounded-2xl border border-rose-200/70 bg-white overflow-hidden">
                         <div className="p-3 flex items-center justify-between gap-2">
                           <button
                             type="button"
@@ -1654,6 +1683,92 @@ export default function FlashcardGameModal({
                             {card.mnemonic && (
                               <div className="p-2 rounded-xl bg-amber-50 border border-amber-200 text-amber-900 text-2xs">
                                 <MarkdownRenderer content={card.mnemonic} inline />
+                              </div>
+                            )}
+                          </div>
+                        )}
+                      </div>
+                    )
+                  })}
+                </div>
+              </div>
+            )}
+
+            {/* 本局全部挑战卡片作答明细复盘（即便全对也能复盘回看） */}
+            {sessionDeck.length > 0 && (
+              <div className="space-y-2.5">
+                <div className="flex items-center justify-between">
+                  <h4 className="text-xs font-bold text-warm-800 flex items-center gap-1.5">
+                    <BookOpen className="w-4 h-4 text-indigo-500" />
+                    <span>本局挑战卡片复盘清单 ({sessionDeck.length})</span>
+                  </h4>
+                  <span className="text-2xs text-warm-400">点击任意题目可核对解析与记忆口诀</span>
+                </div>
+
+                <div className="space-y-2 max-h-60 overflow-y-auto pr-1">
+                  {sessionDeck.map((card, idx) => {
+                    const key = `all-${card.id}`
+                    const expanded = Boolean(expandedSummaryIds[key])
+                    const isFirstPassOk = firstPassCorrectIds.has(card.id)
+                    const wasWrong = everWrongCards.some(w => w.id === card.id)
+                    const latestOutcome = sessionOutcomes[card.id]
+                    const statusBadge = isFirstPassOk
+                      ? { text: '首遍秒杀', cls: 'bg-emerald-50 text-emerald-700 border-emerald-200/80' }
+                      : wasWrong && latestOutcome === 'known'
+                      ? { text: '回炉攻克', cls: 'bg-indigo-50 text-indigo-700 border-indigo-200/80' }
+                      : wasWrong
+                      ? { text: '需重点强化', cls: 'bg-rose-50 text-rose-700 border-rose-200/80' }
+                      : { text: '未作答', cls: 'bg-slate-100 text-slate-500 border-slate-200' }
+
+                    return (
+                      <div key={card.id} className="rounded-2xl border border-cream-200 bg-white overflow-hidden">
+                        <div className="p-3 flex items-center justify-between gap-2">
+                          <button
+                            type="button"
+                            onClick={() => setExpandedSummaryIds(prev => ({ ...prev, [key]: !prev[key] }))}
+                            className="flex-1 text-left min-w-0 cursor-pointer flex items-center gap-2"
+                          >
+                            <span className="text-2xs font-mono text-warm-400 shrink-0 w-5">{idx + 1}.</span>
+                            <div className="min-w-0 flex-1">
+                              <div className="text-xs font-bold text-warm-900 truncate">{card.title}</div>
+                              <div className="text-2xs text-warm-500 mt-0.5 truncate">
+                                {card.subject} · {getChapterLabel(card)}
+                              </div>
+                            </div>
+                          </button>
+
+                          <span className={`px-2 py-0.5 rounded-full border text-2xs font-semibold shrink-0 ${statusBadge.cls}`}>
+                            {statusBadge.text}
+                          </span>
+
+                          <button
+                            type="button"
+                            onClick={() => handleToggleStar(card)}
+                            className={`p-1.5 rounded-lg border cursor-pointer shrink-0 ${
+                              card.isForgotten
+                                ? 'bg-amber-50 border-amber-200 text-amber-500'
+                                : 'bg-cream-50 border-cream-200 text-warm-400'
+                            }`}
+                            title={card.isForgotten ? '已标易忘' : '标为易忘'}
+                          >
+                            <Star className={`w-3.5 h-3.5 ${card.isForgotten ? 'fill-amber-500' : ''}`} />
+                          </button>
+                        </div>
+
+                        {expanded && (
+                          <div className="p-3 pt-2 border-t border-cream-100 bg-cream-50/50 text-xs text-warm-700 space-y-2">
+                            <div className="text-2xs font-semibold text-warm-500">
+                              问题：<MarkdownRenderer content={card.front} inline />
+                            </div>
+                            <MarkdownRenderer content={card.back} />
+                            {card.mnemonic && (
+                              <div className="p-2 rounded-xl bg-amber-50 border border-amber-200 text-amber-900 text-2xs">
+                                <MarkdownRenderer content={card.mnemonic} inline />
+                              </div>
+                            )}
+                            {card.pitfall && (
+                              <div className="p-2 rounded-xl bg-rose-50 border border-rose-200 text-rose-900 text-2xs">
+                                <MarkdownRenderer content={card.pitfall} inline />
                               </div>
                             )}
                           </div>

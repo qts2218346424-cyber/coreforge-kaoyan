@@ -29,6 +29,12 @@ import HandwritingModal from '../components/HandwritingModal'
 import InteractiveAnnotationOverlay from '../components/InteractiveAnnotationOverlay'
 import EditorTourGuide from '../components/EditorTourGuide'
 import { OfficialSyllabusModal } from '../components/study/OfficialSyllabusModal'
+import {
+  htmlToMarkdown,
+  markdownToRichHtml,
+  normalizeMarkdownForCompare,
+  splitFrontmatter,
+} from '../utils/markdownRichCodec'
 
 
 type NoteTemplateKey = 'blank' | 'learning' | 'wrong-question' | 'idea'
@@ -52,7 +58,7 @@ const noteTemplates: Array<{
     label: '学习卡片',
     description: '适合概念、课程和复习',
     tags: '学习, 待整理',
-    content: (title) => `# ${title || '学习卡片'}\n\n## 核心概念\n\n\n## 用自己的话解释\n\n\n## 例子\n\n\n## 还没理解\n\n\n## 关联笔记\n- [[]]\n`,
+    content: (title) => `# ${title || '学习卡片'}\n\n## 核心概念\n\n\n## 用自己的话解释\n\n\n## 例子\n\n\n## 还没理解\n\n`,
   },
   {
     key: 'wrong-question',
@@ -173,137 +179,6 @@ const mathSnippets = [
   { label: '特征值', snippet: 'A\\mathbf{x} = \\lambda\\mathbf{x}', desc: 'Ax = λx' },
 ]
 
-function escapeHtml(value: string) {
-  return value
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;')
-    .replace(/'/g, '&#039;')
-}
-
-function sanitizeHrefOrSrc(rawUrl: string, allowDataImage = false): string {
-  const decoded = rawUrl
-    .replace(/&amp;/g, '&')
-    .replace(/&quot;/g, '"')
-    .replace(/&#039;/g, "'")
-    .trim()
-  if (!decoded) return '#'
-  if (decoded.startsWith('/') || decoded.startsWith('./') || decoded.startsWith('../') || decoded.startsWith('#')) {
-    return escapeHtml(decoded)
-  }
-  if (allowDataImage && /^data:image\/(?:png|jpeg|jpg|gif|webp|bmp);base64,[a-zA-Z0-9+/=]+$/i.test(decoded)) {
-    return decoded
-  }
-  try {
-    const parsed = new URL(decoded)
-    if (parsed.protocol === 'http:' || parsed.protocol === 'https:' || parsed.protocol === 'mailto:') {
-      return escapeHtml(decoded)
-    }
-  } catch {
-    // 非法 URL 拒绝
-  }
-  return '#'
-}
-
-function inlineMarkdownToHtml(value: string) {
-  let html = escapeHtml(value)
-  // 解析标准 Markdown 图片：![alt](url)
-  html = html.replace(/!\[([^\]]*)\]\(([^)]+)\)/g, (_m, alt, src) => {
-    const safeSrc = sanitizeHrefOrSrc(src, true)
-    return `<img src="${safeSrc}" alt="${alt}" style="max-width: 100%; border-radius: 8px; margin: 8px 0;" />`
-  })
-  // 解析 Obsidian 维基图片：![[filename.png]]
-  html = html.replace(/!\[\[(.*?\.(?:png|jpg|jpeg|gif|webp|svg|bmp))\]\]/gi, (_m, fname) => {
-    const safeFile = encodeURIComponent(fname.replace(/&amp;/g, '&'))
-    return `<img src="/api/vault/attachment?path=attachments/${safeFile}" alt="${fname}" style="max-width: 100%; border-radius: 8px; margin: 8px 0;" />`
-  })
-  html = html.replace(/`([^`]+)`/g, '<code>$1</code>')
-  html = html.replace(/\[([^\]]+)\]\(([^)]+)\)/g, (_m, label, href) => {
-    const safeHref = sanitizeHrefOrSrc(href, false)
-    return `<a href="${safeHref}">${label}</a>`
-  })
-  html = html.replace(/\[\[([^\]]+)\]\]/g, '<span class="wiki-link">[[$1]]</span>')
-  html = html.replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')
-  html = html.replace(/__([^_]+)__/g, '<strong>$1</strong>')
-  html = html.replace(/~~([^~]+)~~/g, '<del>$1</del>')
-  html = html.replace(/(^|[^\*])\*([^*]+)\*(?!\*)/g, '$1<em>$2</em>')
-  html = html.replace(/(^|[^_])_([^_]+)_(?!_)/g, '$1<em>$2</em>')
-  return html
-}
-
-function markdownToRichHtml(markdown: string) {
-  const lines = markdown.replace(/^---\n[\s\S]*?\n---\n?/, '').split(/\r?\n/)
-  const html: string[] = []
-  let inCode = false
-  let codeBuffer: string[] = []
-  let listType: 'ul' | 'ol' | null = null
-
-  const closeList = () => {
-    if (listType) {
-      html.push(`</${listType}>`)
-      listType = null
-    }
-  }
-
-  for (const line of lines) {
-    if (line.trim().startsWith('```')) {
-      if (inCode) {
-        html.push(`<pre><code>${escapeHtml(codeBuffer.join('\n'))}</code></pre>`)
-        codeBuffer = []
-        inCode = false
-      } else {
-        closeList()
-        inCode = true
-      }
-      continue
-    }
-    if (inCode) {
-      codeBuffer.push(line)
-      continue
-    }
-    if (!line.trim()) {
-      closeList()
-      continue
-    }
-
-    const heading = line.match(/^(#{1,3})\s+(.+)$/)
-    if (heading) {
-      closeList()
-      html.push(`<h${heading[1].length}>${inlineMarkdownToHtml(heading[2])}</h${heading[1].length}>`)
-      continue
-    }
-    const unordered = line.match(/^\s*[-*]\s+(.+)$/)
-    const ordered = line.match(/^\s*\d+\.\s+(.+)$/)
-    if (unordered || ordered) {
-      const nextType = unordered ? 'ul' : 'ol'
-      if (listType !== nextType) {
-        closeList()
-        listType = nextType
-        html.push(`<${nextType}>`)
-      }
-      html.push(`<li>${inlineMarkdownToHtml((unordered || ordered)![1])}</li>`)
-      continue
-    }
-    if (/^\s*>\s?/.test(line)) {
-      closeList()
-      html.push(`<blockquote>${inlineMarkdownToHtml(line.replace(/^\s*>\s?/, ''))}</blockquote>`)
-      continue
-    }
-    if (/^\s*---+\s*$/.test(line)) {
-      closeList()
-      html.push('<hr />')
-      continue
-    }
-    closeList()
-    html.push(`<p>${inlineMarkdownToHtml(line)}</p>`)
-  }
-
-  if (inCode) html.push(`<pre><code>${escapeHtml(codeBuffer.join('\n'))}</code></pre>`)
-  closeList()
-  return html.join('')
-}
-
 function collectFolders(nodes: TreeNode[]): string[] {
   const folders: string[] = []
   const walk = (items: TreeNode[]) => {
@@ -318,72 +193,6 @@ function collectFolders(nodes: TreeNode[]): string[] {
   }
   walk(nodes)
   return folders
-}
-
-function htmlToMarkdown(html: string) {
-  if (typeof document === 'undefined') return html
-  const parsed = new DOMParser().parseFromString(html, 'text/html')
-  const root = parsed.body
-
-  const render = (node: Node): string => {
-    if (node.nodeType === Node.TEXT_NODE) return (node.textContent || '').replace(/\u00A0/g, ' ')
-    if (node.nodeType !== Node.ELEMENT_NODE) return ''
-    const element = node as HTMLElement
-    const children = Array.from(element.childNodes).map(render).join('')
-    switch (element.tagName.toLowerCase()) {
-      case 'strong':
-      case 'b':
-        return children ? `**${children}**` : ''
-      case 'em':
-      case 'i':
-        return children ? `*${children}*` : ''
-      case 'del':
-      case 's':
-        return children ? `~~${children}~~` : ''
-      case 'code':
-        return element.parentElement?.tagName.toLowerCase() === 'pre' ? children : `\`${children}\``
-      case 'pre':
-        return `\`\`\`\n${(element.textContent || '').replace(/\u00A0/g, ' ')}\n\`\`\`\n\n`
-      case 'br':
-        return '\n'
-      case 'h1':
-        return `# ${children.trim()}\n\n`
-      case 'h2':
-        return `## ${children.trim()}\n\n`
-      case 'h3':
-        return `### ${children.trim()}\n\n`
-      case 'blockquote':
-        return `${children.split('\n').filter(Boolean).map(line => `> ${line}`).join('\n')}\n\n`
-      case 'hr':
-        return '---\n\n'
-      case 'a': {
-        const href = element.getAttribute('href') || ''
-        return href ? `[${children}](${href})` : children
-      }
-      case 'li':
-        return children.replace(/\n+$/, '')
-      case 'img': {
-        const src = element.getAttribute('src') || ''
-        const alt = element.getAttribute('alt') || '笔记插图'
-        return src ? `![${alt}](${src})\n\n` : ''
-      }
-      case 'ul':
-        return `${Array.from(element.children).map(item => `- ${render(item)}`).join('\n')}\n\n`
-      case 'ol':
-        return `${Array.from(element.children).map((item, index) => `${index + 1}. ${render(item)}`).join('\n')}\n\n`
-      case 'p':
-      case 'div': {
-        const cleaned = children.replace(/^\n+|\n+$/g, '')
-        return cleaned ? `${cleaned}\n\n` : '\n'
-      }
-      default:
-        return children
-    }
-  }
-
-  return Array.from(root.childNodes).map(render).join('')
-    .replace(/\n{3,}/g, '\n\n')
-    .trim()
 }
 
 // ─── Main Component ───────────────────────────────────────────────────────────
@@ -430,6 +239,8 @@ export default function Editor() {
   const [scaffolding, setScaffolding] = useState(false)
   const [feynmanLoading, setFeynmanLoading] = useState(false)
   const [feynmanProbes, setFeynmanProbes] = useState<string[]>([])
+  const [missingNoteTopic, setMissingNoteTopic] = useState<string | null>(null)
+  const [generatingDeepNote, setGeneratingDeepNote] = useState(false)
   const [ingestQuizOpen, setIngestQuizOpen] = useState(false)
   const [ingestQuizAnswers, setIngestQuizAnswers] = useState<Record<number, string>>({})
 
@@ -519,6 +330,8 @@ export default function Editor() {
   const isComposingRef = useRef(false)
   const loadRequestIdRef = useRef(0)
   const richSyncSourceRef = useRef<'external' | 'rich-input'>('external')
+  const richEditedRef = useRef(false)
+  const lastSyncedRichHtmlRef = useRef('')
   const preNewSnapshotRef = useRef<{
     filePath: string | null
     showPreview: boolean
@@ -535,6 +348,20 @@ export default function Editor() {
   const { tree, reload: reloadTree } = useVaultTree()
   const availableFolders = useMemo(() => collectFolders(tree), [tree])
 
+  const applyRichHtmlSilently = useCallback((markdown: string) => {
+    const el = richEditorRef.current
+    richEditedRef.current = false
+    if (!el) {
+      lastSyncedRichHtmlRef.current = ''
+      return
+    }
+    const nextHtml = markdownToRichHtml(markdown)
+    if (el.innerHTML !== nextHtml) {
+      el.innerHTML = nextHtml
+    }
+    lastSyncedRichHtmlRef.current = el.innerHTML
+  }, [])
+
   // 非受控富文本 DOM 同步：仅在外部内容变更、打开文件、切回写作/富文本模式时更新 innerHTML，用户输入打字期间绝不重刷 DOM
   useEffect(() => {
     if (showPreview || editorMode !== 'write') return
@@ -542,13 +369,8 @@ export default function Editor() {
       richSyncSourceRef.current = 'external'
       return
     }
-    const el = richEditorRef.current
-    if (!el) return
-    const nextHtml = markdownToRichHtml(content)
-    if (el.innerHTML !== nextHtml) {
-      el.innerHTML = nextHtml
-    }
-  }, [content, showPreview, editorMode, currentFile?.path])
+    applyRichHtmlSilently(content)
+  }, [content, showPreview, editorMode, currentFile?.path, applyRichHtmlSilently])
 
   // Load ingest status & vault stats
   useEffect(() => {
@@ -558,7 +380,11 @@ export default function Editor() {
 
   // Track dirty state
   useEffect(() => {
-    setDirty(content !== originalContent || tags !== (currentFile?.tags.join(', ') || '') || title !== (currentFile?.title || ''))
+    setDirty(
+      normalizeMarkdownForCompare(content) !== normalizeMarkdownForCompare(originalContent) ||
+      tags !== (currentFile?.tags.join(', ') || '') ||
+      title !== (currentFile?.title || '')
+    )
   }, [content, originalContent, tags, title, currentFile])
 
   useEffect(() => {
@@ -579,10 +405,9 @@ export default function Editor() {
       preNewSnapshotRef.current = null
       richSyncSourceRef.current = 'external'
       setCurrentFile(note)
+      setMissingNoteTopic(null)
       setContent(note.content)
-      if (richEditorRef.current) {
-        richEditorRef.current.innerHTML = markdownToRichHtml(note.content)
-      }
+      applyRichHtmlSilently(note.content)
       const lastSlash = note.path.lastIndexOf('/')
       setSelectedFolder(lastSlash > 0 ? note.path.slice(0, lastSlash) : '')
       setOriginalContent(note.content)
@@ -592,28 +417,60 @@ export default function Editor() {
       setImportResult(null)
       setShowNewDialog(false)
     } catch {
-      // 知识图谱节点指向尚未创建的考点笔记：提供高审美友好空状态与标准考纲模版引导
+      // 主题尚未在知识库收录：不再强行注入无意义的占位空模板，改为清晰展示待编写/AI深度生成引导态
       const cleanName = decodeURIComponent(filePath).split(/[\\/]/).pop()?.replace(/\.md$/i, '') || filePath
-      const lastSlash = filePath.replace(/\\/g, '/').lastIndexOf('/')
-      const fallbackFolder = lastSlash > 0 ? filePath.replace(/\\/g, '/').slice(0, lastSlash) : ''
+      const normPath = filePath.replace(/\\/g, '/')
+      const lastSlash = normPath.lastIndexOf('/')
+      const fallbackFolder = lastSlash > 0 ? normPath.slice(0, lastSlash) : 'wiki/AI伴学笔记'
       richSyncSourceRef.current = 'external'
       setCurrentFile(null)
+      setMissingNoteTopic(cleanName)
       setTitle(cleanName)
       setNewFileName(cleanName)
       setNewFileFolder(fallbackFolder)
-      setNewFilePath(fallbackFolder ? `${fallbackFolder}/${cleanName}.md` : `${cleanName}.md`)
+      setNewFilePath(`${fallbackFolder}/${cleanName}.md`)
       setTags('考研考点, 核心精读')
-      
-      const draftTemplate = `# ${cleanName}\n\n> 🎯 **考研大纲考点精读与真题归纳**\n> - 关联科目：考研核心统考学科\n> - 来源导航：知识图谱考纲节点推荐（草稿待归档）\n\n---\n\n## 一、 核心概念与大纲要求\n- 基本定义与核心理论推导背景；\n- 统考大纲对本考点的重点考察形式（选择题 / 综合应用大题）。\n\n## 二、 核心性质与定理推导\n1. 重点算法 / 逻辑结构：\n2. 关键时空复杂度分析：\n\n## 三、 历年统考真题考法与避坑指南\n- 陷阱剖析：易混淆概念与做题误区；\n- 阅卷采分点踩分提示。\n\n## 四、 双链延伸网络\n- 关联前置考点：[[考研核心讲义]]\n- 关联真题测验：[[做题中心错题本]]\n`
-      
-      setContent(draftTemplate)
-      if (richEditorRef.current) {
-        richEditorRef.current.innerHTML = markdownToRichHtml(draftTemplate)
-      }
+      setContent('')
+      applyRichHtmlSilently('')
       setOriginalContent('')
-      setSaveMsg(`💡 考点笔记「${cleanName}」尚未收录，已自动加载考纲标准模版，点击「保存」即可一键入库！`)
+      setSaveMsg(`💡 考点「${cleanName}」暂未收录实质笔记，可下方一键由 AI 结合知识库与错题生成，或从空白手写！`)
     }
-  }, [])
+  }, [applyRichHtmlSilently])
+
+  const handleGenerateDeepNote = useCallback(async (topicName: string, existingFilePath?: string) => {
+    const clean = topicName.trim()
+    if (!clean || generatingDeepNote) return
+    setGeneratingDeepNote(true)
+    setSaveMsg(`✨ AI 正在结合您的个人知识库与错题本深度撰写「${clean}」…`)
+    try {
+      const res = await api.generateDeepNote({
+        topic: clean,
+        subjectHint: tags || currentFile?.path || undefined,
+        existingPath: existingFilePath,
+      })
+      if (res?.content) {
+        richSyncSourceRef.current = 'external'
+        setMissingNoteTopic(null)
+        setContent(res.content)
+        applyRichHtmlSilently(res.content)
+        if (!currentFile && res.suggestedPath) {
+          const idx = res.suggestedPath.lastIndexOf('/')
+          const folder = idx > 0 ? res.suggestedPath.slice(0, idx) : 'wiki/AI伴学笔记'
+          const fileBase = (idx >= 0 ? res.suggestedPath.slice(idx + 1) : res.suggestedPath).replace(/\.md$/i, '')
+          setNewFileFolder(folder)
+          setNewFileName(fileBase)
+          setNewFilePath(res.suggestedPath)
+        }
+        setSaveMsg(
+          `✅ 已结合 ${res.relatedCount || 0} 篇关联笔记${res.linkedMistakesCount ? `与 ${res.linkedMistakesCount} 条错题` : ''}深度生成内容，核阅后点击「保存」即可正式入库！`
+        )
+      }
+    } catch (err: any) {
+      setSaveMsg(`⚠️ AI 深度生成失败：${err?.message || '请稍后重试'}`)
+    } finally {
+      setGeneratingDeepNote(false)
+    }
+  }, [generatingDeepNote, tags, currentFile, applyRichHtmlSilently])
 
   // Check URL params for file to open (from search / graph / wikilinks / flashcard jump)
   useEffect(() => {
@@ -727,6 +584,7 @@ export default function Editor() {
         const note = await api.createFile(finalPath, content, fm)
         preNewSnapshotRef.current = null
         setCurrentFile(note)
+        setMissingNoteTopic(null)
         setOriginalContent(content)
         setSelectedFolder(cleanFolder)
         setSaveMsg(`✅ 已同步至本地 Obsidian：${note.path}`)
@@ -1051,9 +909,7 @@ export default function Editor() {
     setTags(template.tags)
     const nextContent = template.content(nextTitle)
     setContent(nextContent)
-    if (richEditorRef.current) {
-      richEditorRef.current.innerHTML = markdownToRichHtml(nextContent)
-    }
+    applyRichHtmlSilently(nextContent)
   }
 
   const buildFrontmatter = (): Record<string, unknown> => {
@@ -1069,9 +925,23 @@ export default function Editor() {
   const ta = () => textareaRef.current
   const syncRichContent = () => {
     if (isComposingRef.current) return
-    const html = richEditorRef.current?.innerHTML || ''
+    const el = richEditorRef.current
+    if (!el) return
+    const currentHtml = el.innerHTML
+    if (currentHtml === lastSyncedRichHtmlRef.current) return
+
+    const nextBody = htmlToMarkdown(el)
+    const { frontmatter, body: currentBody } = splitFrontmatter(content)
+    if (normalizeMarkdownForCompare(nextBody) === normalizeMarkdownForCompare(currentBody)) {
+      lastSyncedRichHtmlRef.current = currentHtml
+      return
+    }
+
+    const nextFull = frontmatter ? `${frontmatter}${nextBody}` : nextBody
+    richEditedRef.current = true
+    lastSyncedRichHtmlRef.current = currentHtml
     richSyncSourceRef.current = 'rich-input'
-    setContent(htmlToMarkdown(html))
+    setContent(nextFull)
   }
   const execRich = (command: string, value?: string) => {
     richEditorRef.current?.focus()
@@ -1082,10 +952,13 @@ export default function Editor() {
     if (nextMode === editorMode) return
     if (nextMode === 'write') {
       richSyncSourceRef.current = 'external'
+      richEditedRef.current = false
       setEditorMode('write')
       return
     }
-    syncRichContent()
+    if (richEditedRef.current) {
+      syncRichContent()
+    }
     setEditorMode('markdown')
   }
   const fmt = {
@@ -1258,9 +1131,7 @@ export default function Editor() {
     if (aiResult && !aiResult.startsWith('AI 编辑失败：')) {
       richSyncSourceRef.current = 'external'
       setContent(aiResult)
-      if (richEditorRef.current) {
-        richEditorRef.current.innerHTML = markdownToRichHtml(aiResult)
-      }
+      applyRichHtmlSilently(aiResult)
       setShowAiResult(false)
       setAiResult('')
       setSaveMsg('AI 编辑已应用')
@@ -1375,35 +1246,21 @@ export default function Editor() {
             <div className="w-px h-4 sm:h-5 bg-cream-200 shrink-0" />
             <div data-tour="editor-new-actions" className="flex items-center gap-1 sm:gap-1.5 shrink-0">
               <button onClick={() => handleNewFile(false)}
-                className="subframe-btn-black px-2 py-1 sm:px-2.5 sm:py-1.5 text-[11px] sm:text-xs font-medium flex items-center gap-1 sm:gap-1.5 shrink-0 active:scale-95 cursor-pointer shadow-xs"
+                className="subframe-btn-black px-2 py-1 text-[11px] sm:text-xs font-medium flex items-center gap-1 shrink-0 active:scale-95 cursor-pointer shadow-xs"
                 title={selectedFolder ? `在「${selectedFolder}」下极速新建空白笔记` : '极速新建空白笔记，开箱即写'}>
-                <FilePlus className="w-3.5 h-3.5" /> <span>新建</span>
+                <FilePlus className="w-3 h-3" /> <span>新建</span>
               </button>
-              <button onClick={() => openNewFolderModal(selectedFolder)}
-                className="flex items-center gap-1 px-2 py-1 sm:px-2.5 sm:py-1.5 rounded-lg text-[11px] sm:text-xs bg-white border border-slate-200 text-slate-700 hover:bg-slate-50 transition-all shrink-0 cursor-pointer shadow-xs"
-                title="新建笔记目录">
-                <FolderPlus className="w-3.5 h-3.5 text-amber-600" />
-                <span className="hidden sm:inline">新建目录</span>
-              </button>
-              {selectedFolder && (
-                <button onClick={() => openDeleteFolderModal(selectedFolder)}
-                  className="flex items-center gap-1 px-2 py-1 sm:px-2.5 sm:py-1.5 rounded-lg text-[11px] sm:text-xs bg-rose-50 border border-rose-200 text-rose-700 hover:bg-rose-100 transition-all shrink-0 cursor-pointer shadow-xs"
-                  title={`删除当前选中的「${selectedFolder}」目录`}>
-                  <Trash2 className="w-3.5 h-3.5 text-rose-600" />
-                  <span className="hidden sm:inline">删除目录</span>
-                </button>
-              )}
               <button onClick={() => handleNewFile(true)}
                 className="hidden sm:flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs bg-white border border-slate-200 text-slate-700 hover:bg-slate-50 transition-all shrink-0 cursor-pointer shadow-xs"
                 title="选择学习卡片、错题复盘或灵感模板并指定目录">
                 <span>模板</span>
               </button>
             </div>
-            {/* Obsidian Sync Status Pill */}
+            {/* Obsidian Sync Status Pill（仅桌面端显示，平板与手机收纳至更多菜单） */}
             <button
               data-tour="editor-sync-pill"
               onClick={() => setObsidianSyncModalOpen(true)}
-              className="hidden sm:flex items-center gap-1.5 px-2 py-1 sm:px-2.5 sm:py-1.5 rounded-lg text-xs bg-slate-100 hover:bg-slate-200/70 border border-slate-200 text-slate-800 transition-all cursor-pointer shadow-xs shrink-0"
+              className="hidden lg:flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs bg-slate-100 hover:bg-slate-200/70 border border-slate-200 text-slate-800 transition-all cursor-pointer shadow-xs shrink-0"
               title="点击查看与本地 Obsidian 实时双向同步状态及文件夹"
             >
               <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse shrink-0" />
@@ -1417,17 +1274,6 @@ export default function Editor() {
               {saving ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Save className="w-3.5 h-3.5" />} 
               <span>保存</span>
             </button>
-            {!currentFile && (dirty || Boolean(title.trim()) || Boolean(content.trim())) && (
-              <button
-                type="button"
-                onClick={() => void handleCancelNewFile(false)}
-                className="flex items-center gap-1 px-2 py-1 sm:px-2.5 sm:py-1.5 rounded-lg text-2xs sm:text-xs bg-white border border-slate-200 text-slate-600 hover:bg-slate-100 hover:text-slate-900 transition-all shrink-0 font-medium shadow-xs cursor-pointer"
-                title="取消本次新建，放弃未保存草稿"
-              >
-                <X className="w-3.5 h-3.5" />
-                <span>取消新建</span>
-              </button>
-            )}
             {currentFile && (
               <div className="hidden md:flex items-center gap-1.5 shrink-0">
                 <button onClick={() => setShowRenameDialog(true)}
@@ -1441,15 +1287,15 @@ export default function Editor() {
               </div>
             )}
             <div className="hidden sm:block w-px h-5 bg-cream-200 shrink-0" />
-            {/* Import */}
-            <div className="relative hidden md:block shrink-0">
+            {/* Import（全端保留露出） */}
+            <div className="relative shrink-0">
               <input ref={fileInputRef} type="file" multiple
                 accept={ingestStatus?.supportedFormats?.join(',') || '.pdf,.docx,.xlsx,.pptx,.html,.csv'}
                 onChange={handleImport} className="hidden" />
               <button onClick={() => fileInputRef.current?.click()} disabled={importing}
-                className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs bg-white border border-slate-200 text-slate-800 hover:bg-slate-50 disabled:opacity-40 transition-all cursor-pointer shadow-xs">
+                className="flex items-center gap-1 sm:gap-1.5 px-2 sm:px-2.5 py-1 sm:py-1.5 rounded-lg text-[11px] sm:text-xs bg-white border border-slate-200 text-slate-800 hover:bg-slate-50 disabled:opacity-40 transition-all cursor-pointer shadow-xs">
                 {importing ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Upload className="w-3.5 h-3.5" />}
-                导入{importing && batchProgress ? ` (${batchProgress.done}/${batchProgress.total})` : ''}
+                <span>导入{importing && batchProgress ? ` (${batchProgress.done}/${batchProgress.total})` : ''}</span>
               </button>
             </div>
 
@@ -1466,7 +1312,7 @@ export default function Editor() {
             </div>
           </HorizontalScrollStrip>
 
-          {/* 右侧核心操作常驻岛：未保存状态、笔记导览、手册、切换写作模式、更多操作 (永远常驻右侧不被截断！) */}
+          {/* 右侧核心操作常驻岛：未保存状态、笔记导览(仅桌面)、手册(仅桌面)、切换写作模式、更多操作 (永远常驻右侧不被截断！) */}
           <div className="flex items-center gap-1 sm:gap-1.5 shrink-0 pl-1.5 bg-white/95 border-l border-slate-100">
             {saveMsg && (
               <div className={`text-[10px] sm:text-xs px-1.5 sm:px-2 py-0.5 rounded-md shrink-0 ${saveMsg.includes('失败') ? 'text-accent-rose bg-accent-rose/10' : 'text-accent-sage bg-accent-sage/10'}`}>
@@ -1479,12 +1325,12 @@ export default function Editor() {
               </div>
             )}
 
-            {/* 导览与使用手册快捷入口 */}
-            <div className="flex items-center gap-1 shrink-0">
+            {/* 导览与使用手册快捷入口（仅桌面端显示，平板与手机统一收拢到右侧 ... 菜单中） */}
+            <div className="hidden lg:flex items-center gap-1 shrink-0">
               <button
                 type="button"
                 onClick={() => setEditorTourOpen(true)}
-                className="flex items-center gap-1 px-2 sm:px-2.5 py-1 sm:py-1.5 rounded-lg text-xs bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200/80 font-semibold transition-all shrink-0 cursor-pointer shadow-xs active:scale-95"
+                className="flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200/80 font-semibold transition-all shrink-0 cursor-pointer shadow-xs active:scale-95"
                 title="开启笔记系统细致分步功能导览"
               >
                 <Compass className="w-3.5 h-3.5 text-indigo-600" />
@@ -1493,7 +1339,7 @@ export default function Editor() {
               <button
                 type="button"
                 onClick={openEditorManual}
-                className="flex items-center gap-1 px-2 sm:px-2.5 py-1 sm:py-1.5 rounded-lg text-xs bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 transition-all shrink-0 cursor-pointer shadow-xs"
+                className="flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 transition-all shrink-0 cursor-pointer shadow-xs"
                 title="查阅详细图文使用手册（涵盖公式、目录、手写等全部操作）"
               >
                 <BookOpen className="w-3.5 h-3.5 text-slate-500" />
@@ -1528,11 +1374,11 @@ export default function Editor() {
               )}
             </button>
 
-            {/* 移动端与紧凑屏幕更多笔记操作按钮 */}
+            {/* 移动端与平板更多笔记操作按钮 */}
             <button
               onClick={() => setMobileActionsOpen(true)}
               className="lg:hidden p-1.5 rounded-lg bg-white border border-slate-200 text-slate-700 active:scale-95 transition-all shrink-0 cursor-pointer"
-              title="更多笔记操作（重命名、删除、模板、导入、即学即练）"
+              title="更多笔记操作（即学即练、导览、手册、同步状态）"
               aria-label="更多操作"
             >
               <MoreHorizontal className="w-4 h-4" />
@@ -1804,15 +1650,6 @@ export default function Editor() {
                 </button>
 
                 <button
-                  onClick={() => { setMobileActionsOpen(false); fileInputRef.current?.click() }}
-                  disabled={importing}
-                  className="flex items-center gap-2 p-2.5 rounded-xl bg-slate-50 border border-slate-200/80 text-[11px] sm:text-xs font-bold text-slate-800 active:scale-95 disabled:opacity-40"
-                >
-                  <Upload className="w-3.5 h-3.5 text-blue-600 shrink-0" />
-                  <span>导入外部文档</span>
-                </button>
-
-                <button
                   onClick={() => { setMobileActionsOpen(false); setEditorTourOpen(true) }}
                   className="flex items-center gap-2 p-2.5 rounded-xl bg-amber-50/80 border border-amber-200/80 text-[11px] sm:text-xs font-bold text-amber-800 active:scale-95"
                 >
@@ -1836,26 +1673,19 @@ export default function Editor() {
                   <span>同步状态 ({typeof vaultStats?.totalNotes === 'number' ? vaultStats.totalNotes : 0} 篇)</span>
                 </button>
 
-                <button
-                  onClick={() => { setMobileActionsOpen(false); setShowFiles(true) }}
-                  className="flex items-center gap-2 p-2.5 rounded-xl bg-slate-50 border border-slate-200/80 text-[11px] sm:text-xs font-bold text-slate-800 active:scale-95"
-                >
-                  <FolderTree className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
-                  <span>知识库目录</span>
-                </button>
-
+                {/* 仅在手机端 (<md) 展示重命名与删除笔记；平板 (>=md) 主栏已展示 */}
                 {currentFile && (
                   <>
                     <button
                       onClick={() => { setMobileActionsOpen(false); setShowRenameDialog(true) }}
-                      className="flex items-center gap-2 p-2.5 rounded-xl bg-slate-50 border border-slate-200/80 text-[11px] sm:text-xs font-bold text-slate-700 active:scale-95"
+                      className="md:hidden flex items-center gap-2 p-2.5 rounded-xl bg-slate-50 border border-slate-200/80 text-[11px] sm:text-xs font-bold text-slate-700 active:scale-95"
                     >
                       <FileEdit className="w-3.5 h-3.5 text-slate-600 shrink-0" />
                       <span>重命名笔记</span>
                     </button>
                     <button
                       onClick={() => { setMobileActionsOpen(false); openDeleteFileModal(currentFile.path) }}
-                      className="flex items-center gap-2 p-2.5 rounded-xl bg-rose-50 border border-rose-200/80 text-[11px] sm:text-xs font-bold text-rose-600 active:scale-95"
+                      className="md:hidden flex items-center gap-2 p-2.5 rounded-xl bg-rose-50 border border-rose-200/80 text-[11px] sm:text-xs font-bold text-rose-600 active:scale-95"
                     >
                       <Trash2 className="w-3.5 h-3.5 text-rose-500 shrink-0" />
                       <span>删除笔记</span>
@@ -1863,17 +1693,18 @@ export default function Editor() {
                   </>
                 )}
 
-                {!currentFile && (dirty || Boolean(title.trim()) || Boolean(content.trim())) && (
+                {/* 仅在打开已有笔记时展示目录管理（新建模式下下方「存放目录」栏已直接露出） */}
+                {currentFile && (
                   <button
-                    onClick={() => { setMobileActionsOpen(false); void handleCancelNewFile(false) }}
-                    className="flex items-center gap-2 p-2.5 rounded-xl bg-slate-100 border border-slate-200/80 text-[11px] sm:text-xs font-bold text-slate-700 active:scale-95"
+                    onClick={() => { setMobileActionsOpen(false); openNewFolderModal(selectedFolder) }}
+                    className="flex items-center gap-2 p-2.5 rounded-xl bg-slate-50 border border-slate-200/80 text-[11px] sm:text-xs font-bold text-slate-800 active:scale-95"
                   >
-                    <X className="w-3.5 h-3.5 text-slate-500 shrink-0" />
-                    <span>取消新建</span>
+                    <FolderPlus className="w-3.5 h-3.5 text-amber-600 shrink-0" />
+                    <span>新建目录</span>
                   </button>
                 )}
 
-                {selectedFolder && (
+                {currentFile && selectedFolder && (
                   <button
                     onClick={() => { setMobileActionsOpen(false); openDeleteFolderModal(selectedFolder) }}
                     className="flex items-center gap-2 p-2.5 rounded-xl bg-rose-50 border border-rose-200/80 text-[11px] sm:text-xs font-bold text-rose-600 active:scale-95"
@@ -1974,17 +1805,16 @@ export default function Editor() {
                         <FolderPlus className="w-3 h-3 text-amber-600" />
                         <span>新建目录</span>
                       </button>
-                      {newFileFolder && (
-                        <button
-                          type="button"
-                          onClick={() => openDeleteFolderModal(newFileFolder)}
-                          className="inline-flex items-center gap-0.5 rounded-md border border-rose-200 bg-rose-50 px-1.5 py-0.5 text-[11px] font-medium text-rose-600 hover:bg-rose-100 cursor-pointer shrink-0"
-                          title={`删除当前选中的「${newFileFolder}」目录`}
-                        >
-                          <Trash2 className="w-3 h-3 text-rose-500" />
-                          <span>删除目录</span>
-                        </button>
-                      )}
+                      <button
+                        type="button"
+                        disabled={!newFileFolder}
+                        onClick={() => newFileFolder && openDeleteFolderModal(newFileFolder)}
+                        className="inline-flex items-center gap-0.5 rounded-md border border-rose-200 bg-rose-50 px-1.5 py-0.5 text-[11px] font-medium text-rose-600 hover:bg-rose-100 disabled:opacity-45 disabled:cursor-not-allowed cursor-pointer shrink-0"
+                        title={newFileFolder ? `删除当前选中的「${newFileFolder}」目录` : '根目录不可删除，请先在下拉框或左侧选择子目录'}
+                      >
+                        <Trash2 className="w-3 h-3 text-rose-500" />
+                        <span>删除目录</span>
+                      </button>
                       <span className="hidden sm:inline text-slate-400 font-mono truncate max-w-[240px]">
                         → {newFileFolder ? `${newFileFolder}/` : ''}{(newFileName.trim() || title.trim() || '未命名笔记')}.md
                       </span>
@@ -2262,10 +2092,124 @@ export default function Editor() {
                   </div>
                 </div>
 
-                {/* Markdown 渲染正文：包含公式、高亮、维基双链与表格增强 */}
-                <div className="preview-markdown-body max-w-full overflow-x-hidden break-words text-[14px] sm:text-base">
-                  <MarkdownRenderer content={content} />
-                </div>
+                {/* 空白考纲骨架 / 未收录笔记深度引导卡 */}
+                {missingNoteTopic && !content.trim() ? (
+                  <div className="my-6 rounded-2xl border border-indigo-200/80 dark:border-indigo-800/60 bg-gradient-to-br from-indigo-50/80 via-white to-sky-50/70 dark:from-indigo-950/30 dark:via-slate-900 dark:to-slate-900 p-5 sm:p-7 text-center space-y-4">
+                    <div className="w-12 h-12 mx-auto rounded-2xl bg-indigo-600/10 text-indigo-600 dark:text-indigo-400 flex items-center justify-center">
+                      <Sparkles className="w-6 h-6" />
+                    </div>
+                    <div className="space-y-1.5 max-w-lg mx-auto">
+                      <h2 className="text-base sm:text-lg font-extrabold text-slate-900 dark:text-slate-100">
+                        知识库暂未收录「{missingNoteTopic}」的实质笔记
+                      </h2>
+                      <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 leading-relaxed">
+                        为避免产生无实际意义的空壳占位文件，系统不再自动填充通用空模板。你可以一键调用 AI 结合你的知识库关联笔记与历史错题，直接撰写高浓度干货并生成 SM-2 卡片。
+                      </p>
+                    </div>
+                    <div className="flex flex-wrap items-center justify-center gap-2.5 pt-1">
+                      <button
+                        type="button"
+                        disabled={generatingDeepNote}
+                        onClick={() => void handleGenerateDeepNote(missingNoteTopic)}
+                        className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs sm:text-sm font-bold shadow-sm transition-all cursor-pointer active:scale-95 disabled:opacity-60"
+                      >
+                        {generatingDeepNote ? <Loader2 className="w-4 h-4 animate-spin" /> : <Wand2 className="w-4 h-4" />}
+                        <span>{generatingDeepNote ? '正在深度撰写干货笔记…' : '✨ AI 结合知识库与错题深度生成'}</span>
+                      </button>
+                      <button
+                        type="button"
+                        disabled={generatingDeepNote}
+                        onClick={() => {
+                          const starter = `# ${missingNoteTopic}\n\n`
+                          setMissingNoteTopic(null)
+                          setContent(starter)
+                          applyRichHtmlSilently(starter)
+                          handleSwitchToWriting()
+                        }}
+                        className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 text-slate-700 dark:text-slate-200 text-xs sm:text-sm font-semibold transition-colors cursor-pointer"
+                      >
+                        <FileEdit className="w-3.5 h-3.5" />
+                        <span>从空白手写笔记</span>
+                      </button>
+                    </div>
+                  </div>
+                ) : (
+                  <>
+                    {currentFile && currentFile.isSubstantive === false && (
+                      <div className="mb-4 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-amber-200/80 dark:border-amber-800/60 bg-amber-50/75 dark:bg-amber-950/30 px-3.5 py-2.5 text-xs">
+                        <span className="text-amber-900 dark:text-amber-200 font-medium">
+                          当前笔记尚为空白考纲骨架或待充实页面（暂不会在 AI 问答中作为参考链接推荐）。
+                        </span>
+                        <button
+                          type="button"
+                          disabled={generatingDeepNote}
+                          onClick={() => void handleGenerateDeepNote(title || currentFile.title, currentFile.path)}
+                          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-amber-600 hover:bg-amber-700 text-white font-bold transition-colors cursor-pointer disabled:opacity-50 shrink-0"
+                        >
+                          {generatingDeepNote ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Sparkles className="w-3.5 h-3.5" />}
+                          <span>{generatingDeepNote ? '生成中…' : 'AI 补全实质干货'}</span>
+                        </button>
+                      </div>
+                    )}
+
+                    {/* Markdown 渲染正文：包含公式、高亮、维基双链与表格增强 */}
+                    <div className="preview-markdown-body max-w-full overflow-x-hidden break-words text-[14px] sm:text-base">
+                      <MarkdownRenderer content={content} wikilinkMode="editor" />
+                    </div>
+
+                    {/* 知识库真实深度联动网络：反向引用 & 同主题关联笔记 */}
+                    {currentFile && ((currentFile.backlinks && currentFile.backlinks.length > 0) || (currentFile.relatedNotes && currentFile.relatedNotes.length > 0)) && (
+                      <div className="mt-8 pt-5 border-t border-slate-100 dark:border-slate-800 space-y-3">
+                        <div className="flex items-center gap-2 text-xs font-extrabold text-slate-700 dark:text-slate-200">
+                          <Link className="w-3.5 h-3.5 text-indigo-600" />
+                          <span>知识库真实深度联动网络</span>
+                        </div>
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs">
+                          {currentFile.backlinks && currentFile.backlinks.length > 0 && (
+                            <div className="rounded-xl bg-slate-50/90 dark:bg-slate-800/50 border border-slate-200/70 dark:border-slate-700 p-3 space-y-2">
+                              <div className="text-[11px] font-bold text-slate-500 dark:text-slate-400">
+                                反向链接 · 引用了本笔记 ({currentFile.backlinks.length})
+                              </div>
+                              <div className="flex flex-wrap gap-1.5">
+                                {currentFile.backlinks.map(bl => (
+                                  <button
+                                    key={bl.path}
+                                    type="button"
+                                    onClick={() => handleFileClick(bl.path)}
+                                    className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-white dark:bg-slate-900 border border-indigo-200/80 dark:border-indigo-800 text-indigo-700 dark:text-indigo-300 hover:bg-indigo-50 font-semibold transition-colors cursor-pointer"
+                                  >
+                                    <span>🔗</span>
+                                    <span className="truncate max-w-[180px]">{bl.title}</span>
+                                  </button>
+                                ))}
+                              </div>
+                            </div>
+                          )}
+                          {currentFile.relatedNotes && currentFile.relatedNotes.length > 0 && (
+                            <div className="rounded-xl bg-slate-50/90 dark:bg-slate-800/50 border border-slate-200/70 dark:border-slate-700 p-3 space-y-2">
+                              <div className="text-[11px] font-bold text-slate-500 dark:text-slate-400">
+                                同主题高质关联笔记 ({currentFile.relatedNotes.length})
+                              </div>
+                              <div className="flex flex-wrap gap-1.5">
+                                {currentFile.relatedNotes.map(rn => (
+                                  <button
+                                    key={rn.path}
+                                    type="button"
+                                    onClick={() => handleFileClick(rn.path)}
+                                    className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:border-indigo-300 hover:text-indigo-700 font-semibold transition-colors cursor-pointer"
+                                  >
+                                    <BookOpen className="w-3 h-3 text-slate-400 shrink-0" />
+                                    <span className="truncate max-w-[180px]">{rn.title}</span>
+                                  </button>
+                                ))}
+                              </div>
+                            </div>
+                          )}
+                        </div>
+                      </div>
+                    )}
+                  </>
+                )}
               </div>
             </div>
           )}
@@ -2293,20 +2237,23 @@ export default function Editor() {
               <div className="flex items-center gap-1.5 flex-wrap min-w-0">
                 <span
                   className="font-semibold text-slate-700 cursor-help"
-                  title="在笔记内使用「问题::答案」双冒号语法即可自动提取为复习闪卡，保存到 SM-2 记忆队列"
+                  title="统计本页内使用「问题::答案」或「{{挖空}}」提取的行内闪卡，以及从记忆闪卡本关联保存至本页的卡片"
                 >
-                  本页行内闪卡：{((currentFile as any).noteCards?.length || 0)} 张
+                  本页关联闪卡：{((currentFile as any).noteCards?.length || 0)} 张
                 </span>
                 {((currentFile as any).noteCards || []).length === 0 && (
                   <span className="hidden md:inline text-slate-400">
                     （笔记中写 <code className="px-1 py-0.2 rounded bg-slate-200/70 text-slate-600 font-mono">问题::答案</code> 自动制卡）
                   </span>
                 )}
-                {((currentFile as any).noteCards || []).slice(0, 3).map((c: any) => (
-                  <span key={c.id} className="px-1.5 py-0.5 rounded-full bg-white border border-slate-200 text-[10px] text-slate-600">
-                    {c.masteryLevel >= 3 ? '✅ 已掌握' : c.reviewCount > 0 ? '🔄 复习中' : '🆕 待首轮'} · L{c.sourceLine || 1}
-                  </span>
-                ))}
+                {((currentFile as any).noteCards || []).slice(0, 3).map((c: any) => {
+                  const isInline = Boolean(c.sourceLine && (c.inlineKey || String(c.id || '').startsWith('inline-')))
+                  return (
+                    <span key={c.id} className="px-1.5 py-0.5 rounded-full bg-white border border-slate-200 text-[10px] text-slate-600">
+                      {c.masteryLevel >= 3 ? '✅ 已掌握' : c.reviewCount > 0 ? '🔄 复习中' : '🆕 待首轮'} · {isInline ? `L${c.sourceLine}` : '闪卡本'}
+                    </span>
+                  )
+                })}
               </div>
               <div className="flex items-center gap-1.5 flex-wrap">
                 <button

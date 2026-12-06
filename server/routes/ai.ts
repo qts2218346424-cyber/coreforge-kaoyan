@@ -35,7 +35,12 @@ import { checkHealth } from '../health-checker.js'
 import { runAgentLoop, type AgentEvent } from '../agent.js'
 import { runStepTutor, type TutorMode } from '../services/step-tutor.js'
 import { database } from '../db/database.js'
-import { getWikiIndexDigest } from '../services/llm-wiki-engine.js'
+import {
+  getWikiIndexDigest,
+  hasSubstantiveNoteContent,
+  resolveValidWikilinkMap,
+  sanitizeInvalidWikilinks,
+} from '../services/llm-wiki-engine.js'
 import { getActiveMemoryDigest, hybridSearchNotes } from '../services/memory-consolidation.js'
 
 
@@ -333,6 +338,7 @@ interface ChatMessage {
 function findRelevantNotes(message: string, notes: VaultNote[]): VaultNote[] {
   const msgLower = message.toLowerCase()
   return notes
+    .filter(note => hasSubstantiveNoteContent(note))
     .map(note => {
       let score = 0
       const titleLower = note.title.toLowerCase()
@@ -369,7 +375,8 @@ function buildSystemPrompt(relevantNotes: VaultNote[], totalNotes: number): stri
 4. 全程纯中文表达习惯：必须全程使用规范、严谨、通顺的简体中文展开逻辑推导与深入解析，严格符合中文母语考生的思维与阅读习惯。除专业英文缩写、变量名与代码段外，所有原理解释、解题思路与结论必须用纯中文表达，严禁整句英文回答
 5. 适当总结多篇笔记的关联信息
 6. 排版与标点规范：严控垂直篇幅，段落间最多 1 个空行，列表不空行，杜绝碎片化诗歌体分句换行；统一使用标准中文全角标点（，。、！？：；“”），严禁中英文标点混杂；标点紧随文字不独立成行
-7. 追问模式与针对性答疑规范：当处于追问模式或用户针对具体疑点进行追问时，必须针对用户的核心困惑对症下药，深入解剖卡壳关键步骤与认知偏差，严禁给出泛泛而谈、大而化之的课本概念复述与空洞套话`
+7. 追问模式与针对性答疑规范：当处于追问模式或用户针对具体疑点进行追问时，必须针对用户的核心困惑对症下药，深入解剖卡壳关键步骤与认知偏差，严禁给出泛泛而谈、大而化之的课本概念复述与空洞套话
+8. 双链真实性铁律：仅允许引用下方检索结果或总目录中明确列出的真实存在且有干货内容的笔记，严禁凭空编造不存在或空白模板的 [[双链]]！`
 
   if (relevantNotes.length > 0) {
     prompt += '\n\n以下是与用户问题最相关的笔记内容，请基于这些内容回答：\n'
@@ -592,31 +599,35 @@ aiRouter.post('/research', async (req, res) => {
       return
     }
 
-    const notes = getNotes()
-    const existingTags = [...new Set(notes.flatMap(n => n.tags))].slice(0, 20)
-    const existingTitles = notes.map(n => n.title).slice(0, 30)
+    const notes = getUserNotes(req.user?.id, getRequestVaultPath(req))
+    const substantiveNotes = notes.filter(n => hasSubstantiveNoteContent(n))
+    const existingTags = [...new Set(substantiveNotes.flatMap(n => n.tags))].slice(0, 20)
+    const existingTitles = substantiveNotes.map(n => n.title).slice(0, 50)
 
-    const prompt = `请为知识库生成一篇关于"${researchTopic}"的结构化笔记。
+    const prompt = `请为知识库生成一篇关于"${researchTopic}"的结构化深度研学笔记。
 
 知识库现有标签参考：${existingTags.join(', ')}
-知识库现有笔记参考：${existingTitles.join(', ')}
+知识库真实已有且含干货的笔记标题参考（仅可从下列真实标题中挑选高度相关者使用 [[真实标题]] 双链）：
+${existingTitles.length > 0 ? existingTitles.join('、') : '（当前尚无其它高质关联笔记，本次请勿生成任何 [[双链]]）'}
 
 要求：
-1. 内容全面、结构清晰，使用 Markdown 格式
-2. 包含概念定义、核心要点、应用场景及关键公式（如有公式必须使用 LaTeX 格式）
-3. 适当使用 [[wikilinks]] 引用知识库中已有的相关笔记
-4. 使用中文撰写
+1. 内容深度扎实、禁止空洞占位句或废话模板，必须包含严谨概念界定、核心推导/机理、典型考场例题或代码实现、常见陷阱剖析及关键公式（如有公式使用标准 LaTeX 格式）；
+2. 若能帮用户记忆，请在文末附加 1~2 道高质量「问题 :: 答案」行内复习卡；
+3. 严禁虚构不存在的 [[双链]]，只能链接上方真实已存在的笔记标题（若无匹配则不写 [[...]]）；
+4. 使用纯正简体中文撰写。
 
 请直接返回 Markdown 内容，不需要 frontmatter（会自动生成）。`
 
     const aiRes = await aiTarget.client.messages.create({
       model: aiTarget.model,
       max_tokens: 2048,
-      system: '你是一个知识管理助手，负责为 Obsidian 知识库生成高质量的结构化笔记。只返回 Markdown 内容。',
+      system: '你是一个严谨的考研知识管理助手，负责为 Obsidian 知识库生成具备实质干货的结构化笔记，严禁编造假双链。只返回 Markdown 内容。',
       messages: [{ role: 'user', content: prompt }],
     })
 
-    const content = aiRes.content[0].type === 'text' ? aiRes.content[0].text : ''
+    const rawContent = aiRes.content[0].type === 'text' ? aiRes.content[0].text : ''
+    const validLinkMap = resolveValidWikilinkMap(notes)
+    const content = sanitizeInvalidWikilinks(rawContent, validLinkMap)
     if (!content.trim()) {
       res.status(500).json({ error: 'AI generated empty content' })
       return

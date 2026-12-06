@@ -71,6 +71,7 @@ const ErrorNotebookHubView = lazy(() => import('../features/quiz/components/Erro
 const ScoreGapCard = lazy(() => import('../components/score/ScoreGapCard'))
 import { convertErrorToActiveQuestion } from '../features/quiz/utils/errorQuestions'
 import type { ErrorNotebookStats } from '../services/api'
+import { resolveAlgorithmSandboxTarget, type AlgorithmQuestion } from '../data/algorithmQuestions'
 
 // 内存级题库缓存，切页秒开不闪烁
 let cachedCustomQuestionsList: ActiveQuizQuestion[] | null = null
@@ -268,13 +269,21 @@ export default function Quiz() {
   const [errorReasons, setErrorReasons] = useState<Record<string, string>>({})
   const [scratchpads, setScratchpads] = useState<Record<string, string>>({})
   const [activeSideTab, setActiveSideTab] = useState<'palette' | 'scratchpad' | 'hints'>('palette')
+  const [drawerScratchpadMode, setDrawerScratchpadMode] = useState<'doodle' | 'text'>('doodle')
   const [isExitModalOpen, setIsExitModalOpen] = useState(false)
   const [isSubmitModalOpen, setIsSubmitModalOpen] = useState(false)
   const [mobileDrawerOpen, setMobileDrawerOpen] = useState(false)
+
+  const handleOpenSideTool = useCallback((tab: 'palette' | 'scratchpad' | 'hints') => {
+    setActiveSideTab(tab)
+    if (typeof window !== 'undefined' && window.innerWidth < 1024) {
+      setMobileDrawerOpen(true)
+    }
+  }, [])
   const timerRef = useRef<ReturnType<typeof setInterval> | null>(null)
 
   // ── 全真模拟考场倒计时与计时器状态 ───────────────────────────────────────────
-  const [timerMode, setTimerMode] = useState<'countdown' | 'elapsed'>('countdown')
+  const [timerMode, setTimerMode] = useState<'countdown' | 'elapsed'>('elapsed')
   const [timeLimitMinutes, setTimeLimitMinutes] = useState<number>(180)
   const [isTimerPaused, setIsTimerPaused] = useState<boolean>(false)
   const [isTimeUpModalOpen, setIsTimeUpModalOpen] = useState<boolean>(false)
@@ -329,6 +338,7 @@ export default function Quiz() {
   const [defaultModalTab, setDefaultModalTab] = useState<'books' | 'import_quiz' | 'analytics'>('books')
   const [algoModalOpen, setAlgoModalOpen] = useState(false)
   const [selectedAlgoId, setSelectedAlgoId] = useState<string | undefined>(undefined)
+  const [customAlgoQuestion, setCustomAlgoQuestion] = useState<AlgorithmQuestion | null>(null)
   const [savingError, setSavingError] = useState(false)
   const [savedErrorMsg, setSavedErrorMsg] = useState<string | null>(null)
   const [generatingVariants, setGeneratingVariants] = useState(false)
@@ -967,7 +977,7 @@ export default function Quiz() {
     setActiveTopicLabel(null)
 
     setTimeLimitMinutes(initialDuration)
-    setTimerMode('countdown') // 真题全真模拟默认以倒计时模式启动！
+    setTimerMode(section === 'all' ? 'countdown' : 'elapsed') // 全卷模考默认倒计时，按题型拆刷默认正计时
     setTimeElapsed(0)
     setIsTimerPaused(false)
     setIsTimeUpModalOpen(false)
@@ -1076,6 +1086,14 @@ export default function Quiz() {
 
     setActivePaperContext(null)
     setActiveTopicLabel(label)
+    setTimerMode('elapsed')
+    setTimeElapsed(0)
+    setIsTimerPaused(false)
+    setIsTimeUpModalOpen(false)
+    setHasOvertimeAcknowledged(false)
+    setHasTriggered15MinAlert(false)
+    setHasTriggered5MinAlert(false)
+    setHasTriggeredTimeUpAlert(false)
     setQuestions(finalQs)
     setCurrentIndex(0)
     setAnswers({})
@@ -1085,7 +1103,6 @@ export default function Quiz() {
     setBlankInput('')
     setShowFeedback(false)
     setShowSteps(false)
-    setTimeElapsed(0)
     setBookmarkedIds(new Set())
     setErrorReasons({})
     setScratchpads({})
@@ -1104,6 +1121,14 @@ export default function Quiz() {
     setMode('practice')
     setActivePaperContext(null)
     setActiveTopicLabel(title)
+    setTimerMode('elapsed')
+    setTimeElapsed(0)
+    setIsTimerPaused(false)
+    setIsTimeUpModalOpen(false)
+    setHasOvertimeAcknowledged(false)
+    setHasTriggered15MinAlert(false)
+    setHasTriggered5MinAlert(false)
+    setHasTriggeredTimeUpAlert(false)
     setQuestions(retestQuestions)
     setCurrentIndex(0)
     setAnswers({})
@@ -1113,7 +1138,6 @@ export default function Quiz() {
     setBlankInput('')
     setShowFeedback(false)
     setShowSteps(false)
-    setTimeElapsed(0)
     setBookmarkedIds(new Set())
     setErrorReasons({})
     setScratchpads({})
@@ -2064,6 +2088,25 @@ export default function Quiz() {
           </div>
         </div>
 
+        {/* 开源真题勘误与自命题共建入口 */}
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-indigo-200/70 bg-indigo-50/55 dark:border-indigo-500/25 dark:bg-indigo-500/10 px-3.5 py-2 text-xs">
+          <div className="flex items-center gap-2 min-w-0 text-slate-700 dark:text-zinc-200">
+            <Sparkles className="w-3.5 h-3.5 text-indigo-600 dark:text-indigo-300 shrink-0" />
+            <span className="truncate">
+              <strong>真题勘误与自命题共建</strong>：发现解析瑕疵或想共建目标院校专业课真题？欢迎提交 GitHub Issue / PR
+            </span>
+          </div>
+          <a
+            href="https://github.com/qts2218346424-cyber/coreforge-kaoyan/issues/new?template=question_errata.md"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-white dark:bg-slate-800 border border-indigo-200 dark:border-indigo-500/35 text-indigo-700 dark:text-indigo-300 font-semibold hover:bg-indigo-600 hover:text-white transition-colors shrink-0"
+          >
+            <span>提交勘误 / 贡献题库</span>
+            <ArrowRight className="w-3 h-3" />
+          </a>
+        </div>
+
         {hubTab === 'papers' ? (
           /* 真题与模拟整卷库视图（带卷种/性质/年份筛选与三大练习入口） */
           <Suspense fallback={<div className="p-12 text-center text-xs text-slate-400">正在装载整卷试卷库...</div>}>
@@ -2136,6 +2179,67 @@ export default function Quiz() {
                 {availableCount > 0 ? `开始做题 (${effectiveCount} 题) →` : selectedSubjects.size === 0 ? '请先勾选组卷科目' : '暂无匹配试题'}
               </button>
             </div>
+          </div>
+        </div>
+
+        {/* Resource Ingestion & Student Analytics Banner Card (移至学科领域上方，去除冗余 408 算法大题入口) */}
+        <div className="bento-card rounded-xl border border-slate-200/80 bg-white shadow-xs p-5 border border-indigo-100 shadow-sm flex flex-col sm:flex-row items-center justify-between gap-4 bg-gradient-to-r from-indigo-50/70 via-white to-blue-50/60">
+          <div className="flex items-center gap-3.5">
+            <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-indigo-600 text-white shadow-sm shadow-indigo-500/20">
+              <BookOpen className="h-5 w-5" />
+            </div>
+            <div>
+              <div className="flex items-center gap-2">
+                <span className="text-sm font-bold text-slate-900">智能资料与题库导入中心</span>
+                {customQuestions.length > 0 && (
+                  <span className="text-2xs font-bold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800">
+                    已入库 {customQuestions.length} 道自定义真题
+                  </span>
+                )}
+              </div>
+              <p className="text-xs text-slate-500 mt-0.5">
+                支持导入手头教材参考书（PDF/MD）、智能文本识别题库、学情画像诊断
+              </p>
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={() => {
+                setDefaultModalTab('import_quiz')
+                setImportModalOpen(true)
+              }}
+              className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-gradient-to-r from-amber-500/10 to-orange-500/10 border border-amber-300 text-amber-800 text-xs font-bold shadow-xs hover:bg-amber-50 transition-all cursor-pointer"
+              title="支持粘贴数学公式截图与 408 图表，AI 视觉自动识别转 LaTeX"
+            >
+              <Camera className="h-4 w-4 text-amber-600" />
+              <span>📸 拍照/截图导错题</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => {
+                setDefaultModalTab('analytics')
+                setImportModalOpen(true)
+              }}
+              className="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-white border border-slate-200 text-slate-700 text-xs font-semibold shadow-xs hover:bg-slate-50 transition-all cursor-pointer"
+            >
+              <BarChart3 className="h-4 w-4 text-indigo-600" />
+              <span>学情画像</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => {
+                setDefaultModalTab('books')
+                setImportModalOpen(true)
+              }}
+              className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-indigo-600 text-white text-xs font-semibold shadow-sm shadow-indigo-500/20 hover:bg-indigo-500 transition-all cursor-pointer"
+            >
+              <Upload className="h-4 w-4" />
+              <span>题库与书架</span>
+            </button>
           </div>
         </div>
 
@@ -2683,77 +2787,6 @@ export default function Quiz() {
           </button>
         </div>
 
-        {/* Resource Ingestion & Student Analytics Banner Card */}
-        <div className="bento-card rounded-xl border border-slate-200/80 bg-white shadow-xs p-5 border border-indigo-100 shadow-sm flex flex-col sm:flex-row items-center justify-between gap-4 bg-gradient-to-r from-indigo-50/70 via-white to-blue-50/60">
-          <div className="flex items-center gap-3.5">
-            <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-indigo-600 text-white shadow-sm shadow-indigo-500/20">
-              <BookOpen className="h-5 w-5" />
-            </div>
-            <div>
-              <div className="flex items-center gap-2">
-                <span className="text-sm font-bold text-slate-900">智能资料与题库导入中心</span>
-                {customQuestions.length > 0 && (
-                  <span className="text-2xs font-bold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800">
-                    已入库 {customQuestions.length} 道自定义真题
-                  </span>
-                )}
-              </div>
-              <p className="text-xs text-slate-500 mt-0.5">
-                支持导入手头教材参考书（PDF/MD）、智能文本识别题库、学情画像诊断
-              </p>
-            </div>
-          </div>
-
-          <div className="flex flex-wrap items-center gap-2 shrink-0">
-            <button
-              type="button"
-              onClick={() => {
-                setDefaultModalTab('import_quiz')
-                setImportModalOpen(true)
-              }}
-              className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-gradient-to-r from-amber-500/10 to-orange-500/10 border border-amber-300 text-amber-800 text-xs font-bold shadow-xs hover:bg-amber-50 transition-all cursor-pointer"
-              title="支持粘贴数学公式截图与 408 图表，AI 视觉自动识别转 LaTeX"
-            >
-              <Camera className="h-4 w-4 text-amber-600" />
-              <span>📸 拍照/截图导错题</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => setAlgoModalOpen(true)}
-              className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-slate-900 text-white text-xs font-bold shadow-sm hover:bg-slate-800 transition-all cursor-pointer"
-              title="进入 408 统考第 42 题算法大题 C/C++ 手写判题沙箱"
-            >
-              <Code2 className="h-4 w-4 text-emerald-400" />
-              <span>💻 408 算法大题 (第42题)</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => {
-                setDefaultModalTab('analytics')
-                setImportModalOpen(true)
-              }}
-              className="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-white border border-slate-200 text-slate-700 text-xs font-semibold shadow-xs hover:bg-slate-50 transition-all cursor-pointer"
-            >
-              <BarChart3 className="h-4 w-4 text-indigo-600" />
-              <span>学情画像</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => {
-                setDefaultModalTab('books')
-                setImportModalOpen(true)
-              }}
-              className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-indigo-600 text-white text-xs font-semibold shadow-sm shadow-indigo-500/20 hover:bg-indigo-500 transition-all cursor-pointer"
-            >
-              <Upload className="h-4 w-4" />
-              <span>题库与书架</span>
-            </button>
-          </div>
-        </div>
-
         {/* 📱 移动端悬浮吸底开刷栏 (精致微缩自适应) */}
         <div className="md:hidden fixed bottom-[calc(3.85rem+env(safe-area-inset-bottom,0px))] left-2.5 right-2.5 z-30 rounded-xl bg-slate-900/95 text-white px-3 py-2 shadow-xl backdrop-blur-xl flex items-center justify-between gap-2.5 border border-white/10">
           <div className="min-w-0">
@@ -2794,6 +2827,7 @@ export default function Quiz() {
               isOpen={algoModalOpen}
               onClose={() => setAlgoModalOpen(false)}
               initialQuestionId={selectedAlgoId}
+              customQuestion={customAlgoQuestion}
             />
           )}
         </Suspense>
@@ -3008,6 +3042,15 @@ export default function Quiz() {
       scratchpads[currentQ.id] && !scratchpads[currentQ.id].startsWith('data:image/')
         ? scratchpads[currentQ.id]
         : ''
+    const currentDoodleDraft =
+      scratchpads[`doodle::${currentQ.id}`] ||
+      (scratchpads[currentQ.id]?.startsWith('data:image/') ? scratchpads[currentQ.id] : '')
+    const updateCurrentDoodleDraft = (val: string) => {
+      setScratchpads((prev) => ({
+        ...prev,
+        [`doodle::${currentQ.id}`]: val,
+      }))
+    }
 
     return (
       <div className="mx-auto max-w-[1560px] w-full min-w-0 space-y-3 sm:space-y-4 pb-28 lg:pb-0 animate-fade-in-up">
@@ -3066,18 +3109,18 @@ export default function Quiz() {
         </div>
 
         {/* ── 💻 电脑端 / 平板端专属双栏工作台进度条 ── */}
-        <div className="hidden sm:flex bento-card rounded-xl border border-slate-200/80 bg-white shadow-xs px-3.5 sm:px-5 py-2.5 items-center justify-between gap-2 shadow-sm border border-slate-200/90 relative overflow-hidden">
+        <div className="hidden sm:flex flex-wrap lg:flex-nowrap bento-card rounded-xl border border-slate-200/80 bg-white shadow-xs px-3.5 sm:px-5 py-2.5 items-center justify-between gap-2 shadow-sm border border-slate-200/90 relative overflow-hidden">
           <div className="flex items-center gap-2 sm:gap-3 min-w-0">
             <button
               onClick={() => setIsExitModalOpen(true)}
-              className="text-xs text-slate-600 hover:text-slate-900 flex items-center gap-1 font-semibold transition-colors cursor-pointer active:scale-95 shrink-0"
+              className="text-xs text-slate-600 hover:text-slate-900 flex items-center gap-1 font-semibold transition-colors cursor-pointer active:scale-95 shrink-0 whitespace-nowrap"
               title="退出当前做题并返回题库"
             >
               <ArrowLeft size={14} />
               <span>退出做题</span>
             </button>
             <div className="h-3.5 w-px bg-slate-200 shrink-0" />
-            <span className={`text-[11px] font-bold px-2 py-0.5 rounded-full border shrink-0 ${
+            <span className={`text-[11px] font-bold px-2 py-0.5 rounded-full border shrink-0 whitespace-nowrap ${
               isExamMode
                 ? 'bg-amber-50 text-amber-800 border-amber-200/90'
                 : 'bg-indigo-50 text-indigo-700 border-indigo-200/80'
@@ -3088,18 +3131,18 @@ export default function Quiz() {
               {currentQ.subject}
             </span>
             {(activeTopicLabel || activePaperContext?.title || currentQ.chapter) && (
-              <span className="text-2xs text-slate-500 hidden sm:inline truncate max-w-[260px]">
+              <span className="text-2xs text-slate-500 hidden xl:inline truncate max-w-[260px]">
                 · {activeTopicLabel || activePaperContext?.title || currentQ.chapter}
               </span>
             )}
           </div>
 
           {/* Subframe Screen 5 Replica: Center Design / Prototype / Code Mode Switcher */}
-          <div className="hidden md:inline-flex items-center bg-white rounded-xl p-1 shadow-xs border border-slate-200/80 text-xs">
+          <div className="hidden md:inline-flex items-center bg-white rounded-xl p-1 shadow-xs border border-slate-200/80 text-xs shrink-0">
             <button
               type="button"
-              onClick={() => setActiveSideTab('palette')}
-              className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-lg text-xs transition-all cursor-pointer ${
+              onClick={() => handleOpenSideTool('palette')}
+              className={`inline-flex items-center gap-1.5 px-2.5 lg:px-3 py-1 rounded-lg text-xs transition-all cursor-pointer whitespace-nowrap shrink-0 ${
                 activeSideTab === 'palette'
                   ? 'bg-[#f2f2f4] text-[#18181b] font-semibold shadow-xs'
                   : 'text-[#52525b] hover:text-[#18181b]'
@@ -3109,8 +3152,8 @@ export default function Quiz() {
             </button>
             <button
               type="button"
-              onClick={() => setActiveSideTab('scratchpad')}
-              className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-lg text-xs transition-all cursor-pointer ${
+              onClick={() => handleOpenSideTool('scratchpad')}
+              className={`inline-flex items-center gap-1.5 px-2.5 lg:px-3 py-1 rounded-lg text-xs transition-all cursor-pointer whitespace-nowrap shrink-0 ${
                 activeSideTab === 'scratchpad'
                   ? 'bg-[#f2f2f4] text-[#18181b] font-semibold shadow-xs'
                   : 'text-[#52525b] hover:text-[#18181b]'
@@ -3120,8 +3163,8 @@ export default function Quiz() {
             </button>
             <button
               type="button"
-              onClick={() => setActiveSideTab('hints')}
-              className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-lg text-xs transition-all cursor-pointer ${
+              onClick={() => handleOpenSideTool('hints')}
+              className={`inline-flex items-center gap-1.5 px-2.5 lg:px-3 py-1 rounded-lg text-xs transition-all cursor-pointer whitespace-nowrap shrink-0 ${
                 activeSideTab === 'hints'
                   ? 'bg-[#f2f2f4] text-[#18181b] font-semibold shadow-xs'
                   : 'text-[#52525b] hover:text-[#18181b]'
@@ -3132,18 +3175,18 @@ export default function Quiz() {
             </button>
           </div>
 
-          <div className="flex items-center gap-2 sm:gap-3">
+          <div className="flex items-center gap-2 sm:gap-2.5 shrink-0">
             <button
               onClick={() => {
                 setDefaultModalTab('books')
                 setImportModalOpen(true)
               }}
-              className="hidden sm:flex text-xs px-2.5 py-1 rounded-lg border border-slate-200 bg-white text-slate-600 hover:bg-slate-50 items-center gap-1.5 cursor-pointer shadow-xs active:scale-95"
+              className="hidden xl:flex text-xs px-2.5 py-1 rounded-lg border border-slate-200 bg-white text-slate-600 hover:bg-slate-50 items-center gap-1.5 cursor-pointer shadow-xs active:scale-95 whitespace-nowrap"
             >
               <Database size={13} className="text-indigo-600" />
               <span>题库与书架</span>
             </button>
-            <div className="hidden sm:block h-4 w-px bg-slate-200" />
+            <div className="hidden xl:block h-4 w-px bg-slate-200" />
             <QuizTimerControl
               timeElapsed={timeElapsed}
               timeLimitMinutes={timeLimitMinutes}
@@ -3156,22 +3199,22 @@ export default function Quiz() {
               onResetTimer={() => setTimeElapsed(0)}
             />
             <div className="h-4 w-px bg-slate-200" />
-            <span className="text-xs font-bold text-slate-700 font-mono">
+            <span className="text-xs font-bold text-slate-700 font-mono whitespace-nowrap">
               {currentIndex + 1} / {questions.length} 题
             </span>
             <div className="h-4 w-px bg-slate-200" />
             <button
               type="button"
               onClick={() => setIsSubmitModalOpen(true)}
-              className="text-xs px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-bold flex items-center gap-1 cursor-pointer shadow-xs active:scale-95 transition-all"
+              className="text-xs px-2.5 lg:px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-bold flex items-center gap-1 cursor-pointer shadow-xs active:scale-95 transition-all whitespace-nowrap shrink-0"
               title="交卷并进入成绩与错因分析报告"
             >
               <CheckCircle2 size={13} />
               <span>交卷结算</span>
             </button>
             <button
-              onClick={() => setMobileDrawerOpen(true)}
-              className="lg:hidden ml-1 flex items-center gap-1 px-2.5 py-1 rounded-lg bg-indigo-50 border border-indigo-200 text-indigo-700 text-xs font-bold shadow-xs active:scale-95 cursor-pointer"
+              onClick={() => handleOpenSideTool('palette')}
+              className="lg:hidden flex items-center gap-1 px-2.5 py-1 rounded-lg bg-indigo-50 border border-indigo-200 text-indigo-700 text-xs font-bold shadow-xs active:scale-95 cursor-pointer whitespace-nowrap shrink-0"
             >
               <LayoutGrid size={13} />
               <span>答题卡</span>
@@ -3531,19 +3574,28 @@ export default function Quiz() {
                     </div>
 
                     <div className="flex flex-wrap items-center gap-2 min-w-0">
-                      {currentQ.domain === 'cs_408' && (currentQ.subject === '数据结构' || (currentQ.tags && currentQ.tags.includes('算法大题'))) && (
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setSelectedAlgoId('algo-custom')
-                            setAlgoModalOpen(true)
-                          }}
-                          className="px-2.5 py-1 rounded-lg bg-blue-50 hover:bg-blue-100 text-blue-700 text-xs font-semibold flex items-center gap-1 transition-colors cursor-pointer border border-blue-200/60"
-                        >
-                          <Code2 className="w-3.5 h-3.5" />
-                          <span>💻 启动算法沙盒实时调试</span>
-                        </button>
-                      )}
+                      {(() => {
+                        const algoTarget = resolveAlgorithmSandboxTarget(currentQ)
+                        if (!algoTarget.supported) return null
+                        return (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setCustomAlgoQuestion(algoTarget.custom)
+                              setSelectedAlgoId(algoTarget.preset?.id || algoTarget.custom?.id)
+                              setAlgoModalOpen(true)
+                            }}
+                            className="px-2.5 py-1 rounded-lg bg-blue-50 hover:bg-blue-100 text-blue-700 text-xs font-semibold flex items-center gap-1 transition-colors cursor-pointer border border-blue-200/60"
+                          >
+                            <Code2 className="w-3.5 h-3.5" />
+                            <span>
+                              {algoTarget.preset
+                                ? `💻 跳转 ${algoTarget.preset.year} 年算法沙盒调试`
+                                : '💻 启动本题算法沙盒调试'}
+                            </span>
+                          </button>
+                        )
+                      })()}
 
                       <button
                         type="button"
@@ -4163,9 +4215,9 @@ export default function Quiz() {
                 <DoodleScratchpadCanvas
                   questionId={currentQ.id}
                   questionIndex={currentIndex}
-                  initialDataUrl={scratchpads[currentQ.id]}
-                  onChange={(val) => setScratchpads({ ...scratchpads, [currentQ.id]: val })}
-                  onClear={() => setScratchpads({ ...scratchpads, [currentQ.id]: '' })}
+                  initialDataUrl={currentDoodleDraft}
+                  onChange={updateCurrentDoodleDraft}
+                  onClear={() => updateCurrentDoodleDraft('')}
                 />
               </div>
             )}
@@ -4363,14 +4415,67 @@ export default function Quiz() {
 
               {/* TAB 2: Scratchpad */}
               {activeSideTab === 'scratchpad' && (
-                <div className="space-y-2">
-                  <textarea
-                    value={currentScratchpad}
-                    onChange={(e) => setScratchpads({ ...scratchpads, [currentQ.id]: e.target.value })}
-                    placeholder="在此随手推演公式、草拟计算步骤..."
-                    rows={6}
-                    className="w-full text-xs font-mono bg-slate-50 border border-slate-200 rounded-xl p-3 text-slate-900 outline-none focus:border-accent-orange leading-relaxed"
-                  />
+                <div className="space-y-3">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex items-center gap-2 text-xs">
+                      <span className="font-bold text-slate-800">
+                        ✍️ 第 {currentIndex + 1} / {questions.length} 题专属草稿
+                      </span>
+                      <span className="px-2 py-0.5 rounded-full bg-indigo-50 text-indigo-700 border border-indigo-200/70 text-[10px] font-semibold">
+                        一题一份自动保存
+                      </span>
+                    </div>
+
+                    <div className="inline-flex items-center rounded-lg bg-slate-100 p-0.5 text-[11px] font-semibold">
+                      <button
+                        type="button"
+                        onClick={() => setDrawerScratchpadMode('doodle')}
+                        className={`px-2.5 py-1 rounded-md transition-all cursor-pointer ${
+                          drawerScratchpadMode === 'doodle'
+                            ? 'bg-white text-slate-900 shadow-2xs'
+                            : 'text-slate-500 hover:text-slate-800'
+                        }`}
+                      >
+                        手写白板
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setDrawerScratchpadMode('text')}
+                        className={`px-2.5 py-1 rounded-md transition-all cursor-pointer ${
+                          drawerScratchpadMode === 'text'
+                            ? 'bg-white text-slate-900 shadow-2xs'
+                            : 'text-slate-500 hover:text-slate-800'
+                        }`}
+                      >
+                        文字草稿
+                      </button>
+                    </div>
+                  </div>
+
+                  {drawerScratchpadMode === 'doodle' ? (
+                    <DoodleScratchpadCanvas
+                      questionId={currentQ.id}
+                      questionIndex={currentIndex}
+                      initialDataUrl={currentDoodleDraft}
+                      defaultHeight={
+                        typeof window !== 'undefined'
+                          ? Math.max(380, Math.min(560, Math.floor(window.innerHeight * 0.52)))
+                          : 420
+                      }
+                      onChange={updateCurrentDoodleDraft}
+                      onClear={() => updateCurrentDoodleDraft('')}
+                    />
+                  ) : (
+                    <textarea
+                      value={currentScratchpad}
+                      onChange={(e) =>
+                        setScratchpads((prev) => ({ ...prev, [currentQ.id]: e.target.value }))
+                      }
+                      placeholder={`在此输入第 ${currentIndex + 1} 题的推导思路、公式或关键步骤（每题独立保存）...`}
+                      rows={10}
+                      className="w-full text-xs sm:text-sm font-mono bg-slate-50 border border-slate-200 rounded-2xl p-3.5 text-slate-900 outline-none focus:border-accent-orange leading-relaxed min-h-[260px]"
+                    />
+                  )}
                 </div>
               )}
 
@@ -4414,6 +4519,7 @@ export default function Quiz() {
               isOpen={algoModalOpen}
               onClose={() => setAlgoModalOpen(false)}
               initialQuestionId={selectedAlgoId}
+              customQuestion={customAlgoQuestion}
             />
           )}
         </Suspense>
@@ -4871,8 +4977,14 @@ export default function Quiz() {
 
                       {/* 错题反思小记输入框 */}
                       <textarea
-                        value={scratchpads[q.id] || ''}
-                        onChange={(e) => setScratchpads({ ...scratchpads, [q.id]: e.target.value })}
+                        value={
+                          scratchpads[q.id] && !scratchpads[q.id].startsWith('data:image/')
+                            ? scratchpads[q.id]
+                            : ''
+                        }
+                        onChange={(e) =>
+                          setScratchpads((prev) => ({ ...prev, [q.id]: e.target.value }))
+                        }
                         placeholder="写下本题反思与考点心得（如：未注意泰勒展开阶数、偶次方正负号...）"
                         rows={2}
                         className="w-full text-xs bg-white border border-slate-200 rounded-xl p-2.5 text-slate-900 outline-none focus:border-rose-400 transition-colors leading-relaxed placeholder:text-slate-400"
@@ -5089,6 +5201,7 @@ export default function Quiz() {
               isOpen={algoModalOpen}
               onClose={() => setAlgoModalOpen(false)}
               initialQuestionId={selectedAlgoId}
+              customQuestion={customAlgoQuestion}
             />
           )}
         </Suspense>

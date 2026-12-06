@@ -166,7 +166,7 @@ export default function QuizTimerControl({
 
       {/* 计时器快捷设置浮层 (Popover) */}
       {isMenuOpen && (
-        <div className="absolute right-0 top-full mt-2 w-72 sm:w-80 rounded-2xl bg-white border border-slate-200 shadow-xl p-3.5 z-40 text-left font-sans animate-in zoom-in-95 duration-150">
+        <div className="absolute right-0 top-full mt-2 w-72 sm:w-80 max-w-[calc(100vw-1.5rem)] rounded-2xl bg-white border border-slate-200 shadow-xl p-3.5 z-50 text-left font-sans animate-in zoom-in-95 duration-150">
           <div className="flex items-center justify-between pb-2.5 border-b border-slate-100">
             <div className="flex items-center gap-1.5 font-bold text-xs text-slate-900">
               <Clock className="w-3.5 h-3.5 text-indigo-600" />

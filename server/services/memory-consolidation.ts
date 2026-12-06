@@ -3,7 +3,7 @@ import path from 'path'
 import matter from 'gray-matter'
 import type { VaultNote } from '../vault-parser.js'
 import { resolvePathInsideRoot, writeFileAtomic } from '../utils/security.js'
-import { isWikiSystemFile } from './llm-wiki-engine.js'
+import { hasSubstantiveNoteContent, isWikiSystemFile } from './llm-wiki-engine.js'
 
 export const WIKI_MEMORY_MD_REL_PATH = 'wiki/memory.md'
 export const WIKI_MEMORY_JSON_REL_PATH = 'wiki/memory-facts.json'
@@ -333,7 +333,12 @@ function tokenizeQuery(query: string): string[] {
 /**
  * 混合检索（BM25-lite 词频 + 标题/标签/摘要加权 + 反向链接图谱热度）
  */
-export function hybridSearchNotes(notes: VaultNote[], query: string, limit = 10): HybridSearchHit[] {
+export function hybridSearchNotes(
+  notes: VaultNote[],
+  query: string,
+  limit = 10,
+  options?: { includeEmpty?: boolean },
+): HybridSearchHit[] {
   const tokens = tokenizeQuery(query)
   if (tokens.length === 0) return []
 
@@ -351,6 +356,7 @@ export function hybridSearchNotes(notes: VaultNote[], query: string, limit = 10)
 
   for (const note of notes) {
     if (isWikiSystemFile(note.path)) continue
+    if (!options?.includeEmpty && !hasSubstantiveNoteContent(note)) continue
 
     const titleLower = note.title.toLowerCase()
     const pathLower = note.path.toLowerCase()

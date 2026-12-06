@@ -8,6 +8,7 @@ import {
   anthropic,
   getNotes,
   getAiClientForModel,
+  resolveDefaultBuiltinAiConfig,
   invalidateCache,
   markSelfWrite,
   sseClients,
@@ -16,6 +17,8 @@ import {
   __dirname,
   runtimeDataDir,
 } from '../context.js'
+import { OpenAICompatibleClient } from '../ai-client.js'
+import { database } from '../db/database.js'
 import {
   createFile,
   createFolder,
@@ -36,7 +39,11 @@ import {
   archiveRawSource,
   ensureWikiIndex,
   getNoteNetworkContext,
+  hasSubstantiveNoteContent,
   isWikiSystemFile,
+  resolveNoteByLinkTarget,
+  resolveValidWikilinkMap,
+  sanitizeInvalidWikilinks,
 } from '../services/llm-wiki-engine.js'
 import { hybridSearchNotes } from '../services/memory-consolidation.js'
 import { getInlineCardsForNote, syncInlineCardsFromNote } from '../services/inline-card-sync.js'
@@ -151,21 +158,44 @@ vaultRouter.get('/vault/file', (req, res) => {
     if (req.user?.id) {
       resolveSafeUserVaultPath(req.user, filePath)
     }
-    const note = getFile(vaultPath, filePath)
+    const notes = getUserNotes(req.user?.id, vaultPath)
+    let note = getFile(vaultPath, filePath)
+    if (!note) {
+      note = resolveNoteByLinkTarget(notes, filePath)
+    }
     if (!note) {
       res.status(404).json({ error: 'File not found' })
       return
     }
-    const notes = getUserNotes(req.user?.id, vaultPath)
     ensureWikiIndex(vaultPath, { notes })
     const network = getNoteNetworkContext(vaultPath, note, notes)
-    const noteCards = getInlineCardsForNote(vaultPath, note.path)
+    const noteCards = getInlineCardsForNote(vaultPath, note.path, note.frontmatter)
     res.json({
       ...note,
+      isSubstantive: hasSubstantiveNoteContent(note),
       backlinks: network.backlinks,
       relatedNotes: network.relatedNotes,
       noteCards,
     })
+  } catch (err: any) {
+    res.status(500).json({ error: err.message })
+  }
+})
+
+// 获取当前知识库中所有「真实存在且具备实质内容」的可引用双链白名单
+vaultRouter.get('/vault/valid-wikilinks', (req, res) => {
+  try {
+    const vaultPath = getRequestVaultPath(req)
+    const notes = getUserNotes(req.user?.id, vaultPath)
+    const validNotes = notes
+      .filter(n => hasSubstantiveNoteContent(n))
+      .map(n => ({
+        title: n.title,
+        path: n.path.replace(/\\/g, '/'),
+        subject: typeof n.frontmatter?.subject === 'string' ? n.frontmatter.subject : undefined,
+        tags: Array.isArray(n.tags) ? n.tags.slice(0, 4) : [],
+      }))
+    res.json({ items: validNotes, count: validNotes.length })
   } catch (err: any) {
     res.status(500).json({ error: err.message })
   }
@@ -418,6 +448,7 @@ vaultRouter.get('/vault/attachment', (req, res) => {
     }
 
     let fullPath = tryResolveAttachment(primaryBase, rawPath)
+    // 仅允许只读回退主知识库的 attachments/ 子目录（禁止穿透主库其他目录）
     if (!fullPath && config.vaultPath && fs.existsSync(config.vaultPath)) {
       const mainAttachDir = path.join(config.vaultPath, 'attachments')
       if (fs.existsSync(mainAttachDir)) {
@@ -688,6 +719,13 @@ vaultRouter.get('/ingest/status', async (_req, res) => {
 
 vaultRouter.post('/ingest/upload', upload.single('file'), async (req, res) => {
   try {
+    if (isCloudMultiTenant() && !req.user?.id) {
+      if (req.file?.path) {
+        try { fs.unlinkSync(req.file.path) } catch {}
+      }
+      res.status(401).json({ error: '云端多用户模式下请先登录后再上传摄取资料' })
+      return
+    }
     if (!req.file) {
       res.status(400).json({ error: '未接收到上传的文件内容' })
       return
@@ -795,6 +833,10 @@ vaultRouter.post('/ingest/upload', upload.single('file'), async (req, res) => {
 // ===== 一键按考纲生成考点页骨架 =====
 vaultRouter.post('/vault/syllabus/scaffold', (req, res) => {
   try {
+    if (isCloudMultiTenant() && !req.user?.id) {
+      res.status(401).json({ error: '云端模式请先登录后初始化考纲骨架' })
+      return
+    }
     const { tracks, customSubjects } = req.body as {
       tracks?: string[]
       customSubjects?: CustomSubjectTrack[]
@@ -812,6 +854,10 @@ vaultRouter.post('/vault/syllabus/scaffold', (req, res) => {
 // ===== AI 问答一键提炼精华 + 自动生成 2 张 SM-2 卡片并存到对应考点 =====
 vaultRouter.post('/vault/distill-to-concept', async (req, res) => {
   try {
+    if (isCloudMultiTenant() && !req.user?.id) {
+      res.status(401).json({ error: '云端模式请先登录后操作' })
+      return
+    }
     const { content, question, targetPath, domain, subject } = req.body as {
       content?: string
       question?: string
@@ -826,6 +872,8 @@ vaultRouter.post('/vault/distill-to-concept', async (req, res) => {
     }
 
     const vaultPath = getRequestVaultPath(req)
+    const allVaultNotes = getUserNotes(req.user?.id, vaultPath)
+    const validLinkMap = resolveValidWikilinkMap(allVaultNotes)
     let titleHint = String(question || '').trim().slice(0, 32)
     let summaryPoint = rawContent
       .split(/\r?\n/)
@@ -833,6 +881,7 @@ vaultRouter.post('/vault/distill-to-concept', async (req, res) => {
       .find(l => l.length > 10 && !l.startsWith('#') && !l.startsWith('```'))
       ?.replace(/[*_`]/g, '')
       .slice(0, 120) || rawContent.slice(0, 120)
+    summaryPoint = sanitizeInvalidWikilinks(summaryPoint, validLinkMap)
 
     let cards: Array<{ front: string; back: string }> = [
       {
@@ -841,7 +890,7 @@ vaultRouter.post('/vault/distill-to-concept', async (req, res) => {
       },
       {
         front: `${subject || '本考点'}最容易混淆的边界或坑点是什么？`,
-        back: rawContent.replace(/\s+/g, ' ').trim().slice(0, 140),
+        back: sanitizeInvalidWikilinks(rawContent.replace(/\s+/g, ' ').trim().slice(0, 140), validLinkMap),
       },
     ]
 
@@ -873,12 +922,15 @@ vaultRouter.post('/vault/distill-to-concept', async (req, res) => {
         const parsed = safeJsonParseWithLatex(rawText)
         if (parsed && typeof parsed.summaryPoint === 'string') {
           if (parsed.titleHint) titleHint = String(parsed.titleHint).trim()
-          summaryPoint = String(parsed.summaryPoint).trim()
+          summaryPoint = sanitizeInvalidWikilinks(String(parsed.summaryPoint).trim(), validLinkMap)
           if (Array.isArray(parsed.cards) && parsed.cards.length >= 1) {
             cards = parsed.cards
               .filter((c: any) => c?.front && c?.back)
               .slice(0, 2)
-              .map((c: any) => ({ front: String(c.front), back: String(c.back) }))
+              .map((c: any) => ({
+                front: sanitizeInvalidWikilinks(String(c.front), validLinkMap),
+                back: sanitizeInvalidWikilinks(String(c.back), validLinkMap),
+              }))
           }
         }
       } catch (aiErr: any) {
@@ -909,5 +961,154 @@ vaultRouter.post('/vault/distill-to-concept', async (req, res) => {
     })
   } catch (err: any) {
     res.status(500).json({ error: err?.message || '沉淀到考点失败' })
+  }
+})
+
+// 结合用户个人知识库与错题记录，按需深度生成高质结构化考点笔记（拒绝空白占位模板）
+vaultRouter.post('/vault/generate-deep-note', async (req, res) => {
+  try {
+    const { topic, subjectHint, existingPath } = req.body as {
+      topic?: string
+      subjectHint?: string
+      existingPath?: string
+    }
+    const cleanTopic = String(topic || '').trim()
+    if (!cleanTopic) {
+      res.status(400).json({ error: '请提供需要生成的考点或笔记主题' })
+      return
+    }
+
+    const vaultPath = getRequestVaultPath(req)
+    const notes = getUserNotes(req.user?.id, vaultPath)
+    const validLinkMap = resolveValidWikilinkMap(notes)
+
+    // 1. 检索知识库中确实存在且有实质内容的关联笔记
+    const relatedHits = hybridSearchNotes(notes, `${cleanTopic} ${subjectHint || ''}`, 4)
+    const relatedBlock = relatedHits.length > 0
+      ? relatedHits.map((h, idx) => {
+          const cleanBody = h.note.content.replace(/^---\r?\n[\s\S]*?\r?\n---\r?\n?/, '').trim().slice(0, 380)
+          return `${idx + 1}. 真实笔记《[[${h.note.title}]]》(${h.note.path})：\n${cleanBody}`
+        }).join('\n\n')
+      : '（当前知识库尚无直接匹配的高质关联笔记）'
+
+    // 2. 检索当前用户错题本中与该主题相关的过往错题（增强深度联动）
+    let mistakesBlock = ''
+    if (req.user?.id) {
+      try {
+        const errors = database.getErrorQuestions({ userId: req.user.id })
+        const kwTokens = cleanTopic.toLowerCase().split(/[\s、,，/()（）]+/).filter(w => w.length >= 2)
+        const matchedErrors = errors
+          .filter(e => {
+            const hay = `${e.subject || ''} ${e.chapter || ''} ${e.question || ''} ${e.errorType || ''}`.toLowerCase()
+            return kwTokens.some(k => hay.includes(k))
+          })
+          .slice(0, 3)
+        if (matchedErrors.length > 0) {
+          mistakesBlock = matchedErrors.map((e, i) =>
+            `${i + 1}) [${e.subject || '错题本'} · ${e.errorType || '高频易错'}] ${String(e.question || '').replace(/\s+/g, ' ').slice(0, 120)}`
+          ).join('\n')
+        }
+      } catch {}
+    }
+
+    // 3. 选择管理员配置的全站默认 AI 引擎（默认 Antigravity Hydrogen 中思考）
+    const adminDefault = resolveDefaultBuiltinAiConfig(config)
+    let bridgeToken = config.localAgents?.antigravityBridgeToken || process.env.ANTIGRAVITY_BRIDGE_TOKEN || ''
+    if (!bridgeToken && process.platform === 'win32') {
+      try {
+        const localSecretPath = path.join('e:\\人设扮演网页游戏\\data\\bridge_tunnel.secret.json')
+        if (fs.existsSync(localSecretPath)) {
+          const parsed = JSON.parse(fs.readFileSync(localSecretPath, 'utf8').replace(/^\uFEFF/, ''))
+          if (typeof parsed?.token === 'string') bridgeToken = parsed.token
+        }
+      } catch {}
+    }
+    const bridgeURL = config.localAgents?.antigravityBridgeURL || process.env.ANTIGRAVITY_BRIDGE_URL || 'http://127.0.0.1:18765'
+
+    let client: any = null
+    let model = ''
+    if (adminDefault.provider === 'antigravity' && bridgeToken) {
+      client = new OpenAICompatibleClient(bridgeToken, bridgeURL)
+      model = adminDefault.thinkingEffort === 'high' ? 'gemini-4-hydrogen-high' : 'gemini-4-hydrogen-medium'
+    } else {
+      const target = getAiClientForModel(adminDefault.model) || getAiClientForModel()
+      if (target) {
+        client = target.client
+        model = target.model
+        const isHydrogenAlias = model === 'gemini-4-hydrogen' || model.startsWith('gemini-4-hydrogen-')
+        if (target.endpoint && Array.isArray(target.endpoint.models) && target.endpoint.models.length > 0 && !target.endpoint.models.includes(model)) {
+          model = target.endpoint.defaultModel || target.endpoint.models[0] || model
+        } else if (isHydrogenAlias) {
+          const fallback = getAiClientForModel()
+          if (fallback) {
+            client = fallback.client
+            model = fallback.endpoint?.defaultModel || fallback.endpoint?.models?.[0] || fallback.model
+          }
+        }
+      } else if (anthropic) {
+        client = anthropic
+        model = config.ai?.model || 'deepseek-v4-pro'
+      }
+    }
+
+    if (!client) {
+      res.status(503).json({ error: '当前服务端尚未配置可用的 AI 接口，请先在系统设置中配置模型或 API Key' })
+      return
+    }
+
+    const validTitlesList = [...new Set([...validLinkMap.values()].map(v => v.title))].slice(0, 60)
+    const prompt = `请你作为顶尖考研 408 / 考研数学教研名师，围绕专题「${cleanTopic}」${subjectHint ? `（所属学科/上下文：${subjectHint}）` : ''}，生成一篇**扎实有深度、可直接背诵刷题复习**的高质量 Obsidian Markdown 考研笔记。
+
+【考生知识库中真实存在的相关高质笔记（仅允许对下列已存在的真实标题使用 [[真实笔记标题]] 双链联动）】：
+${relatedBlock}
+
+【知识库其余真实高质笔记参考列表】：
+${validTitlesList.length > 0 ? validTitlesList.join('、') : '（暂无其它可引用的高质笔记，本次请不要写任何 [[双链]]）'}
+${mistakesBlock ? `\n【🎯 考生真实错题本中的关联薄弱记录（请在避坑节重点针对性点透）】：\n${mistakesBlock}\n` : ''}
+【撰写硬性要求】：
+1. **严禁空洞占位符**：每个小节必须写出真实的定理定义、公式推导（规范使用 LaTeX \`$...$\` / \`$$...$$\`）、核心代码或解题模板（若涉及 408 算法附上 C/C++ 实现与复杂度表格）、典型例题与考场避坑点，绝不允许写空标题、空冒号或通用废话；
+2. **双链真实性红线**：只能对上方明确给出的【真实已有笔记标题】使用 \`[[真实笔记标题]]\` 建立联动；严禁编造任何知识库里不存在的假双链；
+3. **文末行内复习闪卡**：必须附带 2~3 条紧扣考点的 \`问题 :: 精准答案\` 行内卡片，保存后即可自动同步到艾宾浩斯记忆闪卡本；
+4. **纯正简体中文**：全中文表述与中文全角标点，除代码与术语缩写外不夹杂整句英文；
+5. 直接输出 Markdown 正文（以 \`# ${cleanTopic}\` 开头），不要输出 YAML frontmatter 或 \`\`\`markdown 包裹外壳。`
+
+    const aiRes: any = await client.messages.create({
+      model,
+      max_tokens: 3200,
+      system: '你是 CoreForge 研核首席考研学科导师，专注于生成高浓度、零水分、结构严谨且深度关联真实知识库的复习笔记。只输出 Markdown 正文。',
+      messages: [{ role: 'user', content: prompt }],
+    })
+
+    let generated = Array.isArray(aiRes.content)
+      ? aiRes.content.filter((b: any) => b.type === 'text').map((b: any) => b.text).join('\n').trim()
+      : String(aiRes.content || '').trim()
+    generated = generated
+      .replace(/^```(?:markdown|md)?\s*/i, '')
+      .replace(/```$/i, '')
+      .replace(/<think>[\s\S]*?<\/think>/gi, '')
+      .trim()
+
+    // 自动剥离任何潜在虚构/空壳双链
+    generated = sanitizeInvalidWikilinks(generated, validLinkMap)
+
+    if (!generated || generated.length < 60) {
+      res.status(500).json({ error: 'AI 生成的笔记内容过短，请重试' })
+      return
+    }
+
+    const suggestedRelPath = existingPath && existingPath.endsWith('.md')
+      ? existingPath
+      : `wiki/AI伴学笔记/${sanitizeFilename(cleanTopic, '深度笔记')}.md`
+
+    res.json({
+      success: true,
+      topic: cleanTopic,
+      suggestedPath: suggestedRelPath,
+      content: generated,
+      relatedCount: relatedHits.length,
+      linkedMistakesCount: mistakesBlock ? mistakesBlock.split('\n').length : 0,
+    })
+  } catch (err: any) {
+    res.status(500).json({ error: err?.message || 'AI 深度生成笔记失败' })
   }
 })

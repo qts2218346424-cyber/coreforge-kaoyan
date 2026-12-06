@@ -8,7 +8,11 @@ import {
   appendWikiLog,
   ensureWikiIndex,
   getWikiIndexDigest,
+  hasSubstantiveNoteContent,
   isWikiSystemFile,
+  resolveNoteByLinkTarget,
+  resolveValidWikilinkMap,
+  sanitizeInvalidWikilinks,
 } from './services/llm-wiki-engine.js'
 import {
   getActiveMemoryDigest,
@@ -206,19 +210,46 @@ export function executeTool(toolName: string, input: Record<string, any>, vaultP
   try {
     switch (toolName) {
       case 'read_file': {
-        const note = getFile(vaultPath, input.path)
+        let note = getFile(vaultPath, input.path)
+        if (!note) {
+          note = resolveNoteByLinkTarget(getNotes(vaultPath), String(input.path || ''))
+        }
         if (!note) return { toolName, input, output: `文件未找到: ${input.path}`, success: false }
         return {
           toolName, input,
-          output: `标题: ${note.title}\n路径: ${note.path}\n标签: ${note.tags.join(', ')}\n\n${note.content.substring(0, 4000)}`,
+          output: `标题: ${note.title}\n路径: ${note.path}\n标签: ${note.tags.join(', ')}\n是否包含实质内容: ${hasSubstantiveNoteContent(note) ? '是' : '否（为空白骨架或占位页）'}\n\n${note.content.substring(0, 4000)}`,
           success: true,
         }
       }
       case 'write_file': {
+        const rawWriteContent = String(input.content || '')
+        if (!isWikiSystemFile(input.path)) {
+          const mockCheck = {
+            path: String(input.path || ''),
+            title: String(input.path || '').split('/').pop()?.replace(/\.md$/i, '') || '',
+            content: rawWriteContent,
+            frontmatter: {},
+          }
+          if (!hasSubstantiveNoteContent(mockCheck)) {
+            return {
+              toolName,
+              input,
+              output:
+                '拒绝写入无实际内容的空白占位或水页：请先在正文中补齐核心定理定义、公式推导/代码实现、典型例题与避坑总结（不含空模板占位符的有效干货至少 45 字），严禁创建空壳笔记！',
+              success: false,
+            }
+          }
+        }
+        const validLinkMap = resolveValidWikilinkMap(getNotes(vaultPath))
+        const newBase = String(input.path || '').split('/').pop()?.replace(/\.md$/i, '').trim().toLowerCase()
+        if (newBase) validLinkMap.set(newBase, { title: newBase, path: String(input.path), tags: [] })
+        const sanitizedContent = isWikiSystemFile(input.path)
+          ? rawWriteContent
+          : sanitizeInvalidWikilinks(rawWriteContent, validLinkMap)
         try {
-          updateFile(vaultPath, input.path, input.content)
+          updateFile(vaultPath, input.path, sanitizedContent)
         } catch {
-          createFile(vaultPath, input.path, input.content)
+          createFile(vaultPath, input.path, sanitizedContent)
         }
         notesCacheByVault.delete(vaultPath || '__default__')
         if (!isWikiSystemFile(input.path)) {
@@ -384,6 +415,40 @@ ${input.solution}
         const today = new Date().toISOString().split('T')[0]
         const safeSubject = sanitizeFilename(String(input.subject || '综合'), '综合')
         const safeTitle = sanitizeFilename(String(input.title || '问答沉淀'), '问答沉淀')
+        let body = String(input.content || '').trim()
+        if (!body.startsWith('#')) {
+          body = `# ${input.title}\n\n${body}`
+        }
+
+        const candidateCheck = {
+          path: `wiki/05-AI问答沉淀/${safeSubject}/${today}-${safeTitle}.md`,
+          title: String(input.title || safeTitle),
+          content: body,
+          frontmatter: {},
+        }
+        if (!hasSubstantiveNoteContent(candidateCheck)) {
+          return {
+            toolName,
+            input,
+            output: '沉淀失败：待保存笔记内容过于单薄或疑似空模板，请撰写完整严谨的原理阐释、例题解析与易错对比后再调用 save_wiki_insight。',
+            success: false,
+          }
+        }
+
+        const existingNotes = getNotes(vaultPath)
+        const validLinkMap = resolveValidWikilinkMap(existingNotes)
+        const relatedLinks: string[] = Array.isArray(input.relatedLinks)
+          ? input.relatedLinks
+              .map((l: any) => String(l).replace(/^\[\[|\]\]$/g, '').trim())
+              .filter((l: string) => {
+                if (!l) return false
+                const k = l.replace(/\.md$/i, '').toLowerCase()
+                return validLinkMap.has(k)
+              })
+          : []
+
+        body = sanitizeInvalidWikilinks(body, validLinkMap)
+
         let relPath = `wiki/05-AI问答沉淀/${safeSubject}/${today}-${safeTitle}.md`
         let counter = 1
         while (getFile(vaultPath, relPath)) {
@@ -391,15 +456,8 @@ ${input.solution}
           counter++
         }
 
-        const relatedLinks: string[] = Array.isArray(input.relatedLinks)
-          ? input.relatedLinks.map((l: any) => String(l).trim()).filter(Boolean)
-          : []
-        let body = String(input.content || '').trim()
-        if (!body.startsWith('#')) {
-          body = `# ${input.title}\n\n${body}`
-        }
         if (relatedLinks.length > 0) {
-          body += `\n\n## 🔗 关联知识节点\n${relatedLinks.map(l => `- [[${l.replace(/^\[\[|\]\]$/g, '')}]]`).join('\n')}\n`
+          body += `\n\n## 🔗 关联知识节点\n${relatedLinks.map(l => `- [[${validLinkMap.get(l.replace(/\.md$/i, '').toLowerCase())?.title || l}]]`).join('\n')}\n`
         }
 
         const tags: string[] = Array.isArray(input.tags) && input.tags.length > 0
@@ -517,9 +575,10 @@ export async function* runAgentLoop(
 ${indexDigest ? `\n【当前知识库总目录索引（LLM-Wiki 自动注入，无需用户操作）】\n${indexDigest}` : ''}
 ${memoryDigest ? `\n【考生时序长期记忆档案（按活跃度排序，自动注入）】\n${memoryDigest}` : ''}
 
-【内置知识库协作准则】
-1. 回答专业问题前，先结合上方总目录索引与时序记忆；若发现高度相关的既有笔记，优先调用 read_file 精读后再作答，并在回复中使用 [[笔记标题]] 双链引用。
-2. 当本轮对话产出高价值的概念对比、解题模板或易错点总结时，可主动调用 save_wiki_insight 沉淀到 wiki/05-AI问答沉淀/；发现新薄弱点或确认用户已攻克某考点时，调用 update_user_memory 演进更新；若用户做错题，调用 create_error_note 归档。`
+【内置知识库协作与双链真实性绝对准则】
+1. 回答专业问题前，先结合上方总目录索引与时序记忆；仅当索引或 search_notes 中确实存在相关的高质笔记时，优先调用 read_file 精读其内容并在作答时交叉联动。
+2. 严禁虚构或猜测知识库中不存在、或尚未填充内容的 [[双链]]！回复中出现的所有 [[笔记标题]] 必须 100% 源自你已确认真实存在且有实质干货的笔记标题；若找不到现成笔记，直接正常讲述知识点即可，绝不要乱加 [[...]] 假链接！
+3. 严禁创建没有实质内容（如空白大纲、纯占位模板、无解析流水账）的垃圾笔记；只有沉淀出包含严谨推导、对比表格与避坑点的高价值干货时，才调用 save_wiki_insight 或 write_file 入库。`
     : baseSystemPrompt
 
   // Convert tool definitions to Anthropic format

@@ -15,8 +15,9 @@ import {
 } from 'lucide-react'
 import {
   api,
-  ALL_AI_PROVIDERS,
-  normalizeAllowedAiProviders,
+  fetchValidWikilinks,
+  invalidateValidWikilinksCache,
+  stripInvalidWikilinksLocal,
   type FileDetail,
   type LocalAgentStatus,
   type LocalSkill,
@@ -504,12 +505,6 @@ export default function Chat() {
   const [webModels, setWebModels] = useState<string[]>([])
   const [cloudEndpoints, setCloudEndpoints] = useState<CloudEndpoint[]>([])
   const [cloudSettings, setCloudSettings] = useState<AppSettings['ai'] | null>(null)
-  const [allowedUserProviders, setAllowedUserProviders] = useState<ProviderType[]>(['web'])
-  const [agentPolicyLoaded, setAgentPolicyLoaded] = useState(false)
-  const visibleProviders = useMemo<ProviderType[]>(
-    () => (isAdmin ? ALL_AI_PROVIDERS : normalizeAllowedAiProviders(allowedUserProviders)),
-    [isAdmin, allowedUserProviders]
-  )
 
   const [activeSkill, setActiveSkill] = useState<StudySkill | null>(null)
   const [studyTone, setStudyTone] = useState<StudyTone>(() => {
@@ -1050,16 +1045,12 @@ export default function Chat() {
     try {
       const data = await api.getLocalAgentStatus()
       setAgents(data.agents)
-      let resolvedAllowed = normalizeAllowedAiProviders(data.allowedAiProviders)
 
       let cloudModList: string[] = []
       let cloudDefault = ''
       try {
         const s = await api.getSettings()
         setCloudSettings(s.ai || null)
-        if (Array.isArray(s.allowedAiProviders)) {
-          resolvedAllowed = normalizeAllowedAiProviders(s.allowedAiProviders)
-        }
         if (s.ai?.endpoints && s.ai.endpoints.length > 0) {
           setCloudEndpoints(s.ai.endpoints)
           for (const ep of s.ai.endpoints) {
@@ -1091,18 +1082,11 @@ export default function Chat() {
         }
       } catch {}
 
-      setAllowedUserProviders(resolvedAllowed)
-      setAgentPolicyLoaded(true)
-
       setSelectedModel(prev => {
-        const storedProv =
+        const curProv =
           (localStorage.getItem('coreforge_active_provider') as ProviderType) ||
           provider ||
           'antigravity'
-        const curProv =
-          !isAdmin && !resolvedAllowed.includes(storedProv)
-            ? resolvedAllowed[0]
-            : storedProv
         const saved = localStorage.getItem(`coreforge_model_${curProv}`)
         const activeObj = data.agents?.find(a => a.provider === curProv)
         const available =
@@ -1124,36 +1108,12 @@ export default function Chat() {
         }
         return fallback
       })
-    } catch {
-      setAgentPolicyLoaded(true)
-    }
-  }, [provider, isAdmin])
+    } catch {}
+  }, [provider])
 
   useEffect(() => {
     fetchAgentStatus()
   }, [fetchAgentStatus])
-
-  useEffect(() => {
-    const handlePolicyUpdated = (ev: Event) => {
-      const detail = (ev as CustomEvent)?.detail
-      if (Array.isArray(detail)) {
-        setAllowedUserProviders(normalizeAllowedAiProviders(detail))
-      } else {
-        fetchAgentStatus()
-      }
-    }
-    window.addEventListener('coreforge-ai-providers-updated', handlePolicyUpdated)
-    return () => window.removeEventListener('coreforge-ai-providers-updated', handlePolicyUpdated)
-  }, [fetchAgentStatus])
-
-  const handleUpdateAllowedProviders = useCallback(async (nextProviders: ProviderType[]) => {
-    const normalized = normalizeAllowedAiProviders(nextProviders)
-    await api.updateSettings({ allowedAiProviders: normalized })
-    setAllowedUserProviders(normalized)
-    try {
-      window.dispatchEvent(new CustomEvent('coreforge-ai-providers-updated', { detail: normalized }))
-    } catch {}
-  }, [])
 
   const handleProviderChange = useCallback(
     (newProv: ProviderType) => {
@@ -1205,28 +1165,6 @@ export default function Chat() {
     },
     [webModels, cloudSettings, agents, activeConvId, updateConversation]
   )
-
-  useEffect(() => {
-    if (!agentPolicyLoaded || visibleProviders.length === 0) return
-    if (!visibleProviders.includes(provider)) {
-      handleProviderChange(visibleProviders[0])
-    }
-    if (!visibleProviders.includes(peerProvider)) {
-      const nextPeer = visibleProviders[0]
-      setPeerProvider(nextPeer)
-      localStorage.setItem('coreforge_peer_provider', nextPeer)
-      const pPreset =
-        nextPeer === 'codex'
-          ? 'gpt-6-luna'
-          : nextPeer === 'claude-code'
-          ? 'deepseek-flash'
-          : nextPeer === 'antigravity'
-          ? 'gemini-4-hydrogen'
-          : webModels[0] || 'deepseek-flash'
-      setPeerModel(pPreset)
-      localStorage.setItem('coreforge_peer_model', pPreset)
-    }
-  }, [agentPolicyLoaded, visibleProviders, provider, peerProvider, handleProviderChange, webModels])
 
   const handleModelSelect = useCallback(
     (model: string) => {
@@ -2562,7 +2500,16 @@ export default function Chat() {
   const handleSaveMessage = useCallback(
     async (msg: AgentMessage) => {
       if (!msg.content) return
-      const cleanedContent = msg.content.replace(/<think>[\s\S]*?<\/think>/gi, '').trim()
+      const cleanedRaw = msg.content.replace(/<think>[\s\S]*?<\/think>/gi, '').trim()
+      if (cleanedRaw.replace(/\s+/g, '').length < 30) {
+        showChatToast({
+          title: '内容过短，暂不生成空笔记',
+          subtitle: '请针对较完整的知识点解析或推导内容使用「沉淀笔记」。',
+        })
+        return
+      }
+      await fetchValidWikilinks()
+      const cleanedContent = stripInvalidWikilinksLocal(cleanedRaw)
       if (!cleanedContent) return
 
       const firstLine = cleanedContent
@@ -2593,6 +2540,7 @@ export default function Chat() {
         if (distillRes.ok) {
           const distilled = await distillRes.json()
           if (distilled?.savedPath) {
+            invalidateValidWikilinksCache()
             showChatToast({
               title: `已存到考点「${distilled.title || baseTitle}」· 自动生成 ${distilled.cardsAdded || 2} 张 SM-2 卡片`,
               subtitle: distilled.savedPath,
@@ -2967,9 +2915,6 @@ export default function Chat() {
         onToggleFocusMode={() => setIsFocusMode(prev => !prev)}
         onOpenMobileConfig={() => setMobileConfigOpen(true)}
         onOpenAgentPicker={() => setShowAgentPicker(true)}
-        visibleProviders={visibleProviders}
-        allowedUserProviders={allowedUserProviders}
-        onUpdateAllowedProviders={isAdmin ? handleUpdateAllowedProviders : undefined}
       />
 
       {/* 2. 主体三栏弹性工作区：左侧会话栏 + 中间主伴学流 + 右侧知识库伴读分栏 */}
@@ -3338,7 +3283,6 @@ export default function Chat() {
           handleSetFontSize={handleSetFontSize}
           isDualMode={isDualMode}
           setIsDualMode={setIsDualMode}
-          visibleProviders={visibleProviders}
         />
 
         {/* 📱 移动端伴学智能体选择抽屉 */}

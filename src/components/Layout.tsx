@@ -8,6 +8,7 @@ import {
   BookOpen,
   Boxes,
   CalendarCheck2,
+  CalendarClock,
   ClipboardList,
   ChevronDown,
   ChevronUp,
@@ -17,7 +18,9 @@ import {
   Home,
   Landmark,
   LayoutGrid,
+  Maximize2,
   MessageCircle,
+  Minimize2,
   Music,
   Network,
   PenLine,
@@ -261,6 +264,86 @@ export default function Layout({ children }: LayoutProps) {
   const [keyboardViewport, setKeyboardViewport] = useState<{ height: number; offsetTop: number } | null>(null)
   const [isSoftKeyboardLikelyOpen, setIsSoftKeyboardLikelyOpen] = useState(false)
 
+  // 全站浏览器沉浸全屏状态与友好引导横幅（类原生 App 专注体验）
+  const [isBrowserFullscreen, setIsBrowserFullscreen] = useState(false)
+  const [fullscreenTipDismissed, setFullscreenTipDismissed] = useState<boolean>(() => {
+    try {
+      return localStorage.getItem('coreforge_fullscreen_tip_dismissed') === '1'
+    } catch {
+      return false
+    }
+  })
+
+  const isStandalonePwa =
+    typeof window !== 'undefined' &&
+    Boolean(
+      window.matchMedia?.('(display-mode: standalone)')?.matches ||
+        (window.navigator as any)?.standalone === true
+    )
+
+  const supportsFullscreen =
+    typeof document !== 'undefined' &&
+    Boolean(
+      (document as any).fullscreenEnabled ||
+        (document as any).webkitFullscreenEnabled ||
+        typeof (document.documentElement as any)?.requestFullscreen === 'function' ||
+        typeof (document.documentElement as any)?.webkitRequestFullscreen === 'function'
+    )
+
+  useEffect(() => {
+    const syncFullscreen = () => {
+      const fsEl =
+        document.fullscreenElement ||
+        (document as any).webkitFullscreenElement ||
+        (document as any).mozFullScreenElement ||
+        (document as any).msFullscreenElement
+      setIsBrowserFullscreen(Boolean(fsEl))
+    }
+    syncFullscreen()
+    document.addEventListener('fullscreenchange', syncFullscreen)
+    document.addEventListener('webkitfullscreenchange', syncFullscreen)
+    return () => {
+      document.removeEventListener('fullscreenchange', syncFullscreen)
+      document.removeEventListener('webkitfullscreenchange', syncFullscreen)
+    }
+  }, [])
+
+  const toggleBrowserFullscreen = useCallback(async () => {
+    try {
+      const fsEl =
+        document.fullscreenElement ||
+        (document as any).webkitFullscreenElement ||
+        (document as any).mozFullScreenElement ||
+        (document as any).msFullscreenElement
+      if (!fsEl) {
+        const rootEl = document.documentElement as any
+        if (typeof rootEl.requestFullscreen === 'function') {
+          await rootEl.requestFullscreen()
+        } else if (typeof rootEl.webkitRequestFullscreen === 'function') {
+          await rootEl.webkitRequestFullscreen()
+        }
+        setIsBrowserFullscreen(true)
+      } else {
+        const docAny = document as any
+        if (typeof document.exitFullscreen === 'function') {
+          await document.exitFullscreen()
+        } else if (typeof docAny.webkitExitFullscreen === 'function') {
+          await docAny.webkitExitFullscreen()
+        }
+        setIsBrowserFullscreen(false)
+      }
+    } catch {
+      // 浏览器阻止全屏或设备不支持时静默忽略
+    }
+  }, [])
+
+  const dismissFullscreenTip = useCallback(() => {
+    setFullscreenTipDismissed(true)
+    try {
+      localStorage.setItem('coreforge_fullscreen_tip_dismissed', '1')
+    } catch {}
+  }, [])
+
   // 移动端/平板软键盘弹起时实时适配可视区高度，防止键盘遮挡输入舱与最新消息底端
   useEffect(() => {
     if (!isFullHeightPage) {
@@ -403,14 +486,26 @@ export default function Layout({ children }: LayoutProps) {
 
   const syncNoticeTimerRef = useRef<number | null>(null)
   const networkBannerTimerRef = useRef<number | null>(null)
-  const [networkBanner, setNetworkBanner] = useState<{
-    kind: 'offline' | 'reconnecting' | 'restored'
-    message: string
-  } | null>(() =>
-    typeof navigator !== 'undefined' && navigator.onLine === false
-      ? { kind: 'offline', message: '当前网络已断开，恢复联网后将自动同步' }
-      : null
-  )
+  const [networkState, setNetworkState] = useState<'online' | 'reconnecting' | 'offline' | 'restored'>('online')
+
+  const probeNetworkHealth = useCallback(async () => {
+    try {
+      const controller = new AbortController()
+      const timer = window.setTimeout(() => controller.abort(), 3000)
+      const res = await fetch('/api/health', { cache: 'no-store', signal: controller.signal })
+      window.clearTimeout(timer)
+      if (res.ok) {
+        setNetworkState('online')
+        return true
+      }
+    } catch {
+      // ignore probe errors
+    }
+    if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+      setNetworkState('offline')
+    }
+    return false
+  }, [])
 
   useEffect(() => {
     const clearBannerTimer = () => {
@@ -420,35 +515,40 @@ export default function Layout({ children }: LayoutProps) {
       }
     }
 
-    const showRestoredThenFade = () => {
+    const showRestoredThenOnline = () => {
       clearBannerTimer()
-      setNetworkBanner({ kind: 'restored', message: '网络已恢复连接' })
+      setNetworkState('restored')
       networkBannerTimerRef.current = window.setTimeout(() => {
-        setNetworkBanner(null)
+        setNetworkState('online')
       }, 1800)
     }
 
     const handleOffline = () => {
       clearBannerTimer()
-      setNetworkBanner({ kind: 'offline', message: '当前网络已断开，恢复联网后将自动同步' })
+      // 仅浏览器报告离线时异步探活二次确认，避免假断网误报
+      void probeNetworkHealth()
     }
 
     const handleOnline = () => {
-      showRestoredThenFade()
+      showRestoredThenOnline()
     }
 
     const handleNetworkStatus = (e: Event) => {
-      const detail = (e as CustomEvent<{ state?: string; message?: string }>).detail
+      const detail = (e as CustomEvent<{ state?: string }>).detail
       if (!detail?.state) return
       if (detail.state === 'reconnecting') {
         clearBannerTimer()
-        setNetworkBanner({
-          kind: 'reconnecting',
-          message: detail.message || '服务正在瞬时重连，请稍候（数据安全保留）',
-        })
+        setNetworkState('reconnecting')
       } else if (detail.state === 'online') {
-        showRestoredThenFade()
+        showRestoredThenOnline()
+      } else if (detail.state === 'idle') {
+        clearBannerTimer()
+        setNetworkState(typeof navigator !== 'undefined' && navigator.onLine === false ? 'offline' : 'online')
       }
+    }
+
+    if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+      void probeNetworkHealth()
     }
 
     window.addEventListener('offline', handleOffline)
@@ -462,7 +562,7 @@ export default function Layout({ children }: LayoutProps) {
       window.removeEventListener('online', handleOnline)
       window.removeEventListener('coreforge-network-status', handleNetworkStatus)
     }
-  }, [])
+  }, [probeNetworkHealth])
 
   useVaultEvents((event) => {
     const action = event.type === 'file-changed' ? '文件已更新' : event.type === 'file-added' ? '新笔记加入' : '文件已删除'
@@ -935,6 +1035,34 @@ export default function Layout({ children }: LayoutProps) {
 
             <button
               type="button"
+              onClick={() => void probeNetworkHealth()}
+              aria-label={networkState === 'offline' ? '服务已离线，点击重试' : networkState === 'reconnecting' ? '服务重连中' : '网络状态正常'}
+              title={
+                networkState === 'offline'
+                  ? '网络连接已断开 · 点击重连探测'
+                  : networkState === 'reconnecting'
+                  ? '正在自动重连服务…'
+                  : '服务连接正常'
+              }
+              className={`w-6 h-6 inline-flex items-center justify-center rounded-full border transition-colors shrink-0 cursor-pointer ${
+                networkState === 'offline'
+                  ? 'border-rose-300 bg-rose-50 text-rose-600'
+                  : networkState === 'reconnecting'
+                  ? 'border-amber-300 bg-amber-50 text-amber-600'
+                  : 'border-emerald-200/80 bg-emerald-50/70 text-emerald-600'
+              }`}
+            >
+              {networkState === 'reconnecting' ? (
+                <RefreshCw className="w-3 h-3 animate-spin" />
+              ) : networkState === 'offline' ? (
+                <WifiOff className="w-3 h-3" />
+              ) : (
+                <span className="w-2 h-2 rounded-full bg-emerald-500" />
+              )}
+            </button>
+
+            <button
+              type="button"
               data-tour="btn-mobile-search"
               onClick={() => {
                 setSearchOpen(true)
@@ -973,83 +1101,86 @@ export default function Layout({ children }: LayoutProps) {
 
         {/* ── 💻 平板与桌面端专属全景 Header (保持原电脑端多栏工作台架构) ── */}
         <div className="hidden md:flex mx-auto h-13 sm:h-14 max-w-[1600px] items-center gap-2 lg:gap-3 2xl:gap-4 px-3 sm:px-5 2xl:px-6">
-          {/* Logo & Subframe Pill */}
-          <Link to="/dashboard" className="flex min-w-0 items-center gap-1.5 sm:gap-2 rounded-xl outline-none group select-none shrink-0">
-            <div className="relative flex h-7 w-7 sm:h-8 sm:w-8 items-center justify-center overflow-hidden rounded-lg shadow-xs ring-1 ring-rose-200/70 transition-transform group-hover:scale-105 shrink-0">
-              <img src="/icon-192.png?v=dango" alt="研核图标" className="h-full w-full object-cover" />
-            </div>
-            <div className="flex items-center gap-1.5 min-w-0">
-              <span className="text-sm sm:text-[15px] font-bold tracking-tight text-slate-900 whitespace-nowrap">
-                研核
-              </span>
-              <div 
-                className="hidden 2xl:inline-flex items-center gap-1.5 subframe-pill text-2xs px-2 py-0.5"
-                title={connected ? `知识库已连接：共 ${noteCount ?? 0} 篇笔记` : '知识库离线'}
-              >
-                <span className={`h-1.5 w-1.5 rounded-full ${connected ? 'bg-emerald-500 animate-pulse' : 'bg-rose-500'}`} />
-                <span className="truncate max-w-[80px] 2xl:max-w-[110px]">
-                  {connected ? `${noteCount ?? ''} 篇在线` : '离线'}
-                </span>
+          <div className="flex items-center gap-2 shrink-0">
+            {/* Logo & Subframe Pill */}
+            <Link to="/dashboard" className="flex min-w-0 items-center gap-1.5 sm:gap-2 rounded-xl outline-none group select-none shrink-0">
+              <div className="relative flex h-7 w-7 sm:h-8 sm:w-8 items-center justify-center overflow-hidden rounded-lg shadow-xs ring-1 ring-rose-200/70 transition-transform group-hover:scale-105 shrink-0">
+                <img src="/icon-192.png?v=dango" alt="研核图标" className="h-full w-full object-cover" />
               </div>
-            </div>
-          </Link>
-
-          {(canGoBack || canGoForward) && (
-            <div className="inline-flex items-center gap-1 shrink-0">
-              {canGoBack && (
-                <button
-                  type="button"
-                  onClick={handleGoBack}
-                  className={`inline-flex items-center justify-center gap-1 h-8 px-2.5 rounded-lg border text-xs font-semibold leading-none transition-all active:scale-95 shrink-0 cursor-pointer ${historyNavBtnThemeClass}`}
-                  title="返回上一界面 (Alt + ←)"
-                  aria-label="返回上一界面"
+              <div className="flex items-center gap-1.5 min-w-0">
+                <span className="text-sm sm:text-[15px] font-bold tracking-tight text-slate-900 whitespace-nowrap">
+                  研核
+                </span>
+                <div
+                  className="hidden 2xl:inline-flex items-center gap-1.5 subframe-pill text-2xs px-2 py-0.5"
+                  title={connected ? `知识库已连接：共 ${noteCount ?? 0} 篇笔记` : '知识库离线'}
                 >
-                  <ArrowLeft className="w-3.5 h-3.5" />
-                  <span>返回</span>
-                </button>
-              )}
-              {canGoForward && (
-                <button
-                  type="button"
-                  onClick={handleGoForward}
-                  className={`inline-flex items-center justify-center gap-1 h-8 ${
-                    canGoBack ? 'px-2 lg:px-2.5' : 'px-2.5'
-                  } rounded-lg border text-xs font-semibold leading-none transition-all active:scale-95 shrink-0 cursor-pointer ${historyNavBtnThemeClass}`}
-                  title="前进至下一界面 (Alt + →)"
-                  aria-label="前进至下一界面"
-                >
-                  <span className={canGoBack ? 'hidden lg:inline' : ''}>前进</span>
-                  <ArrowRight className="w-3.5 h-3.5" />
-                </button>
-              )}
-            </div>
-          )}
+                  <span className={`h-1.5 w-1.5 rounded-full ${connected ? 'bg-emerald-500 animate-pulse' : 'bg-rose-500'}`} />
+                  <span className="truncate max-w-[80px] 2xl:max-w-[110px]">
+                    {connected ? `${noteCount ?? ''} 篇在线` : '离线'}
+                  </span>
+                </div>
+              </div>
+            </Link>
 
-          {/* 桌面与平板端常驻微缩倒计时胶囊 */}
-          <div
-            className={`inline-flex items-center gap-1.5 h-7 px-2 lg:px-2.5 rounded-full border text-[11px] lg:text-xs font-semibold leading-none tabular-nums shrink-0 transition-colors ${
-              isEyecare
-                ? 'bg-[#EBF0E7] border-[#c5d9c0] text-[#1b4332]'
-                : isDark
-                ? 'bg-white/[0.05] border-[#f27f24]/35 text-[#f9ae65]'
-                : isMinimal
-                ? 'bg-zinc-100 border-zinc-200 text-zinc-800'
-                : 'bg-amber-50/90 border-amber-200/80 text-amber-900'
-            }`}
-            title={`${countdown.targetLabel}（${countdown.displayDate}）`}
-          >
-            <span
-              className={`w-1.5 h-1.5 rounded-full animate-pulse shrink-0 ${
-                isEyecare ? 'bg-[#2D6A4F]' : isDark ? 'bg-[#f27f24]' : isMinimal ? 'bg-zinc-700' : 'bg-amber-500'
+            {(canGoBack || canGoForward) && (
+              <div className="inline-flex items-center gap-1 shrink-0">
+                {canGoBack && (
+                  <button
+                    type="button"
+                    onClick={handleGoBack}
+                    className={`inline-flex items-center justify-center gap-1 h-8 px-2.5 rounded-lg border text-xs font-semibold leading-none transition-all active:scale-95 shrink-0 cursor-pointer ${historyNavBtnThemeClass}`}
+                    title="返回上一界面 (Alt + ←)"
+                    aria-label="返回上一界面"
+                  >
+                    <ArrowLeft className="w-3.5 h-3.5 shrink-0" />
+                    <span>返回</span>
+                  </button>
+                )}
+                {canGoForward && (
+                  <button
+                    type="button"
+                    onClick={handleGoForward}
+                    className={`inline-flex items-center justify-center gap-1 h-8 ${
+                      canGoBack ? 'px-2 lg:px-2.5' : 'px-2.5'
+                    } rounded-lg border text-xs font-semibold leading-none transition-all active:scale-95 shrink-0 cursor-pointer ${historyNavBtnThemeClass}`}
+                    title="前进至下一界面 (Alt + →)"
+                    aria-label="前进至下一界面"
+                  >
+                    <span className={canGoBack ? 'hidden lg:inline' : ''}>前进</span>
+                    <ArrowRight className="w-3.5 h-3.5 shrink-0" />
+                  </button>
+                )}
+              </div>
+            )}
+
+            {/* 桌面与平板端常驻微缩倒计时胶囊（<1280px 自动收敛为紧凑图标徽章） */}
+            <div
+              className={`inline-flex items-center gap-1.5 h-7 px-2 xl:px-2.5 rounded-full border text-[11px] xl:text-xs font-semibold leading-none tabular-nums shrink-0 transition-colors ${
+                isEyecare
+                  ? 'bg-[#EBF0E7] border-[#c5d9c0] text-[#1b4332]'
+                  : isDark
+                  ? 'bg-white/[0.05] border-[#f27f24]/35 text-[#f9ae65]'
+                  : isMinimal
+                  ? 'bg-zinc-100 border-zinc-200 text-zinc-800'
+                  : 'bg-amber-50/90 border-amber-200/80 text-amber-900'
               }`}
-            />
-            <span className="whitespace-nowrap">
-              <span className="hidden lg:inline">距</span>初试 <strong className="font-extrabold">{countdown.days}</strong> 天
-            </span>
+              title={`${countdown.targetLabel}（${countdown.displayDate}）· 距初试 ${countdown.days} 天`}
+            >
+              <CalendarClock
+                className={`w-3.5 h-3.5 shrink-0 ${
+                  isEyecare ? 'text-[#2D6A4F]' : isDark ? 'text-[#f27f24]' : isMinimal ? 'text-zinc-700' : 'text-amber-600'
+                }`}
+              />
+              <span className="xl:hidden font-bold">{countdown.days}d</span>
+              <span className="hidden xl:inline whitespace-nowrap">
+                距初试 <strong className="font-extrabold">{countdown.days}</strong> 天
+              </span>
+            </div>
           </div>
 
-          {/* ── 6 核心模块主导航 (总览 + 笔记编辑 + 刷题 + 专项 + 研学 + AI伴学) ── */}
-          <nav className="ml-1.5 lg:ml-2.5 2xl:ml-4 mr-1.5 lg:mr-2.5 2xl:mr-4 hidden flex-1 items-center justify-center gap-1 lg:gap-1.5 xl:gap-2.5 2xl:gap-3 md:flex min-w-0" aria-label="主导航">
+          {/* ── 6 核心模块主导航 (独立弹性容器，防挤压折行) ── */}
+          <nav className="ml-1 lg:ml-2 2xl:ml-4 mr-1 lg:mr-2 2xl:mr-4 hidden flex-1 items-center justify-center gap-1 lg:gap-1.5 xl:gap-2.5 2xl:gap-3 md:flex min-w-0 overflow-hidden" aria-label="主导航">
             {/* 1. 总览 */}
             <NavLink
               to="/dashboard"
@@ -1239,8 +1370,49 @@ export default function Layout({ children }: LayoutProps) {
             </NavLink>
           </nav>
 
-          {/* ── 右侧极简工具矩阵：视觉风格、搜索 ⌘K、使用手册、算力积分与更多功能 ── */}
-          <div className="ml-auto flex items-center gap-2 xl:gap-2.5 shrink-0">
+          {/* ── 右侧极简工具矩阵：视觉风格、搜索 ⌘K、使用手册、内嵌网络点与更多功能 ── */}
+          <div className="ml-auto flex items-center gap-1.5 xl:gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={() => void probeNetworkHealth()}
+              role="status"
+              aria-live="polite"
+              title={
+                networkState === 'offline'
+                  ? '当前离线，点击重试连接'
+                  : networkState === 'reconnecting'
+                  ? '服务正在瞬时重连'
+                  : networkState === 'restored'
+                  ? '连接已恢复'
+                  : `知识库已连接 · ${noteCount ?? 0} 篇笔记`
+              }
+              className={`inline-flex items-center gap-1.5 h-7 px-2 rounded-full border text-[11px] font-medium transition-colors shrink-0 cursor-pointer ${
+                networkState === 'offline'
+                  ? 'border-rose-300/80 bg-rose-50/90 text-rose-700 dark:border-rose-500/40 dark:bg-rose-500/10 dark:text-rose-300'
+                  : networkState === 'reconnecting'
+                  ? 'border-amber-300/80 bg-amber-50/90 text-amber-800 dark:border-amber-500/40 dark:bg-amber-500/10 dark:text-amber-300'
+                  : 'border-emerald-200/80 bg-emerald-50/70 text-emerald-700 dark:border-emerald-500/30 dark:bg-emerald-500/10 dark:text-emerald-300'
+              }`}
+            >
+              {networkState === 'reconnecting' ? (
+                <>
+                  <RefreshCw className="h-3 w-3 animate-spin shrink-0" />
+                  <span className="hidden xl:inline">重连</span>
+                </>
+              ) : networkState === 'offline' ? (
+                <>
+                  <WifiOff className="h-3 w-3 shrink-0" />
+                  <span>离线</span>
+                </>
+              ) : networkState === 'restored' ? (
+                <>
+                  <CheckCircle2 className="h-3 w-3 shrink-0" />
+                  <span className="hidden xl:inline">已恢复</span>
+                </>
+              ) : (
+                <span className="h-2 w-2 rounded-full bg-emerald-500 shrink-0" />
+              )}
+            </button>
 
             {/* 0. 极简单一主题切换按钮（点击弹出 4 选 1 浮动风格菜单） */}
             <div ref={themeMenuRef} className="relative shrink-0">
@@ -1328,6 +1500,28 @@ export default function Layout({ children }: LayoutProps) {
                 ⌘K
               </kbd>
             </button>
+
+            {/* 1.5 浏览器沉浸全屏开关 */}
+            {supportsFullscreen && !isStandalonePwa && (
+              <button
+                type="button"
+                onClick={toggleBrowserFullscreen}
+                aria-label={isBrowserFullscreen ? '退出全屏模式' : '开启全屏沉浸模式'}
+                title={isBrowserFullscreen ? '退出浏览器全屏模式 (ESC)' : '开启全屏沉浸模式（隐藏浏览器地址栏）'}
+                className={`inline-flex items-center gap-1 h-8 px-2 rounded-xl border text-xs font-medium shadow-xs transition-all cursor-pointer active:scale-95 shrink-0 ${
+                  isBrowserFullscreen
+                    ? 'border-indigo-300 bg-indigo-50/90 text-indigo-700 hover:bg-indigo-100/80'
+                    : 'border-slate-200/80 bg-slate-50/80 hover:bg-white hover:border-slate-300 text-slate-500 hover:text-slate-800'
+                }`}
+              >
+                {isBrowserFullscreen ? (
+                  <Minimize2 className="h-3.5 w-3.5 text-indigo-600 shrink-0" />
+                ) : (
+                  <Maximize2 className="h-3.5 w-3.5 text-slate-400 shrink-0" />
+                )}
+                <span className="hidden 2xl:inline">{isBrowserFullscreen ? '退出全屏' : '全屏'}</span>
+              </button>
+            )}
 
             {/* 2. 手机 / 平板跨端研学常驻胶囊 */}
             <button
@@ -1761,6 +1955,32 @@ export default function Layout({ children }: LayoutProps) {
                   <span>细致导览</span>
                 </button>
               </div>
+              {supportsFullscreen && !isStandalonePwa && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMobileNavOpen(false)
+                    toggleBrowserFullscreen()
+                  }}
+                  className={`w-full flex items-center justify-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-bold active:scale-[0.98] transition-transform cursor-pointer ${
+                    isBrowserFullscreen
+                      ? 'bg-amber-50/90 border-amber-200 text-amber-800'
+                      : 'bg-emerald-50/80 border-emerald-200/80 text-emerald-700'
+                  }`}
+                >
+                  {isBrowserFullscreen ? (
+                    <>
+                      <Minimize2 className="h-3.5 w-3.5 text-amber-600" />
+                      <span>退出全屏模式</span>
+                    </>
+                  ) : (
+                    <>
+                      <Maximize2 className="h-3.5 w-3.5 text-emerald-600" />
+                      <span>开启全屏沉浸（隐藏地址栏）</span>
+                    </>
+                  )}
+                </button>
+              )}
 
               {/* Core Modules */}
               <div>
@@ -1849,28 +2069,6 @@ export default function Layout({ children }: LayoutProps) {
               }`
             : 'min-h-[calc(100dvh-2.75rem)] pb-[calc(5.5rem+env(safe-area-inset-bottom,0px))] md:pb-8'
       }`}>
-        {networkBanner && (
-          <div
-            role="status"
-            aria-live="polite"
-            className={`fixed left-1/2 -translate-x-1/2 top-[3.35rem] sm:top-[3.9rem] z-40 flex items-center gap-2 rounded-full border px-3.5 py-1.5 text-2xs sm:text-xs font-medium shadow-lg backdrop-blur-xl animate-fade-in-up ${
-              networkBanner.kind === 'offline'
-                ? 'border-rose-300/80 bg-rose-50/95 text-rose-700 dark:border-rose-500/40 dark:bg-slate-900/95 dark:text-rose-300'
-                : networkBanner.kind === 'reconnecting'
-                ? 'border-amber-300/80 bg-amber-50/95 text-amber-800 dark:border-amber-500/40 dark:bg-slate-900/95 dark:text-amber-300'
-                : 'border-emerald-300/80 bg-emerald-50/95 text-emerald-700 dark:border-emerald-500/40 dark:bg-slate-900/95 dark:text-emerald-300'
-            }`}
-          >
-            {networkBanner.kind === 'offline' ? (
-              <WifiOff className="h-3.5 w-3.5 shrink-0" />
-            ) : networkBanner.kind === 'reconnecting' ? (
-              <RefreshCw className="h-3.5 w-3.5 shrink-0 animate-spin" />
-            ) : (
-              <CheckCircle2 className="h-3.5 w-3.5 shrink-0" />
-            )}
-            <span className="truncate max-w-[260px] sm:max-w-xs">{networkBanner.message}</span>
-          </div>
-        )}
         {syncNotice && (
           <div className="fixed right-3 sm:right-5 top-[3.5rem] sm:top-[4rem] z-30 flex items-center gap-2 rounded-full border border-emerald-200 bg-white/95 px-3 py-1 sm:px-3.5 sm:py-1.5 text-2xs sm:text-xs font-medium text-emerald-700 shadow-xl backdrop-blur-xl animate-fade-in-up">
             <AlertCircle className="h-3.5 w-3.5 shrink-0" />
@@ -1882,6 +2080,34 @@ export default function Layout({ children }: LayoutProps) {
             ? 'flex-1 h-full min-h-0 p-0 sm:px-4 sm:py-2.5 overflow-hidden flex flex-col'
             : 'px-2.5 py-2.5 sm:px-6 sm:py-6 lg:px-8 lg:py-7'
         }`}>
+          {supportsFullscreen && !isStandalonePwa && !isBrowserFullscreen && !fullscreenTipDismissed && !isFullHeightPage && (
+            <div className="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-indigo-200/75 bg-gradient-to-r from-indigo-50/95 via-white to-sky-50/90 dark:from-indigo-950/50 dark:via-slate-900 dark:to-slate-900 dark:border-indigo-800/70 px-3.5 py-2 text-xs shadow-2xs">
+              <div className="flex items-center gap-2 min-w-0">
+                <span className="inline-flex items-center justify-center w-6 h-6 rounded-lg bg-indigo-600 text-white shrink-0">
+                  <Maximize2 className="w-3.5 h-3.5" />
+                </span>
+                <span className="text-slate-700 dark:text-slate-200 font-medium leading-snug">
+                  建议开启<strong className="text-indigo-700 dark:text-indigo-300 font-bold">「沉浸全屏模式」</strong>隐藏浏览器地址栏，刷题、读刊与看图更专注（随时可退出）
+                </span>
+              </div>
+              <div className="flex items-center gap-1.5 shrink-0 ml-auto">
+                <button
+                  type="button"
+                  onClick={toggleBrowserFullscreen}
+                  className="px-2.5 py-1 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-[11px] font-bold shadow-xs transition-all cursor-pointer active:scale-95"
+                >
+                  开启全屏
+                </button>
+                <button
+                  type="button"
+                  onClick={dismissFullscreenTip}
+                  className="px-2 py-1 rounded-xl border border-slate-200/90 dark:border-slate-700 bg-white/90 dark:bg-slate-800 text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200 text-[11px] font-medium transition-colors cursor-pointer"
+                >
+                  关闭
+                </button>
+              </div>
+            </div>
+          )}
           {children}
         </div>
       </main>
@@ -1943,12 +2169,12 @@ export default function Layout({ children }: LayoutProps) {
                   <tab.icon className="h-3.5 w-3.5" />
                 </div>
                 <span
-                  className={`text-2xs tracking-tight mt-0.5 transition-colors flex items-center gap-0.5 ${
+                  className={`relative inline-flex items-center justify-center text-2xs tracking-tight mt-0.5 transition-colors ${
                     active ? (isEyecare ? 'text-emerald-900 font-extrabold' : isDark ? 'text-[#f9ae65] font-extrabold' : 'text-slate-900 font-extrabold') : 'text-slate-500 font-medium'
                   }`}
                 >
                   <span>{tab.label}</span>
-                  <ChevronUp className={`w-2 h-2 transition-transform duration-200 ${mobileSubjectOpen ? 'rotate-180' : ''}`} />
+                  <ChevronUp className={`absolute -right-2.5 top-1/2 -translate-y-1/2 w-2 h-2 transition-transform duration-200 ${mobileSubjectOpen ? 'rotate-180' : ''}`} />
                 </span>
               </button>
             )
