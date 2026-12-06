@@ -1,5 +1,25 @@
 export type UserRole = 'admin' | 'editor' | 'student'
 
+export type MathTrack = 'math_1' | 'math_2' | 'math_3' | 'none'
+export type EnglishTrack = 'english_1' | 'english_2' | 'none'
+export type PoliticsTrack = 'politics' | 'none'
+export type MajorTrack = 'cs_408' | 'custom' | 'none'
+export type ExamProfilePresetId = 'cs_academic' | 'cs_pro' | 'engineering' | 'economics' | 'humanities' | 'custom'
+export type StudyStageLevel = 'foundation' | 'reinforcement' | 'sprint' | 'retake'
+
+export interface ExamProfile {
+  presetId?: ExamProfilePresetId
+  math: MathTrack
+  english: EnglishTrack
+  politics: PoliticsTrack
+  major: MajorTrack
+  customMajorSubjects?: string[]
+  examYear?: number
+  stage?: StudyStageLevel
+  configured: boolean
+  updatedAt?: string
+}
+
 export interface UserProfile {
   id: string
   username: string
@@ -8,6 +28,7 @@ export interface UserProfile {
   points?: number
   recoveryCode?: string
   lastCheckinAt?: string
+  examProfile?: ExamProfile | null
   createdAt?: string
   updatedAt?: string
 }

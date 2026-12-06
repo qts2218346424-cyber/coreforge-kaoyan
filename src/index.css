@@ -1515,13 +1515,14 @@ html {
   transition: background-color 200ms ease, color 200ms ease, box-shadow 200ms ease;
 }
 
-.flagship-segmented-dark-pill:hover {
+.flagship-segmented-dark-pill:not(.flagship-segmented-dark-pill-active):hover {
   color: #ffffff;
 }
 
-.flagship-segmented-dark-pill-active {
+.flagship-segmented-dark-pill.flagship-segmented-dark-pill-active,
+.flagship-segmented-dark-pill.flagship-segmented-dark-pill-active:hover {
   background-color: #f7f8f8;
-  color: #08090a;
+  color: #07080a;
   font-weight: 600;
   box-shadow: 0 2px 10px rgba(0, 0, 0, 0.28);
 }

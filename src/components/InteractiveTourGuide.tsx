@@ -1,349 +1,23 @@
-import { createPortal } from 'react-dom'
-import { useState, useEffect, useCallback, useMemo } from 'react'
-import { useNavigate, useLocation } from 'react-router-dom'
+import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useNavigate } from 'react-router-dom'
 import {
-  Compass,
-  X,
-  ChevronLeft,
-  ChevronRight,
-  ChevronDown,
   ArrowRight,
+  Check,
   CheckCircle2,
-  Circle,
-  Sparkles,
   ClipboardList,
-  GraduationCap,
-  Network,
-  MessageCircle,
-  Home,
-  Minimize2,
-  Maximize2,
-  Flame,
-  Play,
-  Send,
-  MoveHorizontal,
-  Lightbulb,
-  BookOpen,
-  Cpu,
-  PenLine,
-  FileEdit,
-  Crosshair,
-  RotateCcw,
+  Compass,
   Layers,
-  MapPin,
-  Award,
-  Zap,
-  ListChecks,
+  RotateCw,
+  SlidersHorizontal,
+  Sparkles,
+  Target,
+  Timer,
+  X,
 } from 'lucide-react'
-import { useAudioContext } from '../contexts/AudioContext'
-import { ALL_RADIO_STATIONS } from '../data/ambientSounds'
-import { useIsMobile } from '../hooks/useIsMobile'
-
-export interface TourStep {
-  id: number
-  isCore?: boolean // 是否纳入「5站极速精华路线」
-  title: string
-  route: string
-  icon: any
-  badge: string
-  highlightColor: string
-  summary: string
-  whereHint: string
-  checklist: string[]
-  tips: string[]
-  targetSelectors?: string[]
-  pointerLabel?: string
-  actionLabel?: string
-  actionType?:
-    | 'play_music'
-    | 'ask_ai'
-    | 'open_quicknote'
-    | 'inspect_mastery'
-    | 'open_quiz'
-    | 'open_errors'
-    | 'open_study'
-    | 'open_coursewares'
-    | 'open_flashcards'
-    | 'open_politics'
-    | 'open_editor'
-  sampleQuestions?: string[]
-}
-
-export function buildTourSteps(isTouchPrimary: boolean): TourStep[] {
-  return [
-  {
-    id: 1,
-    isCore: true,
-    title: '首页全景总台 · 每日冲刺起点',
-    route: '/dashboard',
-    icon: Home,
-    badge: '必看核心 · 每日总览',
-    highlightColor: 'text-indigo-700 bg-indigo-50 border-indigo-200',
-    summary:
-      '每天打开研核先看一眼这里：今日学习任务（自动核销做题/背词/闪卡进度）、智能学习计划、408 与数学优先的四核直达舱以及每日积分打卡全部就绪。',
-    whereHint: '点击顶部导航栏「总览」（手机端底部第 1 个「首页」图标）',
-    checklist: [
-      '先看「今日学习任务」与智能学习计划进度（刷题/背词/闪卡达标后自动核销）',
-      '浏览 408 / 数学优先的四核学科研习室直达卡',
-      '点击顶栏右上角「算力积分」徽章可每日签到领免费积分',
-    ],
-    tips: ['顶栏右侧风格胶囊支持一键切换「极简 / 鲜艳 / 护眼 / 暗黑」四种舒适主题'],
-    targetSelectors: ['[data-tour="nav-dashboard"]', '[data-tour="nav-mobile-home"]'],
-    pointerLabel: '点这里随时回到首页总览总台',
-    actionLabel: '切换到首页工作台看看',
-  },
-  {
-    id: 2,
-    isCore: false,
-    title: '全站极速搜索 & 极速随手记',
-    route: '/dashboard',
-    icon: PenLine,
-    badge: '效率神器 · 灵感不中断',
-    highlightColor: 'text-emerald-700 bg-emerald-50 border-emerald-200',
-    summary: isTouchPrimary
-      ? '想找某道真题或定理轻点顶栏放大镜「搜索」一秒定位；刷题半路冒出好思路或易错结论，唤出「随手记」侧栏写完即存，绝不打断做题节奏。'
-      : '想找某道真题或定理点击顶栏「搜索」（或按 Ctrl+K）一秒定位；刷题半路冒出好思路或易错结论，唤出「随手记」侧栏写完即存，绝不打断做题节奏。',
-    whereHint: isTouchPrimary
-      ? '顶栏放大镜「搜索」按钮；「研学百宝箱 → 极速随手记」（手机端「全部 → 极速随手记」）'
-      : '顶栏「搜索...」按钮（支持 Ctrl+K）；「研学百宝箱 → 极速随手记」',
-    checklist: [
-      '点击下方体验按钮当场滑出「随手记」闪电便签抽屉',
-      '试着点选顶部学科胶囊（如 408、高数）自动打好分类标签',
-      isTouchPrimary
-        ? '点按顶栏右上角放大镜「搜索」按钮，随时秒搜全站笔记与历年真题'
-        : '在全站任意界面点顶栏「搜索」（或按 Ctrl+K）都能秒搜笔记与历年真题',
-    ],
-    tips: [
-      isTouchPrimary
-        ? '随手记支持直接传图与一键插公式，自动归档至「随手记」目录'
-        : '随手记支持直接粘贴截图与插入公式，自动归档至本地「随手记」目录',
-    ],
-    targetSelectors: ['[data-tour="btn-search"]', '[data-tour="btn-mobile-search"]'],
-    pointerLabel: isTouchPrimary ? '全站极速搜索入口（轻点即可秒搜）' : '全站极速搜索入口（点击或按 Ctrl+K）',
-    actionLabel: '立即弹出随手记抽屉试试',
-    actionType: 'open_quicknote',
-  },
-  {
-    id: 3,
-    isCore: true,
-    title: '刷题中心 · 历年整卷、答题卡与草稿纸',
-    route: '/quiz',
-    icon: ClipboardList,
-    badge: '必看核心 · 刷真题主阵地',
-    highlightColor: 'text-amber-800 bg-amber-50 border-amber-200',
-    summary:
-      '收录 408（2009–2026 共 18 套）与考研数学（2004–2026 完整整卷及经典卷）近 20 年真题！支持整卷模考、52 大题型专项（可仅刷真题）、自由抽题，解析区内置跨年同考点「举一反三」串联与演草白板。',
-    whereHint: '点击顶部导航栏「刷题中心」（手机端底部点「刷题」）',
-    checklist: [
-      '查看顶部的 4 大模式标签（真题整卷 / 题型专项 / 自由组卷 / 错题本）',
-      '在「题型专项」可开启「仅刷历年真题」，或点击「自由组卷 → 立即开始」进入沉浸做题面板',
-      '查看解析时留意底部的「举一反三 · 历年同考点真题串联」，支持一键连刷跨年同源题',
-    ],
-    tips: [
-      isTouchPrimary
-        ? '做题卡壳时直接轻点题目旁的「追问 AI」按钮，导师直接盯着当前题干给你拆解步骤！'
-        : '做题卡壳时点「追问 AI」（电脑端也可按 Ctrl+J），导师直接盯着当前题干给你拆解步骤！',
-    ],
-    targetSelectors: ['[data-tour="nav-quiz"]', '[data-tour="nav-mobile-quiz"]'],
-    pointerLabel: '刷真题与专项模考主阵地：刷题中心',
-    actionLabel: '前往刷题中心实景体验',
-    actionType: 'open_quiz',
-  },
-  {
-    id: 4,
-    isCore: false,
-    title: '智能错题本 · 纸质册 3 步秒录 & 自动挂考点',
-    route: '/quiz?tab=errors',
-    icon: Flame,
-    badge: '查漏闭环 · 1/3/7/15 天进阶',
-    highlightColor: 'text-rose-700 bg-rose-50 border-rose-200',
-    summary:
-      '刷题答错自动按三维错因归档并挂入对应考点页的「易错点」！刷 1000 题、880 等纸质习题册支持 3 步秒录，按 1/3/7/15 天科学间隔自动提醒重练。',
-    whereHint: '在「刷题中心」顶部栏点击第 4 个「错题本」标签',
-    checklist: [
-      '浏览错题列表中的原选答案对比与分步踩分解析，查看自动同步的考点「易错点」',
-      '试试「纸质习题册录入」：选书目、填页码题号与错因，3 步完成建档按 1/3/7/15 天排期',
-      '点击「错题重练」或「AI 变式强化」，彻底拔除顽固错题',
-    ],
-    tips: ['在交卷结算页点击「存入错题本」可将典型难题一键保存为双链 Markdown 笔记'],
-    targetSelectors: ['[data-tour="nav-quiz"]', '[data-tour="nav-mobile-quiz"]'],
-    pointerLabel: '智能错题本位于「刷题中心」第 4 个标签',
-    actionLabel: '直达智能错题本面板',
-    actionType: 'open_errors',
-  },
-  {
-    id: 5,
-    isCore: false,
-    title: '研学中心 · 讲义、PDF双栏啃书与提取',
-    route: '/study',
-    icon: BookOpen,
-    badge: '啃书神器 · 8合1研学舱',
-    highlightColor: 'text-blue-700 bg-blue-50 border-blue-200',
-    summary:
-      '集结核心讲义、PDF 电子教材书架、仿真课件、记忆闪卡与研学进度诊断。支持高清 PDF 双栏伴读，并能从教材讲义中一键智能提取题库与闪卡！',
-    whereHint: '点击顶部导航栏「研学中心」（手机端底部点「研学」）',
-    checklist: [
-      '浏览各科「核心讲义」或切换到「仿真课件 & 资料」打开高清 PDF 阅读器',
-      '试试右上角「记批注」透明荧光笔画板，直接在讲义上圈画重点',
-      '点开「研学进度」查看各科复习阶段诊断、待复盘任务与每日备考节奏',
-    ],
-    tips: ['支持导入你自己的名师 PDF 讲义或押题卷，一键提取知识点卡片入库'],
-    targetSelectors: ['[data-tour="nav-study"]', '[data-tour="nav-mobile-study"]'],
-    pointerLabel: '讲义、PDF教材、课件与闪卡都在「研学中心」',
-    actionLabel: '前往研学中心总台',
-    actionType: 'open_study',
-  },
-  {
-    id: 6,
-    isCore: true,
-    title: '22+ 动态仿真课件 & SM-2 记忆闪卡',
-    route: '/study?tab=coursewares',
-    icon: Cpu,
-    badge: '必看核心 · 动画破难点',
-    highlightColor: 'text-cyan-800 bg-cyan-50 border-cyan-200',
-    summary:
-      'AVL/红黑树旋转、LRU 页面置换、TCP 拥塞窗口与泰勒逼近全都可单步回放、自定义填数据推演！搭配「记忆闪卡」在遗忘临界点自动提醒复盘。',
-    whereHint: '在「研学中心」子标签点击「仿真课件」或「记忆闪卡」',
-    checklist: [
-      '点开任意一个仿真实验（如 AVL 树或页面置换），体验单步前进与代码同步高亮',
-      '试着修改输入测试序列，亲眼观察算法指针与数据结构每一步如何演变',
-      '顺手切到旁边「记忆闪卡」翻开一张卡片，体验「生疏/模糊/掌握」智能排期',
-    ],
-    tips: ['408 综合算法与机理大题亲手跑一遍动画，比死背十遍文字记得更牢'],
-    targetSelectors: ['[data-tour="nav-study"]', '[data-tour="nav-mobile-study"]'],
-    pointerLabel: '动画仿真课件与抗遗忘闪卡入口',
-    actionLabel: '一键直达动态仿真课件区',
-    actionType: 'open_coursewares',
-  },
-  {
-    id: 7,
-    isCore: false,
-    title: '独立记忆闪卡 · 一站式闯关背诵',
-    route: '/study?tab=flashcards',
-    icon: GraduationCap,
-    badge: '科学记忆 · 个人独立卡库',
-    highlightColor: 'text-teal-800 bg-teal-50 border-teal-200',
-    summary:
-      '每位用户独享个人闪卡库（与编辑器内 :: / {{}} 行内卡片实时双向同步），点「开始背诵 · 闪卡闯关」即可按科目/章节抽卡，复习时点「原笔记 L<行号>」一键跳回原笔记对应行！',
-    whereHint: '在「研学中心」子导航栏点击「记忆闪卡」',
-    checklist: [
-      '点击顶部橙色主按钮「开始背诵 · 闪卡闯关」，按科目/章节抽取卡片',
-      '自由切换「速认翻卡」或「四选一速答」模式，错卡自动回炉巩固',
-      '在笔记编辑器写 :: 或 {{}} 会自动同步入库，卡片底部点「原笔记 L<行号>」可一键回跳',
-    ],
-    tips: ['在笔记编辑器或考研背词页，均可把重点公式和难词一键转存为闪卡'],
-    targetSelectors: ['[data-tour="nav-study"]', '[data-tour="nav-mobile-study"]'],
-    pointerLabel: '每日抗遗忘闪卡队列入口',
-    actionLabel: '切换到记忆闪卡体验翻转',
-    actionType: 'open_flashcards',
-  },
-  {
-    id: 8,
-    isCore: true,
-    title: '红黄绿掌握热力图 & 提分急救舱',
-    route: '/graph',
-    icon: Network,
-    badge: '必看核心 · 靶向排雷星图',
-    highlightColor: 'text-purple-800 bg-purple-50 border-purple-200',
-    summary:
-      '两张王牌视图：在「掌握热力图」一眼揪出闪烁红灯盲区，点红点即开急救舱看课件+练5题救绿；切到「关系图谱」纵览全库双链脉络！',
-    whereHint: '顶栏「研学百宝箱 → 知识图谱网络」（手机端底部「全部 → 知识图谱」）',
-    checklist: [
-      isTouchPrimary
-        ? '切换「掌握热力图」与「双链关系网」，双指捏合缩放、单指拖拽漫游星图'
-        : '切换「掌握热力图」与「双链关系网」，用滚轮缩放或拖拽漫游星图',
-      '轻点任意闪烁红色盲区节点，体验弹出「提分急救舱」5 题靶向突击',
-      isTouchPrimary
-        ? '在关系图谱轻点任意节点，直接在侧边抽屉就地阅读原笔记'
-        : '在关系图谱双击或点选任意节点，在右侧抽屉直接就地阅读原笔记',
-    ],
-    tips: ['带橙色呼吸边框的圆点是尚未连线的孤岛笔记，建议用 [[双链]] 织入主干网'],
-    targetSelectors: ['[data-tour="btn-more"]', '[data-tour="nav-mobile-all"]'],
-    pointerLabel: '热力图与双链星空图位于「研学百宝箱」菜单',
-    actionLabel: '打开热力星图并查看诊断说明',
-    actionType: 'inspect_mastery',
-  },
-  {
-    id: 9,
-    isCore: false,
-    title: '一考点一页 & 行内写卡 · 考纲骨架 × 费曼追问',
-    route: '/editor',
-    icon: FileEdit,
-    badge: '知识大脑 · 100%本地主权',
-    highlightColor: 'text-sky-800 bg-sky-50 border-sky-200',
-    summary:
-      '点击「考纲骨架」按 408/数英政自动建页，统一五段结构告别挑模板；输入 / 呼出快捷菜单或写 :: / {{}} 保存即入 SM-2，支持 AI 费曼追问漏洞、导入讲义立弹 5 题检测与 Obsidian 双向同步！',
-    whereHint: '点击顶部主导航「笔记编辑」（手机端「全部 → 笔记编辑」）',
-    checklist: [
-      '点击顶栏「考纲骨架」选择科目，一键生成按考纲章节排好的「一考点一页」骨架',
-      isTouchPrimary
-        ? '输入 / 弹出快捷菜单（或点工具栏快捷按钮），写好 问题 :: 答案 / {{挖空}} 后点「保存」即入 SM-2'
-        : '在编辑区输入 / 弹出快捷菜单，或手写 问题 :: 答案 / {{挖空}}，点击保存（或 Ctrl+S）即入 SM-2 队列',
-      '写完「我的理解」点「AI 费曼追问」查漏，再点下方按钮开启 7 步编辑器专属精讲导览',
-    ],
-    tips: ['所有笔记以通用 .md 纯文本落盘本机硬盘，绝无封闭格式锁定'],
-    targetSelectors: ['[data-tour="nav-editor"]', '[data-tour="nav-mobile-all"]'],
-    pointerLabel: '双链 Markdown 笔记工作台入口',
-    actionLabel: '进入笔记工作台并开启专属导览',
-    actionType: 'open_editor',
-  },
-  {
-    id: 10,
-    isCore: false,
-    title: '全新背词巡航默写 & 1839–2026 史纲地图',
-    route: '/english',
-    icon: Layers,
-    badge: '公共课王牌 · 语政双绝杀',
-    highlightColor: 'text-rose-700 bg-rose-50 border-rose-200',
-    summary:
-      '考研英语配齐整卷点词即查、20分制 AI 四维精批与「拼写默写 + 耳机随身巡航背词」；考研政治升级 1839–2026 矢量中国地图、同城史实联动与“十五五”时政千题！',
-    whereHint: '点击顶部导航栏「学科专项」下拉菜单（手机端底部点「背词」或首页卡片）',
-    checklist: [
-      '打开「学科专项」菜单，认识 408、数学、政治、英语、背词五大独立入口',
-      '在考研英语页体验 20 分制 AI 四维批改，或去背词页试试「拼写默写/随身巡航」',
-      '点击下方按钮前往「考研政治」，漫游 1839–2026 史纲全景地图与千题精粹',
-    ],
-    tips: ['史纲地图支持点击同一城市循环查看不同时期的重大会议，彻底告别张冠李戴'],
-    targetSelectors: ['[data-tour="nav-subjects"]', '[data-tour="nav-mobile-vocab"]'],
-    pointerLabel: '英语、背词与政治史纲地图均在「学科专项」',
-    actionLabel: '前往漫游 1839–2026 史纲全景地图',
-    actionType: 'open_politics',
-  },
-  {
-    id: 11,
-    isCore: true,
-    title: '分科 AI 导师 × LLM-Wiki 记忆 & 双宠伴学',
-    route: '/chat',
-    icon: MessageCircle,
-    badge: '必看核心 · 名师记忆与双宠',
-    highlightColor: 'text-violet-800 bg-violet-50 border-violet-200',
-    summary:
-      '4 位分科导师自动结合内置 LLM-Wiki 与双时序记忆拆解难题，聊完点「存到考点」只存精华并自动出 2 张 SM-2 卡片；右下角「奶龙🍗」与「大肥鱼🍚」陪你专注到底！',
-    whereHint: isTouchPrimary
-      ? '点击顶栏「AI 伴学」（手机端底部中央入口）；右下角轻点奶龙/大肥鱼随身聊'
-      : '顶栏「AI 伴学」（支持 Ctrl+Shift+A）；屏幕右下角切换奶龙/大肥鱼随身聊',
-    checklist: [
-      '点击下方任一考研真题提问，体验结合个人知识库与双时序记忆的思考链推导',
-      '收到回复后点消息下方的「存到考点」，只存核心结论并自动生成 2 张 SM-2 复习卡',
-      '点击右下角萌宠试试语音互动，或一键开启跨页不断流的自习室 Lofi 白噪音电台',
-    ],
-    tips: ['恭喜走完导览！今后任何功能不确定怎么用，随时点「研学百宝箱 → 使用手册与实景导览」查视觉百科'],
-    targetSelectors: ['[data-tour="nav-chat"]', '[data-tour="nav-mobile-all"]', '[data-tour="btn-theme"]'],
-    pointerLabel: isTouchPrimary
-      ? '分科 AI 伴学工作台（点击立即呼出）'
-      : '分科 AI 伴学工作台（点击或按 Ctrl+Shift+A 随时呼出）',
-    actionLabel: '一键开启自习室白噪音电台试试',
-    actionType: 'play_music',
-    sampleQuestions: [
-      '考研高数：用通俗语言分步讲透拉格朗日与柯西中值定理的构造辅助函数切入点。',
-      '408计网：详细对比 TCP 拥塞控制四个阶段（慢开始、拥塞避免、快重传、快恢复）的窗口切换细节。',
-      '408操作系统：32位逻辑地址在两级页表机制下如何拆分为外层页号、页表索引与页内偏移量？',
-    ],
-  },
-  ]
-}
-
-export const TOUR_STEPS: TourStep[] = buildTourSteps(false)
+import { useAuth } from '../contexts/AuthContext'
+import { useThemeStyle } from '../hooks/useThemeStyle'
+import type { ExamProfile, ExamProfilePresetId } from '../types/auth'
+import { EXAM_PROFILE_PRESETS } from '../utils/examProfile'
 
 export interface InteractiveTourGuideProps {
   isOpen: boolean
@@ -351,967 +25,846 @@ export interface InteractiveTourGuideProps {
   userKey?: string
 }
 
-const CHECKLIST_STORAGE_KEY = 'coreforge_tour_checklist_v2'
+export interface OnboardingMissionItem {
+  id: string
+  title: string
+  meta: string
+  to: string
+  done: boolean
+}
 
-export default function InteractiveTourGuide({ isOpen, onClose, userKey = 'default' }: InteractiveTourGuideProps) {
-  const navigate = useNavigate()
-  const location = useLocation()
-  const { setQueue, play } = useAudioContext()
-  const { isTouchPrimary } = useIsMobile()
+export interface OnboardingMissionSnapshot {
+  targetScore: number
+  presetLabel: string
+  createdAt: string
+  items: OnboardingMissionItem[]
+}
 
-  const stepsPool = useMemo(() => buildTourSteps(isTouchPrimary), [isTouchPrimary])
+const QUICK_PRESET_IDS: ExamProfilePresetId[] = ['cs_pro', 'cs_academic', 'engineering', 'economics']
 
-  // 路线模式：'core' (5站极速精华) | 'full' (11站全景通关)
-  const [tourMode, setTourMode] = useState<'core' | 'full'>(() => {
-    try {
-      const saved = localStorage.getItem('coreforge_tour_mode')
-      return saved === 'core' ? 'core' : 'full'
-    } catch {
-      return 'full'
+interface DemoFlashcard {
+  tag: string
+  sourceBadge: string
+  subjectLabel: string
+  question: string
+  hint: string
+  answerTitle: string
+  answerBody: string
+  mnemonic: string
+}
+
+const DEMO_FLASHCARDS: Record<'cs_408' | 'math' | 'politics' | 'english', DemoFlashcard> = {
+  cs_408: {
+    tag: '408 统考 · 数据结构',
+    sourceBadge: '[2024 统考 408 真题核心]',
+    subjectLabel: 'AVL 平衡二叉树',
+    question: '向 AVL 树插入新节点后，最小不平衡子树根节点 A 的平衡因子 BF(A) = +2，且其左孩子 B 的平衡因子 BF(B) = -1，应执行哪种旋转？',
+    hint: '观察“祖父 → 父 → 新节点”的折线拐向，按 Space 翻面自检',
+    answerTitle: 'LR 双旋转（先左旋 B，再右旋 A）',
+    answerBody: 'BF(A)=+2 说明左子树更高，BF(B)=-1 说明新节点插在左孩子的右子树上（左-右拐点）。须先对 B 执行一次左单旋将其拉直为 LL 型，再对 A 执行一次右单旋恢复全局平衡，时间复杂度 O(log n)。',
+    mnemonic: '口诀：同号单旋（LL右/RR左），异号双旋（LR先左后右，RL先右后左）。',
+  },
+  math: {
+    tag: '考研数学 · 高等数学',
+    sourceBadge: '[2026 考研数学考纲核心]',
+    subjectLabel: '中值定理辅助函数构造',
+    question: '证明存在 ξ ∈ (a, b) 使得 f\'(ξ) + 2f(ξ) = 0 或 f\'(ξ)·g(ξ) + f(ξ)·g\'(ξ) = 0 时，应如何快速构造原函数 F(x)？',
+    hint: '联想乘积求导与积分因子 e^{∫p(x)dx}，按 Space 查看模板',
+    answerTitle: '构造 F(x) = e^{2x}f(x) 与乘法逆向法 F(x) = f(x)g(x)',
+    answerBody: '对 f\'(x) + p(x)f(x) = 0 型，直接乘以积分因子 e^{∫p(x)dx} 得 [f(x)e^{2x}]\' = 0；对正负号分离项，先移项合并为导数乘积或商导形式再套用罗尔定理。',
+    mnemonic: '口诀：加号变乘法（e^{∫p}），减号变除法（f/g）。',
+  },
+  politics: {
+    tag: '考研政治 · 史纲核心',
+    sourceBadge: '[2026 考纲高频考点]',
+    subjectLabel: '大革命失败后的历史转折',
+    question: '1927 年“八七会议”在汉口紧急召开，确立了哪两项直接决定中国革命走向的总方针？',
+    hint: '结合武装反抗与土地问题回忆，按 Space 核对采分点',
+    answerTitle: '“土地革命”和“武装反抗国民党反动派”总方针',
+    answerBody: '毛泽东在会上提出“须知政权是由枪杆子中取得的”著名论断；会议彻底清算陈独秀右倾机会主义错误，把发动秋收起义作为最主要任务，开启了土地革命战争与武装斗争新阶段。',
+    mnemonic: '考点辨析：八七会议定总方针，三湾改编定支部建在连上，古田会议定党对军队绝对领导。',
+  },
+  english: {
+    tag: '考研英语 · 阅读核心词',
+    sourceBadge: '[近 10 年真题高频熟词僻义]',
+    subjectLabel: 'compromise / address 考场语义',
+    question: '考研阅读中出现 “compromise the integrity of the system” 与 “address the underlying issue”，这两个高频动词分别应译为什么？',
+    hint: '注意“熟词僻义”而非日常“妥协/地址”，按 Space 翻看译法',
+    answerTitle: 'compromise = 损害/危及；address = 设法解决/处理',
+    answerBody: 'compromise 作及物动词直接接安全、声誉、系统完整性等抽象名词时表示“损害、削弱、使陷入危险”；address 在议论文中 90% 考查“着手处理、解决（问题）”。',
+    mnemonic: '技巧：先看宾语搭配，再反推动词情感极性（负向损害 vs 中性处置）。',
+  },
+}
+
+function allocateSubjectTargets(totalTarget: number, hasMath: boolean) {
+  const baselineTotal = hasMath ? 290 : 310
+  const maxTotal = 500
+  const ratio = Math.max(0, Math.min(1, (totalTarget - 300) / (maxTotal - 300)))
+
+  const politics = Math.round(62 + ratio * 22)
+  const english = Math.round(64 + ratio * 24)
+  if (!hasMath) {
+    const major = Math.max(150, Math.min(285, totalTarget - politics - english))
+    return {
+      politics,
+      english,
+      math: 0,
+      major,
+      baselineTotal,
     }
-  })
+  }
+  const math = Math.min(146, Math.round(88 + ratio * 54))
+  const major = Math.max(85, Math.min(146, totalTarget - politics - english - math))
+  return {
+    politics,
+    english,
+    math,
+    major,
+    baselineTotal,
+  }
+}
 
-  const activeSteps = useMemo(
-    () => (tourMode === 'core' ? stepsPool.filter((s) => s.isCore) : stepsPool),
-    [tourMode, stepsPool]
+export default function InteractiveTourGuide({
+  isOpen,
+  onClose,
+  userKey = 'default',
+}: InteractiveTourGuideProps) {
+  const navigate = useNavigate()
+  const { user, examProfile, updateExamProfile } = useAuth()
+  const activeProfile = examProfile || user?.examProfile
+  const { isDark, isEyecare } = useThemeStyle()
+
+  const [step, setStep] = useState<1 | 2 | 3>(1)
+  const [selectedPresetId, setSelectedPresetId] = useState<ExamProfilePresetId>(
+    () => activeProfile?.presetId || 'cs_pro'
+  )
+  const [targetScore, setTargetScore] = useState<number>(380)
+  const [enableMath, setEnableMath] = useState<boolean>(
+    () => (activeProfile ? activeProfile.math !== 'none' : true)
+  )
+  const [enable408, setEnable408] = useState<boolean>(
+    () => (activeProfile ? activeProfile.major === 'cs_408' : true)
   )
 
-  const [dockSide, setDockSide] = useState<'left' | 'right'>(() => {
-    try {
-      const saved = localStorage.getItem('coreforge_tour_dock_side')
-      return (saved as 'left' | 'right') || 'left'
-    } catch {
-      return 'left'
-    }
-  })
-
-  const [currentStepIndex, setCurrentStepIndex] = useState(() => {
-    try {
-      const saved = localStorage.getItem('coreforge_tour_step')
-      const num = saved ? parseInt(saved, 10) : 0
-      return num >= 0 && num < TOUR_STEPS.length ? num : 0
-    } catch {
-      return 0
-    }
-  })
-
-  const [checkedMap, setCheckedMap] = useState<Record<string, boolean>>(() => {
-    try {
-      const raw = localStorage.getItem(CHECKLIST_STORAGE_KEY)
-      return raw ? JSON.parse(raw) : {}
-    } catch {
-      return {}
-    }
-  })
-
-  const [isMinimized, setIsMinimized] = useState(false)
-  const [showStepMap, setShowStepMap] = useState(false)
-  const [showCelebration, setShowCelebration] = useState(false)
-  const [spotlightEnabled, setSpotlightEnabled] = useState(true)
-  const [spotlightRect, setSpotlightRect] = useState<DOMRect | null>(null)
-  const [actionFeedback, setActionFeedback] = useState<string | null>(null)
-
-  const safeIndex = Math.min(currentStepIndex, Math.max(0, activeSteps.length - 1))
-  const step = activeSteps[safeIndex] || activeSteps[0]
-  const isLastStep = safeIndex === activeSteps.length - 1
-
-  const currentBaseRoute = location.pathname + (location.search || '')
-  const targetRoutePath = step.route.split('?')[0]
-  const isCurrentRoute = step.route.includes('?')
-    ? currentBaseRoute === step.route || location.pathname === targetRoutePath
-    : location.pathname.startsWith(targetRoutePath)
+  // Step 2 闪卡体验状态
+  const [flipped, setFlipped] = useState(false)
+  const [sm2Rated, setSm2Rated] = useState<null | { label: string; nextInterval: string }>(null)
+  const [rewardMsg, setRewardMsg] = useState('')
+  const [submittingMission, setSubmittingMission] = useState(false)
 
   useEffect(() => {
-    try {
-      localStorage.setItem('coreforge_tour_step', safeIndex.toString())
-    } catch {}
-  }, [safeIndex])
+    if (!isOpen) return
+    setStep(1)
+    setFlipped(false)
+    setSm2Rated(null)
+    setRewardMsg('')
+  }, [isOpen])
 
-  useEffect(() => {
-    try {
-      localStorage.setItem('coreforge_tour_mode', tourMode)
-    } catch {}
-  }, [tourMode])
+  const selectedPreset = useMemo(
+    () => EXAM_PROFILE_PRESETS.find(p => p.id === selectedPresetId) || EXAM_PROFILE_PRESETS[1],
+    [selectedPresetId]
+  )
 
-  useEffect(() => {
-    try {
-      localStorage.setItem(CHECKLIST_STORAGE_KEY, JSON.stringify(checkedMap))
-    } catch {}
-  }, [checkedMap])
-
-  // 切换路线模式时重置索引至合法范围
-  const handleSwitchMode = (nextMode: 'core' | 'full') => {
-    if (nextMode === tourMode) return
-    setTourMode(nextMode)
-    setCurrentStepIndex(0)
-    setShowCelebration(false)
-    setActionFeedback(
-      nextMode === 'core'
-        ? '已切换为「5 站极速核心路线」，2 分钟掌握最关键提分闭环！'
-        : '已切换为「11 站全景深度路线」，完整探索每一项研学神器！'
-    )
+  const handleSelectPreset = (presetId: ExamProfilePresetId) => {
+    setSelectedPresetId(presetId)
+    const found = EXAM_PROFILE_PRESETS.find(p => p.id === presetId)
+    if (found) {
+      setEnableMath(found.profile.math !== 'none')
+      setEnable408(found.profile.major === 'cs_408')
+    }
   }
 
-  // 追踪当前引导目标 DOM 元素矩形坐标
-  const updateSpotlightRect = useCallback(() => {
-    if (
-      !isOpen ||
-      isMinimized ||
-      showCelebration ||
-      !spotlightEnabled ||
-      !step.targetSelectors?.length
-    ) {
-      setSpotlightRect(null)
-      return
-    }
-    let foundRect: DOMRect | null = null
-    for (const selector of step.targetSelectors) {
-      const el = document.querySelector(selector) as HTMLElement | null
-      if (el) {
-        const rect = el.getBoundingClientRect()
-        if (rect.width > 0 && rect.height > 0) {
-          foundRect = rect
-          break
-        }
-      }
-    }
-    setSpotlightRect(foundRect)
-  }, [isOpen, isMinimized, showCelebration, spotlightEnabled, step])
+  const scoreBreakdown = useMemo(
+    () => allocateSubjectTargets(targetScore, enableMath),
+    [targetScore, enableMath]
+  )
 
-  useEffect(() => {
-    updateSpotlightRect()
-    const timer = setTimeout(updateSpotlightRect, 180)
-    window.addEventListener('resize', updateSpotlightRect)
-    window.addEventListener('scroll', updateSpotlightRect, true)
-    return () => {
-      clearTimeout(timer)
-      window.removeEventListener('resize', updateSpotlightRect)
-      window.removeEventListener('scroll', updateSpotlightRect, true)
-    }
-  }, [updateSpotlightRect, location.pathname, location.search])
+  const demoCard: DemoFlashcard = useMemo(() => {
+    if (enable408) return DEMO_FLASHCARDS.cs_408
+    if (enableMath) return DEMO_FLASHCARDS.math
+    return DEMO_FLASHCARDS.politics
+  }, [enable408, enableMath])
 
-  // 支持键盘左右方向键快速翻站（避开输入框焦点）
+  const markOnboardingDone = useCallback(() => {
+    try {
+      localStorage.setItem(`coreforge_interactive_tour_done:${userKey}`, '1')
+      localStorage.setItem('coreforge_onboarding_dismissed', '1')
+    } catch {
+      // ignore storage failure
+    }
+  }, [userKey])
+
+  const handleSkip = useCallback(() => {
+    markOnboardingDone()
+    onClose()
+  }, [markOnboardingDone, onClose])
+
+  const handleRateSm2 = useCallback(async (rating: 1 | 2 | 3) => {
+    const ratingMap = {
+      1: { label: '忘记 · 重新巩固', nextInterval: '< 10 分钟后重现' },
+      2: { label: '模糊 · 温和巩固', nextInterval: '1 天后复习' },
+      3: { label: '秒杀熟练 · 已掌握', nextInterval: '4 天后复习' },
+    } as const
+    setSm2Rated(ratingMap[rating])
+    setRewardMsg('单机版 SM-2 调度演练完成！已为你排入 4 天后间隔复习')
+  }, [])
+
+  // Step 2 键盘快捷键支持：Space 翻面，1 / 2 / 3 自评
   useEffect(() => {
-    if (!isOpen || isMinimized || showCelebration) return
+    if (!isOpen) return
     const onKeyDown = (e: KeyboardEvent) => {
-      const tag = (e.target as HTMLElement | null)?.tagName
-      if (
-        tag === 'INPUT' ||
-        tag === 'TEXTAREA' ||
-        tag === 'SELECT' ||
-        (e.target as HTMLElement | null)?.isContentEditable
-      ) {
+      if (e.key === 'Escape') {
+        handleSkip()
         return
       }
-      if (e.key === 'ArrowRight' && safeIndex < activeSteps.length - 1) {
-        const nextIdx = safeIndex + 1
-        setCurrentStepIndex(nextIdx)
-        navigate(activeSteps[nextIdx].route)
-        setActionFeedback(null)
-      } else if (e.key === 'ArrowLeft' && safeIndex > 0) {
-        const prevIdx = safeIndex - 1
-        setCurrentStepIndex(prevIdx)
-        navigate(activeSteps[prevIdx].route)
-        setActionFeedback(null)
+      if (step !== 2) return
+      const tag = (e.target as HTMLElement | null)?.tagName
+      if (tag === 'INPUT' || tag === 'TEXTAREA') return
+
+      if (e.code === 'Space') {
+        e.preventDefault()
+        setFlipped(v => !v)
+      } else if (flipped && (e.key === '1' || e.key === '2' || e.key === '3')) {
+        e.preventDefault()
+        void handleRateSm2(Number(e.key) as 1 | 2 | 3)
       }
     }
     window.addEventListener('keydown', onKeyDown)
     return () => window.removeEventListener('keydown', onKeyDown)
-  }, [isOpen, isMinimized, showCelebration, safeIndex, activeSteps, navigate])
+  }, [isOpen, step, flipped, handleRateSm2, handleSkip])
 
-  const toggleDockSide = () => {
-    const nextSide = dockSide === 'left' ? 'right' : 'left'
-    setDockSide(nextSide)
+  const missionItems: OnboardingMissionItem[] = useMemo(() => {
+    const primaryDomainQuery = enable408
+      ? '/quiz?domain=cs_408'
+      : enableMath
+      ? '/quiz?domain=math'
+      : '/politics'
+    return [
+      {
+        id: 'mission-flashcards',
+        title: `完成 10 张「${enable408 ? '408 统考' : enableMath ? '数学核心' : '政英核心'}」SM-2 高频闪卡`,
+        meta: '预计 4 分钟 · 记忆留存曲线激活',
+        to: '/study?tab=flashcards',
+        done: Boolean(sm2Rated),
+      },
+      {
+        id: 'mission-quiz',
+        title: '实弹演练 1 道历年真题（含错因归档）',
+        meta: '预计 3 分钟 · 诊断薄弱考点',
+        to: primaryDomainQuery,
+        done: false,
+      },
+      {
+        id: 'mission-pomodoro',
+        title: '开启今日第 1 个 25 分钟番茄心流钟',
+        meta: '可在顶部/底部伴学灵动岛随时控速',
+        to: '/pomodoro',
+        done: false,
+      },
+    ]
+  }, [enable408, enableMath, sm2Rated])
+
+  const handleFinishAndEnter = async () => {
+    setSubmittingMission(true)
     try {
-      localStorage.setItem('coreforge_tour_dock_side', nextSide)
-    } catch {}
+      const nextProfile: ExamProfile = {
+        ...selectedPreset.profile,
+        math: enableMath ? (selectedPreset.profile.math === 'none' ? 'math_2' : selectedPreset.profile.math) : 'none',
+        major: enable408 ? 'cs_408' : 'custom',
+        examYear: activeProfile?.examYear || 2027,
+        stage: 'foundation',
+        configured: true,
+      }
+
+      const snapshot: OnboardingMissionSnapshot = {
+        targetScore,
+        presetLabel: selectedPreset.label,
+        createdAt: new Date().toISOString(),
+        items: missionItems,
+      }
+      try {
+        localStorage.setItem(`coreforge_onboarding_mission_v1:${userKey}`, JSON.stringify(snapshot))
+        window.dispatchEvent(new CustomEvent('coreforge-onboarding-mission-updated'))
+      } catch {
+        // ignore storage errors
+      }
+
+      await updateExamProfile(nextProfile).catch(() => {})
+
+      markOnboardingDone()
+      onClose()
+      navigate('/dashboard')
+    } finally {
+      setSubmittingMission(false)
+    }
   }
-
-  const toggleCheckItem = (stepId: number, itemIdx: number) => {
-    const key = `${stepId}-${itemIdx}`
-    setCheckedMap((prev) => ({
-      ...prev,
-      [key]: !prev[key],
-    }))
-  }
-
-  const completedStepsCount = activeSteps.filter((s) =>
-    s.checklist.every((_, idx) => Boolean(checkedMap[`${s.id}-${idx}`]))
-  ).length
-
-  const currentStepDoneCount = step.checklist.filter((_, idx) =>
-    Boolean(checkedMap[`${step.id}-${idx}`])
-  ).length
-  const isCurrentStepAllChecked = currentStepDoneCount === step.checklist.length
 
   if (!isOpen) return null
 
-  const handleFinishAndDismiss = () => {
-    try {
-      localStorage.setItem('coreforge_onboarding_dismissed', 'true')
-      localStorage.setItem('coreforge_tour_skipped', 'true')
-      localStorage.setItem(`coreforge_interactive_tour_done:${userKey}`, 'true')
-    } catch {}
-    setShowCelebration(false)
-    onClose()
-  }
+  // 计算 4 轴雷达图几何坐标（中心 130, 120，最大半径 82）
+  const cx = 130
+  const cy = 120
+  const radius = 82
+  const axes = [
+    { label: '政治', ratio: scoreBreakdown.politics / 100, baseRatio: 60 / 100, value: `${scoreBreakdown.politics}`, angle: -Math.PI / 2 },
+    { label: '英语', ratio: scoreBreakdown.english / 100, baseRatio: 62 / 100, value: `${scoreBreakdown.english}`, angle: 0 },
+    { label: enableMath ? '数学' : '专业二', ratio: enableMath ? scoreBreakdown.math / 150 : 0.72, baseRatio: enableMath ? 78 / 150 : 0.55, value: enableMath ? `${scoreBreakdown.math}` : '不考数', angle: Math.PI / 2 },
+    { label: enable408 ? '408 统考' : '专业课', ratio: Math.min(1, scoreBreakdown.major / (enableMath ? 150 : 300)), baseRatio: enableMath ? 90 / 150 : 170 / 300, value: `${scoreBreakdown.major}`, angle: Math.PI },
+  ]
 
-  const handleGoToRoute = (targetRoute?: string) => {
-    const dest = targetRoute || step.route
-    navigate(dest)
-  }
+  const toPoints = (getter: (a: typeof axes[number]) => number) =>
+    axes
+      .map(a => {
+        const r = Math.max(0.2, Math.min(1, getter(a))) * radius
+        return `${(cx + r * Math.cos(a.angle)).toFixed(1)},${(cy + r * Math.sin(a.angle)).toFixed(1)}`
+      })
+      .join(' ')
 
-  const handleNext = () => {
-    if (isLastStep) {
-      setShowCelebration(true)
-    } else {
-      const nextIndex = safeIndex + 1
-      setCurrentStepIndex(nextIndex)
-      navigate(activeSteps[nextIndex].route)
-      setActionFeedback(null)
-      setShowStepMap(false)
-    }
-  }
-
-  const handlePrev = () => {
-    if (showCelebration) {
-      setShowCelebration(false)
-      return
-    }
-    if (safeIndex > 0) {
-      const prevIndex = safeIndex - 1
-      setCurrentStepIndex(prevIndex)
-      navigate(activeSteps[prevIndex].route)
-      setActionFeedback(null)
-      setShowStepMap(false)
-    }
-  }
-
-  const handleResetProgress = () => {
-    setCheckedMap({})
-    setCurrentStepIndex(0)
-    setShowCelebration(false)
-    navigate(activeSteps[0].route)
-    setActionFeedback('已重置打卡进度，从第 1 站重新启程！')
-  }
-
-  // 执行对应引导站的快捷实操动作
-  const handlePerformAction = (customQuestion?: string) => {
-    if (customQuestion) {
-      if (!location.pathname.startsWith('/chat')) {
-        navigate('/chat')
-      }
-      setTimeout(() => {
-        window.dispatchEvent(
-          new CustomEvent('chat-prefill-question', {
-            detail: { question: customQuestion, autoSend: true },
-          })
-        )
-      }, 300)
-      setActionFeedback('已将真题发给分科 AI 导师，正在为您零缓冲流式拆解...')
-      return
-    }
-
-    switch (step.actionType) {
-      case 'play_music': {
-        if (ALL_RADIO_STATIONS.length > 0) {
-          const s = ALL_RADIO_STATIONS[0]
-          setQueue(ALL_RADIO_STATIONS, 0)
-          play(s)
-          setActionFeedback(`已开启「${s.title}」，切去任何页面刷题声音都会全程陪伴！`)
-        } else {
-          navigate('/music?tab=radio')
-        }
-        break
-      }
-      case 'ask_ai': {
-        const q =
-          (step.sampleQuestions && step.sampleQuestions[0]) ||
-          '帮我分步讲清楚柯西中值定理的证明构造切入点。'
-        if (!location.pathname.startsWith('/chat')) {
-          navigate('/chat')
-        }
-        setTimeout(() => {
-          window.dispatchEvent(
-            new CustomEvent('chat-prefill-question', {
-              detail: { question: q, autoSend: true },
-            })
-          )
-        }, 300)
-        setActionFeedback('已向分科 AI 导师发送问题，正在流式解答...')
-        break
-      }
-      case 'open_quicknote': {
-        window.dispatchEvent(new CustomEvent('open-quick-note'))
-        setActionFeedback('已滑出随手记抽屉，试试点选科目标签写两句保存吧！')
-        break
-      }
-      case 'inspect_mastery': {
-        if (!location.pathname.startsWith('/graph')) {
-          navigate('/graph')
-        }
-        window.dispatchEvent(
-          new CustomEvent('open-user-guide', {
-            detail: { tab: 'doc', category: 'spectrum_graph', featureId: 'mastery-spectrum' },
-          })
-        )
-        break
-      }
-      case 'open_quiz': {
-        navigate('/quiz')
-        setActionFeedback('已来到刷题中心，可自由挑选「真题整卷」「题型专项」或「自由组卷」。')
-        break
-      }
-      case 'open_errors': {
-        navigate('/quiz?tab=errors')
-        setActionFeedback('已直达智能错题本，可查看三维错因统计或开启错题重练。')
-        break
-      }
-      case 'open_study': {
-        navigate('/study')
-        setActionFeedback('已来到研学中心，顶部一排标签可随时切换讲义、闪卡、课件资料与研学进度。')
-        break
-      }
-      case 'open_coursewares': {
-        navigate('/study?tab=coursewares')
-        setActionFeedback('已进入动态仿真课件实验室，挑一个算法模块即可体验单步推演！')
-        break
-      }
-      case 'open_flashcards': {
-        navigate('/study?tab=flashcards')
-        setActionFeedback('已切换到 SM-2 记忆闪卡区，点击卡片翻面自评即可。')
-        break
-      }
-      case 'open_politics': {
-        navigate('/politics')
-        setActionFeedback('已来到考研政治大本营，上方是 1839–2026 史纲全景地图，下方是千题精粹！')
-        break
-      }
-      case 'open_editor': {
-        navigate('/editor')
-        setTimeout(() => {
-          window.dispatchEvent(new CustomEvent('start-editor-tour'))
-        }, 250)
-        onClose()
-        break
-      }
-      default: {
-        navigate(step.route)
-        break
-      }
-    }
-  }
-
-  // 最小化边角悬浮胶囊
-  if (isMinimized) {
-    return (
-      <aside
-        aria-label="实景引导快捷胶囊"
-        className={`fixed z-[55] animate-fade-in ${
-          dockSide === 'left'
-            ? 'bottom-[calc(4.15rem+env(safe-area-inset-bottom,0px))] left-2.5 sm:bottom-6 sm:left-6'
-            : 'bottom-[calc(4.15rem+env(safe-area-inset-bottom,0px))] right-2.5 sm:bottom-6 sm:right-6'
-        }`}
-      >
-        <button
-          type="button"
-          onClick={() => setIsMinimized(false)}
-          className="flex items-center gap-2 px-3 py-2 sm:px-4 sm:py-2.5 rounded-full bg-gradient-to-r from-slate-900 via-indigo-950 to-slate-900 text-white shadow-xl hover:opacity-95 transition-all cursor-pointer font-sans text-xs border border-indigo-400/40 active:scale-95"
-          title="展开手把手实景新手引导"
-        >
-          <img
-            src="/pets/feiyu_happy.webp"
-            alt="导览助手"
-            className="w-5 h-5 rounded-full bg-white/90 object-contain shrink-0"
-          />
-          <span className="font-bold">
-            实景导览 ({safeIndex + 1}/{activeSteps.length})
-          </span>
-          <Maximize2 className="h-3.5 w-3.5 text-amber-300" aria-hidden="true" />
-        </button>
-      </aside>
-    )
-  }
-
-  const dockPositionClass =
-    dockSide === 'left'
-      ? 'bottom-[calc(4.1rem+env(safe-area-inset-bottom,0px))] left-2 right-2 mx-auto sm:mx-0 sm:right-auto sm:bottom-6 sm:left-6'
-      : 'bottom-[calc(4.1rem+env(safe-area-inset-bottom,0px))] left-2 right-2 mx-auto sm:mx-0 sm:left-auto sm:bottom-6 sm:right-6'
-
-  // 聚光灯 2.0：SVG 柔光镂空暗角 + 双层流光聚焦框 + 智能防裁切指路胶囊（全程 pointer-events-none 不挡真实操作）
-  const spotlightOverlay =
-    spotlightEnabled && !showCelebration && spotlightRect && typeof document !== 'undefined'
-      ? createPortal(
-          <div className="fixed inset-0 z-[54] pointer-events-none">
-            <svg className="fixed inset-0 w-full h-full" aria-hidden="true">
-              <defs>
-                <mask id="coreforge-tour-spotlight-mask">
-                  <rect x="0" y="0" width="100%" height="100%" fill="white" />
-                  <rect
-                    x={Math.max(2, spotlightRect.left - 6)}
-                    y={Math.max(2, spotlightRect.top - 6)}
-                    width={spotlightRect.width + 12}
-                    height={spotlightRect.height + 12}
-                    rx="14"
-                    fill="black"
-                  />
-                </mask>
-              </defs>
-              <rect
-                x="0"
-                y="0"
-                width="100%"
-                height="100%"
-                fill="rgba(15, 23, 42, 0.16)"
-                mask="url(#coreforge-tour-spotlight-mask)"
-              />
-            </svg>
-
-            {/* 目标外围双层流光框 */}
-            <div
-              className="fixed rounded-2xl ring-2 ring-indigo-500 ring-offset-2 ring-offset-white/90 bg-indigo-500/10 shadow-[0_0_28px_rgba(99,102,241,0.48)] transition-all duration-200"
-              style={{
-                top: Math.max(2, spotlightRect.top - 5),
-                left: Math.max(2, spotlightRect.left - 5),
-                width: spotlightRect.width + 10,
-                height: spotlightRect.height + 10,
-              }}
-            />
-
-            {/* 智能防溢出指向气泡 */}
-            {step.pointerLabel && (
-              <div
-                className="fixed px-2.5 py-1 sm:px-3 sm:py-1.5 rounded-xl bg-gradient-to-r from-slate-900 via-indigo-950 to-slate-900 text-white text-[10.5px] sm:text-xs font-bold shadow-xl flex items-center gap-1.5 whitespace-nowrap border border-indigo-400/50 transition-all duration-200 max-w-[calc(100vw-16px)] truncate"
-                style={{
-                  top:
-                    spotlightRect.bottom + 42 < window.innerHeight
-                      ? spotlightRect.bottom + 10
-                      : Math.max(8, spotlightRect.top - 36),
-                  left: Math.min(
-                    Math.max(8, spotlightRect.left),
-                    Math.max(8, window.innerWidth - 230)
-                  ),
-                }}
-              >
-                <Crosshair className="w-3 h-3 text-amber-300 shrink-0" aria-hidden="true" />
-                <span className="truncate">{step.pointerLabel}</span>
-              </div>
-            )}
-          </div>,
-          document.body
-        )
-      : null
+  const cardSurface = isDark
+    ? 'bg-[#101114]/95 border-white/[0.1] text-zinc-100 shadow-[0_28px_80px_-16px_rgba(0,0,0,0.85)]'
+    : isEyecare
+    ? 'bg-[#f8faf5]/98 border-emerald-200/90 text-[#1d2e22] shadow-[0_28px_80px_-16px_rgba(16,60,35,0.2)]'
+    : 'bg-white/95 border-slate-200/90 text-slate-900 shadow-[0_28px_80px_-16px_rgba(15,23,42,0.22)]'
 
   return (
-    <>
-      {spotlightOverlay}
-
-      <aside
-        aria-label="手把手实景功能向导"
-        className={`fixed z-[55] w-[calc(100vw-1.25rem)] max-w-[380px] sm:max-w-[435px] sm:w-[435px] rounded-2xl sm:rounded-3xl bg-white/98 backdrop-blur-xl border border-slate-200/90 shadow-[0_20px_50px_-12px_rgba(15,23,42,0.28)] overflow-hidden animate-fade-in font-sans text-slate-900 flex flex-col max-h-[58dvh] sm:max-h-[82vh] ${dockPositionClass}`}
+    <div
+      className="fixed inset-0 z-[70] flex items-center justify-center p-3 sm:p-6 bg-slate-950/60 backdrop-blur-xl animate-fade-in motion-reduce:transition-none"
+      role="dialog"
+      aria-modal="true"
+      aria-label="30 秒交互式靶向定标舱"
+    >
+      <div
+        className={`relative w-full max-w-4xl max-h-[92dvh] flex flex-col rounded-3xl border overflow-hidden ${cardSurface}`}
       >
-        {/* 头部深色科技伴学控制栏 */}
-        <div className="flex items-center justify-between px-3 py-2 sm:px-4 sm:py-2.5 bg-gradient-to-r from-slate-900 via-indigo-950 to-slate-900 text-white shrink-0">
-          <button
-            type="button"
-            onClick={() => setShowStepMap((v) => !v)}
-            className="flex items-center gap-2 min-w-0 hover:opacity-90 transition-opacity cursor-pointer text-left"
-            title="点击展开或收起全部导览站点目录"
-          >
-            <img
-              src={safeIndex % 2 === 0 ? '/pets/nailong_wave.webp' : '/pets/feiyu_happy.webp'}
-              alt="伴学向导"
-              className="h-6 w-6 sm:h-7 sm:w-7 rounded-lg bg-white/95 p-0.5 object-contain shrink-0 ring-1 ring-amber-300/60"
-            />
+        {/* 顶栏：3 步进度条 + 跳过定标 */}
+        <div className={`flex items-center justify-between gap-3 px-5 sm:px-7 py-4 border-b shrink-0 ${
+          isDark ? 'border-white/[0.08] bg-white/[0.02]' : 'border-slate-200/70 bg-slate-50/70'
+        }`}>
+          <div className="flex items-center gap-2.5 min-w-0">
+            <div className={`w-8 h-8 rounded-xl flex items-center justify-center shrink-0 ${
+              isDark ? 'bg-[#f27f24]/20 text-[#f9ae65]' : 'bg-indigo-600 text-white'
+            }`}>
+              <Compass className="w-4 h-4" />
+            </div>
             <div className="min-w-0">
-              <div className="text-[11px] sm:text-xs font-extrabold text-white flex items-center gap-1">
-                <span className="truncate">
-                  {showCelebration
-                    ? '🎉 新手训练营通关'
-                    : `实景向导 · 第 ${safeIndex + 1}/${activeSteps.length} 站`}
-                </span>
-                <ChevronDown
-                  className={`w-3.5 h-3.5 text-amber-300 transition-transform shrink-0 ${
-                    showStepMap ? 'rotate-180' : ''
-                  }`}
-                  aria-hidden="true"
-                />
+              <div className="text-xs sm:text-sm font-bold tracking-tight truncate">
+                研核 CoreForge · 30 秒交互式靶向定标舱
+              </div>
+              <div className={`text-[11px] truncate ${isDark ? 'text-zinc-400' : 'text-slate-500'}`}>
+                一次定标，自动生成专属四科目录、SM-2 复习节奏与今日作战单
               </div>
             </div>
-          </button>
+          </div>
 
-          <div className="flex items-center gap-1 shrink-0">
+          <div className="flex items-center gap-2 sm:gap-3 shrink-0">
+            <div className="hidden sm:flex items-center gap-1.5">
+              {[
+                { num: 1 as const, label: '靶向定标' },
+                { num: 2 as const, label: '实弹初体验' },
+                { num: 3 as const, label: '作战单' },
+              ].map((s, idx) => (
+                <div key={s.num} className="flex items-center gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => setStep(s.num)}
+                    className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold transition-all cursor-pointer ${
+                      step === s.num
+                        ? isDark
+                          ? 'bg-[#f27f24] text-[#07080a]'
+                          : 'bg-slate-900 text-white'
+                        : step > s.num
+                        ? 'bg-emerald-500/15 text-emerald-600'
+                        : isDark
+                        ? 'bg-white/[0.06] text-zinc-400'
+                        : 'bg-slate-200/70 text-slate-500'
+                    }`}
+                  >
+                    <span className="font-mono">{step > s.num ? '✓' : s.num}</span>
+                    <span>{s.label}</span>
+                  </button>
+                  {idx < 2 && <span className={`w-3 h-px ${isDark ? 'bg-white/10' : 'bg-slate-300'}`} />}
+                </div>
+              ))}
+            </div>
+
             <button
               type="button"
-              onClick={() => setSpotlightEnabled((v) => !v)}
-              className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-lg text-[10px] font-bold transition-colors cursor-pointer ${
-                spotlightEnabled
-                  ? 'bg-indigo-500/30 text-amber-200 border border-indigo-400/40'
-                  : 'text-slate-300 hover:text-white hover:bg-white/10'
+              onClick={handleSkip}
+              className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl text-xs font-medium transition-colors cursor-pointer ${
+                isDark ? 'text-zinc-400 hover:bg-white/[0.08] hover:text-zinc-100' : 'text-slate-500 hover:bg-slate-200/70 hover:text-slate-800'
               }`}
-              title={spotlightEnabled ? '关闭屏幕聚光指路框' : '开启屏幕聚光指路框'}
             >
-              <Crosshair className="w-3 h-3" aria-hidden="true" />
-              <span className="hidden sm:inline">{spotlightEnabled ? '聚光开' : '聚光关'}</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={toggleDockSide}
-              className="hidden sm:inline-flex items-center gap-1 px-1.5 py-0.5 rounded-lg text-[10px] text-slate-300 hover:text-white hover:bg-white/10 transition-colors cursor-pointer"
-              title={dockSide === 'left' ? '移到右下角停靠' : '移到左下角停靠'}
-            >
-              <MoveHorizontal className="w-3 h-3" aria-hidden="true" />
-              <span>{dockSide === 'left' ? '靠左' : '靠右'}</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() =>
-                window.dispatchEvent(
-                  new CustomEvent('open-user-guide', { detail: { tab: 'doc' } })
-                )
-              }
-              className="p-1 rounded-lg text-slate-300 hover:text-amber-300 hover:bg-white/10 transition-colors cursor-pointer"
-              title="打开全功能视觉手册"
-              aria-label="打开全功能视觉手册"
-            >
-              <BookOpen className="h-3.5 w-3.5" aria-hidden="true" />
-            </button>
-
-            <button
-              type="button"
-              onClick={() => setIsMinimized(true)}
-              className="p-1 rounded-lg text-slate-300 hover:text-white hover:bg-white/10 transition-colors cursor-pointer"
-              title="收起为边角迷你胶囊"
-              aria-label="收起为边角迷你胶囊"
-            >
-              <Minimize2 className="h-3.5 w-3.5" aria-hidden="true" />
-            </button>
-
-            <button
-              type="button"
-              onClick={handleFinishAndDismiss}
-              className="p-1 rounded-lg text-slate-300 hover:text-rose-300 hover:bg-white/10 transition-colors cursor-pointer"
-              title="结束导览"
-              aria-label="结束导览"
-            >
-              <X className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>跳过定标</span>
+              <X className="w-3.5 h-3.5" />
             </button>
           </div>
         </div>
 
-        {/* 路线模式切换 + 打卡进度条 */}
-        {!showCelebration && (
-          <div className="px-3 py-1.5 sm:px-4 sm:py-2 bg-slate-50 border-b border-slate-200/80 flex items-center justify-between gap-2 text-[10.5px] sm:text-[11px] shrink-0">
-            {/* 极速 5 站 vs 全景 11 站 切换胶囊 */}
-            <div className="inline-flex items-center p-0.5 rounded-lg bg-slate-200/80 text-[10px] font-bold shrink-0">
-              <button
-                type="button"
-                onClick={() => handleSwitchMode('core')}
-                className={`px-2 py-0.5 rounded-md transition-all cursor-pointer flex items-center gap-0.5 ${
-                  tourMode === 'core'
-                    ? 'bg-white text-indigo-700 shadow-2xs'
-                    : 'text-slate-600 hover:text-slate-900'
-                }`}
-              >
-                <Zap className="w-2.5 h-2.5" aria-hidden="true" />
-                <span>5站精华</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => handleSwitchMode('full')}
-                className={`px-2 py-0.5 rounded-md transition-all cursor-pointer ${
-                  tourMode === 'full'
-                    ? 'bg-white text-slate-900 shadow-2xs'
-                    : 'text-slate-600 hover:text-slate-900'
-                }`}
-              >
-                11站全景
-              </button>
-            </div>
-
-            <div className="flex items-center gap-1.5 flex-1 min-w-0">
-              <div className="flex-1 h-1.5 rounded-full bg-slate-200 overflow-hidden">
-                <div
-                  className="h-full bg-gradient-to-r from-indigo-500 to-emerald-500 rounded-full transition-all duration-300"
-                  style={{
-                    width: `${Math.max(8, Math.round(((safeIndex + 1) / activeSteps.length) * 100))}%`,
-                  }}
-                />
-              </div>
-              <span className="text-slate-500 font-mono text-[10px] shrink-0">
-                已打卡 {completedStepsCount}
-              </span>
-            </div>
-
-            <button
-              type="button"
-              onClick={handleResetProgress}
-              className="text-slate-400 hover:text-slate-700 inline-flex items-center gap-0.5 cursor-pointer shrink-0"
-              title="重置实操打卡进度"
-            >
-              <RotateCcw className="w-3 h-3" aria-hidden="true" />
-            </button>
-          </div>
-        )}
-
-        {/* 下拉站点全览地图抽屉 */}
-        {showStepMap && !showCelebration && (
-          <div className="border-b border-slate-200 bg-slate-50/95 p-2.5 max-h-52 overflow-y-auto overscroll-contain space-y-1">
-            <div className="px-1.5 pb-1 flex items-center justify-between text-[10.5px] font-bold text-slate-500">
-              <span className="flex items-center gap-1">
-                <ListChecks className="w-3.5 h-3.5 text-indigo-600" aria-hidden="true" />
-                <span>点击任意站点可直接空降体验：</span>
-              </span>
-              <button
-                type="button"
-                onClick={() => setShowStepMap(false)}
-                className="text-indigo-600 hover:underline cursor-pointer"
-              >
-                收起列表
-              </button>
-            </div>
-            {activeSteps.map((s, idx) => {
-              const stepDone = s.checklist.every((_, cIdx) => Boolean(checkedMap[`${s.id}-${cIdx}`]))
-              const active = idx === safeIndex
-              const Icon = s.icon
-              return (
-                <button
-                  key={s.id}
-                  type="button"
-                  onClick={() => {
-                    setCurrentStepIndex(idx)
-                    navigate(s.route)
-                    setActionFeedback(null)
-                    setShowStepMap(false)
-                  }}
-                  className={`w-full px-2.5 py-1.5 rounded-xl text-left flex items-center justify-between gap-2 text-xs transition-all cursor-pointer ${
-                    active
-                      ? 'bg-slate-900 text-white font-bold'
-                      : 'bg-white hover:bg-indigo-50/70 text-slate-700 border border-slate-200/70'
-                  }`}
-                >
-                  <span className="flex items-center gap-2 min-w-0">
-                    <span className="font-mono text-[10px] opacity-75">0{idx + 1}</span>
-                    <Icon className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-                    <span className="truncate">{s.title}</span>
-                  </span>
-                  {stepDone ? (
-                    <CheckCircle2 className="w-3.5 h-3.5 text-emerald-500 shrink-0" aria-hidden="true" />
-                  ) : (
-                    <ArrowRight className="w-3 h-3 opacity-40 shrink-0" aria-hidden="true" />
-                  )}
-                </button>
-              )
-            })}
-          </div>
-        )}
-
-        {/* 主体内容区：通关庆祝界面 OR 当前站详情 */}
-        {showCelebration ? (
-          <div className="p-4 sm:p-5 space-y-4 overflow-y-auto overscroll-contain text-center">
-            <div className="inline-flex items-center justify-center gap-2 mx-auto px-3 py-1 rounded-full bg-amber-50 border border-amber-200 text-amber-800 text-xs font-extrabold">
-              <Award className="w-4 h-4 text-amber-600" aria-hidden="true" />
-              <span>恭喜通关 CoreForge 研核新手训练营！</span>
-            </div>
-
-            <div className="flex items-center justify-center gap-3 py-1">
-              <img
-                src="/pets/nailong_happy.webp"
-                alt="奶龙祝贺"
-                className="w-14 h-14 rounded-2xl bg-amber-50 p-1 object-contain border border-amber-200 shadow-xs"
-              />
-              <img
-                src="/pets/feiyu_dance.webp"
-                alt="大肥鱼祝贺"
-                className="w-14 h-14 rounded-2xl bg-sky-50 p-1 object-contain border border-sky-200 shadow-xs"
-              />
-            </div>
-
-            <div>
-              <h4 className="text-base sm:text-lg font-extrabold text-slate-900">
-                全套提分装备已解锁，准备发车！
-              </h4>
-              <p className="mt-1 text-xs text-slate-600 leading-relaxed">
-                你已经摸清了研核的核心工作流。接下来挑一个你今天最想推进的目标立即开练吧：
-              </p>
-            </div>
-
-            <div className="grid grid-cols-1 gap-2 text-left">
-              {[
-                {
-                  label: '去刷一套历年统考真题 / 专项测验',
-                  sub: '进入刷题中心，右侧自带答题卡与演草白板',
-                  route: '/quiz',
-                  cls: 'bg-indigo-50 hover:bg-indigo-100 border-indigo-200 text-indigo-950',
-                },
-                {
-                  label: '打开双链公式笔记写今日复盘',
-                  sub: '支持 Σ 数学公式速插与本地 Obsidian 实时同步',
-                  route: '/editor',
-                  cls: 'bg-emerald-50 hover:bg-emerald-100 border-emerald-200 text-emerald-950',
-                },
-                {
-                  label: '向分科 AI 导师提问重难点推导',
-                  sub: '研小核、数小通、英小研、政小思随时在线',
-                  route: '/chat',
-                  cls: 'bg-purple-50 hover:bg-purple-100 border-purple-200 text-purple-950',
-                },
-              ].map((act) => (
-                <button
-                  key={act.route}
-                  type="button"
-                  onClick={() => {
-                    navigate(act.route)
-                    handleFinishAndDismiss()
-                  }}
-                  className={`p-3 rounded-xl border transition-all flex items-center justify-between gap-2 cursor-pointer ${act.cls}`}
-                >
-                  <div>
-                    <div className="text-xs font-extrabold">{act.label}</div>
-                    <div className="text-[11px] opacity-80 mt-0.5">{act.sub}</div>
+        {/* 主体滚动画布 */}
+        <div className="flex-1 overflow-y-auto p-5 sm:p-7 modal-scroll-contain">
+          {step === 1 && (
+            <div className="grid grid-cols-1 lg:grid-cols-[1.15fr_0.85fr] gap-6 items-start">
+              <div className="space-y-5">
+                <div>
+                  <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-indigo-500/10 text-indigo-600 dark:text-indigo-300 border border-indigo-500/20 mb-2">
+                    <SlidersHorizontal className="w-3 h-3" />
+                    <span>STEP 1 · 科目画像与目标分差锚定</span>
                   </div>
-                  <ArrowRight className="w-4 h-4 shrink-0" aria-hidden="true" />
-                </button>
-              ))}
-            </div>
-
-            <div className="pt-1 flex items-center justify-between text-xs">
-              <button
-                type="button"
-                onClick={() => setShowCelebration(false)}
-                className="text-slate-500 hover:text-slate-800 font-semibold cursor-pointer"
-              >
-                ← 返回查看站点
-              </button>
-              <button
-                type="button"
-                onClick={handleFinishAndDismiss}
-                className="px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-bold cursor-pointer"
-              >
-                开启高效备考 ✓
-              </button>
-            </div>
-          </div>
-        ) : (
-          <>
-            <div className="p-3 sm:p-4 space-y-2.5 sm:space-y-3 overflow-y-auto overscroll-contain flex-1">
-              {/* 标题与跳转页按钮 */}
-              <div className="flex items-start justify-between gap-2">
-                <div className="min-w-0">
-                  <span
-                    className={`inline-block px-2 py-0.5 rounded-md text-[10px] sm:text-2xs font-extrabold border ${step.highlightColor}`}
-                  >
-                    {step.badge}
-                  </span>
-                  <h4 className="mt-1 text-xs sm:text-[15px] font-extrabold text-slate-900 flex items-center gap-1.5">
-                    <step.icon className="h-4 w-4 text-indigo-600 shrink-0" aria-hidden="true" />
-                    <span className="truncate">{step.title}</span>
-                  </h4>
+                  <h2 className="text-lg sm:text-xl font-bold tracking-tight">选择你的考研科目组合与目标总分</h2>
+                  <p className={`text-xs mt-1 ${isDark ? 'text-zinc-400' : 'text-slate-500'}`}>
+                    未选科目将自动收纳，系统按四科分差为你动态配置真题与闪卡权重。
+                  </p>
                 </div>
 
-                {!isCurrentRoute && (
-                  <button
-                    type="button"
-                    onClick={() => handleGoToRoute()}
-                    className="shrink-0 px-2.5 py-1 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-[10.5px] sm:text-2xs font-bold transition-all shadow-xs flex items-center gap-1 cursor-pointer active:scale-95"
-                  >
-                    <span>跳到该页</span>
-                    <ArrowRight className="h-3 w-3" aria-hidden="true" />
-                  </button>
-                )}
-              </div>
-
-              {/* 入口位置定位条 */}
-              <div className="px-2.5 py-1.5 rounded-xl bg-indigo-50/75 border border-indigo-200/70 text-indigo-950 text-[10.5px] sm:text-[11.5px] flex items-start gap-1.5 leading-snug">
-                <MapPin className="w-3.5 h-3.5 text-indigo-600 shrink-0 mt-0.5" aria-hidden="true" />
-                <span>
-                  <strong className="font-extrabold">位置：</strong>
-                  {step.whereHint}
-                </span>
-              </div>
-
-              {/* 大白话精讲 */}
-              <p className="text-[11px] sm:text-xs text-slate-600 leading-relaxed">{step.summary}</p>
-
-              {/* 手把手实操打卡清单 */}
-              <div className="p-2.5 rounded-xl bg-amber-50/65 border border-amber-200/80 space-y-1.5">
-                <div className="flex items-center justify-between text-[10.5px] sm:text-[11px] font-extrabold text-amber-950">
-                  <span className="flex items-center gap-1">
-                    <Sparkles className="h-3.5 w-3.5 text-amber-600 shrink-0" aria-hidden="true" />
-                    <span>跟着试一试（点击即可打勾）：</span>
-                  </span>
-                  <span className="font-mono text-amber-700">
-                    {currentStepDoneCount}/{step.checklist.length}
-                  </span>
-                </div>
-
-                <div className="space-y-1.5">
-                  {step.checklist.map((itemText, idx) => {
-                    const checked = Boolean(checkedMap[`${step.id}-${idx}`])
+                {/* 专业画像预设 */}
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                  {QUICK_PRESET_IDS.map(pid => {
+                    const preset = EXAM_PROFILE_PRESETS.find(p => p.id === pid)!
+                    const active = selectedPresetId === pid
                     return (
                       <button
-                        key={idx}
+                        key={pid}
                         type="button"
-                        onClick={() => toggleCheckItem(step.id, idx)}
-                        className={`w-full text-left flex items-start gap-2 px-2.5 py-1.5 rounded-lg border text-[10.5px] sm:text-[11.5px] leading-snug transition-all cursor-pointer ${
-                          checked
-                            ? 'bg-emerald-50/90 border-emerald-200 text-emerald-900'
-                            : 'bg-white/95 border-amber-200/70 text-slate-800 hover:bg-white'
+                        onClick={() => handleSelectPreset(pid)}
+                        className={`text-left rounded-2xl border p-3.5 transition-all cursor-pointer active:scale-[0.99] ${
+                          active
+                            ? isDark
+                              ? 'border-[#f27f24] bg-[#f27f24]/15 shadow-xs'
+                              : 'border-indigo-500 bg-indigo-50/75 shadow-xs'
+                            : isDark
+                            ? 'border-white/[0.08] bg-white/[0.03] hover:border-white/20'
+                            : 'border-slate-200/90 bg-slate-50/60 hover:bg-slate-100/70'
                         }`}
                       >
-                        {checked ? (
-                          <CheckCircle2
-                            className="w-3.5 h-3.5 text-emerald-600 shrink-0 mt-0.5"
-                            aria-hidden="true"
-                          />
-                        ) : (
-                          <Circle
-                            className="w-3.5 h-3.5 text-amber-500 shrink-0 mt-0.5"
-                            aria-hidden="true"
-                          />
-                        )}
-                        <span className={checked ? 'line-through opacity-80' : ''}>{itemText}</span>
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="text-sm font-bold">{preset.label}</span>
+                          {active && (
+                            <span className={`w-5 h-5 rounded-full flex items-center justify-center ${
+                              isDark ? 'bg-[#f27f24] text-[#07080a]' : 'bg-indigo-600 text-white'
+                            }`}>
+                              <Check className="w-3 h-3" />
+                            </span>
+                          )}
+                        </div>
+                        <div className={`text-xs mt-1 ${isDark ? 'text-zinc-400' : 'text-slate-500'}`}>
+                          {preset.subtitle}
+                        </div>
                       </button>
                     )
                   })}
                 </div>
 
-                {isCurrentStepAllChecked && (
-                  <div className="text-[11px] font-bold text-emerald-700 flex items-center gap-1 pt-0.5">
-                    <CheckCircle2 className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-                    <span>本站实操全部达成！点右下角「下一站」继续闯关</span>
+                {/* 快捷科目开关微调 */}
+                <div className="flex flex-wrap items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setEnable408(v => !v)}
+                    className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border text-xs font-semibold cursor-pointer transition-colors ${
+                      enable408
+                        ? 'border-blue-500/40 bg-blue-500/10 text-blue-600 dark:text-blue-300'
+                        : isDark
+                        ? 'border-white/10 text-zinc-400'
+                        : 'border-slate-200 text-slate-500'
+                    }`}
+                  >
+                    <span>{enable408 ? '✓ 已启用 408 统考' : '+ 启用 408 统考'}</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setEnableMath(v => !v)}
+                    className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border text-xs font-semibold cursor-pointer transition-colors ${
+                      enableMath
+                        ? 'border-purple-500/40 bg-purple-500/10 text-purple-600 dark:text-purple-300'
+                        : isDark
+                        ? 'border-white/10 text-zinc-400'
+                        : 'border-slate-200 text-slate-500'
+                    }`}
+                  >
+                    <span>{enableMath ? '✓ 已启用考研数学' : '当前为不考数学'}</span>
+                  </button>
+                </div>
+
+                {/* 目标总分滑块 */}
+                <div className={`rounded-2xl border p-4 space-y-3 ${
+                  isDark ? 'border-white/[0.08] bg-white/[0.03]' : 'border-slate-200/80 bg-slate-50/70'
+                }`}>
+                  <div className="flex items-center justify-between">
+                    <span className="text-xs font-semibold">目标初试总分锚定</span>
+                    <span className={`text-xl font-bold font-mono tabular-nums ${
+                      isDark ? 'text-[#f9ae65]' : 'text-indigo-600'
+                    }`}>
+                      {targetScore} <span className="text-xs font-normal opacity-70">/ 500 分</span>
+                    </span>
+                  </div>
+                  <input
+                    type="range"
+                    min={300}
+                    max={450}
+                    step={5}
+                    value={targetScore}
+                    onChange={e => setTargetScore(Number(e.target.value))}
+                    className="w-full accent-indigo-600 cursor-pointer"
+                    aria-label="目标初试总分"
+                  />
+                  <div className="flex items-center justify-between text-[11px] font-mono tabular-nums opacity-70">
+                    <span>300 国家线基准</span>
+                    <span>380 强校稳妥线</span>
+                    <span>420+ 冲刺顶尖</span>
+                  </div>
+                </div>
+              </div>
+
+              {/* 右侧：四科目标分差雷达图 */}
+              <div className={`rounded-2xl border p-5 flex flex-col items-center gap-3 ${
+                isDark ? 'border-white/[0.08] bg-[#14161b]' : 'border-slate-200/80 bg-slate-50/80'
+              }`}>
+                <div className="w-full flex items-center justify-between">
+                  <span className="text-xs font-bold flex items-center gap-1.5">
+                    <Target className="w-3.5 h-3.5 text-indigo-500" />
+                    四科目标分差雷达图
+                  </span>
+                  <span className="text-[11px] font-mono tabular-nums text-emerald-600 dark:text-emerald-400 font-semibold">
+                    需净提分 +{Math.max(15, targetScore - scoreBreakdown.baselineTotal)} 分
+                  </span>
+                </div>
+
+                <svg viewBox="0 0 260 240" className="w-full max-w-[260px] h-auto select-none">
+                  {[0.35, 0.6, 0.85, 1].map((scale, idx) => (
+                    <polygon
+                      key={idx}
+                      points={axes
+                        .map(a => {
+                          const r = scale * radius
+                          return `${(cx + r * Math.cos(a.angle)).toFixed(1)},${(cy + r * Math.sin(a.angle)).toFixed(1)}`
+                        })
+                        .join(' ')}
+                      fill="none"
+                      stroke={isDark ? 'rgba(255,255,255,0.08)' : 'rgba(15,23,42,0.08)'}
+                      strokeWidth="1"
+                    />
+                  ))}
+                  {axes.map((a, idx) => (
+                    <line
+                      key={idx}
+                      x1={cx}
+                      y1={cy}
+                      x2={cx + radius * Math.cos(a.angle)}
+                      y2={cy + radius * Math.sin(a.angle)}
+                      stroke={isDark ? 'rgba(255,255,255,0.1)' : 'rgba(15,23,42,0.1)'}
+                      strokeWidth="1"
+                    />
+                  ))}
+                  {/* 摸底基准线 */}
+                  <polygon
+                    points={toPoints(a => a.baseRatio)}
+                    fill={isDark ? 'rgba(148,163,184,0.14)' : 'rgba(100,116,139,0.12)'}
+                    stroke={isDark ? 'rgba(148,163,184,0.55)' : 'rgba(100,116,139,0.5)'}
+                    strokeWidth="1.5"
+                    strokeDasharray="4 3"
+                  />
+                  {/* 目标线 */}
+                  <polygon
+                    points={toPoints(a => a.ratio)}
+                    fill={isDark ? 'rgba(242,127,36,0.24)' : 'rgba(79,70,229,0.22)'}
+                    stroke={isDark ? '#f27f24' : '#4f46e5'}
+                    strokeWidth="2.2"
+                  />
+                  {axes.map((a, idx) => {
+                    const lx = cx + (radius + 24) * Math.cos(a.angle)
+                    const ly = cy + (radius + 20) * Math.sin(a.angle)
+                    return (
+                      <g key={idx}>
+                        <text
+                          x={lx}
+                          y={ly - 3}
+                          textAnchor="middle"
+                          className={`text-[11px] font-bold ${isDark ? 'fill-zinc-200' : 'fill-slate-700'}`}
+                        >
+                          {a.label}
+                        </text>
+                        <text
+                          x={lx}
+                          y={ly + 10}
+                          textAnchor="middle"
+                          className={`text-[10px] font-mono ${isDark ? 'fill-[#f9ae65]' : 'fill-indigo-600'}`}
+                        >
+                          {a.value}
+                        </text>
+                      </g>
+                    )
+                  })}
+                </svg>
+
+                <div className="w-full grid grid-cols-2 gap-2 text-[11px] font-mono tabular-nums">
+                  <div className={`rounded-xl px-2.5 py-2 border ${isDark ? 'border-white/[0.06] bg-white/[0.02]' : 'border-slate-200/70 bg-white'}`}>
+                    政治 {scoreBreakdown.politics} · 英语 {scoreBreakdown.english}
+                  </div>
+                  <div className={`rounded-xl px-2.5 py-2 border ${isDark ? 'border-white/[0.06] bg-white/[0.02]' : 'border-slate-200/70 bg-white'}`}>
+                    {enableMath ? `数学 ${scoreBreakdown.math} · ` : ''}{enable408 ? '408' : '专业'} {scoreBreakdown.major}
+                  </div>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {step === 2 && (
+            <div className="max-w-2xl mx-auto space-y-5">
+              <div className="text-center space-y-1.5">
+                <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-amber-500/15 text-amber-600 dark:text-amber-300 border border-amber-500/25">
+                  <Sparkles className="w-3 h-3" />
+                  <span>STEP 2 · 15 秒实弹初体验（支持 Space 翻面 · 按 3 秒杀）</span>
+                </div>
+                <h2 className="text-lg sm:text-xl font-bold tracking-tight">体验一次 SM-2 记忆引擎，立即解锁首体验激励</h2>
+              </div>
+
+              {/* 交互闪卡卡片 */}
+              <div
+                onClick={() => setFlipped(v => !v)}
+                className={`rounded-3xl border p-6 sm:p-7 transition-all cursor-pointer select-none ${
+                  flipped
+                    ? isDark
+                      ? 'border-emerald-500/35 bg-emerald-500/[0.06]'
+                      : 'border-emerald-300 bg-emerald-50/45'
+                    : isDark
+                    ? 'border-white/[0.1] bg-[#14161b] hover:border-[#f27f24]/45'
+                    : 'border-slate-200 bg-slate-50/70 hover:border-indigo-300'
+                }`}
+              >
+                <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
+                  <div className="flex items-center gap-2">
+                    <span className="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-indigo-600 text-white">
+                      {demoCard.tag}
+                    </span>
+                    <span className="text-[11px] font-mono text-amber-600 dark:text-amber-300 font-semibold">
+                      {demoCard.sourceBadge}
+                    </span>
+                  </div>
+                  <span className={`inline-flex items-center gap-1 text-[11px] font-medium ${isDark ? 'text-zinc-400' : 'text-slate-500'}`}>
+                    <RotateCw className="w-3 h-3" />
+                    <span>{flipped ? '点击或按 Space 翻回题干' : '点击或按 Space 翻面看解析'}</span>
+                  </span>
+                </div>
+
+                {!flipped ? (
+                  <div className="space-y-4 py-3">
+                    <div className={`text-xs font-semibold uppercase tracking-wider ${isDark ? 'text-zinc-400' : 'text-slate-500'}`}>
+                      {demoCard.subjectLabel}
+                    </div>
+                    <p className="text-base sm:text-lg font-semibold leading-relaxed">
+                      {demoCard.question}
+                    </p>
+                    <div className="pt-2 flex items-center justify-between">
+                      <span className={`text-xs ${isDark ? 'text-zinc-400' : 'text-slate-500'}`}>{demoCard.hint}</span>
+                      <span className={`px-3 py-1.5 rounded-xl text-xs font-bold ${
+                        isDark ? 'bg-[#f27f24] text-[#07080a]' : 'bg-slate-900 text-white'
+                      }`}>
+                        按 Space / 点击翻面
+                      </span>
+                    </div>
+                  </div>
+                ) : (
+                  <div className="space-y-3 py-1">
+                    <div className="text-sm sm:text-base font-bold text-emerald-700 dark:text-emerald-300">
+                      ✅ {demoCard.answerTitle}
+                    </div>
+                    <p className={`text-xs sm:text-sm leading-relaxed ${isDark ? 'text-zinc-300' : 'text-slate-700'}`}>
+                      {demoCard.answerBody}
+                    </p>
+                    <div className={`rounded-xl px-3.5 py-2.5 text-xs font-medium border ${
+                      isDark ? 'border-amber-500/30 bg-amber-500/10 text-amber-200' : 'border-amber-200 bg-amber-50 text-amber-900'
+                    }`}>
+                      💡 {demoCard.mnemonic}
+                    </div>
                   </div>
                 )}
               </div>
 
-              {/* 快捷演示动作按钮 */}
-              {step.actionLabel && (
-                <div className="space-y-2">
-                  <button
-                    type="button"
-                    onClick={() => handlePerformAction()}
-                    className="w-full flex items-center justify-center gap-2 py-2 px-3 rounded-xl bg-gradient-to-r from-slate-900 via-indigo-950 to-slate-900 hover:opacity-95 text-white text-[11px] sm:text-xs font-bold shadow-xs active:scale-[0.98] transition-all cursor-pointer"
-                  >
-                    {step.actionType === 'play_music' ? (
-                      <Play className="w-3.5 h-3.5 fill-current text-sky-400" aria-hidden="true" />
-                    ) : step.actionType === 'ask_ai' ? (
-                      <MessageCircle className="w-3.5 h-3.5 text-cyan-400" aria-hidden="true" />
-                    ) : step.actionType === 'open_quicknote' ? (
-                      <PenLine className="w-3.5 h-3.5 text-emerald-400" aria-hidden="true" />
-                    ) : (
-                      <ArrowRight className="w-3.5 h-3.5 text-amber-300" aria-hidden="true" />
-                    )}
-                    <span>{step.actionLabel}</span>
-                  </button>
-
-                  {step.sampleQuestions && step.sampleQuestions.length > 0 && (
-                    <div className="space-y-1.5 pt-0.5">
-                      <span className="text-[10.5px] font-bold text-slate-500 flex items-center gap-1">
-                        <Lightbulb className="w-3 h-3 text-amber-500" aria-hidden="true" />
-                        <span>点选一道考研真题，当场发给 AI 导师拆解：</span>
-                      </span>
-                      <div className="space-y-1">
-                        {step.sampleQuestions.map((q, idx) => (
-                          <button
-                            key={idx}
-                            type="button"
-                            onClick={() => handlePerformAction(q)}
-                            className="w-full text-left p-2 rounded-xl bg-slate-50 hover:bg-indigo-50/70 border border-slate-200/80 hover:border-indigo-300 text-[10.5px] sm:text-2xs text-slate-800 transition-colors flex items-center justify-between gap-2 group cursor-pointer"
-                          >
-                            <span className="truncate">{q}</span>
-                            <Send
-                              className="w-3 h-3 text-slate-400 group-hover:text-indigo-600 shrink-0"
-                              aria-hidden="true"
-                            />
-                          </button>
-                        ))}
-                      </div>
-                    </div>
-                  )}
-
-                  {actionFeedback && (
-                    <div className="p-2 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-[10.5px] sm:text-2xs font-semibold animate-fade-in flex items-start gap-1.5">
-                      <CheckCircle2
-                        className="w-3.5 h-3.5 text-emerald-600 shrink-0 mt-0.5"
-                        aria-hidden="true"
-                      />
-                      <span>{actionFeedback}</span>
-                    </div>
-                  )}
+              {/* 翻面后三档间隔预测自评 */}
+              {flipped && (
+                <div className="space-y-3 animate-fade-in-up">
+                  <div className="grid grid-cols-3 gap-2.5">
+                    <button
+                      type="button"
+                      onClick={() => void handleRateSm2(1)}
+                      className={`rounded-2xl border p-3 text-center transition-all active:scale-95 cursor-pointer ${
+                        isDark ? 'border-rose-500/30 bg-rose-500/10 hover:bg-rose-500/20 text-rose-200' : 'border-rose-200 bg-rose-50 hover:bg-rose-100 text-rose-800'
+                      }`}
+                    >
+                      <div className="text-[11px] font-mono opacity-75">[1] &lt; 10 分钟</div>
+                      <div className="text-xs sm:text-sm font-bold mt-0.5">忘记</div>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => void handleRateSm2(2)}
+                      className={`rounded-2xl border p-3 text-center transition-all active:scale-95 cursor-pointer ${
+                        isDark ? 'border-amber-500/30 bg-amber-500/10 hover:bg-amber-500/20 text-amber-200' : 'border-amber-200 bg-amber-50 hover:bg-amber-100 text-amber-800'
+                      }`}
+                    >
+                      <div className="text-[11px] font-mono opacity-75">[2] 1 天后</div>
+                      <div className="text-xs sm:text-sm font-bold mt-0.5">模糊</div>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => void handleRateSm2(3)}
+                      className={`rounded-2xl border p-3 text-center transition-all active:scale-95 cursor-pointer ring-2 ring-emerald-500/35 ${
+                        isDark ? 'border-emerald-500/40 bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-200' : 'border-emerald-300 bg-emerald-50 hover:bg-emerald-100 text-emerald-800'
+                      }`}
+                    >
+                      <div className="text-[11px] font-mono opacity-75">[3] 4 天后</div>
+                      <div className="text-xs sm:text-sm font-bold mt-0.5">秒杀熟练 ⚡</div>
+                    </button>
+                  </div>
                 </div>
               )}
 
-              {/* 小锦囊 */}
-              {step.tips.length > 0 && (
-                <div className="space-y-1 pt-1 border-t border-slate-100">
-                  {step.tips.map((t, idx) => (
-                    <div
-                      key={idx}
-                      className="flex items-start gap-1.5 text-[10.5px] sm:text-2xs text-slate-500 leading-relaxed"
-                    >
-                      <Lightbulb className="h-3 w-3 text-amber-500 shrink-0 mt-0.5" aria-hidden="true" />
-                      <span>{t}</span>
+              {/* 正反馈与积分提示 */}
+              {sm2Rated && (
+                <div className={`rounded-2xl border p-4 flex flex-wrap items-center justify-between gap-3 animate-fade-in-up ${
+                  isDark ? 'border-emerald-500/35 bg-emerald-500/10 text-emerald-200' : 'border-emerald-200 bg-emerald-50 text-emerald-900'
+                }`}>
+                  <div className="flex items-center gap-2.5">
+                    <CheckCircle2 className="w-5 h-5 text-emerald-500 shrink-0" />
+                    <div>
+                      <div className="text-xs sm:text-sm font-bold">
+                        SM-2 已智能排期：{sm2Rated.nextInterval}
+                      </div>
+                      {rewardMsg && (
+                        <div className="text-xs opacity-90 mt-0.5 flex items-center gap-1">
+                          <Sparkles className="w-3.5 h-3.5 text-emerald-500 shrink-0" />
+                          <span>{rewardMsg}</span>
+                        </div>
+                      )}
                     </div>
-                  ))}
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setStep(3)}
+                    className={`px-4 py-2 rounded-xl text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer active:scale-95 ${
+                      isDark ? 'bg-[#f27f24] text-[#07080a]' : 'bg-emerald-600 hover:bg-emerald-700 text-white'
+                    }`}
+                  >
+                    <span>生成今日作战单</span>
+                    <ArrowRight className="w-3.5 h-3.5" />
+                  </button>
                 </div>
               )}
             </div>
+          )}
 
-            {/* 底部翻站栏 */}
-            <div className="flex items-center justify-between border-t border-slate-100 px-3 py-2 sm:px-4 sm:py-2.5 bg-slate-50/90 text-[11px] sm:text-xs shrink-0">
-              <button
-                type="button"
-                onClick={handlePrev}
-                disabled={safeIndex === 0}
-                className="inline-flex items-center gap-1 text-slate-600 hover:text-slate-900 font-semibold disabled:opacity-30 disabled:cursor-not-allowed cursor-pointer transition-colors"
-              >
-                <ChevronLeft className="h-3.5 w-3.5" aria-hidden="true" />
-                <span>上一站</span>
-              </button>
+          {step === 3 && (
+            <div className="max-w-2xl mx-auto space-y-5">
+              <div className="text-center space-y-1.5">
+                <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-emerald-500/15 text-emerald-600 dark:text-emerald-300 border border-emerald-500/25">
+                  <ClipboardList className="w-3 h-3" />
+                  <span>STEP 3 · 今日第一张「最小可行研学作战单」</span>
+                </div>
+                <h2 className="text-lg sm:text-xl font-bold tracking-tight">
+                  已为你生成「{selectedPreset.label} · {targetScore}分」起手作战单
+                </h2>
+                <p className={`text-xs ${isDark ? 'text-zinc-400' : 'text-slate-500'}`}>
+                  进入主控舱后将固定在驾驶舱顶部「今日五步闭环轨道」下方，随时一键直达。
+                </p>
+              </div>
 
-              {/* 步骤圆点轨道 */}
-              <div className="flex items-center gap-1">
-                {activeSteps.map((s, idx) => {
-                  const stepDone = s.checklist.every((_, cIdx) =>
-                    Boolean(checkedMap[`${s.id}-${cIdx}`])
-                  )
+              <div className="space-y-2.5">
+                {missionItems.map((item, idx) => {
+                  const Icon = idx === 0 ? Layers : idx === 1 ? Target : Timer
                   return (
-                    <button
-                      key={s.id}
-                      type="button"
-                      onClick={() => {
-                        setCurrentStepIndex(idx)
-                        navigate(s.route)
-                        setActionFeedback(null)
-                      }}
-                      className={`h-1.5 rounded-full transition-all cursor-pointer ${
-                        idx === safeIndex
-                          ? 'w-4 bg-indigo-600'
-                          : stepDone
-                          ? 'w-2 bg-emerald-500 hover:bg-emerald-600'
-                          : 'w-1.5 bg-slate-300 hover:bg-slate-400'
+                    <div
+                      key={item.id}
+                      className={`flex items-center justify-between gap-3 rounded-2xl border p-4 ${
+                        isDark ? 'border-white/[0.08] bg-white/[0.03]' : 'border-slate-200/80 bg-slate-50/70'
                       }`}
-                      title={`第 ${idx + 1} 站：${s.title}`}
-                      aria-label={`跳转到第 ${idx + 1} 站：${s.title}`}
-                    />
+                    >
+                      <div className="flex items-center gap-3 min-w-0">
+                        <div className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 ${
+                          isDark ? 'bg-[#f27f24]/15 text-[#f9ae65]' : 'bg-indigo-50 text-indigo-600'
+                        }`}>
+                          <Icon className="w-4 h-4" />
+                        </div>
+                        <div className="min-w-0">
+                          <div className="text-xs sm:text-sm font-bold truncate">{item.title}</div>
+                          <div className={`text-[11px] truncate mt-0.5 ${isDark ? 'text-zinc-400' : 'text-slate-500'}`}>
+                            {item.meta}
+                          </div>
+                        </div>
+                      </div>
+                      <span className={`px-2 py-0.5 rounded-full text-[11px] font-mono shrink-0 ${
+                        item.done
+                          ? 'bg-emerald-500/15 text-emerald-600 font-bold'
+                          : isDark
+                          ? 'bg-white/[0.06] text-zinc-400'
+                          : 'bg-white border border-slate-200 text-slate-500'
+                      }`}>
+                        {item.done ? '已预热 ✓' : `任务 0${idx + 1}`}
+                      </span>
+                    </div>
                   )
                 })}
               </div>
+            </div>
+          )}
+        </div>
 
+        {/* 底部导航操作栏 */}
+        <div className={`flex items-center justify-between gap-3 px-5 sm:px-7 py-4 border-t shrink-0 ${
+          isDark ? 'border-white/[0.08] bg-white/[0.02]' : 'border-slate-200/70 bg-slate-50/70'
+        }`}>
+          <div className="flex items-center gap-2">
+            {step > 1 && (
               <button
                 type="button"
-                onClick={handleNext}
-                className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-bold transition-all shadow-2xs cursor-pointer active:scale-95"
+                onClick={() => setStep(s => (s === 3 ? 2 : 1))}
+                className={`px-3.5 py-2 rounded-xl border text-xs font-semibold cursor-pointer ${
+                  isDark ? 'border-white/10 text-zinc-300 hover:bg-white/[0.06]' : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-100'
+                }`}
               >
-                <span>{isLastStep ? '完成通关 🎉' : '下一站'}</span>
-                {!isLastStep && <ChevronRight className="h-3.5 w-3.5" aria-hidden="true" />}
+                上一步
               </button>
-            </div>
-          </>
-        )}
-      </aside>
-    </>
+            )}
+          </div>
+
+          <div className="flex items-center gap-2.5">
+            {step === 1 && (
+              <button
+                type="button"
+                onClick={() => setStep(2)}
+                className={`px-5 py-2.5 rounded-xl text-xs sm:text-sm font-bold inline-flex items-center gap-1.5 cursor-pointer active:scale-95 ${
+                  isDark ? 'bg-[#f27f24] text-[#07080a]' : 'bg-slate-900 hover:bg-slate-800 text-white'
+                }`}
+              >
+                <span>下一步：15 秒实弹体验</span>
+                <ArrowRight className="w-4 h-4" />
+              </button>
+            )}
+            {step === 2 && (
+              <button
+                type="button"
+                onClick={() => setStep(3)}
+                className={`px-5 py-2.5 rounded-xl text-xs sm:text-sm font-bold inline-flex items-center gap-1.5 cursor-pointer active:scale-95 ${
+                  isDark ? 'bg-[#f27f24] text-[#07080a]' : 'bg-slate-900 hover:bg-slate-800 text-white'
+                }`}
+              >
+                <span>{sm2Rated ? '查看今日作战单' : '跳过体验，直接生成作战单'}</span>
+                <ArrowRight className="w-4 h-4" />
+              </button>
+            )}
+            {step === 3 && (
+              <button
+                type="button"
+                disabled={submittingMission}
+                onClick={() => void handleFinishAndEnter()}
+                className={`px-6 py-2.5 rounded-xl text-xs sm:text-sm font-bold inline-flex items-center gap-2 cursor-pointer active:scale-95 disabled:opacity-60 shadow-sm ${
+                  isDark ? 'bg-[#f27f24] text-[#07080a]' : 'bg-indigo-600 hover:bg-indigo-700 text-white'
+                }`}
+              >
+                <Sparkles className="w-4 h-4" />
+                <span>{submittingMission ? '正在配置专属驾驶舱…' : '进入主控舱'}</span>
+              </button>
+            )}
+          </div>
+        </div>
+      </div>
+    </div>
   )
 }

@@ -1,6 +1,7 @@
 import { createPortal } from 'react-dom'
 import { useState, useEffect, useMemo } from 'react'
 import { useNavigate } from 'react-router-dom'
+import { useBodyScrollLock } from '../hooks/useBodyScrollLock'
 import { useIsMobile } from '../hooks/useIsMobile'
 import {
   X,
@@ -226,6 +227,7 @@ export default function UserGuideModal({
   onRequireAuth,
 }: UserGuideModalProps) {
   const navigate = useNavigate()
+  useBodyScrollLock(isOpen)
   const { isTouchPrimary } = useIsMobile()
   const [activeTab, setActiveTab] = useState<'tour' | 'doc' | 'roadmap'>(initialTab)
   const [currentSceneIndex, setCurrentSceneIndex] = useState(0)
@@ -685,7 +687,7 @@ export default function UserGuideModal({
 
   const modalContent = (
     <div
-      className="fixed inset-0 z-[130] flex items-center justify-center p-2 sm:p-5 bg-slate-950/55 backdrop-blur-md animate-fade-in font-sans overscroll-contain"
+      className="fixed inset-0 z-[130] flex items-center justify-center p-3 sm:p-5 bg-slate-950/55 backdrop-blur-md animate-fade-in font-sans modal-backdrop-contain"
       onClick={handleClose}
       role="dialog"
       aria-modal="true"
@@ -693,7 +695,7 @@ export default function UserGuideModal({
     >
       <div
         onClick={(e) => e.stopPropagation()}
-        className="relative w-full max-w-5xl rounded-2xl sm:rounded-3xl bg-white border border-slate-200/90 shadow-[0_28px_70px_-12px_rgba(15,23,42,0.35)] overflow-hidden flex flex-col max-h-[92dvh] text-slate-900 overscroll-contain"
+        className="relative w-[92vw] sm:w-full max-w-4xl rounded-2xl sm:rounded-3xl bg-white border border-slate-200/90 shadow-[0_28px_70px_-12px_rgba(15,23,42,0.35)] overflow-hidden flex flex-col max-h-[82dvh] text-slate-900"
       >
         {/* 顶部旗舰品牌导航栏 */}
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 border-b border-slate-200/80 px-4 sm:px-6 py-3.5 sm:py-4 bg-gradient-to-r from-slate-50 via-white to-indigo-50/40 shrink-0">
@@ -719,6 +721,17 @@ export default function UserGuideModal({
                 </p>
               </div>
             </div>
+
+            <button
+              type="button"
+              onClick={handleStartTour}
+              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-indigo-50 hover:bg-indigo-100 border border-indigo-200/80 text-indigo-700 text-xs font-bold transition-colors cursor-pointer shrink-0 whitespace-nowrap"
+              title="直接进入手把手页面实景气泡导览"
+            >
+              <Compass className="h-3.5 w-3.5 text-indigo-600" />
+              <span className="hidden sm:inline">实景导览</span>
+              <span className="sm:hidden">导览</span>
+            </button>
 
             <button
               type="button"
@@ -768,6 +781,17 @@ export default function UserGuideModal({
 
             <button
               type="button"
+              onClick={handleStartTour}
+              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-indigo-50 hover:bg-indigo-100 border border-indigo-200/80 text-indigo-700 text-xs font-bold transition-colors cursor-pointer shrink-0 whitespace-nowrap"
+              title="直接进入手把手页面实景气泡导览"
+            >
+              <Compass className="h-3.5 w-3.5 text-indigo-600" />
+              <span className="hidden sm:inline">实景导览</span>
+              <span className="sm:hidden">导览</span>
+            </button>
+
+            <button
+              type="button"
               onClick={handleClose}
               className="hidden lg:inline-flex p-2 rounded-xl text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition-colors cursor-pointer shrink-0"
               aria-label="关闭使用手册窗口"
@@ -778,7 +802,7 @@ export default function UserGuideModal({
         </div>
 
         {/* 主体滚动内容区 */}
-        <div className="flex-1 overflow-y-auto overscroll-contain bg-[#f8f9fc]">
+        <div className="flex-1 min-h-0 overflow-y-auto modal-scroll-contain bg-[#f8f9fc]">
           {activeTab === 'tour' ? (
             <div
               role="tabpanel"

@@ -58,6 +58,12 @@ import { LogOut, Users as UsersIcon, ShieldAlert as ShieldAlertIcon } from 'luci
 import { prefetchRoute } from '../app/routes'
 import { useUIModalStore } from '../shared/store/useUIModalStore'
 import { isRouteModuleEnabled, useWorkspaceCustomization } from '../utils/workspaceCustomization'
+import { isDomainEnabled, type DomainKey } from '../utils/examProfile'
+import RailSidebar from './layout/RailSidebar'
+import CompanionDynamicPill, {
+  DESKTOP_PET_FLOAT_EVENT,
+  getSavedDesktopPetFreeFloat,
+} from './layout/CompanionDynamicPill'
 
 import SearchModal from './SearchModal'
 // 低频弹窗改为按需加载 + 打开时才挂载，减少 Layout 首屏 JS 与常驻渲染开销
@@ -81,12 +87,21 @@ interface NavItem {
   desc?: string
 }
 
-const subjectSpecialties = [
-  { to: '/quiz?domain=cs_408', label: '408 计算机', badge: '统考四科', icon: Cpu, iconBg: 'bg-blue-50', iconColor: 'text-blue-600', desc: '数构 · 计组 · OS · 计网仿真' },
-  { to: '/quiz?domain=math', label: '考研数学', badge: '数一/二/三', icon: Calculator, iconBg: 'bg-purple-50', iconColor: 'text-purple-600', desc: '近20年真题(2004–2026) · KaTeX分步推导' },
-  { to: '/politics', label: '考研政治', badge: '1839–2026', icon: Landmark, iconBg: 'bg-rose-50', iconColor: 'text-rose-600', desc: '史纲中国地图 · 十五五时政 · 千题' },
-  { to: '/english', label: '考研英语', badge: '20分制精批', icon: BookOpen, iconBg: 'bg-emerald-50', iconColor: 'text-emerald-600', desc: '整卷点词即查 · 四维批改 · 外刊' },
-  { to: '/vocabulary', label: '考研背词', badge: 'NEW 默写巡航', icon: Headphones, iconBg: 'bg-sky-50', iconColor: 'text-sky-600', desc: '拼写默写 · 随身巡航 · 5阶词根色谱' },
+const subjectSpecialties: Array<{
+  to: string
+  domain: DomainKey
+  label: string
+  badge: string
+  icon: any
+  iconBg: string
+  iconColor: string
+  desc: string
+}> = [
+  { to: '/quiz?domain=cs_408', domain: 'cs_408', label: '408 计算机', badge: '统考四科', icon: Cpu, iconBg: 'bg-blue-50', iconColor: 'text-blue-600', desc: '数构 · 计组 · OS · 计网仿真' },
+  { to: '/quiz?domain=math', domain: 'math', label: '考研数学', badge: '数一/二/三', icon: Calculator, iconBg: 'bg-purple-50', iconColor: 'text-purple-600', desc: '近20年真题(2004–2026) · KaTeX分步推导' },
+  { to: '/politics', domain: 'politics', label: '考研政治', badge: '1839–2026', icon: Landmark, iconBg: 'bg-rose-50', iconColor: 'text-rose-600', desc: '史纲中国地图 · 十五五时政 · 千题' },
+  { to: '/english', domain: 'english', label: '考研英语', badge: '20分制精批', icon: BookOpen, iconBg: 'bg-emerald-50', iconColor: 'text-emerald-600', desc: '整卷点词即查 · 四维批改 · 外刊' },
+  { to: '/vocabulary', domain: 'english', label: '考研背词', badge: 'NEW 默写巡航', icon: Headphones, iconBg: 'bg-sky-50', iconColor: 'text-sky-600', desc: '拼写默写 · 随身巡航 · 5阶词根色谱' },
 ]
 
 const primaryNavItems: NavItem[] = [
@@ -116,18 +131,54 @@ interface LayoutProps {
   children: ReactNode
 }
 
-function navClass(isActive: boolean) {
-  return `relative inline-flex items-center gap-1 xl:gap-1.5 rounded-lg px-2 lg:px-2.5 xl:px-3 py-1.5 text-xs font-medium transition-all duration-150 whitespace-nowrap cursor-pointer select-none active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-400 ${
-    isActive
-      ? 'bg-slate-900 text-white shadow-xs'
-      : 'text-slate-600 hover:bg-slate-100/90 hover:text-slate-900'
-  }`
-}
-
 export default function Layout({ children }: LayoutProps) {
-  const [petEnabled] = usePetEnabled()
+  const [petEnabled, setPetEnabled] = usePetEnabled()
+  const [featureClosedToast, setFeatureClosedToast] = useState<{
+    title: string
+    description: string
+    settingsPath?: string
+    undoEvent?: 'reopen-pet'
+  } | null>(null)
+  const featureClosedTimerRef = useRef<number | null>(null)
+
+  useEffect(() => {
+    const onFeatureClosed = (e: Event) => {
+      const detail = (e as CustomEvent<{
+        title?: string
+        description?: string
+        settingsPath?: string
+        undoEvent?: 'reopen-pet'
+      }>).detail
+      if (!detail?.title) return
+      setFeatureClosedToast({
+        title: detail.title,
+        description: detail.description || '可随时前往「系统设置」重新开启该功能。',
+        settingsPath: detail.settingsPath || '/settings',
+        undoEvent: detail.undoEvent,
+      })
+      if (featureClosedTimerRef.current) {
+        window.clearTimeout(featureClosedTimerRef.current)
+      }
+      featureClosedTimerRef.current = window.setTimeout(() => {
+        setFeatureClosedToast(null)
+        featureClosedTimerRef.current = null
+      }, 5500)
+    }
+
+    window.addEventListener('coreforge-feature-closed-toast', onFeatureClosed)
+    return () => {
+      window.removeEventListener('coreforge-feature-closed-toast', onFeatureClosed)
+      if (featureClosedTimerRef.current) {
+        window.clearTimeout(featureClosedTimerRef.current)
+      }
+    }
+  }, [])
+  const { user, examProfile, isAdmin, isStudent, logout, points, canCheckinToday, isLocalMode } = useAuth()
+  const activeExamProfile = examProfile || user?.examProfile
   const { enabledModules } = useWorkspaceCustomization()
-  const visibleSubjectSpecialties = subjectSpecialties.filter(s => isRouteModuleEnabled(s.to, enabledModules))
+  const visibleSubjectSpecialties = subjectSpecialties.filter(
+    s => isDomainEnabled(activeExamProfile, s.domain) && isRouteModuleEnabled(s.to, enabledModules)
+  )
   const visiblePrimaryNavItems = primaryNavItems.filter(item => isRouteModuleEnabled(item.to, enabledModules))
   const visibleMoreNavItems = moreNavItems.filter(item => isRouteModuleEnabled(item.to, enabledModules))
   const {
@@ -404,29 +455,23 @@ export default function Layout({ children }: LayoutProps) {
   const [mobileNavOpen, setMobileNavOpen] = useState(false)
   useBodyScrollLock(mobileNavOpen)
   const [mobileSubjectOpen, setMobileSubjectOpen] = useState(false)
-  const [subjectMenuOpen, setSubjectMenuOpen] = useState(false)
   const [moreOpen, setMoreOpen] = useState(false)
   const [themeMenuOpen, setThemeMenuOpen] = useState(false)
-  const subjectMenuRef = useRef<HTMLDivElement | null>(null)
+  const [desktopPetFreeFloat, setDesktopPetFreeFloat] = useState<boolean>(() => getSavedDesktopPetFreeFloat())
   const moreMenuRef = useRef<HTMLDivElement | null>(null)
   const userMenuRef = useRef<HTMLDivElement | null>(null)
   const themeMenuRef = useRef<HTMLDivElement | null>(null)
-  const subjectCloseTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
   const moreCloseTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
   const userCloseTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
 
-  const clearSubjectCloseTimer = () => {
-    if (subjectCloseTimerRef.current) {
-      clearTimeout(subjectCloseTimerRef.current)
-      subjectCloseTimerRef.current = null
+  useEffect(() => {
+    const handleFloatChange = (e: Event) => {
+      const detail = (e as CustomEvent<boolean>).detail
+      setDesktopPetFreeFloat(typeof detail === 'boolean' ? detail : getSavedDesktopPetFreeFloat())
     }
-  }
-  const scheduleSubjectClose = () => {
-    clearSubjectCloseTimer()
-    subjectCloseTimerRef.current = setTimeout(() => {
-      setSubjectMenuOpen(false)
-    }, 130)
-  }
+    window.addEventListener(DESKTOP_PET_FLOAT_EVENT, handleFloatChange)
+    return () => window.removeEventListener(DESKTOP_PET_FLOAT_EVENT, handleFloatChange)
+  }, [])
 
   const clearMoreCloseTimer = () => {
     if (moreCloseTimerRef.current) {
@@ -464,7 +509,6 @@ export default function Layout({ children }: LayoutProps) {
   const [mobileModalOpen, setMobileModalOpen] = useState(false)
   const [syncNotice, setSyncNotice] = useState<string | null>(null)
   const [quickNoteOpen, setQuickNoteOpen] = useState(false)
-  const { user, isAdmin, isStudent, logout, points, canCheckinToday, isLocalMode } = useAuth()
   const [userMenuOpen, setUserMenuOpen] = useState(false)
   const [mobileUserMenuOpen, setMobileUserMenuOpen] = useState(false)
   const [userManagementOpen, setUserManagementOpen] = useState(false)
@@ -743,7 +787,6 @@ export default function Layout({ children }: LayoutProps) {
     document.title = ROUTE_PAGE_TITLES[location.pathname] || (currentPage ? `${currentPage.label} · 研核 CoreForge` : '研核 CoreForge')
     setMobileNavOpen(false)
     setMobileSubjectOpen(false)
-    setSubjectMenuOpen(false)
     setMoreOpen(false)
     setUserMenuOpen(false)
     setMobileUserMenuOpen(false)
@@ -774,14 +817,11 @@ export default function Layout({ children }: LayoutProps) {
 
   // 桌面端顶栏下拉菜单：点击外部任意区域或按下 Escape 立即无阻断收回（不使用全屏遮罩拦截指针与悬停事件）
   useEffect(() => {
-    if (!subjectMenuOpen && !moreOpen && !userMenuOpen && !themeMenuOpen) return
+    if (!moreOpen && !userMenuOpen && !themeMenuOpen) return
 
     const handleOutsidePointerDown = (e: PointerEvent) => {
       const target = e.target as Node | null
       if (!target) return
-      if (subjectMenuOpen && subjectMenuRef.current && !subjectMenuRef.current.contains(target)) {
-        setSubjectMenuOpen(false)
-      }
       if (moreOpen && moreMenuRef.current && !moreMenuRef.current.contains(target)) {
         setMoreOpen(false)
       }
@@ -795,7 +835,6 @@ export default function Layout({ children }: LayoutProps) {
 
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
-        setSubjectMenuOpen(false)
         setMoreOpen(false)
         setUserMenuOpen(false)
         setThemeMenuOpen(false)
@@ -808,11 +847,10 @@ export default function Layout({ children }: LayoutProps) {
       document.removeEventListener('pointerdown', handleOutsidePointerDown)
       document.removeEventListener('keydown', handleKeyDown)
     }
-  }, [subjectMenuOpen, moreOpen, userMenuOpen, themeMenuOpen])
+  }, [moreOpen, userMenuOpen, themeMenuOpen])
 
   useEffect(() => {
     return () => {
-      clearSubjectCloseTimer()
       clearMoreCloseTimer()
       clearUserCloseTimer()
     }
@@ -934,9 +972,26 @@ export default function Layout({ children }: LayoutProps) {
           : undefined
       }
       className={`${
-        isKeyboardAdapted ? 'flex flex-col overflow-hidden' : 'min-h-dvh'
+        isKeyboardAdapted ? 'flex flex-col overflow-hidden' : 'flex min-h-dvh'
       } aurora-mesh w-full max-w-full overflow-x-clip text-slate-900 selection:bg-accent-orange/20 selection:text-accent-orange font-sans antialiased relative`}
     >
+      {/* ── 桌面端第二层：可折叠窄轨侧边栏 (Rail Sidebar) ── */}
+      {!isKeyboardAdapted && (
+        <RailSidebar
+          onOpenSearch={() => {
+            setSearchOpen(true)
+            openModal('search')
+          }}
+          onOpenGuide={() => {
+            setGuideOptions({ tab: 'tour' })
+            setGuideOpen(true)
+            openModal('user-guide')
+          }}
+          onStartCalibration={() => setInteractiveTourOpen(true)}
+        />
+      )}
+
+      <div className="flex-1 min-w-0 flex flex-col">
       {/* Top Global Header */}
       <header className={`${isKeyboardAdapted ? 'shrink-0' : 'sticky top-0'} z-40 bg-white/90 glass-header border-b border-slate-200/80 pt-[env(safe-area-inset-top,0px)]`}>
         {/* ── 📱 移动端专属精炼 Header (精致轻盈防挤压) ── */}
@@ -1108,30 +1163,10 @@ export default function Layout({ children }: LayoutProps) {
           </div>
         </div>
 
-        {/* ── 💻 平板与桌面端专属全景 Header (保持原电脑端多栏工作台架构) ── */}
+        {/* ── 💻 平板与桌面端轻量化状态栏 Header（主导航已升格至左侧 RailSidebar） ── */}
         <div className="hidden md:flex mx-auto h-13 sm:h-14 max-w-[1600px] items-center gap-2 lg:gap-3 2xl:gap-4 px-3 sm:px-5 2xl:px-6">
+          {/* 左侧：返回/前进 + 距初试倒计时胶囊 + 当前模块标题 */}
           <div className="flex items-center gap-2 shrink-0">
-            {/* Logo & Subframe Pill */}
-            <Link to="/dashboard" className="flex min-w-0 items-center gap-1.5 sm:gap-2 rounded-xl outline-none group select-none shrink-0">
-              <div className="relative flex h-7 w-7 sm:h-8 sm:w-8 items-center justify-center overflow-hidden rounded-lg shadow-xs ring-1 ring-rose-200/70 transition-transform group-hover:scale-105 shrink-0">
-                <img src="/icon-192.png?v=dango" alt="研核图标" className="h-full w-full object-cover" />
-              </div>
-              <div className="flex items-center gap-1.5 min-w-0">
-                <span className="text-sm sm:text-[15px] font-bold tracking-tight text-slate-900 whitespace-nowrap">
-                  研核
-                </span>
-                <div
-                  className="hidden 2xl:inline-flex items-center gap-1.5 subframe-pill text-2xs px-2 py-0.5"
-                  title={connected ? `知识库已连接：共 ${noteCount ?? 0} 篇笔记` : '知识库离线'}
-                >
-                  <span className={`h-1.5 w-1.5 rounded-full ${connected ? 'bg-emerald-500 animate-pulse' : 'bg-rose-500'}`} />
-                  <span className="truncate max-w-[80px] 2xl:max-w-[110px]">
-                    {connected ? `${noteCount ?? ''} 篇在线` : '离线'}
-                  </span>
-                </div>
-              </div>
-            </Link>
-
             {(canGoBack || canGoForward) && (
               <div className="inline-flex items-center gap-1 shrink-0">
                 {canGoBack && (
@@ -1186,204 +1221,27 @@ export default function Layout({ children }: LayoutProps) {
                 距初试 <strong className="font-extrabold">{countdown.days}</strong> 天
               </span>
             </div>
+
+            {currentPage && (
+              <div className="hidden lg:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-semibold text-slate-600 truncate max-w-[160px]">
+                <currentPage.icon className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+                <span className="truncate">{currentPage.label}</span>
+              </div>
+            )}
           </div>
 
-          {/* ── 6 核心模块主导航 (独立弹性容器，防挤压折行) ── */}
-          <nav className="ml-1 lg:ml-2 2xl:ml-4 mr-1 lg:mr-2 2xl:mr-4 hidden flex-1 items-center justify-center gap-1 lg:gap-1.5 xl:gap-2.5 2xl:gap-3 md:flex min-w-0 overflow-hidden" aria-label="主导航">
-            {/* 1. 总览 */}
-            <NavLink
-              to="/dashboard"
-              data-tour="nav-dashboard"
-              onPointerEnter={() => prefetchRoute('/dashboard')}
-              className={({ isActive }) => navClass(isActive)}
-              title="备考驾驶舱与每日概览"
-            >
-              {({ isActive }) => (
-                <>
-                  <Home className={`h-3.5 w-3.5 shrink-0 ${isActive ? 'text-white' : 'text-slate-400'}`} />
-                  <span className="whitespace-nowrap font-medium">总览</span>
-                </>
-              )}
-            </NavLink>
-
-            {/* 2. 笔记编辑（核心知识沉淀与双链工作台） */}
-            <NavLink
-              to="/editor"
-              data-tour="nav-editor"
-              onPointerEnter={() => prefetchRoute('/editor')}
-              className={({ isActive }) => navClass(isActive)}
-              title="双链 Markdown 笔记工作台、Σ公式与考纲骨架"
-            >
-              {({ isActive }) => (
-                <>
-                  <FileEdit className={`h-3.5 w-3.5 shrink-0 ${isActive ? 'text-white' : 'text-slate-400'}`} />
-                  <span className="whitespace-nowrap font-medium">
-                    <span className="inline lg:hidden">笔记</span>
-                    <span className="hidden lg:inline">笔记编辑</span>
-                  </span>
-                </>
-              )}
-            </NavLink>
-
-            {/* 2. 刷题中心 */}
-            {isRouteModuleEnabled('/quiz', enabledModules) && (
-            <NavLink
-              to="/quiz"
-              data-tour="nav-quiz"
-              onPointerEnter={() => prefetchRoute('/quiz')}
-              className={({ isActive }) =>
-                navClass(isActive && !['/politics', '/english'].includes(location.pathname) && !location.search.includes('domain='))
-              }
-              title="真题试卷、自由组卷与错题本"
-            >
-              {({ isActive }) => (
-                <>
-                  <ClipboardList
-                    className={`h-3.5 w-3.5 shrink-0 ${
-                      isActive && !['/politics', '/english'].includes(location.pathname) && !location.search.includes('domain=')
-                        ? 'text-white'
-                        : 'text-slate-400'
-                    }`}
-                  />
-                  <span className="whitespace-nowrap font-medium">
-                    <span className="inline lg:hidden">刷题</span>
-                    <span className="hidden lg:inline">刷题中心</span>
-                  </span>
-                </>
-              )}
-            </NavLink>
-            )}
-
-            {/* 3. 学科专项 */}
-            {visibleSubjectSpecialties.length > 0 && (
+          {/* 中间：独立弹性留白与知识库在线胶囊 */}
+          <div className="flex-1 min-w-0 flex items-center justify-center overflow-hidden px-2">
             <div
-              ref={subjectMenuRef}
-              className="relative shrink-0"
-              onMouseEnter={() => {
-                clearSubjectCloseTimer()
-                setMoreOpen(false)
-                setUserMenuOpen(false)
-                setSubjectMenuOpen(true)
-              }}
-              onMouseLeave={scheduleSubjectClose}
+              className="hidden 2xl:inline-flex items-center gap-1.5 subframe-pill text-2xs px-2.5 py-1"
+              title={connected ? `知识库已连接：共 ${noteCount ?? 0} 篇笔记` : '知识库离线'}
             >
-              <button
-                type="button"
-                data-tour="nav-subjects"
-                onClick={() => {
-                  clearSubjectCloseTimer()
-                  setMoreOpen(false)
-                  setUserMenuOpen(false)
-                  setSubjectMenuOpen(prev => !prev)
-                }}
-                className={`${navClass(isSubjectActive)} ${
-                  !isSubjectActive && subjectMenuOpen ? 'bg-slate-100 text-slate-900 ring-1 ring-slate-200/90' : ''
-                }`}
-                aria-expanded={subjectMenuOpen}
-              >
-                <BookOpen
-                  className={`h-3.5 w-3.5 shrink-0 ${
-                    isSubjectActive ? 'text-white' : subjectMenuOpen ? 'text-slate-700' : 'text-slate-400'
-                  }`}
-                />
-                <span className="whitespace-nowrap font-medium">
-                  <span className="inline lg:hidden">专项</span>
-                  <span className="hidden lg:inline">学科专项</span>
-                </span>
-                <ChevronDown className={`h-3 w-3 shrink-0 transition-transform duration-200 ${subjectMenuOpen ? 'rotate-180' : ''}`} />
-              </button>
-
-              {subjectMenuOpen && (
-                <div
-                  onMouseEnter={clearSubjectCloseTimer}
-                  onMouseLeave={scheduleSubjectClose}
-                  className="absolute left-1/2 -translate-x-1/2 top-full z-50 pt-1.5 w-64"
-                >
-                  <div className="rounded-2xl border border-slate-200/80 bg-white/95 p-2 shadow-[0_12px_32px_rgba(0,0,0,0.08)] backdrop-blur-xl animate-fade-in-up">
-                    <div className="px-2.5 py-1 text-2xs font-semibold uppercase tracking-wider text-slate-400 flex items-center justify-between">
-                      <span>考研统考专项</span>
-                      <span className="text-2xs text-indigo-500 font-mono">{visibleSubjectSpecialties.length} 大专项</span>
-                    </div>
-                    <div className="space-y-1 mt-1">
-                      {visibleSubjectSpecialties.map(sub => {
-                        const isSubActive =
-                          (sub.to === '/politics' && location.pathname === '/politics') ||
-                          (sub.to === '/english' && location.pathname === '/english') ||
-                          (sub.to === '/vocabulary' && location.pathname === '/vocabulary') ||
-                          (location.pathname === '/quiz' && sub.to.includes(location.search) && location.search.length > 0)
-                        const SubIcon = sub.icon
-                        return (
-                          <Link
-                            key={sub.to}
-                            to={sub.to}
-                            onClick={() => setSubjectMenuOpen(false)}
-                            className={`flex items-start gap-2.5 rounded-xl px-2.5 py-2 text-xs transition-colors cursor-pointer ${
-                              isSubActive
-                                ? 'bg-indigo-50/80 text-indigo-900 font-semibold'
-                                : 'text-slate-700 hover:bg-slate-50 hover:text-slate-900'
-                            }`}
-                          >
-                            <div className={`w-7 h-7 rounded-lg ${sub.iconBg} flex items-center justify-center shrink-0 mt-0.5`}>
-                              <SubIcon className={`w-3.5 h-3.5 ${sub.iconColor}`} />
-                            </div>
-                            <div className="min-w-0 flex-1">
-                              <div className="flex items-center justify-between gap-1">
-                                <span className="font-bold text-slate-800 text-xs">{sub.label}</span>
-                                {sub.badge && (
-                                  <span className="text-2xs px-1.5 py-0.2 rounded-full bg-slate-100 text-slate-600 border border-slate-200/60 font-mono">
-                                    {sub.badge}
-                                  </span>
-                                )}
-                              </div>
-                              <div className="text-2xs text-slate-400 truncate mt-0.5">{sub.desc}</div>
-                            </div>
-                          </Link>
-                        )
-                      })}
-                    </div>
-                  </div>
-                </div>
-              )}
+              <span className={`h-1.5 w-1.5 rounded-full ${connected ? 'bg-emerald-500 animate-pulse' : 'bg-rose-500'}`} />
+              <span className="truncate max-w-[180px]">
+                {vaultName} · {connected ? `${noteCount ?? 0} 篇在线` : '离线模式'}
+              </span>
             </div>
-            )}
-
-            {/* 4. 研学中心 */}
-            {enabledModules.study !== false && (
-            <NavLink
-              to="/study"
-              data-tour="nav-study"
-              onPointerEnter={() => prefetchRoute('/study')}
-              className={({ isActive }) => navClass(isActive)}
-              title="核心讲义、闪卡记忆、掌握度与仿真课件"
-            >
-              {({ isActive }) => (
-                <>
-                  <GraduationCap className={`h-3.5 w-3.5 shrink-0 ${isActive ? 'text-white' : 'text-slate-400'}`} />
-                  <span className="whitespace-nowrap font-medium">
-                    <span className="inline lg:hidden">研学</span>
-                    <span className="hidden lg:inline">研学中心</span>
-                  </span>
-                </>
-              )}
-            </NavLink>
-            )}
-
-            {/* 5. AI 伴学 */}
-            <NavLink
-              to="/chat"
-              data-tour="nav-chat"
-              onPointerEnter={() => prefetchRoute('/chat')}
-              className={({ isActive }) => navClass(isActive)}
-              title="多智能体导师答疑与推导"
-            >
-              {({ isActive }) => (
-                <>
-                  <Sparkles className={`h-3.5 w-3.5 shrink-0 ${isActive ? 'text-white' : 'text-amber-400 animate-pulse'}`} />
-                  <span className="whitespace-nowrap font-medium">AI 伴学</span>
-                </>
-              )}
-            </NavLink>
-          </nav>
+          </div>
 
           {/* ── 右侧极简工具矩阵：视觉风格、搜索 ⌘K、使用手册、内嵌网络点与更多功能 ── */}
           <div className="ml-auto flex items-center gap-1.5 xl:gap-2 shrink-0">
@@ -1564,7 +1422,6 @@ export default function Layout({ children }: LayoutProps) {
                 data-tour="btn-more"
                 onClick={() => {
                   clearMoreCloseTimer()
-                  setSubjectMenuOpen(false)
                   setUserMenuOpen(false)
                   setMoreOpen(prev => !prev)
                 }}
@@ -1779,7 +1636,6 @@ export default function Layout({ children }: LayoutProps) {
                   type="button"
                   onClick={() => {
                     clearUserCloseTimer()
-                    setSubjectMenuOpen(false)
                     setMoreOpen(false)
                     setUserMenuOpen(prev => !prev)
                   }}
@@ -2094,7 +1950,7 @@ export default function Layout({ children }: LayoutProps) {
             ? `h-[calc(100dvh-2.75rem-env(safe-area-inset-top,0px))] sm:h-[calc(100dvh-3.5rem-env(safe-area-inset-top,0px))] overflow-hidden flex flex-col ${
                 isSoftKeyboardLikelyOpen ? 'pb-0' : 'pb-[calc(3.75rem+env(safe-area-inset-bottom,0px))] md:pb-0'
               }`
-            : 'min-h-[calc(100dvh-2.75rem)] pb-[calc(5.5rem+env(safe-area-inset-bottom,0px))] md:pb-8'
+            : 'min-h-[calc(100dvh-2.75rem)] pb-[calc(5.5rem+env(safe-area-inset-bottom,0px))] md:pb-14'
       }`}>
         {syncNotice && (
           <div className="fixed right-3 sm:right-5 top-[3.5rem] sm:top-[4rem] z-30 flex items-center gap-2 rounded-full border border-emerald-200 bg-white/95 px-3 py-1 sm:px-3.5 sm:py-1.5 text-2xs sm:text-xs font-medium text-emerald-700 shadow-xl backdrop-blur-xl animate-fade-in-up">
@@ -2437,8 +2293,109 @@ export default function Layout({ children }: LayoutProps) {
         document.body
       )}
 
-      {/* Floating Desktop Companion Pet */}
-      {location.pathname !== '/chat' && petEnabled && enabledModules.pet !== false && <DesktopPet />}
+      {/* 第三层：伴学灵动岛（与桌面宠物及模块显隐开关统一联动） */}
+      {petEnabled && enabledModules.pet !== false && (
+        <CompanionDynamicPill
+          networkState={networkState}
+          onProbeNetwork={probeNetworkHealth}
+          onOpenAiAssistant={() => {
+            setAssistantOpen(true)
+            openModal('ai-assistant')
+          }}
+        />
+      )}
+
+      {/* Floating Desktop Companion Pet（默认收纳进灵动岛，仅用户主动开启“桌面自由宠”时浮出） */}
+      {desktopPetFreeFloat && location.pathname !== '/chat' && petEnabled && enabledModules.pet !== false && <DesktopPet />}
+
+      {/* 全局功能关闭提醒小弹窗（告知可去系统设置重新开启，支持一键撤销或直达设置） */}
+      {featureClosedToast &&
+        createPortal(
+          <div
+            role="status"
+            aria-live="polite"
+            className="fixed bottom-20 md:bottom-5 left-1/2 -translate-x-1/2 z-[120] w-[min(92vw,420px)] animate-fade-in-up"
+          >
+            <div
+              className={`rounded-2xl border backdrop-blur-xl px-4 py-3 shadow-[0_18px_42px_-12px_rgba(15,23,42,0.3)] flex items-start gap-3 ${
+                isDark
+                  ? 'bg-[#12151c]/95 border-white/[0.14] text-zinc-100'
+                  : isEyecare
+                  ? 'bg-[#f4f7f1]/96 border-emerald-300/80 text-[#1d2e22]'
+                  : 'bg-white/95 border-slate-200/90 text-slate-800'
+              }`}
+            >
+              <div
+                className={`w-8 h-8 rounded-xl flex items-center justify-center shrink-0 mt-0.5 ${
+                  isDark ? 'bg-indigo-500/20 text-indigo-300' : 'bg-indigo-50 text-indigo-600'
+                }`}
+              >
+                <Settings className="w-4 h-4" />
+              </div>
+
+              <div className="min-w-0 flex-1 space-y-2">
+                <div className="flex items-start justify-between gap-2">
+                  <div className="min-w-0">
+                    <div className="text-xs font-bold leading-snug">{featureClosedToast.title}</div>
+                    <p
+                      className={`text-[11px] leading-relaxed mt-0.5 ${
+                        isDark ? 'text-zinc-400' : 'text-slate-500'
+                      }`}
+                    >
+                      {featureClosedToast.description}
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setFeatureClosedToast(null)}
+                    aria-label="关闭提醒"
+                    className={`p-1 rounded-lg transition-colors cursor-pointer shrink-0 ${
+                      isDark ? 'text-zinc-400 hover:bg-white/10 hover:text-white' : 'text-slate-400 hover:bg-slate-100 hover:text-slate-700'
+                    }`}
+                  >
+                    <X className="w-3.5 h-3.5" />
+                  </button>
+                </div>
+
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const target = featureClosedToast.settingsPath || '/settings'
+                      setFeatureClosedToast(null)
+                      navigate(target)
+                    }}
+                    className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold transition-colors cursor-pointer ${
+                      isDark
+                        ? 'bg-indigo-500/25 hover:bg-indigo-500/35 text-indigo-200 border border-indigo-400/30'
+                        : 'bg-indigo-600 hover:bg-indigo-700 text-white'
+                    }`}
+                  >
+                    前往系统设置
+                  </button>
+
+                  {featureClosedToast.undoEvent === 'reopen-pet' && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setPetEnabled(true)
+                        setFeatureClosedToast(null)
+                      }}
+                      className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold border transition-colors cursor-pointer ${
+                        isDark
+                          ? 'border-white/15 text-zinc-200 hover:bg-white/10'
+                          : 'border-slate-200 text-slate-700 hover:bg-slate-100'
+                      }`}
+                    >
+                      撤销关闭
+                    </button>
+                  )}
+                </div>
+              </div>
+            </div>
+          </div>,
+          document.body
+        )}
 
       <Suspense fallback={null}>
         {(searchOpen || activeModals['search']) && <SearchModal isOpen={true} onClose={() => { setSearchOpen(false); closeModal('search') }} />}
@@ -2459,6 +2416,7 @@ export default function Layout({ children }: LayoutProps) {
         {(mobileModalOpen || activeModals['mobile-device']) && <MobileDeviceModal isOpen={true} onClose={() => { setMobileModalOpen(false); closeModal('mobile-device') }} />}
         {(quickNoteOpen || activeModals['quick-note']) && <QuickNoteDrawer isOpen={true} onClose={() => { setQuickNoteOpen(false); closeModal('quick-note') }} />}
       </Suspense>
+      </div>
     </div>
   )
 }

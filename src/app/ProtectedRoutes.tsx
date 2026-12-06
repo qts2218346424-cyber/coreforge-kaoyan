@@ -3,7 +3,6 @@ import { Routes, Route, Navigate, useLocation } from 'react-router-dom'
 import { useAuth } from '../contexts/AuthContext'
 import ErrorBoundary from '../components/ErrorBoundary'
 import Layout from '../components/Layout'
-import MiniPlayer from '../components/music/MiniPlayer'
 import PageFallback from './PageFallback'
 import { prefetchCoreRoutesOnIdle, routeLoaders, safeLazy } from './routes'
 
@@ -72,7 +71,6 @@ export default function ProtectedRoutes() {
           </Suspense>
         </ErrorBoundary>
       </Layout>
-      <MiniPlayer />
     </>
   )
 }

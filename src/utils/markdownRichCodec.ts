@@ -85,6 +85,7 @@ export function inlineMarkdownToHtml(value: string): string {
 
   // 4. 暂存行内数学公式，保护下标（如 $a_n_k$、$\sum_{i=1}^n x_i$）不被转成斜体
   html = html.replace(/(^|[^\\])\$([^\s$][^$\n]*?[^\s$\\]|[^\s$\\])\$(?!\$)/g, (m, prefix, formula) => {
+    // 跳过明显像价格的纯数字串（如 $100）
     if (/^\d+(?:\.\d+)?$/.test(formula.trim())) return m
     return `${prefix}${stash(`$${formula}$`)}`
   })

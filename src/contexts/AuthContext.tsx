@@ -9,6 +9,7 @@ import {
 import type {
   UserProfile,
   UserRole,
+  ExamProfile,
   CheckinResult,
   RedeemCouponResult,
   RechargeResult,
@@ -17,9 +18,12 @@ import type {
 } from '../types/auth'
 import * as authService from '../services/auth'
 import { clearVaultDataCache } from '../hooks/useVaultData'
+import { getSavedLocalExamProfile, saveLocalExamProfile } from '../utils/examProfile'
 
 export interface AuthContextValue {
   user: UserProfile | null
+  examProfile: ExamProfile | null
+  updateExamProfile: (next: ExamProfile) => Promise<ExamProfile>
   token: string | null
   isLoading: boolean
   initialized: boolean
@@ -50,6 +54,7 @@ const AuthContext = createContext<AuthContextValue | null>(null)
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<UserProfile | null>(() => authService.getStoredUser())
+  const [examProfile, setExamProfile] = useState<ExamProfile | null>(() => getSavedLocalExamProfile())
   const [token, setToken] = useState<string | null>(authService.getStoredToken())
   const [isLoading, setIsLoading] = useState<boolean>(true)
   const [initialized, setInitialized] = useState<boolean>(true)
@@ -253,6 +258,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
   }
 
+  const updateExamProfile = useCallback(async (next: ExamProfile): Promise<ExamProfile> => {
+    const saved = saveLocalExamProfile(next)
+    setExamProfile(saved)
+    setUser(prev => (prev ? { ...prev, examProfile: saved } : prev))
+    return saved
+  }, [])
+
   const role: UserRole | undefined = user?.role
 
   // 区分「开源桌面端/本地单机运行」与「线上多租户云端生产站」
@@ -272,10 +284,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const canWriteVault = isLocalStandalone || isAdmin || isEditor
   const effectivePoints = isLocalStandalone ? 999999 : points
 
+  const effectiveUser = user ? { ...user, examProfile } : null
+
   return (
     <AuthContext.Provider
       value={{
-        user,
+        user: effectiveUser,
+        examProfile,
+        updateExamProfile,
         token,
         isLoading,
         initialized,

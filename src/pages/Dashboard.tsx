@@ -33,9 +33,11 @@ import { useVaultHealth, useVaultStats } from '../hooks/useVaultData'
 import { useThemeStyle } from '../hooks/useThemeStyle'
 import { useIsMobile } from '../hooks/useIsMobile'
 import { useAuth } from '../contexts/AuthContext'
+import { isDomainEnabled } from '../utils/examProfile'
 import MobileDashboardView from '../components/mobile/MobileDashboardView'
 import StudyPlanSummaryCard from '../components/plan/StudyPlanSummaryCard'
 import TodayChecklistDashboard from '../components/dashboard/TodayChecklistDashboard'
+import QuestPipelineBar from '../components/dashboard/QuestPipelineBar'
 import { getQuestionCounts } from '../data/questionCounts'
 import { getDailyPomodoroStats, onDailyPomodoroStatsUpdate } from '../utils/pomodoroSync'
 
@@ -176,7 +178,19 @@ function MetricCard({ label, value, subtext, icon: Icon, to, colorTheme = 'amber
 
 export default function Dashboard() {
   const { isMobile } = useIsMobile()
-  const { user, points } = useAuth()
+  const { user, examProfile, points, isLocalMode } = useAuth()
+  const activeExamProfile = examProfile || user?.examProfile
+  const enable408 = isDomainEnabled(activeExamProfile, 'cs_408')
+  const enableMath = isDomainEnabled(activeExamProfile, 'math')
+  const enablePolitics = isDomainEnabled(activeExamProfile, 'politics')
+  const enableEnglish = isDomainEnabled(activeExamProfile, 'english')
+  const [dismissedProfileBanner, setDismissedProfileBanner] = useState<boolean>(() => {
+    try {
+      return localStorage.getItem('coreforge_dismiss_profile_banner') === '1'
+    } catch {
+      return false
+    }
+  })
   const { isVibrant, isMinimal, isEyecare, isDark } = useThemeStyle()
   const { stats, loading: statsLoading, reload: reloadStats } = useVaultStats()
   const { report, loading: healthLoading, reload: reloadHealth } = useVaultHealth()
@@ -435,8 +449,50 @@ export default function Dashboard() {
     )
   }
 
+  const dashboardUserKey = user?.id ? String(user.id) : user?.username || (isLocalMode ? 'local' : 'default')
+
   return (
     <div className="mx-auto max-w-[1560px] space-y-6 animate-fade-in-up">
+      {/* ── 每日主线流：横向发光五步提分闭环轨道 + 起手作战单 ── */}
+      <QuestPipelineBar
+        userKey={dashboardUserKey}
+        progressOverview={progressOverview}
+        studyPlan={studyPlan}
+        noteCount={stats?.totalNotes ?? 0}
+        focusMinutesToday={dailyFocus.minutes}
+      />
+
+      {!activeExamProfile?.configured && !dismissedProfileBanner && (
+        <div className="rounded-2xl border border-indigo-200/80 bg-indigo-50/70 px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs text-indigo-950">
+          <div className="flex items-center gap-2 min-w-0">
+            <Sparkles className="w-4 h-4 text-indigo-600 shrink-0" />
+            <span className="truncate">
+              还没限定考研科目组合？可在系统设置一键选择数一/数二/英一/英二/408，过滤无关学科模块。
+            </span>
+          </div>
+          <div className="flex items-center gap-2 shrink-0">
+            <Link
+              to="/settings"
+              className="px-2.5 py-1 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white font-semibold"
+            >
+              前往配置
+            </Link>
+            <button
+              type="button"
+              onClick={() => {
+                setDismissedProfileBanner(true)
+                try {
+                  localStorage.setItem('coreforge_dismiss_profile_banner', '1')
+                } catch {}
+              }}
+              className="px-2 py-1 rounded-lg text-indigo-700/75 hover:bg-indigo-100 cursor-pointer"
+            >
+              不再提示
+            </button>
+          </div>
+        </div>
+      )}
+
       {/* ── 主控导航台：夜间模式下切换为暗夜余烬玻璃驾驶舱 ── */}
       {isDark ? (
         <section className="relative overflow-hidden rounded-[28px] border border-white/[0.08] bg-[#101114] px-6 py-8 sm:px-10 sm:py-10 shadow-[0_24px_48px_-18px_rgba(0,0,0,0.75),inset_0_1px_0_rgba(255,255,255,0.06)]">
@@ -778,9 +834,16 @@ export default function Dashboard() {
         </div>
       </div>
 
-      {/* ── 四核学科专项研习室（紧接今日学习任务下方，刷 408 / 刷数学优先） ── */}
-      <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-4 motion-stagger">
+      {/* ── 四核学科专项研习室（紧接今日学习任务下方，受报考科目组合动态过滤） ── */}
+      <div className={`grid grid-cols-1 md:grid-cols-2 ${
+        [enable408, enableMath, enablePolitics, enableEnglish].filter(Boolean).length >= 4
+          ? 'xl:grid-cols-4'
+          : [enable408, enableMath, enablePolitics, enableEnglish].filter(Boolean).length === 3
+          ? 'xl:grid-cols-3'
+          : 'xl:grid-cols-2'
+      } gap-4 motion-stagger`}>
         {/* 408 Computer Science Station Card */}
+        {enable408 && (
         <div className={`bento-card bento-card-hover rounded-xl p-5 relative overflow-hidden group flex flex-col justify-between transition-all ${
           isVibrant ? 'border-blue-200/90 bg-gradient-to-br from-blue-50/50 via-white to-indigo-50/30 hover:border-blue-300 shadow-blue-500/5' : ''
         }`}>
@@ -868,8 +931,10 @@ export default function Dashboard() {
             </div>
           </div>
         </div>
+        )}
 
         {/* Math Station Card */}
+        {enableMath && (
         <div className={`bento-card bento-card-hover rounded-xl p-5 relative overflow-hidden group flex flex-col justify-between transition-all ${
           isVibrant ? 'border-purple-200/90 bg-gradient-to-br from-purple-50/50 via-white to-violet-50/30 hover:border-purple-300 shadow-purple-500/5' : ''
         }`}>
@@ -951,8 +1016,10 @@ export default function Dashboard() {
             </div>
           </div>
         </div>
+        )}
 
         {/* Politics Station Card */}
+        {enablePolitics && (
         <div className={`bento-card bento-card-hover rounded-xl p-5 relative overflow-hidden group flex flex-col justify-between transition-all ${
           isVibrant ? 'border-rose-200/90 bg-gradient-to-br from-rose-50/50 via-white to-amber-50/30 hover:border-rose-300 shadow-rose-500/5' : ''
         }`}>
@@ -1032,8 +1099,10 @@ export default function Dashboard() {
             </div>
           </div>
         </div>
+        )}
 
         {/* English Station Card */}
+        {enableEnglish && (
         <div className={`bento-card bento-card-hover rounded-xl p-5 relative overflow-hidden group flex flex-col justify-between transition-all ${
           isVibrant ? 'border-emerald-200/90 bg-gradient-to-br from-emerald-50/50 via-white to-teal-50/30 hover:border-emerald-300 shadow-emerald-500/5' : ''
         }`}>
@@ -1113,6 +1182,7 @@ export default function Dashboard() {
             </div>
           </div>
         </div>
+        )}
       </div>
 
       {/* ── 数据复盘与快捷工具双栏（左右等高对齐） ── */}

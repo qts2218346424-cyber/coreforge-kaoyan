@@ -650,6 +650,7 @@ function insertVal(v, options) {
     const rotLabel = rotType === 'LL' ? 'LL 右单旋' : rotType === 'RR' ? 'RR 左单旋' : rotType === 'LR' ? 'LR 双旋转' : 'RL 双旋转';
     log('🚨 检测到节点 ' + unbalanced.val + ' (BF=' + bfStr + ') 发生 <b style="color:#f59e0b">' + rotLabel + '</b>');
 
+    // Frame 1: 失衡瞬间（高亮最小不平衡子树根节点）
     frames.push({
       tree: cloneTree(insertedTree),
       unbalancedVal: unbalanced.val,
@@ -658,6 +659,7 @@ function insertVal(v, options) {
       isWarn: true,
     });
 
+    // 执行调整并记录中间步（双旋）与终态
     let balancedTree = cloneTree(insertedTree);
     let targetNode = findLowestUnbalanced(balancedTree, v);
 

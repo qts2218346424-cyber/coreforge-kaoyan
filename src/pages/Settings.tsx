@@ -7,6 +7,9 @@ import SystemDoctorCard from '../components/SystemDoctorCard'
 import AutoDiscoveryCard from '../components/AutoDiscoveryCard'
 import MobileStudyGuideCard from '../components/MobileStudyGuideCard'
 import DeveloperCustomizationTab from '../components/settings/DeveloperCustomizationTab'
+import ExamProfilePicker from '../components/ExamProfilePicker'
+import { DEFAULT_NEW_USER_EXAM_PROFILE, formatExamProfileSummary } from '../utils/examProfile'
+import type { ExamProfile } from '../types/auth'
 import { useThemeStyle, useUiMotion } from '../hooks/useThemeStyle'
 import { getSecuritySettings, updateSecuritySettings } from '../services/auth'
 import {
@@ -31,7 +34,8 @@ declare global {
 }
 
 export default function Settings() {
-  const { user, logout, isAdmin: authIsAdmin } = useAuth()
+  const { user, logout, isAdmin: authIsAdmin, examProfile, updateExamProfile } = useAuth()
+  const [profileSavedTip, setProfileSavedTip] = useState(false)
   const [activePetPersona, setActivePetPersona] = useActivePetPersona()
   const [petEnabled, setPetEnabled] = usePetEnabled()
   const [petReminders, setPetReminders] = usePetReminderConfig()
@@ -620,6 +624,39 @@ export default function Settings() {
       {/* 考生专属研学偏好面板（无任何服务器底层物理路径与端口噪音） */}
       {activeTab === 'student' && (
         <div className="space-y-5 animate-in fade-in">
+          {/* 报考科目组合配置（本地持久化，实时联动左侧栏与考纲模块） */}
+          <section className="bento-card bg-white border border-slate-200/80 rounded-xl shadow-xs p-5 space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-3">
+              <div>
+                <div className="text-sm font-bold text-slate-800 flex items-center gap-2">
+                  <Sparkles className="w-4 h-4 text-indigo-600" />
+                  <span>报考科目组合配置</span>
+                </div>
+                <p className="text-2xs text-slate-500 mt-0.5">
+                  当前组合：{formatExamProfileSummary(examProfile)} · 修改后实时联动左侧导航与考纲模块过滤（仅存本地浏览器）
+                </p>
+              </div>
+              {profileSavedTip && (
+                <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-2xs font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
+                  <Check className="w-3 h-3" />
+                  已保存，侧边栏与考纲已实时联动
+                </span>
+              )}
+            </div>
+            <ExamProfilePicker
+              value={examProfile || DEFAULT_NEW_USER_EXAM_PROFILE}
+              onChange={(next: ExamProfile) => {
+                void updateExamProfile(next).then(() => {
+                  setProfileSavedTip(true)
+                  window.setTimeout(() => setProfileSavedTip(false), 2600)
+                })
+              }}
+              theme={isDark ? 'dark' : 'light'}
+              showFolderPreview
+              collapsibleDetails
+            />
+          </section>
+
           {/* 手机/平板随时随地跨端刷题入口横幅 */}
           <div className="rounded-xl border border-teal-200 bg-gradient-to-r from-teal-50 via-emerald-50 to-sky-50 p-4 shadow-xs flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
             <div className="flex items-start gap-3">
