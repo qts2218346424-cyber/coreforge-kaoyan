@@ -25,7 +25,6 @@
   <a href="#-developer--power-user-customization">🛠️ Customization</a> ·
   <a href="#-architecture">🧠 Architecture</a> ·
   <a href="#-quick-start">🚀 Quick Start</a> ·
-  <a href="#-local-oss-vs-cloud-hosted">⚖️ Editions</a> ·
   <a href="#-contributing--question-errata">🤝 Contributing</a>
 </p>
 
@@ -184,17 +183,6 @@ npm run dev:all
 ```
 
 Open `http://localhost:5173`. Windows helper scripts are grouped under [`scripts/windows/`](scripts/windows/).
-
----
-
-## ⚖️ Local OSS vs. Cloud Hosted
-
-| Dimension | **Local OSS (`coreforge-kaoyan`)** | **Cloud SaaS ([`coreforge-web`](https://github.com/qts2218346424-cyber/coreforge-web))** |
-| :--- | :--- | :--- |
-| **Access** | Localhost / Docker / Desktop Installer | [**https://claudexxb.online**](https://claudexxb.online) (1-sec guest sandbox) |
-| **Auth & Billing** | **Zero login, zero credits, zero paywalls** | `HttpOnly` multi-device sessions, daily check-in credits & **Pro membership** |
-| **Customization** | **Full Developer Customization Hub** | Admin-governed engine policies & isolated user sandboxes |
-| **Storage & Sync** | 100% local disk & native Obsidian `.md` | Cloud multi-tenant sandboxes + Huawei OBS signed papers |
 
 ---
 
