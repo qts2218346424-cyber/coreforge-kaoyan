@@ -3124,7 +3124,7 @@ export const MATH2_REAL_EXAM_PAPERS: ExamPaper[] = [
     "question": "设 $\\boldsymbol{\\alpha}_1 = \\begin{pmatrix} \\lambda \\\\ 1 \\\\ 1 \\end{pmatrix}$，$\\boldsymbol{\\alpha}_2 = \\begin{pmatrix} 1 \\\\ \\lambda \\\\ 1 \\end{pmatrix}$，$\\boldsymbol{\\alpha}_3 = \\begin{pmatrix} 1 \\\\ 1 \\\\ \\lambda \\end{pmatrix}$，$\\boldsymbol{\\alpha}_4 = \\begin{pmatrix} 1 \\\\ \\lambda \\\\ \\lambda^2 \\end{pmatrix}$，若向量组 $\\boldsymbol{\\alpha}_1, \\boldsymbol{\\alpha}_2, \\boldsymbol{\\alpha}_3$ 与 $\\boldsymbol{\\alpha}_1, \\boldsymbol{\\alpha}_2, \\boldsymbol{\\alpha}_4$ 等价，则 $\\lambda$ 的取值范围是（　　）",
     "options": [
      "A. $\\{0, 1\\}$",
-     "B. $\\{\\lambda \\mid \\lambda \\in \\boldsymbol{R}, \\lambda \\neq 2\\}$",
+     "B. $\\{\\lambda \\mid \\lambda \\in \\boldsymbol{R}, \\lambda \\neq -2\\}$",
      "C. $\\{\\lambda \\mid \\lambda \\in \\boldsymbol{R}, \\lambda \\neq -1, \\lambda \\neq -2\\}$",
      "D. $\\{\\lambda \\mid \\lambda \\in \\boldsymbol{R}, \\lambda \\neq -1\\}$"
     ],
