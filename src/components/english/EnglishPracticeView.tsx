@@ -40,8 +40,11 @@ import {
   parseOrderingInfo,
   inferTargetParagraph,
   splitPassageText,
+  stripDuplicatedQuestionLists,
+  collectUnderlinedSegments,
   type OrderingInfo,
 } from '../../data/englishPassageUtils'
+import MarkedPassageText from './MarkedPassageText'
 import OrderingChainStrip from './OrderingChainStrip'
 import QuestionStemBlock from './QuestionStemBlock'
 import { authService } from '../../services/auth'
@@ -237,6 +240,10 @@ function extractRealPapersBySection(): {
     // passage 查找用别名表（partB/newtype→partb），兼容数据里多种 id 写法
     const partBPassage = findEnglishPassage(passages, NEWTYPE_PASSAGE_IDS)
     const partBQs: ExamPaperQuestion[] = questions.filter((q) => isNewTypeQuestion(q))
+    // 篇章末尾重复的左栏人名 / 右栏选项剥掉（题目区已有）
+    const partBText = partBPassage?.text
+      ? stripDuplicatedQuestionLists(partBPassage.text, partBQs)
+      : ''
     if (partBQs.length > 0) {
       // 排序题：从 Directions 句 + 文末排序链解析预给段与顺序链（7 卷排序卷）
       const ordering = partBPassage?.text
@@ -249,7 +256,7 @@ function extractRealPapersBySection(): {
         chapter: q.chapter || 'Section II Part B',
         type: q.type,
         difficulty: q.difficulty,
-        passage: partBPassage?.text || '',
+        passage: partBText,
         question: stripRealStemPrefix(q.question),
         options: q.options,
         correctAnswer: q.correctAnswer,
@@ -261,14 +268,14 @@ function extractRealPapersBySection(): {
         title: `${paper.year} 年${catLabel}新题型真题`,
         subjectLabel: `${catLabel} · 新题型`,
         badgeLabel: `📜 ${paper.year} ${catLabel} · 新题型`,
-        hasSharedPassage: Boolean(partBPassage?.text),
-        sharedPassage: partBPassage?.text || '',
+        hasSharedPassage: Boolean(partBText),
+        sharedPassage: partBText,
         questions: mappedPartB,
         year: paper.year,
         examType,
         ordering: ordering || undefined,
         summary:
-          (partBPassage?.text || partBQs[0]?.question || '')
+          (partBText || partBQs[0]?.question || '')
             .replace(/\s+/g, ' ')
             .slice(0, 130) + '...',
         isRealExam: true,
@@ -291,6 +298,7 @@ function extractRealPapersBySection(): {
         question: stripRealStemPrefix(q.question),
         correctAnswer: q.correctAnswer,
         explanation: q.explanation,
+        number: q.paperQuestionNumber,
       }))
       realTranslationGroups.push({
         id: `real-translation-${paper.id}`,
@@ -437,6 +445,24 @@ function CustomEnglishGroupViewer({
   const currentQ = group.questions[currentIndex] || group.questions[0]
   const parsed = useMemo(() => extractPassageFromCustomQ(currentQ), [currentQ])
   const effectivePassage = parsed.passage || group.sharedPassage || ''
+
+  // 真题翻译组：(46)~(50) 待译原句，用于在原文里加下划线
+  const underlineSegments = useMemo(
+    () =>
+      collectUnderlinedSegments(
+        group.questions
+          .filter((q) => typeof q.number === 'number')
+          .map((q) => ({ question: q.question, paperQuestionNumber: q.number as number }))
+      ),
+    [group.questions]
+  )
+  const jumpToNumber = useCallback(
+    (num: number) => {
+      const idx = group.questions.findIndex((q) => q.number === num)
+      if (idx >= 0) setCurrentIndex(idx)
+    },
+    [group.questions]
+  )
 
   // 共享原文段落切分：Directions/附加行剥离，段落只按空行切
   const splitSharedPassage = useMemo(
@@ -608,7 +634,16 @@ function CustomEnglishGroupViewer({
                 )}
                 {splitSharedPassage.paragraphs.map((p, idx) => (
                   <p key={idx} className="indent-6 select-text cursor-text">
-                    {p}
+                    {group.isRealExam && /新题型|翻译/.test(group.subjectLabel) ? (
+                      <MarkedPassageText
+                        text={p}
+                        segments={underlineSegments}
+                        activeNum={currentQ?.number}
+                        onJump={jumpToNumber}
+                      />
+                    ) : (
+                      p
+                    )}
                   </p>
                 ))}
                 {splitSharedPassage.footnote && (
