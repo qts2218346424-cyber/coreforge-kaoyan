@@ -1480,3 +1480,83 @@ describe('刷题草稿本无界矢量几何与双轨缩放引擎 (scratchpadGeom
     assert.equal(serializeScratchpadDoc({ version: 2, strokes: [], viewport: { x: 0, y: 0, zoom: 1 } }), '')
   })
 })
+
+describe('刷题好题永久收藏夹与多维筛选 (bookmarkedQuestions)', () => {
+  it('支持账号隔离键名、去重置顶、备注留存、取消收藏、多维筛选与损坏数据容错', async () => {
+    const {
+      getBookmarkStorageKey,
+      loadBookmarkedQuestions,
+      saveBookmarkedQuestions,
+      upsertBookmarkedQuestion,
+      removeBookmarkedQuestion,
+      updateBookmarkNote,
+      filterBookmarkedQuestions,
+    } = await import('../../src/features/quiz/utils/bookmarkedQuestions.js')
+
+    assert.equal(getBookmarkStorageKey(), 'coreforge_quiz_bookmarks_guest')
+    assert.equal(getBookmarkStorageKey('u_1001'), 'coreforge_quiz_bookmarks_u_1001')
+
+    const qMath: any = {
+      id: 'q_math_1',
+      domain: 'math',
+      subject: '高等数学',
+      chapter: '中值定理与泰勒公式',
+      type: 'choice',
+      difficulty: '中等',
+      question: '利用泰勒展开求解极限',
+      answer: 'A',
+      explanation: '展开至三阶无穷小即可',
+      tags: ['高数', '极限'],
+    }
+    const qCs: any = {
+      id: 'q_cs_1',
+      domain: 'cs_408',
+      subject: '数据结构',
+      chapter: '平衡二叉树',
+      type: 'analysis',
+      difficulty: '困难',
+      question: '设计判断 AVL 树的递归算法',
+      answer: '见解析',
+      explanation: '后续遍历检查平衡因子',
+      tags: ['408', '树'],
+    }
+
+    // 新增置顶与备注更新、重收保留原备注
+    let records = upsertBookmarkedQuestion([], qMath, '2024 数学一真题')
+    records = updateBookmarkNote(records, 'q_math_1', '注意皮亚诺余项阶数对齐')
+    records = upsertBookmarkedQuestion(records, qCs, '408 强化专题')
+    assert.equal(records.length, 2)
+    assert.equal(records[0].id, 'q_cs_1')
+
+    records = upsertBookmarkedQuestion(records, qMath)
+    assert.equal(records[0].id, 'q_math_1')
+    assert.equal(records[0].note, '注意皮亚诺余项阶数对齐')
+    assert.equal(records[0].sourceLabel, '2024 数学一真题')
+
+    // 多维筛选
+    assert.equal(filterBookmarkedQuestions(records, { domain: 'cs_408' }).length, 1)
+    assert.equal(filterBookmarkedQuestions(records, { type: 'choice' }).length, 1)
+    assert.equal(filterBookmarkedQuestions(records, { search: '皮亚诺' }).length, 1)
+    assert.equal(filterBookmarkedQuestions(records, { search: 'AVL' }).length, 1)
+
+    // 存储持久化与读取、损坏 JSON 容错
+    const storeMap = new Map<string, string>()
+    const mockStorage = {
+      getItem: (k: string) => storeMap.get(k) ?? null,
+      setItem: (k: string, v: string) => {
+        storeMap.set(k, v)
+      },
+    }
+    saveBookmarkedQuestions(records, mockStorage, 'u_1001')
+    const loaded = loadBookmarkedQuestions(mockStorage, 'u_1001')
+    assert.equal(loaded.length, 2)
+
+    storeMap.set(getBookmarkStorageKey('bad_user'), '{broken json')
+    assert.deepEqual(loadBookmarkedQuestions(mockStorage, 'bad_user'), [])
+
+    // 取消收藏
+    const afterRemove = removeBookmarkedQuestion(loaded, 'q_cs_1')
+    assert.equal(afterRemove.length, 1)
+    assert.equal(afterRemove[0].id, 'q_math_1')
+  })
+})

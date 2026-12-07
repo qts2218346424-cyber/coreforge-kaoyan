@@ -71,8 +71,17 @@ const AlgorithmSandboxModal = lazy(() => import('../features/quiz/components/Alg
 const ExamPaperHubView = lazy(() => import('../features/quiz/components/ExamPaperHubView'))
 const TopicCategoryHubView = lazy(() => import('../features/quiz/components/TopicCategoryHubView'))
 const ErrorNotebookHubView = lazy(() => import('../features/quiz/components/ErrorNotebookHubView'))
+const BookmarkedQuestionsHubView = lazy(() => import('../features/quiz/components/BookmarkedQuestionsHubView'))
 const ScoreGapCard = lazy(() => import('../components/score/ScoreGapCard'))
 import { convertErrorToActiveQuestion } from '../features/quiz/utils/errorQuestions'
+import {
+  loadBookmarkedQuestions,
+  saveBookmarkedQuestions,
+  upsertBookmarkedQuestion,
+  removeBookmarkedQuestion,
+  updateBookmarkNote,
+  type BookmarkedQuestionRecord,
+} from '../features/quiz/utils/bookmarkedQuestions'
 import type { ErrorNotebookStats } from '../services/api'
 import { resolveAlgorithmSandboxTarget, type AlgorithmQuestion } from '../data/algorithmQuestions'
 import { buildSafeQuestionPreview } from '../utils/latexPreview'
@@ -369,8 +378,17 @@ export default function Quiz() {
   const [saveAllMsg, setSaveAllMsg] = useState<string | null>(null)
   const [savedItemIds, setSavedItemIds] = useState<Set<string>>(new Set())
 
-  // ── 历年真题整卷库 & 题型归纳专题 & 错题攻克中心状态 ─────────────────────────────────────────
-  const [hubTab, setHubTab] = useState<'papers' | 'categories' | 'topics' | 'errors'>('papers')
+  // ── 历年真题整卷库 & 题型归纳专题 & 错题攻克中心 & 好题收藏夹状态 ─────────────────────────────────────────
+  const [hubTab, setHubTab] = useState<'papers' | 'categories' | 'topics' | 'errors' | 'bookmarks'>('papers')
+  const [savedBookmarks, setSavedBookmarks] = useState<BookmarkedQuestionRecord<ActiveQuizQuestion>[]>(() =>
+    loadBookmarkedQuestions<ActiveQuizQuestion>(
+      typeof window !== 'undefined' ? window.localStorage : null,
+      getStoredUser()?.id
+    )
+  )
+  const [bookmarkToast, setBookmarkToast] = useState<string | null>(null)
+  const bookmarkToastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const savedBookmarkIdSet = useMemo(() => new Set(savedBookmarks.map((r) => r.id)), [savedBookmarks])
   const [relatedModalState, setRelatedModalState] = useState<{
     isOpen: boolean
     title: string
@@ -453,8 +471,23 @@ export default function Quiz() {
   }, [])
 
   useEffect(() => {
+    setSavedBookmarks(
+      loadBookmarkedQuestions<ActiveQuizQuestion>(
+        typeof window !== 'undefined' ? window.localStorage : null,
+        user?.id
+      )
+    )
+  }, [user?.id])
+
+  useEffect(() => {
     const tabParam = searchParams.get('tab')
-    if (tabParam === 'papers' || tabParam === 'categories' || tabParam === 'topics' || tabParam === 'errors') {
+    if (
+      tabParam === 'papers' ||
+      tabParam === 'categories' ||
+      tabParam === 'topics' ||
+      tabParam === 'errors' ||
+      tabParam === 'bookmarks'
+    ) {
       setHubTab(tabParam)
     }
     const domainParam = searchParams.get('domain')
@@ -1283,14 +1316,87 @@ export default function Quiz() {
     }
   }
 
+  const showBookmarkNotice = useCallback((msg: string) => {
+    setBookmarkToast(msg)
+    if (bookmarkToastTimerRef.current) clearTimeout(bookmarkToastTimerRef.current)
+    bookmarkToastTimerRef.current = setTimeout(() => {
+      setBookmarkToast(null)
+    }, 2800)
+  }, [])
+
   const toggleBookmark = (id: string) => {
+    const targetQ = questions.find((item) => item.id === id) || questions[currentIndex]
+    const alreadyBookmarked = bookmarkedIds.has(id) || savedBookmarkIdSet.has(id)
+
     setBookmarkedIds(prev => {
       const next = new Set(prev)
-      if (next.has(id)) next.delete(id)
+      if (alreadyBookmarked) next.delete(id)
       else next.add(id)
       return next
     })
+
+    setSavedBookmarks(prev => {
+      let next: BookmarkedQuestionRecord<ActiveQuizQuestion>[]
+      if (alreadyBookmarked) {
+        next = removeBookmarkedQuestion(prev, id)
+        showBookmarkNotice('已从「好题收藏夹」移出')
+      } else if (targetQ) {
+        const sourceLabel =
+          activePaperContext?.title || activeTopicLabel || targetQ.paperTitle || targetQ.subject
+        next = upsertBookmarkedQuestion(prev, targetQ, sourceLabel)
+        showBookmarkNotice(`⭐ 已永久收入「好题收藏夹」（刷题中心首页可查看与专刷，共 ${next.length} 题）`)
+      } else {
+        next = prev
+      }
+      saveBookmarkedQuestions(
+        next,
+        typeof window !== 'undefined' ? window.localStorage : null,
+        user?.id
+      )
+      return next
+    })
   }
+
+  const handleRemoveBookmark = useCallback(
+    (questionId: string) => {
+      setSavedBookmarks((prev) => {
+        const next = removeBookmarkedQuestion(prev, questionId)
+        saveBookmarkedQuestions(
+          next,
+          typeof window !== 'undefined' ? window.localStorage : null,
+          user?.id
+        )
+        return next
+      })
+      setBookmarkedIds((prev) => {
+        const next = new Set(prev)
+        next.delete(questionId)
+        return next
+      })
+    },
+    [user?.id]
+  )
+
+  const handleUpdateBookmarkNote = useCallback(
+    (questionId: string, note: string) => {
+      setSavedBookmarks((prev) => {
+        const next = updateBookmarkNote(prev, questionId, note)
+        saveBookmarkedQuestions(
+          next,
+          typeof window !== 'undefined' ? window.localStorage : null,
+          user?.id
+        )
+        return next
+      })
+    },
+    [user?.id]
+  )
+
+  const handleClearAllBookmarks = useCallback(() => {
+    setSavedBookmarks([])
+    setBookmarkedIds(new Set())
+    saveBookmarkedQuestions([], typeof window !== 'undefined' ? window.localStorage : null, user?.id)
+  }, [user?.id])
 
   const recordErrorReason = (reason: string) => {
     const q = questions[currentIndex]
@@ -1656,9 +1762,14 @@ export default function Quiz() {
   }
 
   // 统一通过 Portal 挂载到 document.body，避免外层 animate-fade-in-up transform 导致 fixed 弹窗错位或被遮挡
-  const exitAndSubmitModals = typeof document !== 'undefined' && (isExitModalOpen || isSubmitModalOpen)
+  const exitAndSubmitModals = typeof document !== 'undefined' && (isExitModalOpen || isSubmitModalOpen || Boolean(bookmarkToast))
     ? createPortal(
         <>
+          {bookmarkToast && (
+            <div className="fixed top-5 left-1/2 -translate-x-1/2 z-[220] px-4 py-2 rounded-2xl bg-slate-900/95 text-white text-xs sm:text-sm font-semibold shadow-xl border border-amber-400/40 backdrop-blur-xs pointer-events-none">
+              {bookmarkToast}
+            </div>
+          )}
           {isExitModalOpen && (
             <div
               role="dialog"
@@ -2042,7 +2153,7 @@ export default function Quiz() {
           </div>
         )}
 
-        {/* 四模式顶栏切换：真题整卷 / 题型专项 / 自由组卷 / 错题本 */}
+        {/* 五模式顶栏切换：真题整卷 / 题型专项 / 自由组卷 / 错题本 / 好题收藏 */}
         <div className="flex flex-wrap items-center justify-between gap-2.5 bg-white p-2 sm:p-3 rounded-2xl border border-slate-200/85 shadow-xs min-w-0 max-w-full">
           <div className="flex items-center gap-1.5 sm:gap-2 overflow-x-auto no-scrollbar max-w-full py-0.5">
             <button
@@ -2118,6 +2229,26 @@ export default function Quiz() {
                 </span>
               )}
             </button>
+
+            <button
+              type="button"
+              onClick={() => setHubTab('bookmarks')}
+              className={`shrink-0 flex items-center gap-1.5 px-3 py-2 sm:px-4 sm:py-2.5 rounded-xl text-xs sm:text-sm font-bold transition-all cursor-pointer whitespace-nowrap ${
+                hubTab === 'bookmarks'
+                  ? 'bg-amber-500 text-white shadow-xs'
+                  : 'text-neutral-600 hover:bg-amber-50 hover:text-amber-800'
+              }`}
+            >
+              <Star className={`w-4 h-4 shrink-0 ${hubTab === 'bookmarks' ? 'text-white fill-white' : 'text-amber-500 fill-amber-400'}`} />
+              <span>好题收藏</span>
+              {savedBookmarks.length > 0 && (
+                <span className={`text-[10px] px-1.5 py-0.5 rounded-full font-mono font-bold ${
+                  hubTab === 'bookmarks' ? 'bg-white text-amber-700' : 'bg-amber-100 text-amber-800'
+                }`}>
+                  {savedBookmarks.length}
+                </span>
+              )}
+            </button>
           </div>
 
           <div className="text-2xs text-slate-400 hidden lg:block">
@@ -2127,6 +2258,8 @@ export default function Quiz() {
               ? '按极限、线面积分、重积分、特征值等高频考法专题专刷'
               : hubTab === 'errors'
               ? '全生命周期闭环管理：错因病灶诊断、一键重测组卷、现场答题与打印刷题纸'
+              : hubTab === 'bookmarks'
+              ? '跨场次永久保存的好题收藏夹，支持母题备注、查看解析与一键专刷'
               : '支持按学科自由筛选抽题自测'}
           </div>
         </div>
@@ -2179,6 +2312,19 @@ export default function Quiz() {
               onAskAI={(err) => handleAskAI(convertErrorToActiveQuestion(err))}
               onGenerateVariants={(err) => handleGenerateVariants(convertErrorToActiveQuestion(err))}
               generatingVariantId={generatingVariants ? (variantSourceQ?.id || null) : null}
+            />
+          </Suspense>
+        ) : hubTab === 'bookmarks' ? (
+          /* ⭐ 永久好题收藏夹视图 */
+          <Suspense fallback={<div className="p-12 text-center text-xs text-neutral-400">正在装载好题收藏夹...</div>}>
+            <BookmarkedQuestionsHubView
+              records={savedBookmarks}
+              onStartPractice={startErrorRetestQuiz}
+              onRemove={handleRemoveBookmark}
+              onUpdateNote={handleUpdateBookmarkNote}
+              onClearAll={handleClearAllBookmarks}
+              onAskAI={handleAskAI}
+              onGoPapers={() => setHubTab('papers')}
             />
           </Suspense>
         ) : (
@@ -3032,7 +3178,7 @@ export default function Quiz() {
       : []
     const hasOptions = activeOptionEntries.length > 0
     const isMultiChoice = isMultipleChoiceQuestion(currentQ)
-    const isBookmarked = bookmarkedIds.has(currentQ.id)
+    const isBookmarked = bookmarkedIds.has(currentQ.id) || savedBookmarkIdSet.has(currentQ.id)
     const isCurrentAnswered = Boolean(answers[currentQ.id] && String(answers[currentQ.id]).trim())
     const isExamMode = mode !== 'practice'
     const answeredCount = Object.values(answers).filter(v => Boolean(v && String(v).trim())).length
@@ -3318,7 +3464,7 @@ export default function Quiz() {
 
                   <button
                     onClick={() => toggleBookmark(currentQ.id)}
-                    title={isBookmarked ? '取消标星' : '标星关注此题'}
+                    title={isBookmarked ? '已收入「好题收藏夹」，点击取消收藏' : '收藏到「好题收藏夹」（跨场次永久留存，可在首页查看专刷）'}
                     className={`p-1.5 rounded-xl transition-colors cursor-pointer shrink-0 ${
                       isBookmarked ? 'text-amber-500 bg-amber-50' : 'text-slate-400 hover:text-slate-600 hover:bg-slate-100'
                     }`}
@@ -4132,7 +4278,7 @@ export default function Quiz() {
                     const rawAns = answers[q.id]
                     const isAnswered = Boolean(rawAns && String(rawAns).trim())
                     const isCorrect = isAnswered && isQuestionAnswerCorrect(q, rawAns)
-                    const isStarred = bookmarkedIds.has(q.id)
+                    const isStarred = bookmarkedIds.has(q.id) || savedBookmarkIdSet.has(q.id)
 
                     let chipStyle = 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50'
                     if (isCurrent) {
@@ -4295,10 +4441,11 @@ export default function Quiz() {
             <button
               type="button"
               onClick={() => toggleBookmark(currentQ.id)}
+              title={isBookmarked ? '已收入好题收藏夹（点击取消）' : '收藏到好题收藏夹'}
               className={`p-1.5 rounded-lg border transition-all active:scale-95 cursor-pointer shrink-0 ${
                 isBookmarked ? 'bg-amber-50 border-amber-300 text-amber-500' : 'bg-slate-50 border-slate-200 text-slate-400'
               }`}
-              aria-label="标星"
+              aria-label="收藏好题"
             >
               <Star size={13} className={isBookmarked ? 'fill-amber-500' : ''} />
             </button>
@@ -4373,7 +4520,7 @@ export default function Quiz() {
                 <div className="space-y-3">
                   <div className="flex items-center justify-between text-xs text-slate-500">
                     <span>已完成 {answeredCount} / {questions.length} 题</span>
-                    <span>标星关注 {bookmarkedIds.size} 题</span>
+                    <span>本场标星 {bookmarkedIds.size} · 收藏夹 {savedBookmarks.length} 题</span>
                   </div>
                   <div className="h-1.5 w-full bg-slate-100 rounded-full overflow-hidden">
                     <div className="h-full bg-accent-orange rounded-full" style={{ width: `${progressPct}%` }} />
@@ -5176,6 +5323,17 @@ export default function Quiz() {
           >
             <Flame size={15} />
             <span>前往错题本</span>
+          </WarmButton>
+          <WarmButton
+            onClick={() => {
+              setActivePaperContext(null)
+              setHubTab('bookmarks')
+              setView('start')
+            }}
+            className="bg-amber-500 hover:bg-amber-600 text-white px-5 flex items-center gap-1.5"
+          >
+            <Star size={15} className="fill-white" />
+            <span>好题收藏夹 ({savedBookmarks.length})</span>
           </WarmButton>
           <WarmButton variant="secondary" onClick={() => window.location.href = '/dashboard'}>
             返回首页工作台
