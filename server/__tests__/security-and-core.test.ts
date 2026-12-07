@@ -1389,3 +1389,94 @@ describe('考研英语作文官方考纲档次、词数规则与分数钳制 (en
     assert.match(bigPrompt, /语法结构和词汇的多样性/)
   })
 })
+
+describe('刷题草稿本无界矢量几何与双轨缩放引擎 (scratchpadGeometry)', () => {
+  it('支持世界坐标往返转换、锚点缩放、整体/局部字迹缩放、全景适配、矢量擦除与双版本解析', async () => {
+    const {
+      MIN_ZOOM,
+      MAX_ZOOM,
+      screenToWorld,
+      worldToScreen,
+      zoomViewportAtPoint,
+      computeFitViewport,
+      scaleStrokes,
+      hitTestStroke,
+      serializeScratchpadDoc,
+      parseScratchpadDoc,
+    } = await import('../../src/features/quiz/utils/scratchpadGeometry.js')
+
+    // 1. 屏幕与世界坐标往返可逆
+    const vp = { x: 40, y: -25, zoom: 1.5 }
+    const worldPt = screenToWorld({ x: 190, y: 125 }, vp)
+    assert.deepEqual(worldPt, { x: 100, y: 100 })
+    assert.deepEqual(worldToScreen(worldPt, vp), { x: 190, y: 125 })
+
+    // 2. 以指定屏幕锚点缩放，保证锚点映射的世界坐标零漂移，且钳制上下限
+    const anchor = { x: 220, y: 160 }
+    const worldBefore = screenToWorld(anchor, vp)
+    const zoomed = zoomViewportAtPoint(vp, 2.5, anchor)
+    const worldAfter = screenToWorld(anchor, zoomed)
+    assert.ok(Math.abs(worldAfter.x - worldBefore.x) < 1e-6)
+    assert.ok(Math.abs(worldAfter.y - worldBefore.y) < 1e-6)
+    assert.equal(zoomViewportAtPoint(vp, 10, anchor).zoom, MAX_ZOOM)
+    assert.equal(zoomViewportAtPoint(vp, 0.05, anchor).zoom, MIN_ZOOM)
+
+    // 3. 整体及局部选区字迹缩放（缩小字迹腾出空间、未选中笔画纹丝不动、线宽下限保护）
+    const s1 = {
+      id: 's1',
+      color: '#0f172a',
+      width: 4,
+      points: [
+        { x: 0, y: 0 },
+        { x: 100, y: 100 },
+      ],
+    }
+    const s2 = {
+      id: 's2',
+      color: '#2563eb',
+      width: 1,
+      points: [
+        { x: 300, y: 300 },
+        { x: 340, y: 340 },
+      ],
+    }
+
+    const partialScaled = scaleStrokes([s1, s2], 0.5, new Set(['s1']))
+    assert.deepEqual(partialScaled[0].points, [
+      { x: 25, y: 25 },
+      { x: 75, y: 75 },
+    ])
+    assert.equal(partialScaled[0].width, 2)
+    assert.deepEqual(partialScaled[1], s2)
+
+    const minWidthProtected = scaleStrokes([s2], 0.2)
+    assert.equal(minWidthProtected[0].width, 0.8)
+
+    // 4. 相对全景适配与矢量橡皮精准命中测试
+    const fit = computeFitViewport([s1, s2], 400, 400, 20)
+    const mappedMin = worldToScreen({ x: 0, y: 0 }, fit)
+    const mappedMax = worldToScreen({ x: 340, y: 340 }, fit)
+    assert.ok(mappedMin.x >= 0 && mappedMin.y >= 0)
+    assert.ok(mappedMax.x <= 400 && mappedMax.y <= 400)
+
+    assert.equal(hitTestStroke(s1, { x: 50, y: 51 }, 5), true)
+    assert.equal(hitTestStroke(s1, { x: 50, y: 80 }, 5), false)
+
+    // 5. v2:: 序列化往返及旧版 PNG dataUrl 兼容解析
+    const serialized = serializeScratchpadDoc({
+      version: 2,
+      strokes: [s1],
+      viewport: zoomed,
+    })
+    assert.ok(serialized.startsWith('v2::'))
+    const parsed = parseScratchpadDoc(serialized)
+    assert.equal(parsed.strokes.length, 1)
+    assert.equal(parsed.strokes[0].id, 's1')
+    assert.equal(parsed.viewport.zoom, zoomed.zoom)
+
+    const legacyParsed = parseScratchpadDoc('data:image/png;base64,AAAA')
+    assert.equal(legacyParsed.legacyImage, 'data:image/png;base64,AAAA')
+    assert.deepEqual(legacyParsed.strokes, [])
+    assert.equal(serializeScratchpadDoc({ version: 2, strokes: [], viewport: { x: 0, y: 0, zoom: 1 } }), '')
+  })
+})
