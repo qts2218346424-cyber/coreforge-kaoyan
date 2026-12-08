@@ -23,6 +23,11 @@ import {
 import { appendMistakeToConceptPage } from './services/syllabus-wiki-scaffold.js'
 import { sanitizeFilename } from './utils/security.js'
 import { getCustomAiNotesDir, setCustomAiNotesDir } from './services/customization-runtime.js'
+import {
+  recordMentorEvolution,
+  type MentorObservationCategory,
+  type MentorPacePreference,
+} from './services/mentor-evolution.js'
 
 export { getCustomAiNotesDir, setCustomAiNotesDir }
 
@@ -177,6 +182,32 @@ export const AGENT_TOOLS: AgentTool[] = [
       required: ['category', 'subject', 'statement'],
     },
   },
+  {
+    name: 'evolve_mentor_profile',
+    description: '将你在本轮观察到的学生专属学习节奏、最佳讲法风格、思维卡点或已攻克进展，沉淀到当前用户×当前导师的专属隔离自进化档案中，让下次伴学更懂TA（严禁在普通闲聊中无依据乱写）',
+    input_schema: {
+      type: 'object',
+      properties: {
+        category: {
+          type: 'string',
+          enum: ['preference', 'weakness', 'strength', 'goal', 'habit'],
+          description: '观察维度：preference(偏好) / weakness(高频卡点) / strength(优势) / goal(阶段目标) / habit(思维习惯)',
+        },
+        observation: { type: 'string', description: '对当前学生的一句简洁具体、可指导后续教学的观察' },
+        learningStyle: { type: 'string', description: '可选：总结或更新最适合该生的讲解风格' },
+        pacePreference: {
+          type: 'string',
+          enum: ['concise', 'balanced', 'detailed'],
+          description: '可选：concise(精炼重点) / balanced(均衡) / detailed(逐步拆解)',
+        },
+        communicationTone: { type: 'string', description: '可选：期望沟通语气，如 直接犀利 / 温柔鼓励' },
+        addWeakness: { type: 'array', items: { type: 'string' }, description: '可选：新增高频易错或混淆点' },
+        addMastered: { type: 'array', items: { type: 'string' }, description: '可选：已真正攻克的考点' },
+        addFocus: { type: 'array', items: { type: 'string' }, description: '可选：当前聚焦章节或核心目标' },
+      },
+      required: ['category', 'observation'],
+    },
+  },
 ]
 
 
@@ -209,7 +240,19 @@ function getNotes(vaultPath: string): VaultNote[] {
   return notes
 }
 
-export function executeTool(toolName: string, input: Record<string, any>, vaultPath: string): ToolResult {
+export interface MentorExecutionContext {
+  scopeDir: string
+  userId: string
+  agentId: string
+  agentName?: string
+}
+
+export function executeTool(
+  toolName: string,
+  input: Record<string, any>,
+  vaultPath: string,
+  mentorContext?: MentorExecutionContext,
+): ToolResult {
   try {
     switch (toolName) {
       case 'read_file': {
@@ -519,6 +562,42 @@ ${input.solution}
           success: true,
         }
       }
+      case 'evolve_mentor_profile': {
+        if (!mentorContext || !mentorContext.scopeDir || !mentorContext.userId) {
+          return {
+            toolName,
+            input,
+            output: '当前会话未绑定隔离用户导师档案目录，已跳过写入（不影响正常答疑）。',
+            success: false,
+          }
+        }
+        const validCats = new Set<MentorObservationCategory>(['preference', 'weakness', 'strength', 'goal', 'habit'])
+        const category: MentorObservationCategory = validCats.has(input.category) ? input.category : 'habit'
+        const observation = typeof input.observation === 'string' ? input.observation.trim() : ''
+        if (!observation) {
+          return { toolName, input, output: 'observation 观察内容不能为空', success: false }
+        }
+        const validPaces = new Set<MentorPacePreference>(['concise', 'balanced', 'detailed'])
+        const pacePreference = validPaces.has(input.pacePreference) ? input.pacePreference : undefined
+        const updated = recordMentorEvolution(mentorContext.scopeDir, mentorContext.userId, mentorContext.agentId, {
+          agentName: mentorContext.agentName,
+          category,
+          observation,
+          learningStyle: typeof input.learningStyle === 'string' ? input.learningStyle : undefined,
+          pacePreference,
+          communicationTone: typeof input.communicationTone === 'string' ? input.communicationTone : undefined,
+          addWeakness: Array.isArray(input.addWeakness) ? input.addWeakness : undefined,
+          addMastered: Array.isArray(input.addMastered) ? input.addMastered : undefined,
+          addFocus: Array.isArray(input.addFocus) ? input.addFocus : undefined,
+          source: 'ai',
+        })
+        return {
+          toolName,
+          input,
+          output: `已将对当前学生的专属观察沉淀至导师「${updated.agentName}」隔离档案 (v${updated.version})。`,
+          success: true,
+        }
+      }
       default:
         return { toolName, input, output: `未知工具: ${toolName}`, success: false }
 
@@ -569,7 +648,11 @@ export async function* runAgentLoop(
   messages: { role: 'user' | 'assistant'; content: any }[],
   vaultPath: string,
   customSystemPrompt?: string,
-  options?: { reasoningEffort?: 'low' | 'medium' | 'high' | 'xhigh' | 'none'; signal?: AbortSignal },
+  options?: {
+    reasoningEffort?: 'low' | 'medium' | 'high' | 'xhigh' | 'none'
+    signal?: AbortSignal
+    mentorContext?: MentorExecutionContext
+  },
 ): AsyncGenerator<AgentEvent> {
   const baseSystemPrompt = customSystemPrompt || getEffectiveSystemPrompt(vaultPath)
   const indexDigest = vaultPath ? getWikiIndexDigest(vaultPath, 2600) : ''
@@ -798,7 +881,7 @@ ${memoryDigest ? `\n【考生时序长期记忆档案（按活跃度排序，自
         yield { type: 'status', content: `🔍 正在调用工具「${call.name}」探索知识库...` }
         yield { type: 'tool_call', tool: call.name, input: call.input }
 
-        const result = executeTool(call.name, call.input, vaultPath)
+        const result = executeTool(call.name, call.input, vaultPath, options?.mentorContext)
         yield { type: 'tool_result', tool: call.name, output: result.output, success: result.success }
         yield { type: 'status', content: `⚡ 工具「${call.name}」已执行完毕，正在整合思考...` }
 

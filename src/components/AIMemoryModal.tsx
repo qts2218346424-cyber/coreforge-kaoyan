@@ -5,14 +5,16 @@ import {
   Target, FileText, Plus, Trash2, Search,
   Zap, Check, Copy,
   RefreshCw, Save, RotateCcw, ShieldCheck, UserCheck, MessageSquare,
-  Code2
+  Code2, Sparkles
 } from 'lucide-react'
 import {
   api,
   type AgentMemoryConfig,
   type AgentDirective,
   type AgentPersona,
-  type UserProfileContext
+  type UserProfileContext,
+  type UserMentorProfile,
+  type MentorPacePreference
 } from '../services/api'
 
 interface AIMemoryModalProps {
@@ -23,7 +25,7 @@ interface AIMemoryModalProps {
   onSelectConcept?: (title: string) => void
 }
 
-type TabType = 'persona' | 'rules' | 'profile' | 'directives' | 'raw_markdown'
+type TabType = 'persona' | 'rules' | 'profile' | 'directives' | 'mentors' | 'raw_markdown'
 
 export default function AIMemoryModal({
   isOpen,
@@ -56,10 +58,32 @@ export default function AIMemoryModal({
   const [newWeakPointText, setNewWeakPointText] = useState('')
   const [newPreferenceText, setNewPreferenceText] = useState('')
 
+  // Per-user x per-mentor self-evolution profiles
+  const [mentorProfiles, setMentorProfiles] = useState<UserMentorProfile[]>([])
+  const [selectedMentorId, setSelectedMentorId] = useState<string>('agent-408')
+  const [mentorSaving, setMentorSaving] = useState(false)
+  const [mentorPace, setMentorPace] = useState<MentorPacePreference>('balanced')
+  const [mentorStyle, setMentorStyle] = useState('')
+  const [mentorTone, setMentorTone] = useState('')
+  const [mentorDirectiveInput, setMentorDirectiveInput] = useState('')
+  const [mentorObservationInput, setMentorObservationInput] = useState('')
+
+  const syncMentorEditor = useCallback((list: UserMentorProfile[], targetId: string) => {
+    const found = list.find(p => p.agentId === targetId) || list[0]
+    if (found) {
+      setMentorPace(found.pacePreference || 'balanced')
+      setMentorStyle(found.learningStyle || '')
+      setMentorTone(found.communicationTone || '')
+    }
+  }, [])
+
   const loadData = useCallback(async () => {
     setLoading(true)
     try {
-      const res = await api.getAgentMemoryConfig()
+      const [res, mentorRes] = await Promise.all([
+        api.getAgentMemoryConfig(),
+        api.getMentorProfiles().catch(() => null),
+      ])
       if (res.success && res.config) {
         setConfig(res.config)
         setRawMarkdown(res.rawMarkdown || '')
@@ -67,13 +91,17 @@ export default function AIMemoryModal({
         setEditingProfile(res.config.userProfile)
         setEditingRules(res.config.rules || [])
       }
+      if (mentorRes?.success && Array.isArray(mentorRes.profiles)) {
+        setMentorProfiles(mentorRes.profiles)
+        syncMentorEditor(mentorRes.profiles, selectedMentorId)
+      }
     } catch (err: any) {
       console.error('Failed to load agent memory config:', err)
       setActionFeedback('加载记忆设定失败: ' + err.message)
     } finally {
       setLoading(false)
     }
-  }, [])
+  }, [selectedMentorId, syncMentorEditor])
 
   useEffect(() => {
     if (isOpen) {
@@ -247,6 +275,135 @@ export default function AIMemoryModal({
     }
   }, [config?.directives, editingRules, editingProfile, editingPersona])
 
+  const activeMentorProfile = useMemo(
+    () => mentorProfiles.find(p => p.agentId === selectedMentorId) || mentorProfiles[0] || null,
+    [mentorProfiles, selectedMentorId]
+  )
+
+  const evolvedMentorCount = useMemo(
+    () => mentorProfiles.filter(p => p.version > 0 || p.observations.length > 0 || p.customDirectives.length > 0).length,
+    [mentorProfiles]
+  )
+
+  const applyMentorProfileUpdate = (updated: UserMentorProfile) => {
+    setMentorProfiles(prev => prev.map(p => (p.agentId === updated.agentId ? updated : p)))
+    syncMentorEditor([updated], updated.agentId)
+  }
+
+  const handleSelectMentor = (agentId: string) => {
+    setSelectedMentorId(agentId)
+    syncMentorEditor(mentorProfiles, agentId)
+  }
+
+  const handleSaveMentorStyle = async () => {
+    if (!activeMentorProfile) return
+    setMentorSaving(true)
+    try {
+      const res = await api.updateMentorProfile(activeMentorProfile.agentId, {
+        agentName: activeMentorProfile.agentName,
+        pacePreference: mentorPace,
+        learningStyle: mentorStyle.trim(),
+        communicationTone: mentorTone.trim(),
+      })
+      if (res.success && res.profile) {
+        applyMentorProfileUpdate(res.profile)
+        setActionFeedback(`已保存「${res.profile.agentName}」专属伴学偏好（仅对当前账号生效）`)
+        setTimeout(() => setActionFeedback(null), 3000)
+      }
+    } catch (err: any) {
+      alert('更新导师偏好失败: ' + err.message)
+    } finally {
+      setMentorSaving(false)
+    }
+  }
+
+  const handleAddMentorDirective = async () => {
+    const val = mentorDirectiveInput.trim()
+    if (!val || !activeMentorProfile) return
+    setMentorSaving(true)
+    try {
+      const res = await api.updateMentorProfile(activeMentorProfile.agentId, {
+        addDirective: val,
+      })
+      if (res.success && res.profile) {
+        applyMentorProfileUpdate(res.profile)
+        setMentorDirectiveInput('')
+      }
+    } catch (err: any) {
+      alert('添加专属叮嘱失败: ' + err.message)
+    } finally {
+      setMentorSaving(false)
+    }
+  }
+
+  const handleRemoveMentorDirective = async (dir: string) => {
+    if (!activeMentorProfile) return
+    setMentorSaving(true)
+    try {
+      const res = await api.updateMentorProfile(activeMentorProfile.agentId, {
+        removeDirective: dir,
+      })
+      if (res.success && res.profile) applyMentorProfileUpdate(res.profile)
+    } catch (err: any) {
+      alert('删除叮嘱失败: ' + err.message)
+    } finally {
+      setMentorSaving(false)
+    }
+  }
+
+  const handleAddMentorObservation = async () => {
+    const val = mentorObservationInput.trim()
+    if (!val || !activeMentorProfile) return
+    setMentorSaving(true)
+    try {
+      const res = await api.updateMentorProfile(activeMentorProfile.agentId, {
+        category: 'preference',
+        observation: val,
+      })
+      if (res.success && res.profile) {
+        applyMentorProfileUpdate(res.profile)
+        setMentorObservationInput('')
+      }
+    } catch (err: any) {
+      alert('新增学习观察失败: ' + err.message)
+    } finally {
+      setMentorSaving(false)
+    }
+  }
+
+  const handleRemoveMentorObservation = async (obsId: string) => {
+    if (!activeMentorProfile) return
+    setMentorSaving(true)
+    try {
+      const res = await api.updateMentorProfile(activeMentorProfile.agentId, {
+        removeObservationId: obsId,
+      })
+      if (res.success && res.profile) applyMentorProfileUpdate(res.profile)
+    } catch (err: any) {
+      alert('删除观察记录失败: ' + err.message)
+    } finally {
+      setMentorSaving(false)
+    }
+  }
+
+  const handleResetMentor = async () => {
+    if (!activeMentorProfile) return
+    if (!window.confirm(`确定清空你与「${activeMentorProfile.agentName}」累积的自进化记忆吗？\n（仅重置当前账号的私人记忆，不影响全局提示词）`)) return
+    setMentorSaving(true)
+    try {
+      const res = await api.resetMentorProfile(activeMentorProfile.agentId)
+      if (res.success && res.profile) {
+        applyMentorProfileUpdate(res.profile)
+        setActionFeedback(res.message || `已重置「${res.profile.agentName}」专属记忆`)
+        setTimeout(() => setActionFeedback(null), 3000)
+      }
+    } catch (err: any) {
+      alert('重置失败: ' + err.message)
+    } finally {
+      setMentorSaving(false)
+    }
+  }
+
   if (!isOpen) return null
 
   const modalContent = (
@@ -407,6 +564,25 @@ export default function AIMemoryModal({
             >
               <Target className="h-3.5 w-3.5 shrink-0" />
               <span>考生档案</span>
+            </button>
+
+            <button
+              onClick={() => setActiveTab('mentors')}
+              className={`shrink-0 whitespace-nowrap flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-[13px] sm:text-xs font-medium transition-all cursor-pointer ${
+                activeTab === 'mentors'
+                  ? 'bg-accent-orange text-white shadow-sm'
+                  : 'text-warm-600 hover:bg-cream-100'
+              }`}
+            >
+              <Sparkles className="h-3.5 w-3.5 shrink-0" />
+              <span>导师自进化</span>
+              {evolvedMentorCount > 0 && (
+                <span className={`px-1.5 py-0.2 rounded-full text-[11px] sm:text-2xs ${
+                  activeTab === 'mentors' ? 'bg-white/20 text-white' : 'bg-emerald-100 text-emerald-700'
+                }`}>
+                  {evolvedMentorCount}
+                </span>
+              )}
             </button>
 
             <button
@@ -899,6 +1075,279 @@ export default function AIMemoryModal({
                   <span>保存档案设定</span>
                 </button>
               </div>
+            </div>
+          )}
+
+          {/* TAB 4.5: PER-USER MENTOR SELF-EVOLUTION */}
+          {activeTab === 'mentors' && (
+            <div className="space-y-4">
+              <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-3 rounded-2xl bg-emerald-50/70 border border-emerald-200/80 text-xs text-emerald-800">
+                <div className="flex items-center gap-2">
+                  <Sparkles className="h-4 w-4 text-emerald-600 shrink-0" />
+                  <span>
+                    <strong>账号物理级隔离演进</strong>：每位内置导师只会在你自己的私人空间中记忆你的节奏与薄弱点，不同账号完全互不可见。
+                  </span>
+                </div>
+                {activeMentorProfile && (
+                  <span className="text-[11px] font-mono px-2 py-0.5 rounded-full bg-white border border-emerald-200 text-emerald-700">
+                    v{activeMentorProfile.version} · 已互动 {activeMentorProfile.interactionCount} 次
+                  </span>
+                )}
+              </div>
+
+              {/* Mentor selector strip */}
+              <div className="flex flex-wrap gap-1.5">
+                {mentorProfiles.map(m => {
+                  const selected = activeMentorProfile?.agentId === m.agentId
+                  const hasEvolved = m.version > 0 || m.observations.length > 0 || m.customDirectives.length > 0
+                  return (
+                    <button
+                      key={m.agentId}
+                      type="button"
+                      onClick={() => handleSelectMentor(m.agentId)}
+                      className={`px-3 py-1.5 rounded-xl text-xs font-medium border transition-all flex items-center gap-1.5 cursor-pointer ${
+                        selected
+                          ? 'bg-warm-900 text-white border-warm-900 shadow-xs'
+                          : 'bg-surface border-cream-200 text-warm-700 hover:bg-cream-100'
+                      }`}
+                    >
+                      <span>{m.agentName}</span>
+                      {hasEvolved && (
+                        <span
+                          className={`text-[10px] px-1.5 rounded-full ${
+                            selected ? 'bg-emerald-400/20 text-emerald-200' : 'bg-emerald-100 text-emerald-700'
+                          }`}
+                        >
+                          v{m.version}
+                        </span>
+                      )}
+                    </button>
+                  )
+                })}
+              </div>
+
+              {activeMentorProfile && (
+                <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+                  {/* Left: Teaching style & custom directives */}
+                  <div className="space-y-4 bg-surface p-4 rounded-2xl border border-cream-200 shadow-sm">
+                    <div className="flex items-center justify-between border-b border-cream-100 pb-2.5">
+                      <h3 className="text-sm font-bold text-warm-800">
+                        调校「{activeMentorProfile.agentName}」给你的专属教法
+                      </h3>
+                      <button
+                        type="button"
+                        onClick={handleResetMentor}
+                        disabled={mentorSaving}
+                        className="text-xs text-red-500 hover:text-red-600 flex items-center gap-1 cursor-pointer disabled:opacity-50"
+                      >
+                        <RotateCcw className="h-3.5 w-3.5" />
+                        <span>重置记忆</span>
+                      </button>
+                    </div>
+
+                    <div className="space-y-3">
+                      <div>
+                        <label className="block text-xs font-semibold text-warm-600 mb-1.5">讲解节奏偏好</label>
+                        <div className="grid grid-cols-3 gap-1.5">
+                          {[
+                            { val: 'concise' as const, label: '精炼直击重点' },
+                            { val: 'balanced' as const, label: '均衡推导' },
+                            { val: 'detailed' as const, label: '细化慢拆步' },
+                          ].map(opt => (
+                            <button
+                              key={opt.val}
+                              type="button"
+                              onClick={() => setMentorPace(opt.val)}
+                              className={`py-1.5 px-2 rounded-xl border text-xs font-medium transition-all cursor-pointer ${
+                                mentorPace === opt.val
+                                  ? 'bg-accent-orange/12 border-accent-orange text-accent-orange font-bold'
+                                  : 'bg-cream-50 border-cream-200 text-warm-600 hover:bg-cream-100'
+                              }`}
+                            >
+                              {opt.label}
+                            </button>
+                          ))}
+                        </div>
+                      </div>
+
+                      <div>
+                        <label className="block text-xs font-semibold text-warm-600 mb-1">期望讲法与风格</label>
+                        <input
+                          type="text"
+                          value={mentorStyle}
+                          onChange={e => setMentorStyle(e.target.value)}
+                          placeholder="如：多用生活类比破冰，再接严谨真题推导"
+                          className="w-full px-3 py-2 rounded-xl border border-cream-200 bg-cream-50 text-xs text-warm-800 focus:bg-white focus:outline-none focus:border-accent-orange"
+                        />
+                      </div>
+
+                      <div>
+                        <label className="block text-xs font-semibold text-warm-600 mb-1">期望沟通语气</label>
+                        <input
+                          type="text"
+                          value={mentorTone}
+                          onChange={e => setMentorTone(e.target.value)}
+                          placeholder="如：直接犀利一针见血 / 温和鼓励多陪伴"
+                          className="w-full px-3 py-2 rounded-xl border border-cream-200 bg-cream-50 text-xs text-warm-800 focus:bg-white focus:outline-none focus:border-accent-orange"
+                        />
+                      </div>
+
+                      <div className="flex justify-end">
+                        <button
+                          type="button"
+                          onClick={handleSaveMentorStyle}
+                          disabled={mentorSaving}
+                          className="px-3.5 py-1.5 rounded-xl bg-accent-orange text-white text-xs font-semibold hover:bg-accent-orange/90 flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+                        >
+                          <Save className="h-3.5 w-3.5" />
+                          <span>{mentorSaving ? '保存中...' : '保存风格偏好'}</span>
+                        </button>
+                      </div>
+                    </div>
+
+                    <div className="pt-3 border-t border-cream-100 space-y-2">
+                      <label className="block text-xs font-semibold text-warm-600">我对这位导师的专属叮嘱（每轮强制生效）</label>
+                      <div className="flex flex-wrap gap-1.5">
+                        {activeMentorProfile.customDirectives.length === 0 ? (
+                          <span className="text-xs text-warm-400">暂无专属叮嘱，可在下方直接添加</span>
+                        ) : (
+                          activeMentorProfile.customDirectives.map(d => (
+                            <span
+                              key={d}
+                              className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-amber-50 border border-amber-200 text-xs text-amber-800"
+                            >
+                              <span>{d}</span>
+                              <button
+                                type="button"
+                                onClick={() => handleRemoveMentorDirective(d)}
+                                className="text-amber-500 hover:text-red-500 cursor-pointer"
+                              >
+                                <X className="h-3 w-3" />
+                              </button>
+                            </span>
+                          ))
+                        )}
+                      </div>
+                      <div className="flex items-center gap-2 pt-1">
+                        <input
+                          type="text"
+                          value={mentorDirectiveInput}
+                          onChange={e => setMentorDirectiveInput(e.target.value)}
+                          onKeyDown={e => e.key === 'Enter' && handleAddMentorDirective()}
+                          placeholder="如：先不要直接给答案，多给我一次自检机会"
+                          className="flex-1 px-3 py-1.5 rounded-xl border border-cream-200 bg-cream-50 text-xs text-warm-800 focus:bg-white focus:outline-none focus:border-accent-orange"
+                        />
+                        <button
+                          type="button"
+                          onClick={handleAddMentorDirective}
+                          disabled={!mentorDirectiveInput.trim() || mentorSaving}
+                          className="px-3 py-1.5 rounded-xl bg-cream-200 hover:bg-cream-300 text-xs font-semibold text-warm-800 disabled:opacity-40 cursor-pointer"
+                        >
+                          + 添加
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Right: Learned weaknesses, mastered topics, & observations */}
+                  <div className="space-y-4 bg-surface p-4 rounded-2xl border border-cream-200 shadow-sm">
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                      <div className="p-3 rounded-xl bg-rose-50/60 border border-rose-200/70 space-y-1.5">
+                        <div className="text-xs font-bold text-rose-700">高频卡点 / 易错排雷</div>
+                        <div className="flex flex-wrap gap-1">
+                          {activeMentorProfile.recurringMistakes.length === 0 ? (
+                            <span className="text-[11px] text-rose-400">对话中发现卡壳会自动沉淀于此</span>
+                          ) : (
+                            activeMentorProfile.recurringMistakes.map(w => (
+                              <span key={w} className="px-2 py-0.5 rounded bg-white border border-rose-200 text-[11px] text-rose-700">
+                                {w}
+                              </span>
+                            ))
+                          )}
+                        </div>
+                      </div>
+
+                      <div className="p-3 rounded-xl bg-emerald-50/60 border border-emerald-200/70 space-y-1.5">
+                        <div className="text-xs font-bold text-emerald-700">已验证掌握主题</div>
+                        <div className="flex flex-wrap gap-1">
+                          {activeMentorProfile.masteredTopics.length === 0 ? (
+                            <span className="text-[11px] text-emerald-500">突破难点后会自动记录避免重复啰嗦</span>
+                          ) : (
+                            activeMentorProfile.masteredTopics.map(m => (
+                              <span key={m} className="px-2 py-0.5 rounded bg-white border border-emerald-200 text-[11px] text-emerald-700">
+                                {m}
+                              </span>
+                            ))
+                          )}
+                        </div>
+                      </div>
+                    </div>
+
+                    <div className="space-y-2">
+                      <div className="flex items-center justify-between">
+                        <h4 className="text-xs font-bold text-warm-700">
+                          历次导师自进化观察沉淀 ({activeMentorProfile.observations.length})
+                        </h4>
+                        <span className="text-[11px] text-warm-400">每次伴学后自动反思升级</span>
+                      </div>
+
+                      <div className="max-h-56 overflow-y-auto space-y-2 pr-1 custom-scrollbar">
+                        {activeMentorProfile.observations.length === 0 ? (
+                          <div className="p-5 text-center rounded-xl border border-dashed border-cream-300 text-xs text-warm-400">
+                            与「{activeMentorProfile.agentName}」多聊几轮后，TA 会自动把懂你的规律沉淀在这里。
+                          </div>
+                        ) : (
+                          activeMentorProfile.observations.map(obs => (
+                            <div
+                              key={obs.id}
+                              className="p-2.5 rounded-xl border border-cream-200 bg-cream-50/60 flex items-start justify-between gap-2 text-xs"
+                            >
+                              <div className="space-y-1 min-w-0">
+                                <div className="flex items-center gap-1.5 flex-wrap">
+                                  <span className="px-1.5 py-0.2 rounded bg-accent-orange/12 text-accent-orange text-[10px] font-semibold">
+                                    {obs.category}
+                                  </span>
+                                  <span className="text-[10px] text-warm-400">
+                                    {obs.source === 'ai' ? '导师主动洞察' : obs.source === 'auto' ? '对话自动提炼' : '个人手动设定'}
+                                  </span>
+                                </div>
+                                <p className="text-warm-700 leading-relaxed">{obs.content}</p>
+                              </div>
+                              <button
+                                type="button"
+                                onClick={() => handleRemoveMentorObservation(obs.id)}
+                                className="p-1 text-warm-400 hover:text-red-500 shrink-0 cursor-pointer"
+                                title="删除此条观察"
+                              >
+                                <Trash2 className="h-3.5 w-3.5" />
+                              </button>
+                            </div>
+                          ))
+                        )}
+                      </div>
+
+                      <div className="flex items-center gap-2 pt-1">
+                        <input
+                          type="text"
+                          value={mentorObservationInput}
+                          onChange={e => setMentorObservationInput(e.target.value)}
+                          onKeyDown={e => e.key === 'Enter' && handleAddMentorObservation()}
+                          placeholder="手工补一条让导师记住的特征，如：我一看到递归指针就发怵"
+                          className="flex-1 px-3 py-1.5 rounded-xl border border-cream-200 bg-cream-50 text-xs text-warm-800 focus:bg-white focus:outline-none focus:border-accent-orange"
+                        />
+                        <button
+                          type="button"
+                          onClick={handleAddMentorObservation}
+                          disabled={!mentorObservationInput.trim() || mentorSaving}
+                          className="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold disabled:opacity-40 cursor-pointer"
+                        >
+                          记录
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              )}
             </div>
           )}
 

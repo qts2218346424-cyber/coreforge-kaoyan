@@ -85,7 +85,7 @@ export default function ModelManagerModal({
 
     setLoading(true)
     try {
-      const res = await api.deleteLocalModel(model)
+      const res = await api.deleteLocalModel(model, selectedTab)
       if (res.success) {
         const nextDeleted = res.deletedModels || []
         const mergedDeleted = Array.from(new Set([...nextDeleted, cleanModel]))
@@ -161,7 +161,12 @@ export default function ModelManagerModal({
       if (res.success && res.agents) {
         onModelsUpdated(res.agents)
         await loadDeletedModels()
-        showFeedback('已重新扫描本机全部模型')
+        const summaryText = res.summary
+          ? `（在线引擎 ${res.summary.availableCount} 个，合计 ${res.summary.totalModels} 个模型${
+              res.summary.hostBridgeOnline ? ' · 宿主机桥接已连通' : ''
+            }）`
+          : ''
+        showFeedback(`已完成主动探测${summaryText}`)
       }
     } catch (err: any) {
       showFeedback(`扫描失败: ${err.message}`, 'error')
@@ -182,16 +187,23 @@ export default function ModelManagerModal({
       setCustomModelInput('')
       return
     }
-    // If it's in deletedModels, undelete it
-    if (deletedModels.includes(trimmed)) {
-      await handleUndeleteModel(trimmed)
-    } else {
-      showFeedback(`已添加自定义模型: ${trimmed}`)
+    setLoading(true)
+    try {
+      const res = await api.addLocalModel(selectedTab, trimmed)
+      if (res.success && res.agents) {
+        onModelsUpdated(res.agents)
+        if (res.deletedModels) setDeletedModels(res.deletedModels)
+        showFeedback(res.message || `已添加自定义模型: ${trimmed}`)
+        setCustomModelInput('')
+      } else {
+        showFeedback('添加自定义模型失败，请确认当前账号具有管理员权限', 'error')
+      }
+    } catch (err: any) {
+      showFeedback(`添加失败: ${err.message || '请确认服务已就绪且以管理员身份登录'}`, 'error')
+    } finally {
+      setLoading(false)
     }
-    setCustomModelInput('')
   }
-
-  if (!isOpen) return null
 
   const deletedSet = useMemo(() => new Set(deletedModels.map(m => m.trim().toLowerCase())), [deletedModels])
 
@@ -208,6 +220,8 @@ export default function ModelManagerModal({
     if (!ag?.models) return 0
     return ag.models.filter(m => !deletedSet.has(m.trim().toLowerCase())).length
   }
+
+  if (!isOpen) return null
 
   const modalContent = (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-xs p-4 animate-in fade-in">
@@ -290,13 +304,51 @@ export default function ModelManagerModal({
               className="px-2.5 py-1.5 rounded-lg border border-cream-200 dark:border-slate-700 bg-surface dark:bg-slate-800 hover:border-orange-400 text-xs font-medium text-warm-700 dark:text-slate-200 flex items-center gap-1.5 transition-all cursor-pointer"
             >
               <RefreshCw className={`w-3.5 h-3.5 text-orange-500 ${loading ? 'animate-spin' : ''}`} />
-              <span>{selectedTab === 'web' ? '重新扫描云端' : '重新扫描本机'}</span>
+              <span>{selectedTab === 'web' ? '重新扫描云端' : '主动检测电脑智能体'}</span>
             </button>
           </div>
         </div>
 
         {/* Modal Body */}
         <div className="p-6 overflow-y-auto space-y-5 flex-1 custom-scrollbar">
+          {selectedTab !== 'web' && currentAgent && (
+            <div className="px-3.5 py-2 rounded-xl border border-cream-200 dark:border-slate-800 bg-cream-100/50 dark:bg-slate-900/40 flex flex-wrap items-center justify-between gap-2 text-[11px] text-warm-600 dark:text-slate-300">
+              <div className="flex items-center gap-2 min-w-0">
+                <span
+                  className={`w-2 h-2 rounded-full shrink-0 ${
+                    currentAgent.available ? 'bg-emerald-500' : 'bg-amber-500'
+                  }`}
+                />
+                <span className="font-semibold">
+                  {currentAgent.available ? '智能体已在线' : '未检测到本地活跃通道'}
+                </span>
+                {currentAgent.source && (
+                  <span className="px-1.5 py-0.5 rounded bg-orange-500/10 text-orange-700 dark:text-orange-300">
+                    {currentAgent.source === 'host-bridge'
+                      ? '宿主机实时桥接'
+                      : currentAgent.source === 'local-cli'
+                        ? '本机直连 CLI'
+                        : '本地服务'}
+                  </span>
+                )}
+                {currentAgent.version && (
+                  <span className="font-mono text-warm-500 truncate max-w-[180px]" title={currentAgent.version}>
+                    {currentAgent.version}
+                  </span>
+                )}
+              </div>
+              <div className="flex items-center gap-2.5 text-warm-400 shrink-0">
+                {typeof currentAgent.latencyMs === 'number' && (
+                  <span>探测耗时 {currentAgent.latencyMs}ms</span>
+                )}
+                {currentAgent.lastCheckedAt && (
+                  <span>
+                    {new Date(currentAgent.lastCheckedAt).toLocaleTimeString('zh-CN', { hour12: false })}
+                  </span>
+                )}
+              </div>
+            </div>
+          )}
           {/* Active Models for Current Provider */}
           <div>
             <div className="flex items-center justify-between mb-2.5">
@@ -355,7 +407,7 @@ export default function ModelManagerModal({
             />
             <button
               onClick={handleAddCustomModel}
-              disabled={!customModelInput.trim()}
+              disabled={loading || !customModelInput.trim()}
               className="px-3 py-1.5 rounded-lg bg-orange-500 hover:bg-orange-600 text-white text-xs font-semibold flex items-center gap-1 transition-all disabled:opacity-40 cursor-pointer"
             >
               <Plus className="w-3.5 h-3.5" />

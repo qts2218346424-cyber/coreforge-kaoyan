@@ -16,6 +16,7 @@ import {
   api,
   type AppSettings,
   type CloudEndpoint,
+  type LocalAgentStatus,
 } from '../services/api'
 import {
   Save, RefreshCw, CheckCircle, AlertCircle, FolderOpen, Globe, Cpu, Palette,
@@ -89,6 +90,10 @@ export default function Settings() {
   const [endpoints, setEndpoints] = useState<CloudEndpoint[]>([])
   const [activeEndpointId, setActiveEndpointId] = useState<string>('default')
   const [newModelInput, setNewModelInput] = useState('')
+  const [detectedLocalAgents, setDetectedLocalAgents] = useState<LocalAgentStatus[]>([])
+  const [detectingLocalAgents, setDetectingLocalAgents] = useState(false)
+  const [lastLocalDetectAt, setLastLocalDetectAt] = useState<string | null>(null)
+  const [localDetectMsg, setLocalDetectMsg] = useState<{ type: 'success' | 'error'; text: string } | null>(null)
 
   // 考生个性化备考偏好（本地与账号隔离）
   const [targetSubject, setTargetSubject] = useState<'408' | 'math' | 'all'>(() => {
@@ -246,6 +251,14 @@ export default function Settings() {
         }
         setEndpoints([initialEp])
         setActiveEndpointId('default')
+      }
+      if (isAdmin) {
+        api.getLocalAgentStatus(false)
+          .then(st => {
+            if (Array.isArray(st.agents)) setDetectedLocalAgents(st.agents)
+            if (st.scannedAt) setLastLocalDetectAt(st.scannedAt)
+          })
+          .catch(() => {})
       }
     } catch (err: any) {
       setMessage({ type: 'error', text: `加载设置失败: ${err.message}` })
@@ -2166,6 +2179,131 @@ export default function Settings() {
             </span>
           </div>
         </div>
+      </section>
+
+      {/* 管理员专属：电脑本地智能体主动检测雷达 */}
+      <section className="bento-card bg-white border border-slate-200/80 rounded-xl shadow-xs p-5 space-y-4">
+        <div className="flex items-start justify-between gap-3 flex-wrap">
+          <div>
+            <div className="flex items-center gap-2 text-sm font-medium text-warm-700">
+              <Cpu className="w-4 h-4 text-emerald-600" />
+              <span>电脑本地智能体主动检测雷达（实时探活）</span>
+            </div>
+            <p className="text-xs text-warm-500 mt-1">
+              主动探测本机与 18765 桥接网关内活跃的 Antigravity / Claude Code / Codex / Ollama / LM Studio，实时刷新可用模型与探测延迟。
+            </p>
+          </div>
+          <button
+            type="button"
+            disabled={detectingLocalAgents}
+            onClick={async () => {
+              setDetectingLocalAgents(true)
+              setLocalDetectMsg(null)
+              try {
+                const res = await api.syncLocalAgentModels()
+                setDetectedLocalAgents(res.agents || [])
+                setLastLocalDetectAt(res.scannedAt || new Date().toISOString())
+                const availableCount = res.summary?.availableCount ?? (res.agents || []).filter(a => a.available).length
+                const totalModels = res.summary?.totalModels ?? (res.agents || []).reduce((acc, a) => acc + (a.models?.length || 0), 0)
+                setLocalDetectMsg({
+                  type: 'success',
+                  text: `主动探测完成：在线引擎 ${availableCount} 个，可用模型 ${totalModels} 个${
+                    res.summary?.hostBridgeOnline ? '（宿主机实时桥接已连通）' : ''
+                  }`,
+                })
+              } catch (err: any) {
+                setLocalDetectMsg({ type: 'error', text: err.message || '主动探测本地智能体失败' })
+              } finally {
+                setDetectingLocalAgents(false)
+              }
+            }}
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-xs transition-all disabled:opacity-50 cursor-pointer shrink-0"
+          >
+            <RefreshCw className={`w-3.5 h-3.5 ${detectingLocalAgents ? 'animate-spin' : ''}`} />
+            <span>{detectingLocalAgents ? '探测电脑中...' : '立即主动探测电脑智能体'}</span>
+          </button>
+        </div>
+
+        {detectedLocalAgents.length > 0 ? (
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+            {detectedLocalAgents.map(agent => (
+              <div
+                key={agent.provider}
+                className={`p-3.5 rounded-xl border transition-all space-y-2 ${
+                  agent.available
+                    ? 'bg-emerald-50/50 border-emerald-200/80'
+                    : 'bg-slate-50/70 border-slate-200'
+                }`}
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-2 min-w-0">
+                    <span className={`w-2 h-2 rounded-full shrink-0 ${agent.available ? 'bg-emerald-500' : 'bg-slate-300'}`} />
+                    <span className="text-xs font-bold text-slate-800 uppercase">{agent.provider}</span>
+                    {agent.source && (
+                      <span className="text-[10px] px-1.5 py-0.5 rounded bg-white border border-slate-200 text-slate-600">
+                        {agent.source === 'host-bridge' ? '宿主机桥接' : agent.source === 'local-cli' ? '本机CLI' : '本地服务'}
+                      </span>
+                    )}
+                  </div>
+                  <div className="flex items-center gap-2 text-[11px] text-slate-500 shrink-0">
+                    {typeof agent.latencyMs === 'number' && <span>{agent.latencyMs}ms</span>}
+                    <span className={`font-semibold ${agent.available ? 'text-emerald-700' : 'text-slate-400'}`}>
+                      {agent.available ? '在线' : '未就绪'}
+                    </span>
+                  </div>
+                </div>
+                <div className="text-[11px] text-slate-500 space-y-0.5">
+                  <div className="truncate font-mono">
+                    {agent.version ? `版本: ${agent.version}` : (agent.detail || `命令: ${agent.command}`)}
+                  </div>
+                  {agent.hostName && (
+                    <div className="text-[10px] text-emerald-700/90">宿主机: {agent.hostName}</div>
+                  )}
+                </div>
+                <div className="flex flex-wrap gap-1 pt-0.5">
+                  {(agent.models || []).slice(0, 4).map(m => (
+                    <span key={m} className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-white border border-slate-200/80 text-slate-600">
+                      {m}
+                    </span>
+                  ))}
+                  {(agent.models?.length || 0) > 4 && (
+                    <span className="text-[10px] text-slate-400 px-1 py-0.5">
+                      +{(agent.models?.length || 0) - 4} 更多
+                    </span>
+                  )}
+                </div>
+              </div>
+            ))}
+          </div>
+        ) : (
+          <div className="p-4 text-center rounded-xl border border-dashed border-slate-200 text-xs text-slate-400">
+            点击右上角「立即主动探测电脑智能体」发起实时状态检测
+          </div>
+        )}
+
+        <div className="flex items-center justify-between text-[11px] text-slate-400">
+          <span>可搭配 AI 伴学界面的「模型仓库管理」自由增删自定义模型</span>
+          {lastLocalDetectAt && (
+            <span>最近探测：{new Date(lastLocalDetectAt).toLocaleTimeString('zh-CN', { hour12: false })}</span>
+          )}
+        </div>
+
+        {localDetectMsg && (
+          <div
+            className={`flex items-center gap-2 px-3.5 py-2.5 rounded-xl text-xs ${
+              localDetectMsg.type === 'success'
+                ? 'bg-emerald-50 border border-emerald-200 text-emerald-700'
+                : 'bg-red-50 border border-red-200 text-red-600'
+            }`}
+          >
+            {localDetectMsg.type === 'success' ? (
+              <CheckCircle className="w-3.5 h-3.5 shrink-0" />
+            ) : (
+              <AlertCircle className="w-3.5 h-3.5 shrink-0" />
+            )}
+            <span>{localDetectMsg.text}</span>
+          </div>
+        )}
       </section>
 
       {/* Obsidian Plugin Import */}

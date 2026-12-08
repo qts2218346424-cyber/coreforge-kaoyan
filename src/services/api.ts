@@ -706,6 +706,39 @@ export interface LocalAgentStatus {
   detail?: string
   models?: string[]
   defaultModel?: string
+  source?: 'local-cli' | 'host-bridge' | 'local-http'
+  latencyMs?: number
+  hostName?: string
+  lastCheckedAt?: string
+}
+
+export type MentorObservationCategory = 'preference' | 'weakness' | 'strength' | 'goal' | 'habit'
+export type MentorPacePreference = 'concise' | 'balanced' | 'detailed'
+
+export interface MentorEvolutionNote {
+  id: string
+  category: MentorObservationCategory
+  content: string
+  source: 'ai' | 'auto' | 'user'
+  updatedAt: string
+}
+
+export interface UserMentorProfile {
+  userId: string
+  agentId: string
+  agentName: string
+  version: number
+  learningStyle: string
+  pacePreference: MentorPacePreference
+  communicationTone: string
+  currentFocus: string[]
+  masteredTopics: string[]
+  recurringMistakes: string[]
+  customDirectives: string[]
+  observations: MentorEvolutionNote[]
+  interactionCount: number
+  updatedAt: string
+  lastInteractionAt: string
 }
 
 export interface LocalSkill {
@@ -1641,14 +1674,29 @@ export const api = {
   testProxy: (proxy?: string) =>
     postJSON<{ ok: boolean; latency: number; message: string }>('/test-proxy', { proxy }),
 
-  getLocalAgentStatus: () =>
-    fetchJSON<{ agents: LocalAgentStatus[]; defaultCwd: string }>('/local-agents/status'),
+  getLocalAgentStatus: (refresh?: boolean) =>
+    fetchJSON<{
+      agents: LocalAgentStatus[]
+      defaultCwd: string
+      defaultBuiltinAi?: DefaultBuiltinAiConfig
+      scannedAt?: string
+    }>(refresh ? '/local-agents/status?refresh=1' : '/local-agents/status'),
 
   syncLocalAgentModels: () =>
-    postJSON<{ success: boolean; agents: LocalAgentStatus[]; defaultCwd: string }>('/local-agents/sync-models', {}),
+    postJSON<{
+      success: boolean
+      agents: LocalAgentStatus[]
+      deletedModels?: string[]
+      scannedAt?: string
+      summary?: { availableCount: number; totalModels: number; hostBridgeOnline: boolean }
+      defaultCwd: string
+    }>('/local-agents/sync-models', {}),
 
-  deleteLocalModel: (model: string) =>
-    postJSON<{ success: boolean; agents: LocalAgentStatus[]; deletedModels: string[]; message: string }>('/local-agents/delete-model', { model }),
+  addLocalModel: (provider: LocalAgentStatus['provider'], model: string) =>
+    postJSON<{ success: boolean; agents: LocalAgentStatus[]; deletedModels: string[]; message: string }>('/local-agents/add-model', { provider, model }),
+
+  deleteLocalModel: (model: string, provider?: LocalAgentStatus['provider']) =>
+    postJSON<{ success: boolean; agents: LocalAgentStatus[]; deletedModels: string[]; message: string }>('/local-agents/delete-model', { model, provider }),
 
   undeleteLocalModel: (model: string) =>
     postJSON<{ success: boolean; agents: LocalAgentStatus[]; deletedModels: string[]; message: string }>('/local-agents/undelete-model', { model }),
@@ -1658,6 +1706,37 @@ export const api = {
 
   getDeletedModels: () =>
     fetchJSON<{ success: boolean; deletedModels: string[] }>('/local-agents/deleted-models'),
+
+  getMentorProfiles: () =>
+    fetchJSON<{ success: boolean; userId: string; profiles: UserMentorProfile[] }>('/mentor-profiles'),
+
+  getMentorProfile: (agentId: string) =>
+    fetchJSON<{ success: boolean; profile: UserMentorProfile }>(`/mentor-profiles/${encodeURIComponent(agentId)}`),
+
+  updateMentorProfile: (
+    agentId: string,
+    patch: Partial<{
+      agentName: string
+      learningStyle: string
+      pacePreference: MentorPacePreference
+      communicationTone: string
+      currentFocus: string[]
+      masteredTopics: string[]
+      recurringMistakes: string[]
+      customDirectives: string[]
+      addDirective: string
+      removeDirective: string
+      addWeakness: string[]
+      addMastered: string[]
+      addFocus: string[]
+      category: MentorObservationCategory
+      observation: string
+      removeObservationId: string
+    }>,
+  ) => putJSON<{ success: boolean; profile: UserMentorProfile }>(`/mentor-profiles/${encodeURIComponent(agentId)}`, patch),
+
+  resetMentorProfile: (agentId: string) =>
+    deleteJSON<{ success: boolean; profile: UserMentorProfile; message: string }>(`/mentor-profiles/${encodeURIComponent(agentId)}`),
 
   getLocalSkills: () =>
     fetchJSON<{ success: boolean; skills: LocalSkill[]; totalCount: number; categories: string[]; sources: string[] }>('/local-agents/skills'),

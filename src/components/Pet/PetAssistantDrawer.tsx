@@ -497,6 +497,8 @@ export default function PetAssistantDrawer({
         provider: activeProv,
         prompt: promptText,
         model: activeMdl || undefined,
+        agentId: activeStudyAgent.id,
+        agentName: activeStudyAgent.name,
         history: historyPayload,
         agentPrompt: `${activeStudyAgent.systemPrompt}${
           proxySubject ? `\n【跨科代答提示】：本题涉及${proxySubject}，当前由「${activeStudyAgent.name}」代答。` : ''

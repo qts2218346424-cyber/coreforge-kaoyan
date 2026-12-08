@@ -8,13 +8,27 @@ import { OpenAICompatibleClient } from '../ai-client.js'
 import { runAgentLoop } from '../agent.js'
 import { scanLocalSkills } from '../local-skill-scanner.js'
 import { loadAgentMemoryConfig } from '../memory-store.js'
-import { getRequestVaultPath, isEffectiveAdmin, isCloudMultiTenant } from '../services/user-sandbox.js'
+import { getRequestVaultPath, getRequestAgentMemoryPath, isEffectiveAdmin, isCloudMultiTenant } from '../services/user-sandbox.js'
+import {
+  resolveUserMentorScope,
+  inferMentorFromPromptOrContext,
+  loadUserMentorProfile,
+  listUserMentorProfiles,
+  recordMentorEvolution,
+  resetUserMentorProfile,
+  autoLearnFromTurn,
+  buildMentorEvolutionPromptBlock,
+  type MentorObservationCategory,
+  type MentorPacePreference,
+} from '../services/mentor-evolution.js'
 import { resolvePathInsideRoot } from '../utils/security.js'
 import {
   addDeletedModel,
   removeDeletedModel,
   clearDeletedModels,
   getDeletedModels,
+  addCustomModel,
+  removeCustomModel,
 } from '../local-model-scanner.js'
 
 import { database } from '../db/database.js'
@@ -263,6 +277,7 @@ function extractQueryKeywords(rawPrompt: string): string[] {
 function buildPersonalizedStudyContext(params: {
   userId?: string
   userVaultPath: string
+  userMemoryPath?: string
   userPromptText: string
   isPsychology?: boolean
   enabled?: boolean
@@ -275,7 +290,7 @@ function buildPersonalizedStudyContext(params: {
   targetExam?: string
   profileApplied: boolean
 } {
-  const { userId, userVaultPath, userPromptText, isPsychology, enabled = true, subjectHint = '' } = params
+  const { userId, userVaultPath, userMemoryPath, userPromptText, isPsychology, enabled = true, subjectHint = '' } = params
   if (!enabled || isPsychology || userPromptText.includes('【用户指令：请继续往下写】')) {
     return {
       promptBlock: '',
@@ -293,9 +308,9 @@ function buildPersonalizedStudyContext(params: {
   const matchedWeakPoints: string[] = []
   let profileApplied = false
 
-  // 1. 读取考生个人档案与偏好 (agent.md)
+  // 1. 读取考生个人档案与偏好 (agent.md，多租户模式下从用户隔离 memory 目录读取)
   try {
-    const mem = loadAgentMemoryConfig(userVaultPath)?.config
+    const mem = loadAgentMemoryConfig(userMemoryPath || userVaultPath)?.config
     if (mem?.userProfile) {
       const up = mem.userProfile
       targetExam = up.targetExam
@@ -447,17 +462,22 @@ function buildPersonalizedStudyContext(params: {
   }
 }
 
+function sanitizeAgentsForClient(rawAgents: any[], isAdmin: boolean) {
+  if (isAdmin) return rawAgents
+  return rawAgents.map(({ resolvedPath, hostName, ...rest }) => rest)
+}
+
 localAgentsRouter.get('/local-agents/status', async (req, res) => {
   try {
-    const isAdmin = req.user?.role === 'admin'
-    const rawAgents = await detectAllLocalAgents(config.localAgents)
-    const agents = isAdmin
-      ? rawAgents
-      : rawAgents.map(({ resolvedPath, ...rest }) => rest)
+    const isAdmin = isEffectiveAdmin(req)
+    const forceRefresh = req.query.refresh === '1' || req.query.refresh === 'true'
+    const rawAgents = await detectAllLocalAgents(config.localAgents, { forceRefresh })
+    const agents = sanitizeAgentsForClient(rawAgents, isAdmin)
     res.json({
       agents,
       defaultCwd: isAdmin ? (config.localAgents?.defaultCwd || config.vaultPath) : '专属研学工作区',
       defaultBuiltinAi: resolveDefaultBuiltinAiConfig(config),
+      scannedAt: new Date().toISOString(),
     })
   } catch (err: any) {
     res.status(500).json({ error: err.message })
@@ -466,15 +486,54 @@ localAgentsRouter.get('/local-agents/status', async (req, res) => {
 
 localAgentsRouter.post('/local-agents/sync-models', async (req, res) => {
   try {
-    const isAdmin = req.user?.role === 'admin'
-    const rawAgents = await detectAllLocalAgents(config.localAgents)
-    const agents = isAdmin
-      ? rawAgents
-      : rawAgents.map(({ resolvedPath, ...rest }) => rest)
+    if (!isEffectiveAdmin(req)) {
+      res.status(403).json({ error: '权限不足：仅系统管理员可执行宿主机模型探测' })
+      return
+    }
+    const rawAgents = await detectAllLocalAgents(config.localAgents, { forceRefresh: true })
+    const agents = sanitizeAgentsForClient(rawAgents, true)
     res.json({
       success: true,
       agents,
-      defaultCwd: isAdmin ? (config.localAgents?.defaultCwd || config.vaultPath) : '专属研学工作区',
+      deletedModels: getDeletedModels(),
+      scannedAt: new Date().toISOString(),
+      summary: {
+        availableCount: agents.filter(a => a.available).length,
+        totalModels: agents.reduce((sum, a) => sum + (Array.isArray(a.models) ? a.models.length : 0), 0),
+        hostBridgeOnline: agents.some(a => a.source === 'host-bridge'),
+      },
+      defaultCwd: config.localAgents?.defaultCwd || config.vaultPath,
+    })
+  } catch (err: any) {
+    res.status(500).json({ error: err.message })
+  }
+})
+
+localAgentsRouter.post('/local-agents/add-model', async (req, res) => {
+  try {
+    if (!isEffectiveAdmin(req)) {
+      res.status(403).json({ error: '权限不足：仅系统管理员可添加模型' })
+      return
+    }
+    const { provider, model } = req.body || {}
+    const validProviders = new Set(['claude-code', 'codex', 'antigravity', 'ollama', 'lm-studio'])
+    if (!provider || typeof provider !== 'string' || !validProviders.has(provider)) {
+      res.status(400).json({ error: '无效的引擎类型 provider' })
+      return
+    }
+    const trimmedModel = typeof model === 'string' ? model.trim() : ''
+    if (!trimmedModel || trimmedModel.length > 120 || /\s/.test(trimmedModel)) {
+      res.status(400).json({ error: '模型名称不能为空且不能包含空格或超过 120 字符' })
+      return
+    }
+    removeDeletedModel(trimmedModel)
+    addCustomModel(provider as LocalAgentProvider, trimmedModel)
+    const agents = await detectAllLocalAgents(config.localAgents, { forceRefresh: true })
+    res.json({
+      success: true,
+      agents: sanitizeAgentsForClient(agents, true),
+      deletedModels: getDeletedModels(),
+      message: `已添加自定义模型 ${trimmedModel}`,
     })
   } catch (err: any) {
     res.status(500).json({ error: err.message })
@@ -487,16 +546,19 @@ localAgentsRouter.post('/local-agents/delete-model', async (req, res) => {
       res.status(403).json({ error: '权限不足：仅系统管理员可管理模型列表' })
       return
     }
-    const { model } = req.body || {}
+    const { model, provider } = req.body || {}
     if (!model || typeof model !== 'string') {
       res.status(400).json({ error: 'Missing model name' })
       return
     }
+    if (provider && typeof provider === 'string') {
+      removeCustomModel(provider as LocalAgentProvider, model)
+    }
     const deletedModels = addDeletedModel(model)
-    const agents = await detectAllLocalAgents(config.localAgents)
+    const agents = await detectAllLocalAgents(config.localAgents, { forceRefresh: true })
     res.json({
       success: true,
-      agents,
+      agents: sanitizeAgentsForClient(agents, true),
       deletedModels,
       message: `已成功删除模型 ${model}`,
     })
@@ -512,10 +574,10 @@ localAgentsRouter.post('/local-agents/restore-models', async (req, res) => {
       return
     }
     clearDeletedModels()
-    const agents = await detectAllLocalAgents(config.localAgents)
+    const agents = await detectAllLocalAgents(config.localAgents, { forceRefresh: true })
     res.json({
       success: true,
-      agents,
+      agents: sanitizeAgentsForClient(agents, true),
       deletedModels: [],
       message: '已恢复所有已删除模型',
     })
@@ -536,10 +598,10 @@ localAgentsRouter.post('/local-agents/undelete-model', async (req, res) => {
       return
     }
     const deletedModels = removeDeletedModel(model)
-    const agents = await detectAllLocalAgents(config.localAgents)
+    const agents = await detectAllLocalAgents(config.localAgents, { forceRefresh: true })
     res.json({
       success: true,
-      agents,
+      agents: sanitizeAgentsForClient(agents, true),
       deletedModels,
       message: `已恢复模型 ${model}`,
     })
@@ -614,6 +676,7 @@ localAgentsRouter.post('/local-agents/chat', async (req, res) => {
       prompt?: string
       message?: string
       agentId?: string
+      agentName?: string
       useAdminDefault?: boolean
       cwd?: string
       sessionId?: string
@@ -675,6 +738,7 @@ localAgentsRouter.post('/local-agents/chat', async (req, res) => {
     }
 
     const userVaultPath = getRequestVaultPath(req)
+    const userMemoryPath = getRequestAgentMemoryPath(req)
     const isAdmin = isEffectiveAdmin(req)
     const requestedCwd = isAdmin ? (body.cwd || config.localAgents?.defaultCwd || userVaultPath) : userVaultPath
     const cwd = fs.existsSync(requestedCwd) && fs.statSync(requestedCwd).isDirectory()
@@ -687,11 +751,27 @@ localAgentsRouter.post('/local-agents/chat', async (req, res) => {
     const personalizedCtx = buildPersonalizedStudyContext({
       userId: req.user?.id,
       userVaultPath,
+      userMemoryPath,
       userPromptText,
       isPsychology: isPsychologyAgent,
       enabled: body.enableTargetedContext !== false,
       subjectHint: `${body.pageContext || ''} ${body.agentPrompt || ''}`,
     })
+
+    const mentorScope = resolveUserMentorScope(req, userVaultPath)
+    const resolvedMentor = inferMentorFromPromptOrContext(body.agentId, body.agentName, body.agentPrompt)
+    const mentorProfile = mentorScope
+      ? loadUserMentorProfile(mentorScope.scopeDir, mentorScope.userId, resolvedMentor.agentId, resolvedMentor.agentName)
+      : null
+    const mentorPromptBlock = mentorProfile ? buildMentorEvolutionPromptBlock(mentorProfile) : ''
+    const mentorLoopContext = mentorScope
+      ? {
+          scopeDir: mentorScope.scopeDir,
+          userId: mentorScope.userId,
+          agentId: resolvedMentor.agentId,
+          agentName: resolvedMentor.agentName,
+        }
+      : undefined
 
     // 格式化多轮历史摘要（用于本地 CLI 引擎或跨模型无缝继承）
     let historySummary = ''
@@ -714,6 +794,7 @@ localAgentsRouter.post('/local-agents/chat', async (req, res) => {
           '请务必首先仔细辨识并提取图片里的关键公式、符号与题设细节，再围绕图片展开推导解析；严禁忽略图片或顺着前几轮无关对话内容套答！'
         : '',
       personalizedCtx.promptBlock,
+      mentorPromptBlock,
       body.mode === 'socratic'
         ? '【🧭 苏格拉底启发式导学模式（强制执行）】：\n' +
           '1. 严禁直接把最终完整答案和全盘推导一次性端给学生，避免学生产生“看懂了但自己不会做”的假性掌握！\n' +
@@ -834,13 +915,38 @@ localAgentsRouter.post('/local-agents/chat', async (req, res) => {
     emitRawEvent({ type: 'error', content: errorMsg })
   }
 
+  let assistantResponseBuffer = ''
+  let hasFinalizedMentorLearning = false
+  const finalizeMentorLearning = () => {
+    if (hasFinalizedMentorLearning) return
+    if (!hasProducedContent || hasStreamError || abortController.signal.aborted) return
+    if (!mentorScope) return
+    hasFinalizedMentorLearning = true
+    try {
+      autoLearnFromTurn(
+        mentorScope.scopeDir,
+        mentorScope.userId,
+        resolvedMentor.agentId,
+        resolvedMentor.agentName,
+        userPromptText,
+        assistantResponseBuffer,
+      )
+    } catch (learnErr: any) {
+      console.warn('[Mentor AutoLearn Warning]:', learnErr?.message)
+    }
+  }
+
   const sendEvent = (event: any) => {
     if (event?.type === 'text' && typeof event.content === 'string' && event.content.trim().length > 0) {
       hasProducedContent = true
+      if (assistantResponseBuffer.length < 4000) {
+        assistantResponseBuffer += event.content
+      }
     } else if (event?.type === 'error') {
       hasStreamError = true
     } else if (event?.type === 'done') {
       settlePointsOnDone()
+      finalizeMentorLearning()
     }
     emitRawEvent(event)
   }
@@ -945,6 +1051,7 @@ localAgentsRouter.post('/local-agents/chat', async (req, res) => {
 
     const localAgentPrompt = [
       '【语言与回答习惯铁律】：必须全程使用规范、严谨、通顺的简体中文展开深度解答与解析推导，严格符合中文母语考生的思维与阅读习惯，除专业代码/英文缩写外严禁输出整句英文。',
+      mentorPromptBlock,
       body.agentPrompt || '',
     ].filter(Boolean).join('\n')
 
@@ -954,7 +1061,8 @@ localAgentsRouter.post('/local-agents/chat', async (req, res) => {
         model,
         conversationMessages,
         userVaultPath,
-        localAgentPrompt
+        localAgentPrompt,
+        { mentorContext: mentorLoopContext }
       )) {
         sendEvent(event)
         if (event.type === 'error') break
@@ -962,6 +1070,7 @@ localAgentsRouter.post('/local-agents/chat', async (req, res) => {
     } catch (error: any) {
       handleRunFailure(`本地 AI 执行失败: ${error?.message || '未知错误'}`)
     } finally {
+      finalizeMentorLearning()
       res.end()
     }
     return
@@ -1033,6 +1142,7 @@ localAgentsRouter.post('/local-agents/chat', async (req, res) => {
       '1. 全程母语习惯：直接使用规范严谨、通顺地道的纯中文作答，思维清晰、逻辑严密，严格符合中文母语考生的思维与阅读习惯，除专业代码/英文缩写外严禁整句英文；',
       '2. 工具调用规范：对于通识问答、考研理论概念讲解、普通打招呼交流，请直接运用你的专业知识深入作答，【严禁】在无明确需求时无故调用文件工具；仅在用户明确提出“查找笔记”、“读取某笔记”、“创建笔记”或“整理知识库”时，才调用对应的知识库工具。',
       buildUserCustomInstructionBlock(userVaultPath),
+      mentorPromptBlock,
       body.agentPrompt || '',
     ].filter(Boolean).join('\n')
 
@@ -1044,7 +1154,10 @@ localAgentsRouter.post('/local-agents/chat', async (req, res) => {
         conversationMessages,
         userVaultPath,
         antigravityPrompt,
-        usingBridge ? { reasoningEffort: resolvedEffort } : undefined
+        {
+          reasoningEffort: usingBridge ? resolvedEffort : undefined,
+          mentorContext: mentorLoopContext,
+        }
       )) {
         if (event.type === 'error') {
           loopErrMsg = event.content || '主通道响应异常'
@@ -1082,7 +1195,8 @@ localAgentsRouter.post('/local-agents/chat', async (req, res) => {
               fbModel,
               preparedFb.messages,
               userVaultPath,
-              antigravityPrompt
+              antigravityPrompt,
+              { mentorContext: mentorLoopContext }
             )) {
               if (fbEvent.type === 'error') {
                 loopErrMsg = fbEvent.content || '备用通道响应异常'
@@ -1166,6 +1280,7 @@ localAgentsRouter.post('/local-agents/chat', async (req, res) => {
       }
 
       if (abortController.signal.aborted || cliProducedText) {
+        finalizeMentorLearning()
         res.end()
         return
       }
@@ -1200,6 +1315,7 @@ localAgentsRouter.post('/local-agents/chat', async (req, res) => {
       '【智能体核心身份】：你是 OpenAI Codex 软件系统架构师与工程代码专家，现已深度结合至 CoreForge 研核系统中。',
       `【知识库工作区】：当前绑定的本地 Obsidian Vault 路径为：${config.vaultPath}。`,
       '【核心交互准则】：全程必须使用规范严谨、通顺地道的纯中文作答，严格符合中文母语考生的思维与阅读习惯，除专业代码/英文缩写外严禁整句英文。专注于计算机底层原理、408 计算机学科核心、算法与数据结构、系统设计与工程代码实战。',
+      mentorPromptBlock,
       body.agentPrompt || '',
     ].filter(Boolean).join('\n')
 
@@ -1210,7 +1326,8 @@ localAgentsRouter.post('/local-agents/chat', async (req, res) => {
         model,
         preparedCodex.messages,
         userVaultPath,
-        codexPrompt
+        codexPrompt,
+        { mentorContext: mentorLoopContext }
       )) {
         if (event.type === 'error') {
           codexErr = event.content || '响应异常'
@@ -1263,6 +1380,7 @@ localAgentsRouter.post('/local-agents/chat', async (req, res) => {
     }
     const webPrompt = [
       '【语言与回答习惯铁律】：必须全程使用规范、严谨、通顺的简体中文展开深度解答与解析推导，严格符合中文母语考生的思维与阅读习惯，除专业代码/英文缩写外严禁输出整句英文。',
+      mentorPromptBlock,
       body.agentPrompt || '',
     ].filter(Boolean).join('\n')
     let webErr: string | null = null
@@ -1272,7 +1390,8 @@ localAgentsRouter.post('/local-agents/chat', async (req, res) => {
         model,
         preparedWeb.messages,
         userVaultPath,
-        webPrompt
+        webPrompt,
+        { mentorContext: mentorLoopContext }
       )) {
         if (event.type === 'error') {
           webErr = event.content || '响应异常'
@@ -1352,6 +1471,7 @@ localAgentsRouter.post('/local-agents/chat', async (req, res) => {
       }
 
       if (abortController.signal.aborted || cliProducedText) {
+        finalizeMentorLearning()
         res.end()
         return
       }
@@ -1386,6 +1506,7 @@ localAgentsRouter.post('/local-agents/chat', async (req, res) => {
       '【智能体核心身份】：你是 Anthropic Claude 全栈系统专家与高级伴学导师，现已深度结合至 CoreForge 研核系统中。',
       `【知识库工作区】：当前绑定的本地 Obsidian Vault 路径为：${config.vaultPath}。\n` +
       '【核心交互准则】：使用规范严谨的纯中文，专注于考研数学、408 核心考点深度解析与逻辑推演。',
+      mentorPromptBlock,
       body.agentPrompt || '',
     ].filter(Boolean).join('\n')
 
@@ -1396,7 +1517,8 @@ localAgentsRouter.post('/local-agents/chat', async (req, res) => {
         model,
         preparedClaude.messages,
         userVaultPath,
-        claudePrompt
+        claudePrompt,
+        { mentorContext: mentorLoopContext }
       )) {
         if (event.type === 'text' && event.content) hasProducedContent = true
         if (event.type === 'error') {
@@ -1444,6 +1566,8 @@ localAgentsRouter.post('/local-agents/chat', async (req, res) => {
   } finally {
     if (hasStreamError || abortController.signal.aborted) {
       safeRefundPointsIfNeeded('流异常结束或被中止')
+    } else {
+      finalizeMentorLearning()
     }
     res.end()
   }
@@ -1497,6 +1621,85 @@ localAgentsRouter.post('/local-agents/generate-followups', async (req, res) => {
     res.json({ success: true, followups })
   } catch (err: any) {
     res.json({ success: false, followups: [], error: err.message })
+  }
+})
+
+// ===== 每用户 × 每导师 自进化隔离档案接口 =====
+
+localAgentsRouter.get('/mentor-profiles', (req, res) => {
+  try {
+    const scope = resolveUserMentorScope(req, getRequestVaultPath(req))
+    if (!scope) {
+      res.status(401).json({ error: '请先登录后查看您的专属导师自进化档案' })
+      return
+    }
+    const profiles = listUserMentorProfiles(scope.scopeDir, scope.userId)
+    res.json({ success: true, userId: scope.userId, profiles })
+  } catch (err: any) {
+    res.status(500).json({ error: err.message })
+  }
+})
+
+localAgentsRouter.get('/mentor-profiles/:agentId', (req, res) => {
+  try {
+    const scope = resolveUserMentorScope(req, getRequestVaultPath(req))
+    if (!scope) {
+      res.status(401).json({ error: '请先登录后查看导师自进化档案' })
+      return
+    }
+    const profile = loadUserMentorProfile(scope.scopeDir, scope.userId, req.params.agentId)
+    res.json({ success: true, profile })
+  } catch (err: any) {
+    res.status(500).json({ error: err.message })
+  }
+})
+
+localAgentsRouter.put('/mentor-profiles/:agentId', (req, res) => {
+  try {
+    const scope = resolveUserMentorScope(req, getRequestVaultPath(req))
+    if (!scope) {
+      res.status(401).json({ error: '请先登录后更新您的专属导师档案' })
+      return
+    }
+    const body = req.body || {}
+    const validPaces = new Set<MentorPacePreference>(['concise', 'balanced', 'detailed'])
+    const validCats = new Set<MentorObservationCategory>(['preference', 'weakness', 'strength', 'goal', 'habit'])
+    const profile = recordMentorEvolution(scope.scopeDir, scope.userId, req.params.agentId, {
+      agentName: typeof body.agentName === 'string' ? body.agentName : undefined,
+      learningStyle: typeof body.learningStyle === 'string' ? body.learningStyle : undefined,
+      pacePreference: validPaces.has(body.pacePreference) ? body.pacePreference : undefined,
+      communicationTone: typeof body.communicationTone === 'string' ? body.communicationTone : undefined,
+      currentFocus: Array.isArray(body.currentFocus) ? body.currentFocus : undefined,
+      masteredTopics: Array.isArray(body.masteredTopics) ? body.masteredTopics : undefined,
+      recurringMistakes: Array.isArray(body.recurringMistakes) ? body.recurringMistakes : undefined,
+      customDirectives: Array.isArray(body.customDirectives) ? body.customDirectives : undefined,
+      addDirective: typeof body.addDirective === 'string' ? body.addDirective : undefined,
+      removeDirective: typeof body.removeDirective === 'string' ? body.removeDirective : undefined,
+      addWeakness: Array.isArray(body.addWeakness) ? body.addWeakness : undefined,
+      addMastered: Array.isArray(body.addMastered) ? body.addMastered : undefined,
+      addFocus: Array.isArray(body.addFocus) ? body.addFocus : undefined,
+      category: validCats.has(body.category) ? body.category : 'preference',
+      observation: typeof body.observation === 'string' ? body.observation : undefined,
+      removeObservationId: typeof body.removeObservationId === 'string' ? body.removeObservationId : undefined,
+      source: 'user',
+    })
+    res.json({ success: true, profile })
+  } catch (err: any) {
+    res.status(500).json({ error: err.message })
+  }
+})
+
+localAgentsRouter.delete('/mentor-profiles/:agentId', (req, res) => {
+  try {
+    const scope = resolveUserMentorScope(req, getRequestVaultPath(req))
+    if (!scope) {
+      res.status(401).json({ error: '请先登录后重置导师档案' })
+      return
+    }
+    const profile = resetUserMentorProfile(scope.scopeDir, scope.userId, req.params.agentId)
+    res.json({ success: true, profile, message: `已重置当前账号下「${profile.agentName}」的专属记忆档案` })
+  } catch (err: any) {
+    res.status(500).json({ error: err.message })
   }
 })
 

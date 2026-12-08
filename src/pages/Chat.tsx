@@ -1699,6 +1699,8 @@ export default function Chat() {
             images: currentImages.length > 0 ? currentImages : undefined,
             model: tgtModel || undefined,
             sessionId: convId,
+            agentId: tgtAgent.id,
+            agentName: tgtAgent.name,
             history,
             mode: studyTone,
             isFollowUp: studyTone === 'followup',

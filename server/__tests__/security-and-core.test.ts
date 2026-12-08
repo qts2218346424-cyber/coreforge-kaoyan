@@ -1616,3 +1616,66 @@ describe('聊天输入舱容器自适应布局档位 (composerLayout)', () => {
     })
   })
 })
+
+describe('自定义模型持久化与导师自进化严格隔离引擎', () => {
+  it('custom_models: 支持添加 deepseek-v4-1-flash-1017 且不被过宽前缀误杀，删除后可同步清理', async () => {
+    const scanner = await import('../local-model-scanner.js')
+    const testModel = 'deepseek-v4-1-flash-1017'
+    try {
+      scanner.removeDeletedModel(testModel)
+      scanner.addCustomModel('claude-code', testModel)
+      const merged = scanner.mergeProviderModels('claude-code', ['deepseek-flash'])
+      assert.equal(merged.includes(testModel), true)
+    } finally {
+      scanner.removeCustomModel('claude-code', testModel)
+    }
+  })
+
+  it('mentor-evolution: 多用户隔离目录互不串号、防路径穿越及零延迟启发式自进化生效', async () => {
+    const evo = await import('../services/mentor-evolution.js')
+    const base = makeTempDir('ov-mentor-evo-')
+    const scopeU1 = path.join(base, 'users', 'stu_alpha', 'memory', 'mentors')
+    const scopeU2 = path.join(base, 'users', 'stu_beta', 'memory', 'mentors')
+    fs.mkdirSync(scopeU1, { recursive: true })
+    fs.mkdirSync(scopeU2, { recursive: true })
+
+    const p1 = evo.autoLearnFromTurn(
+      scopeU1,
+      'stu_alpha',
+      'agent-math',
+      '数小通',
+      '老师你太啰嗦了直接给结论好不好，我总是分不清泰勒佩亚诺余项边界',
+      '好的，直接看结论…',
+    )
+    assert.equal(p1.pacePreference, 'concise')
+    assert.equal(p1.recurringMistakes.some(x => x.includes('泰勒佩亚诺余项')), true)
+
+    const p1After = evo.autoLearnFromTurn(
+      scopeU1,
+      'stu_alpha',
+      'agent-math',
+      '数小通',
+      '我终于懂了泰勒佩亚诺余项边界！',
+      '恭喜掌握！',
+    )
+    assert.equal(p1After.masteredTopics.some(x => x.includes('泰勒佩亚诺余项')), true)
+    assert.equal(p1After.recurringMistakes.some(x => x.includes('泰勒佩亚诺余项')), false)
+
+    const p2 = evo.loadUserMentorProfile(scopeU2, 'stu_beta', 'agent-math', '数小通')
+    assert.equal(p2.version, 0)
+    assert.equal(p2.interactionCount, 0)
+    assert.equal(p2.pacePreference, 'balanced')
+    assert.equal(p2.recurringMistakes.length, 0)
+
+    const p2Tricky = evo.recordMentorEvolution(scopeU2, 'stu_beta', '../../stu_alpha/agent-math', {
+      addDirective: '只写核心公式',
+      source: 'user',
+    })
+    assert.equal(p2Tricky.userId, 'stu_beta')
+    const filesInU2 = fs.readdirSync(scopeU2)
+    assert.equal(filesInU2.every(f => f.endsWith('.json')), true)
+
+    const promptBlock = evo.buildMentorEvolutionPromptBlock(p1After)
+    assert.equal(promptBlock.includes('精炼直击重点'), true)
+  })
+})

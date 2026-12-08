@@ -90,6 +90,111 @@ export function removeDeletedModel(model: string): string[] {
   return updated
 }
 
+function getCustomModelsPath(): string {
+  const customPath = path.join(process.cwd(), 'server', 'data', 'custom_models.json')
+  const dir = path.dirname(customPath)
+  if (!fs.existsSync(dir)) {
+    try { fs.mkdirSync(dir, { recursive: true }) } catch {}
+  }
+  return customPath
+}
+
+export function getCustomModels(): Record<string, string[]> {
+  try {
+    const fp = getCustomModelsPath()
+    if (fs.existsSync(fp)) {
+      const parsed = JSON.parse(fs.readFileSync(fp, 'utf-8'))
+      if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+        const cleanMap: Record<string, string[]> = {}
+        for (const [k, v] of Object.entries(parsed)) {
+          if (Array.isArray(v)) {
+            cleanMap[k] = Array.from(new Set(v.map(item => String(item || '').trim()).filter(Boolean)))
+          }
+        }
+        return cleanMap
+      }
+    }
+  } catch {}
+  return {}
+}
+
+export function getCustomModelsForProvider(provider: string): string[] {
+  const all = getCustomModels()
+  return Array.isArray(all[provider]) ? [...all[provider]] : []
+}
+
+export function addCustomModel(provider: string, model: string): { customModels: string[]; deletedModels: string[] } {
+  const cleanProvider = String(provider || '').trim()
+  const cleanModel = String(model || '').trim()
+  if (!cleanProvider || !cleanModel) {
+    return { customModels: getCustomModelsForProvider(cleanProvider), deletedModels: getDeletedModels() }
+  }
+
+  // 若该模型此前在黑名单中，添加时自动从黑名单移除
+  const deletedModels = removeDeletedModel(cleanModel)
+
+  const all = getCustomModels()
+  const list = Array.isArray(all[cleanProvider]) ? all[cleanProvider] : []
+  if (!list.some(m => m.toLowerCase() === cleanModel.toLowerCase())) {
+    all[cleanProvider] = [cleanModel, ...list]
+  }
+  try {
+    fs.writeFileSync(getCustomModelsPath(), JSON.stringify(all, null, 2), 'utf-8')
+    invalidateLocalModelsCache()
+  } catch (err) {
+    console.error('Failed to save custom model:', err)
+  }
+  return { customModels: all[cleanProvider], deletedModels }
+}
+
+export function removeCustomModel(provider: string | undefined, model: string): void {
+  const cleanModel = String(model || '').trim().toLowerCase()
+  if (!cleanModel) return
+  const all = getCustomModels()
+  let changed = false
+  const keys = provider ? [provider] : Object.keys(all)
+  for (const k of keys) {
+    if (!Array.isArray(all[k])) continue
+    const next = all[k].filter(m => m.trim().toLowerCase() !== cleanModel)
+    if (next.length !== all[k].length) {
+      all[k] = next
+      changed = true
+    }
+  }
+  if (changed) {
+    try {
+      fs.writeFileSync(getCustomModelsPath(), JSON.stringify(all, null, 2), 'utf-8')
+      invalidateLocalModelsCache()
+    } catch {}
+  }
+}
+
+export function mergeProviderModels(provider: string, baseModels: string[]): string[] {
+  const deletedLower = new Set(getDeletedModels().map(m => m.trim().toLowerCase()))
+  const customList = getCustomModelsForProvider(provider)
+  const seen = new Set<string>()
+  const merged: string[] = []
+
+  // 自定义添加的模型优先保留在最前（只要未主动删除，绝不被废弃规则误拦）
+  for (const m of customList) {
+    const clean = m.trim()
+    const lower = clean.toLowerCase()
+    if (!clean || deletedLower.has(lower) || seen.has(lower)) continue
+    seen.add(lower)
+    merged.push(clean)
+  }
+
+  for (const m of baseModels) {
+    const clean = String(m || '').trim()
+    const lower = clean.toLowerCase()
+    if (!clean || deletedLower.has(lower) || seen.has(lower)) continue
+    if (DEPRECATED_OR_UNAVAILABLE_MODELS.has(lower)) continue
+    seen.add(lower)
+    merged.push(clean)
+  }
+  return merged
+}
+
 export function clearDeletedModels(): void {
   try {
     const fp = getDeletedModelsPath()
@@ -128,7 +233,6 @@ export function scanHostLocalModels(options?: { forceRefresh?: boolean }): Disco
     if (DEFAULT_BLACKLIST.has(clean) || userDeleted.has(clean)) return false
     if (DEPRECATED_OR_UNAVAILABLE_MODELS.has(clean)) return false
     if (clean.includes('image') || clean.includes('auto-review') || clean.includes('reserve')) return false
-    if (clean.startsWith('deepseek-v4')) return false
     return true
   }
 
@@ -278,9 +382,9 @@ export function scanHostLocalModels(options?: { forceRefresh?: boolean }): Disco
   }
 
   const result: DiscoveredLocalModels = {
-    'claude-code': clean(models['claude-code']),
-    'codex': cleanCodex(models['codex']),
-    'web': clean(models['web']),
+    'claude-code': mergeProviderModels('claude-code', clean(models['claude-code'])),
+    'codex': mergeProviderModels('codex', cleanCodex(models['codex'])),
+    'web': mergeProviderModels('web', clean(models['web'])),
   }
   cachedScanResult = cloneScannedModels(result)
   cachedScanAt = Date.now()

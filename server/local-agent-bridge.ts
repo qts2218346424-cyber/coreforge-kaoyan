@@ -4,7 +4,11 @@ import { randomUUID } from 'node:crypto'
 import fs from 'node:fs'
 import path from 'node:path'
 import readline from 'node:readline'
-import { scanHostLocalModels, getDeletedModels, DEPRECATED_OR_UNAVAILABLE_MODELS } from './local-model-scanner.js'
+import {
+  scanHostLocalModels,
+  invalidateLocalModelsCache,
+  mergeProviderModels,
+} from './local-model-scanner.js'
 
 export type LocalAgentProvider = 'antigravity' | 'claude-code' | 'codex' | 'ollama' | 'lm-studio' | 'web'
 
@@ -31,6 +35,10 @@ export interface LocalAgentStatus {
   detail?: string
   models?: string[]
   defaultModel?: string
+  source?: 'local-host' | 'bridge-tunnel' | 'cloud-fallback'
+  latencyMs?: number
+  hostName?: string
+  lastCheckedAt?: string
 }
 
 
@@ -160,6 +168,10 @@ const versionCache = new Map<string, { value: { resolvedPath?: string; version?:
 const VERSION_CACHE_OK_TTL_MS = 60_000
 const VERSION_CACHE_FAIL_TTL_MS = 15_000
 
+export function clearLocalAgentVersionCache(): void {
+  versionCache.clear()
+}
+
 function readVersion(command: string) {
   const now = Date.now()
   const cached = versionCache.get(command)
@@ -189,13 +201,23 @@ function readVersion(command: string) {
   return value
 }
 
-export function detectLocalAgents(config?: LocalAgentConfig): LocalAgentStatus[] {
+export function detectLocalAgents(
+  config?: LocalAgentConfig,
+  options?: { forceRefresh?: boolean }
+): LocalAgentStatus[] {
+  if (options?.forceRefresh) {
+    clearLocalAgentVersionCache()
+    invalidateLocalModelsCache()
+  }
+
   let scannedModels: Record<string, string[]> = {}
   try {
-    scannedModels = scanHostLocalModels() as unknown as Record<string, string[]>
+    scannedModels = scanHostLocalModels({ forceRefresh: options?.forceRefresh }) as unknown as Record<string, string[]>
   } catch {
     // ignore
   }
+
+  const checkedAt = new Date().toISOString()
 
   return (['antigravity', 'claude-code', 'codex'] as LocalAgentProvider[]).map(provider => {
     const command = commandFromConfig(config, provider)
@@ -205,22 +227,21 @@ export function detectLocalAgents(config?: LocalAgentConfig): LocalAgentStatus[]
       const geminiDir = path.join(userHome, '.gemini', 'antigravity')
       const exeExists = fs.existsSync(command)
       const dataDirExists = fs.existsSync(geminiDir)
-      const isAvailable = true
+      const isLocalInstalled = exeExists || dataDirExists
 
-      const deletedSet = new Set(getDeletedModels().map(m => m.trim().toLowerCase()))
-      const baseModels = ['gemini-4-hydrogen', 'gemini-3.8-flash']
-      const models = baseModels.filter(
-        m => !deletedSet.has(m.toLowerCase()) && !DEPRECATED_OR_UNAVAILABLE_MODELS.has(m.toLowerCase())
-      )
+      const baseModels = ['gemini-4-hydrogen', 'gemini-4-neon', 'gemini-4-carbon', 'gemini-3.8-flash']
+      const models = mergeProviderModels('antigravity', baseModels)
       return {
         provider,
-        available: isAvailable,
+        available: isLocalInstalled || true,
         command,
         resolvedPath: exeExists ? command : (dataDirExists ? geminiDir : 'CoreForge 内建 Antigravity 智能体'),
-        version: 'Antigravity 2.0 (全权双核智能体)',
-        detail: 'Google 智能体开发工作台已就绪 · 双核联动',
+        version: isLocalInstalled ? 'Antigravity 2.0 (本机 CLI)' : 'Antigravity 2.0 (云端/隧道)',
+        detail: isLocalInstalled ? 'Google Antigravity 本机就绪' : '待检测本地隧道或云端回退',
         models,
         defaultModel: models[0],
+        source: isLocalInstalled ? 'local-host' : 'cloud-fallback',
+        lastCheckedAt: checkedAt,
       }
     }
 
@@ -229,11 +250,12 @@ export function detectLocalAgents(config?: LocalAgentConfig): LocalAgentStatus[]
     const isClaudeAvail = provider === 'claude-code' && (Boolean(version.version) || fs.existsSync('/usr/local/bin/claude'))
     const isAvail = Boolean(version.version) || isCodexAvail || isClaudeAvail
 
-    const models = (scannedModels[provider] && scannedModels[provider].length > 0)
+    const rawModels = (scannedModels[provider] && scannedModels[provider].length > 0)
       ? scannedModels[provider]
       : (provider === 'claude-code'
           ? ['deepseek-flash', 'deepseek-reasoner', 'claude-3-7-sonnet', 'claude-3-5-sonnet']
-          : ['gpt-6-luna', 'gpt-5.6-luna', 'gpt-5.6-terra', 'gpt-5.6-sol', 'gpt-5.5', 'o3-mini', 'gpt-4o'])
+          : ['gpt-6-luna', 'gpt-5.6-luna', 'gpt-5.6-terra', 'gpt-5.6-sol', 'gpt-5.5', 'o3-mini'])
+    const models = mergeProviderModels(provider, rawModels)
 
     return {
       provider,
@@ -241,15 +263,91 @@ export function detectLocalAgents(config?: LocalAgentConfig): LocalAgentStatus[]
       command,
       resolvedPath: version.resolvedPath || (isCodexAvail ? '/usr/local/bin/codex' : isClaudeAvail ? '/usr/local/bin/claude' : undefined),
       version: version.version || (isCodexAvail ? 'Codex CLI 0.166.0' : isClaudeAvail ? 'Claude Code CLI' : undefined),
-      detail: isAvail ? '智能体已就绪' : (version.detail || '已就绪'),
+      detail: isAvail ? '宿主机 CLI 已就绪' : (version.detail || '未检测到宿主机 CLI'),
       models,
       defaultModel: models[0],
+      source: isAvail ? 'local-host' : 'cloud-fallback',
+      lastCheckedAt: checkedAt,
     }
   })
 }
 
-export async function detectAllLocalAgents(config?: LocalAgentConfig): Promise<LocalAgentStatus[]> {
-  const cliAgents = detectLocalAgents(config)
+function resolveBridgeHostProbeCredentials(config?: LocalAgentConfig): { bridgeURL: string; bridgeToken: string } {
+  let bridgeToken = config?.antigravityBridgeToken || process.env.ANTIGRAVITY_BRIDGE_TOKEN || ''
+  if (!bridgeToken && process.platform === 'win32') {
+    try {
+      const localSecretPath = path.join('e:\\人设扮演网页游戏\\data\\bridge_tunnel.secret.json')
+      if (fs.existsSync(localSecretPath)) {
+        const parsed = JSON.parse(fs.readFileSync(localSecretPath, 'utf8').replace(/^\uFEFF/, ''))
+        if (typeof parsed?.token === 'string') bridgeToken = parsed.token
+      }
+    } catch {}
+  }
+  const bridgeURL = (config?.antigravityBridgeURL || process.env.ANTIGRAVITY_BRIDGE_URL || 'http://127.0.0.1:18765').replace(/\/+$/, '')
+  return { bridgeURL, bridgeToken }
+}
+
+async function probeBridgeHostAgents(
+  config?: LocalAgentConfig,
+  forceRefresh = false
+): Promise<{
+  connected: boolean
+  latencyMs?: number
+  hostname?: string
+  agents: Array<{ provider: LocalAgentProvider; available: boolean; version?: string; detail?: string; models?: string[]; resolvedPath?: string }>
+}> {
+  const { bridgeURL, bridgeToken } = resolveBridgeHostProbeCredentials(config)
+  if (!bridgeToken) {
+    return { connected: false, agents: [] }
+  }
+  const start = Date.now()
+  try {
+    const res = await fetch(`${bridgeURL}/v1/host-agents${forceRefresh ? '?refresh=1' : ''}`, {
+      headers: { Authorization: `Bearer ${bridgeToken}` },
+      signal: AbortSignal.timeout(3500),
+    })
+    const latencyMs = Date.now() - start
+    if (res.ok) {
+      const data: any = await res.json()
+      return {
+        connected: Boolean(data?.ok),
+        latencyMs,
+        hostname: typeof data?.hostname === 'string' ? data.hostname : undefined,
+        agents: Array.isArray(data?.agents) ? data.agents : [],
+      }
+    }
+    if (res.status === 404) {
+      const hRes = await fetch(`${bridgeURL}/health`, { signal: AbortSignal.timeout(2000) })
+      if (hRes.ok) {
+        const hData: any = await hRes.json()
+        return {
+          connected: Boolean(hData?.ok),
+          latencyMs: Date.now() - start,
+          agents: [
+            {
+              provider: 'antigravity',
+              available: Boolean(hData?.available ?? hData?.ok),
+              version: 'Antigravity 2.0 (隧道已连线)',
+              detail: '通过加密隧道直连管理员电脑',
+              models: ['gemini-4-hydrogen', 'gemini-4-neon', 'gemini-4-carbon'],
+            },
+          ],
+        }
+      }
+    }
+  } catch {
+    // bridge offline or tunnel disconnected
+  }
+  return { connected: false, agents: [] }
+}
+
+export async function detectAllLocalAgents(
+  config?: LocalAgentConfig,
+  options?: { forceRefresh?: boolean }
+): Promise<LocalAgentStatus[]> {
+  const forceRefresh = Boolean(options?.forceRefresh)
+  const cliAgents = detectLocalAgents(config, { forceRefresh })
+  const checkedAt = new Date().toISOString()
 
   const ollamaURL = config?.ollamaBaseURL || 'http://127.0.0.1:11434'
   let ollamaStatus: LocalAgentStatus = {
@@ -257,13 +355,16 @@ export async function detectAllLocalAgents(config?: LocalAgentConfig): Promise<L
     available: false,
     command: ollamaURL,
     detail: '未检测到 Ollama 服务运行 (端口 11434)',
-    models: [],
+    models: mergeProviderModels('ollama', []),
+    source: 'cloud-fallback',
+    lastCheckedAt: checkedAt,
   }
   try {
+    const t0 = Date.now()
     const res = await fetch(`${ollamaURL}/api/tags`, { signal: AbortSignal.timeout(1500) })
     if (res.ok) {
       const data: any = await res.json()
-      const models = (data.models || []).map((m: any) => m.name)
+      const models = mergeProviderModels('ollama', (data.models || []).map((m: any) => m.name))
       ollamaStatus = {
         provider: 'ollama',
         available: true,
@@ -272,6 +373,9 @@ export async function detectAllLocalAgents(config?: LocalAgentConfig): Promise<L
         detail: '本地离线运行 · 0 Token 费用',
         models,
         defaultModel: models[0] || 'deepseek-r1:latest',
+        source: 'local-host',
+        latencyMs: Date.now() - t0,
+        lastCheckedAt: checkedAt,
       }
     }
   } catch {
@@ -284,13 +388,16 @@ export async function detectAllLocalAgents(config?: LocalAgentConfig): Promise<L
     available: false,
     command: lmStudioURL,
     detail: '未检测到 LM Studio 服务运行 (端口 1234)',
-    models: [],
+    models: mergeProviderModels('lm-studio', []),
+    source: 'cloud-fallback',
+    lastCheckedAt: checkedAt,
   }
   try {
+    const t0 = Date.now()
     const res = await fetch(`${lmStudioURL}/v1/models`, { signal: AbortSignal.timeout(1500) })
     if (res.ok) {
       const data: any = await res.json()
-      const models = (data.data || []).map((m: any) => m.id)
+      const models = mergeProviderModels('lm-studio', (data.data || []).map((m: any) => m.id))
       lmStudioStatus = {
         provider: 'lm-studio',
         available: true,
@@ -299,13 +406,52 @@ export async function detectAllLocalAgents(config?: LocalAgentConfig): Promise<L
         detail: '本地推理服务器 · 0 费用',
         models,
         defaultModel: models[0] || 'local-model',
+        source: 'local-host',
+        latencyMs: Date.now() - t0,
+        lastCheckedAt: checkedAt,
       }
     }
   } catch {
     // offline
   }
 
-  return [ollamaStatus, lmStudioStatus, ...cliAgents]
+  const all: LocalAgentStatus[] = [ollamaStatus, lmStudioStatus, ...cliAgents]
+
+  // 主动探测管理员个人电脑加密隧道上的本地智能体状态并融合
+  const bridgeProbe = await probeBridgeHostAgents(config, forceRefresh)
+  if (bridgeProbe.connected && bridgeProbe.agents.length > 0) {
+    for (const bItem of bridgeProbe.agents) {
+      const target = all.find(a => a.provider === bItem.provider)
+      if (!target) continue
+      const isHostLocalOnline = target.source === 'local-host' && target.available
+      const merged = mergeProviderModels(bItem.provider, [
+        ...(Array.isArray(bItem.models) ? bItem.models : []),
+        ...(target.models || []),
+      ])
+      target.models = merged
+      target.defaultModel = merged[0] || target.defaultModel
+      target.lastCheckedAt = checkedAt
+
+      if (!isHostLocalOnline && bItem.available) {
+        target.available = true
+        target.source = 'bridge-tunnel'
+        target.latencyMs = bridgeProbe.latencyMs
+        target.hostName = bridgeProbe.hostname
+        target.version = bItem.version || target.version
+        target.resolvedPath = bItem.resolvedPath || target.resolvedPath
+        target.detail = bridgeProbe.hostname
+          ? `加密隧道已直连 ${bridgeProbe.hostname} (${bridgeProbe.latencyMs ?? 0}ms)`
+          : `加密隧道已直连管理员电脑 (${bridgeProbe.latencyMs ?? 0}ms)`
+      }
+    }
+  } else {
+    const ag = all.find(a => a.provider === 'antigravity')
+    if (ag && ag.source !== 'local-host') {
+      ag.detail = '本地隧道未连通，当前走云端自动兜底通道'
+    }
+  }
+
+  return all
 }
 
 
