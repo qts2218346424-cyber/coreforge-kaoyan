@@ -1560,3 +1560,59 @@ describe('刷题好题永久收藏夹与多维筛选 (bookmarkedQuestions)', () 
     assert.equal(afterRemove[0].id, 'q_math_1')
   })
 })
+
+describe('聊天输入舱容器自适应布局档位 (composerLayout)', () => {
+  it('按容器真实宽度渐进折叠风格分段器与次要工具并精简文案', async () => {
+    const { resolveComposerLayout } = await import('../../src/components/chat/composerLayout.js')
+
+    // 超宽 1100px: 全量平铺 + Enter提示 + 完整积分提示
+    assert.deepEqual(resolveComposerLayout(1100), {
+      showInlineTones: true,
+      collapseSecondaryTools: false,
+      showSecondaryLabels: true,
+      compactPrimaryLabels: false,
+      showFullPointsText: true,
+      showEnterHint: true,
+    })
+
+    // 常规 960px: 平铺风格，隐藏 Enter 提示
+    assert.deepEqual(resolveComposerLayout(960), {
+      showInlineTones: true,
+      collapseSecondaryTools: false,
+      showSecondaryLabels: true,
+      compactPrimaryLabels: false,
+      showFullPointsText: true,
+      showEnterHint: false,
+    })
+
+    // 分栏中宽 820px: 折叠 5 项风格为下拉胶囊，精简积分与次要按钮文案
+    assert.deepEqual(resolveComposerLayout(820), {
+      showInlineTones: false,
+      collapseSecondaryTools: false,
+      showSecondaryLabels: false,
+      compactPrimaryLabels: false,
+      showFullPointsText: false,
+      showEnterHint: false,
+    })
+
+    // 紧凑窄屏 640px: 风格下拉 + 次要工具收纳进「更多」菜单
+    assert.deepEqual(resolveComposerLayout(640), {
+      showInlineTones: false,
+      collapseSecondaryTools: true,
+      showSecondaryLabels: false,
+      compactPrimaryLabels: false,
+      showFullPointsText: false,
+      showEnterHint: false,
+    })
+
+    // 手机超窄 380px: 再进入主按钮图标紧凑模式
+    assert.deepEqual(resolveComposerLayout(380), {
+      showInlineTones: false,
+      collapseSecondaryTools: true,
+      showSecondaryLabels: false,
+      compactPrimaryLabels: true,
+      showFullPointsText: false,
+      showEnterHint: false,
+    })
+  })
+})

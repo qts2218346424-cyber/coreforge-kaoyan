@@ -17,11 +17,27 @@ import {
   Quote,
   Brain,
   Target,
+  ChevronDown,
+  SlidersHorizontal,
+  Check,
 } from 'lucide-react'
 import type { StudyAgent } from '../../data/studyAgents'
 import type { StudySkill } from '../../data/studySkills'
 import type { FileDetail, LocalSkill } from '../../services/api'
 import type { AttachedFile, StudyTone } from '../../features/ai-chat/types'
+import { resolveComposerLayout } from './composerLayout'
+
+const TONE_OPTIONS: ReadonlyArray<{
+  key: StudyTone
+  label: string
+  tip: string
+}> = [
+  { key: 'rigorous', label: '严谨', tip: '考纲对齐，公式与逻辑严密推导' },
+  { key: 'vivid', label: '直观', tip: '生活比喻与物理/几何图景，一看就懂' },
+  { key: 'socratic', label: '🧭 启发', tip: '苏格拉底导学：点拨题眼与第1步跳板，引导你自主推演' },
+  { key: 'exam', label: '冲刺', tip: '直击阅卷采分点与秒杀口诀' },
+  { key: 'followup', label: '🎯 追问', tip: '靶向锁定卡壳细节深度剖析，拒绝笼统复述' },
+]
 
 interface ChatComposerDockProps {
   input: string
@@ -123,10 +139,50 @@ export const ChatComposerDock = memo(function ChatComposerDock({
   messageWidthClass = 'max-w-5xl',
 }: ChatComposerDockProps) {
   const textareaRef = useRef<HTMLTextAreaElement>(null)
+  const composerBoxRef = useRef<HTMLDivElement>(null)
   const fileInputRef = useRef<HTMLInputElement>(null)
   const docFileInputRef = useRef<HTMLInputElement>(null)
   const { points, isAdmin } = useAuth()
   const [isExpandedEditor, setIsExpandedEditor] = useState(false)
+  const [composerWidth, setComposerWidth] = useState<number>(960)
+  const [openMenu, setOpenMenu] = useState<'none' | 'tone' | 'more'>('none')
+
+  const layout = resolveComposerLayout(composerWidth)
+  const activeToneMeta = TONE_OPTIONS.find(t => t.key === studyTone) || TONE_OPTIONS[0]
+
+  // 实时监听输入舱卡片真实宽度，驱动渐进式自适应折叠
+  useEffect(() => {
+    const el = composerBoxRef.current
+    if (!el) return
+    const updateWidth = () => {
+      const w = Math.round(el.getBoundingClientRect().width)
+      if (w > 0) setComposerWidth(w)
+    }
+    updateWidth()
+    if (typeof ResizeObserver === 'undefined') return
+    const ro = new ResizeObserver(updateWidth)
+    ro.observe(el)
+    return () => ro.disconnect()
+  }, [])
+
+  // 点击外部或按 Escape 自动收起上拉浮层菜单
+  useEffect(() => {
+    if (openMenu === 'none') return
+    const onPointerDown = (e: PointerEvent) => {
+      if (composerBoxRef.current && !composerBoxRef.current.contains(e.target as Node)) {
+        setOpenMenu('none')
+      }
+    }
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setOpenMenu('none')
+    }
+    document.addEventListener('pointerdown', onPointerDown)
+    window.addEventListener('keydown', onKeyDown)
+    return () => {
+      document.removeEventListener('pointerdown', onPointerDown)
+      window.removeEventListener('keydown', onKeyDown)
+    }
+  }, [openMenu])
 
   // 当用户划词选择「引用追问」时自动聚焦输入框，衔接如丝般顺滑
   useEffect(() => {
@@ -290,6 +346,7 @@ export const ChatComposerDock = memo(function ChatComposerDock({
         />
 
         <div
+          ref={composerBoxRef}
           onDragOver={e => e.preventDefault()}
           onDrop={e => {
             e.preventDefault()
@@ -297,11 +354,11 @@ export const ChatComposerDock = memo(function ChatComposerDock({
               onAddGeneralFiles(e.dataTransfer.files)
             }
           }}
-          className="composer-focus-aura rounded-2xl border border-slate-200/80 dark:border-slate-700/80 bg-white/95 dark:bg-slate-900/95 backdrop-blur-md focus-within:border-indigo-500/80 focus-within:ring-2 focus-within:ring-indigo-500/15 transition-all shadow-[0_4px_24px_rgba(0,0,0,0.06)] overflow-hidden"
+          className="relative composer-focus-aura rounded-2xl border border-slate-200/80 dark:border-slate-700/80 bg-white/95 dark:bg-slate-900/95 backdrop-blur-md focus-within:border-indigo-500/80 focus-within:ring-2 focus-within:ring-indigo-500/15 transition-all shadow-[0_4px_24px_rgba(0,0,0,0.06)]"
         >
           {/* 3.0 划词引用靶向追问卡片 */}
           {quotedSelection && (
-            <div className="px-3.5 py-2 bg-amber-50/90 dark:bg-amber-950/35 border-b border-amber-200/80 dark:border-amber-800/50 flex items-start justify-between gap-2.5 animate-fade-in">
+            <div className="first:rounded-t-2xl px-3.5 py-2 bg-amber-50/90 dark:bg-amber-950/35 border-b border-amber-200/80 dark:border-amber-800/50 flex items-start justify-between gap-2.5 animate-fade-in">
               <div className="flex items-start gap-2 min-w-0">
                 <Quote className="w-3.5 h-3.5 text-amber-600 shrink-0 mt-0.5" />
                 <div className="min-w-0">
@@ -328,7 +385,7 @@ export const ChatComposerDock = memo(function ChatComposerDock({
 
           {/* 3.1 顶部已挂载上下文胶囊条（笔记伴读、激活技能、待发图片/文件） */}
           {hasContextPills && (
-            <div className="px-3.5 py-2 bg-slate-50 border-b border-slate-200/70 flex items-center gap-2 overflow-x-auto no-scrollbar">
+            <div className="first:rounded-t-2xl px-3.5 py-2 bg-slate-50 border-b border-slate-200/70 flex items-center gap-2 overflow-x-auto no-scrollbar">
               {selectedNote && (
                 <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl bg-amber-50 border border-amber-200 text-amber-900 text-xs font-semibold shrink-0">
                   <BookOpen className="w-3.5 h-3.5 text-amber-600 shrink-0" />
@@ -498,33 +555,37 @@ export const ChatComposerDock = memo(function ChatComposerDock({
             )}
           </div>
 
-          {/* 3.3 输入舱底栏：统一轻量工具组 + 柔和语调与发送 (轻量微缩贴底) */}
-          <div className="px-1.5 sm:px-3 pb-0.5 sm:pb-1.5 pt-0.5 flex items-center justify-between gap-1 sm:gap-2">
-            <div className="flex items-center gap-0.5 sm:gap-1 shrink min-w-0">
+          {/* 3.3 输入舱底栏：基于容器宽度的渐进式自适应布局（绝不竖排换行或溢出） */}
+          <div className="px-1.5 sm:px-3 pb-1 sm:pb-1.5 pt-0.5 flex flex-wrap items-center justify-between gap-x-1.5 gap-y-1.5">
+            <div className="flex flex-wrap items-center gap-0.5 sm:gap-1 min-w-0 flex-1">
               <button
                 type="button"
                 onClick={() => fileInputRef.current?.click()}
-                className="inline-flex items-center gap-0.5 sm:gap-1 px-1.5 sm:px-2.5 py-0.5 sm:py-1.5 rounded-md sm:rounded-xl text-2xs sm:text-xs font-medium text-slate-600 hover:text-slate-900 hover:bg-slate-100 transition-colors cursor-pointer shrink-0"
+                className="inline-flex items-center gap-1 px-1.5 sm:px-2.5 py-1 sm:py-1.5 rounded-lg sm:rounded-xl text-2xs sm:text-xs font-medium text-slate-600 hover:text-slate-900 hover:bg-slate-100 transition-colors cursor-pointer shrink-0 whitespace-nowrap"
                 title="上传题目截图或手写推导照片"
               >
-                <ImageIcon className="w-3 h-3 sm:w-3.5 sm:h-3.5 text-slate-500" />
-                <span className="text-2xs sm:text-xs">传图</span>
+                <ImageIcon className="w-3.5 h-3.5 text-slate-500 shrink-0" />
+                {!layout.compactPrimaryLabels && <span>传图</span>}
               </button>
 
               <button
                 type="button"
                 onClick={() => docFileInputRef.current?.click()}
-                className="inline-flex items-center gap-0.5 sm:gap-1 px-1.5 sm:px-2.5 py-0.5 sm:py-1.5 rounded-md sm:rounded-xl text-2xs sm:text-xs font-medium text-slate-600 hover:text-slate-900 hover:bg-slate-100 transition-colors cursor-pointer shrink-0"
+                className="inline-flex items-center gap-1 px-1.5 sm:px-2.5 py-1 sm:py-1.5 rounded-lg sm:rounded-xl text-2xs sm:text-xs font-medium text-slate-600 hover:text-slate-900 hover:bg-slate-100 transition-colors cursor-pointer shrink-0 whitespace-nowrap"
                 title="上传 PDF 讲义、Word、Markdown 文档或代码文件"
               >
-                <Paperclip className="w-3 h-3 sm:w-3.5 sm:h-3.5 text-slate-500" />
-                <span className="text-2xs sm:text-xs font-bold text-indigo-700 sm:font-medium sm:text-slate-600">文件</span>
+                <Paperclip className="w-3.5 h-3.5 text-slate-500 shrink-0" />
+                {!layout.compactPrimaryLabels && (
+                  <span className="font-semibold sm:font-medium text-indigo-700 sm:text-slate-600">
+                    文件
+                  </span>
+                )}
               </button>
 
               <button
                 type="button"
                 onClick={onToggleNotePanel}
-                className={`inline-flex items-center gap-0.5 sm:gap-1 px-1.5 sm:px-2.5 py-0.5 sm:py-1.5 rounded-md sm:rounded-xl text-2xs sm:text-xs font-medium transition-colors cursor-pointer shrink-0 ${
+                className={`inline-flex items-center gap-1 px-1.5 sm:px-2.5 py-1 sm:py-1.5 rounded-lg sm:rounded-xl text-2xs sm:text-xs font-medium transition-colors cursor-pointer shrink-0 whitespace-nowrap ${
                   selectedNote
                     ? 'bg-amber-50 text-amber-800 font-semibold'
                     : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100'
@@ -532,28 +593,30 @@ export const ChatComposerDock = memo(function ChatComposerDock({
                 title="关联或伴读知识库中的笔记"
               >
                 <BookOpen
-                  className={`w-3 h-3 sm:w-3.5 sm:h-3.5 ${selectedNote ? 'text-amber-600' : 'text-slate-500'}`}
+                  className={`w-3.5 h-3.5 shrink-0 ${selectedNote ? 'text-amber-600' : 'text-slate-500'}`}
                 />
-                <span className="hidden xs:inline text-2xs sm:text-xs">
-                  {selectedNote ? '换笔记' : '笔记'}
-                </span>
+                {!layout.compactPrimaryLabels && (
+                  <span>{selectedNote ? '换笔记' : '笔记'}</span>
+                )}
               </button>
 
-              <button
-                type="button"
-                onClick={onOpenStepTutor}
-                className="inline-flex items-center gap-0.5 sm:gap-1 px-1.5 sm:px-2.5 py-0.5 sm:py-1.5 rounded-md sm:rounded-xl text-2xs sm:text-xs font-medium text-slate-600 hover:text-indigo-700 hover:bg-indigo-50/70 transition-colors cursor-pointer shrink-0"
-                title="开启考研启发式分步推导辅导 (CoT)"
-              >
-                <Sparkles className="w-3 h-3 sm:w-3.5 sm:h-3.5 text-indigo-500" />
-                <span className="hidden sm:inline">分步辅导</span>
-              </button>
+              {!layout.collapseSecondaryTools && (
+                <button
+                  type="button"
+                  onClick={onOpenStepTutor}
+                  className="inline-flex items-center gap-1 px-1.5 sm:px-2.5 py-1 sm:py-1.5 rounded-lg sm:rounded-xl text-2xs sm:text-xs font-medium text-slate-600 hover:text-indigo-700 hover:bg-indigo-50/70 transition-colors cursor-pointer shrink-0 whitespace-nowrap"
+                  title="开启考研启发式分步推导辅导 (CoT)"
+                >
+                  <Sparkles className="w-3.5 h-3.5 text-indigo-500 shrink-0" />
+                  <span>{layout.showSecondaryLabels ? '分步辅导' : '分步'}</span>
+                </button>
+              )}
 
               {onToggleDeepThink && (
                 <button
                   type="button"
                   onClick={onToggleDeepThink}
-                  className={`inline-flex items-center gap-0.5 sm:gap-1 px-1.5 sm:px-2.5 py-0.5 sm:py-1.5 rounded-md sm:rounded-xl text-2xs sm:text-xs font-medium transition-all cursor-pointer shrink-0 ${
+                  className={`inline-flex items-center gap-1 px-1.5 sm:px-2.5 py-1 sm:py-1.5 rounded-lg sm:rounded-xl text-2xs sm:text-xs font-medium transition-all cursor-pointer shrink-0 whitespace-nowrap ${
                     deepThink
                       ? 'bg-indigo-600 text-white shadow-xs font-semibold'
                       : 'text-slate-600 hover:text-indigo-700 hover:bg-indigo-50/70'
@@ -565,19 +628,27 @@ export const ChatComposerDock = memo(function ChatComposerDock({
                   }
                 >
                   <Brain
-                    className={`w-3 h-3 sm:w-3.5 sm:h-3.5 ${
+                    className={`w-3.5 h-3.5 shrink-0 ${
                       deepThink ? 'text-white' : 'text-slate-500'
                     }`}
                   />
-                  <span>{deepThink ? '深度思考·高' : '深度思考'}</span>
+                  <span>
+                    {layout.compactPrimaryLabels
+                      ? deepThink
+                        ? '深思·高'
+                        : '深思'
+                      : deepThink
+                        ? '深度思考·高'
+                        : '深度思考'}
+                  </span>
                 </button>
               )}
 
-              {onToggleTargetedContext && (
+              {!layout.collapseSecondaryTools && onToggleTargetedContext && (
                 <button
                   type="button"
                   onClick={onToggleTargetedContext}
-                  className={`inline-flex items-center gap-0.5 sm:gap-1 px-1.5 sm:px-2 py-0.5 sm:py-1.5 rounded-md sm:rounded-xl text-2xs sm:text-xs font-medium transition-all cursor-pointer shrink-0 ${
+                  className={`inline-flex items-center gap-1 px-1.5 sm:px-2 py-1 sm:py-1.5 rounded-lg sm:rounded-xl text-2xs sm:text-xs font-medium transition-all cursor-pointer shrink-0 whitespace-nowrap ${
                     enableTargetedContext
                       ? 'bg-indigo-50 text-indigo-700 border border-indigo-200/80 font-semibold'
                       : 'text-slate-400 hover:text-slate-600 hover:bg-slate-100 border border-transparent'
@@ -589,21 +660,27 @@ export const ChatComposerDock = memo(function ChatComposerDock({
                   }
                 >
                   <Target
-                    className={`w-3 h-3 sm:w-3.5 sm:h-3.5 ${
+                    className={`w-3.5 h-3.5 shrink-0 ${
                       enableTargetedContext ? 'text-indigo-600' : 'text-slate-400'
                     }`}
                   />
-                  <span className="hidden md:inline">
-                    {enableTargetedContext ? '靶向考情' : '靶向·关'}
+                  <span>
+                    {layout.showSecondaryLabels
+                      ? enableTargetedContext
+                        ? '靶向考情'
+                        : '靶向·关'
+                      : enableTargetedContext
+                        ? '靶向'
+                        : '靶向·关'}
                   </span>
                 </button>
               )}
 
-              {onToggleInlineFollowups && (
+              {!layout.collapseSecondaryTools && onToggleInlineFollowups && (
                 <button
                   type="button"
                   onClick={onToggleInlineFollowups}
-                  className={`inline-flex items-center gap-0.5 sm:gap-1 px-1.5 sm:px-2 py-0.5 sm:py-1.5 rounded-md sm:rounded-xl text-2xs sm:text-xs font-medium transition-all cursor-pointer shrink-0 ${
+                  className={`inline-flex items-center gap-1 px-1.5 sm:px-2 py-1 sm:py-1.5 rounded-lg sm:rounded-xl text-2xs sm:text-xs font-medium transition-all cursor-pointer shrink-0 whitespace-nowrap ${
                     showInlineFollowups
                       ? 'bg-violet-50 text-violet-700 border border-violet-200/80 font-semibold'
                       : 'text-slate-400 hover:text-slate-600 hover:bg-slate-100 border border-transparent'
@@ -615,94 +692,245 @@ export const ChatComposerDock = memo(function ChatComposerDock({
                   }
                 >
                   <Sparkles
-                    className={`w-3 h-3 sm:w-3.5 sm:h-3.5 ${
+                    className={`w-3.5 h-3.5 shrink-0 ${
                       showInlineFollowups ? 'text-violet-600' : 'text-slate-400'
                     }`}
                   />
-                  <span className="hidden md:inline">
-                    {showInlineFollowups ? '深挖追问' : '深挖·关'}
+                  <span>
+                    {layout.showSecondaryLabels
+                      ? showInlineFollowups
+                        ? '深挖追问'
+                        : '深挖·关'
+                      : showInlineFollowups
+                        ? '深挖'
+                        : '深挖·关'}
                   </span>
                 </button>
               )}
 
-              <span className="hidden lg:inline-block w-px h-3.5 bg-slate-200 mx-1" />
-
-              {/* 桌面端轻量五大教学风格切换组 */}
-              <div className="hidden lg:flex items-center gap-0.5 bg-slate-100/90 p-0.5 rounded-xl">
-                {(
-                  [
-                    { key: 'rigorous', label: '严谨', tip: '考纲对齐，公式与逻辑严密推导' },
-                    { key: 'vivid', label: '直观', tip: '生活比喻与物理/几何图景，一看就懂' },
-                    { key: 'socratic', label: '🧭启发', tip: '苏格拉底导学：点拨题眼与第1步跳板，引导你自主推演，拒绝假性看懂' },
-                    { key: 'exam', label: '冲刺', tip: '直击阅卷采分点与秒杀口诀' },
-                    { key: 'followup', label: '🎯追问', tip: '靶向锁定卡壳细节深度剖析，拒绝笼统复述' },
-                  ] as const
-                ).map(t => (
+              {/* 窄宽模式下收敛次要辅助工具到「更多」上拉面板 */}
+              {layout.collapseSecondaryTools && (
+                <div className="relative shrink-0">
                   <button
-                    key={t.key}
                     type="button"
-                    onClick={() => onStudyToneChange(t.key)}
-                    className={`px-2 sm:px-2.5 py-1 rounded-lg text-2xs font-medium transition-all cursor-pointer ${
-                      studyTone === t.key
-                        ? t.key === 'followup'
-                          ? 'bg-amber-500 text-white shadow-xs font-bold'
-                          : t.key === 'socratic'
-                            ? 'bg-emerald-600 text-white shadow-xs font-bold'
-                            : 'bg-white text-slate-900 shadow-xs font-semibold'
-                        : 'text-slate-500 hover:text-slate-800'
+                    onClick={() => setOpenMenu(prev => (prev === 'more' ? 'none' : 'more'))}
+                    className={`inline-flex items-center gap-1 px-2 py-1 rounded-lg text-2xs font-semibold border transition-all cursor-pointer whitespace-nowrap ${
+                      openMenu === 'more'
+                        ? 'bg-slate-900 text-white border-slate-900'
+                        : 'bg-slate-100/90 text-slate-700 border-slate-200/80 hover:bg-slate-200/70'
                     }`}
-                    title={t.tip}
+                    title="更多辅助开关（分步辅导 / 靶向考情 / 深挖追问）"
                   >
-                    {t.label}
+                    <SlidersHorizontal className="w-3 h-3 shrink-0" />
+                    <span>更多</span>
+                    {(enableTargetedContext || showInlineFollowups) && (
+                      <span className="w-1.5 h-1.5 rounded-full bg-indigo-500" />
+                    )}
                   </button>
-                ))}
-              </div>
+
+                  {openMenu === 'more' && (
+                    <div className="absolute left-0 bottom-full mb-2 w-56 max-w-[calc(100vw-2rem)] rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 shadow-xl p-1.5 space-y-1 z-40">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setOpenMenu('none')
+                          onOpenStepTutor()
+                        }}
+                        className="w-full flex items-center justify-between px-2.5 py-2 rounded-xl text-xs font-medium text-slate-700 dark:text-slate-200 hover:bg-indigo-50 dark:hover:bg-indigo-950/50 cursor-pointer transition-colors"
+                      >
+                        <span className="flex items-center gap-2">
+                          <Sparkles className="w-3.5 h-3.5 text-indigo-500 shrink-0" />
+                          <span>分步辅导 (CoT)</span>
+                        </span>
+                        <span className="text-[10px] text-slate-400">打开</span>
+                      </button>
+
+                      {onToggleTargetedContext && (
+                        <button
+                          type="button"
+                          onClick={onToggleTargetedContext}
+                          className="w-full flex items-center justify-between px-2.5 py-2 rounded-xl text-xs font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer transition-colors"
+                        >
+                          <span className="flex items-center gap-2">
+                            <Target
+                              className={`w-3.5 h-3.5 shrink-0 ${
+                                enableTargetedContext ? 'text-indigo-600' : 'text-slate-400'
+                              }`}
+                            />
+                            <span>靶向考情注入</span>
+                          </span>
+                          <span
+                            className={`text-[10px] px-1.5 py-0.5 rounded-full font-bold ${
+                              enableTargetedContext
+                                ? 'bg-indigo-100 text-indigo-700'
+                                : 'bg-slate-100 text-slate-500'
+                            }`}
+                          >
+                            {enableTargetedContext ? '开启' : '关闭'}
+                          </span>
+                        </button>
+                      )}
+
+                      {onToggleInlineFollowups && (
+                        <button
+                          type="button"
+                          onClick={onToggleInlineFollowups}
+                          className="w-full flex items-center justify-between px-2.5 py-2 rounded-xl text-xs font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer transition-colors"
+                        >
+                          <span className="flex items-center gap-2">
+                            <Sparkles
+                              className={`w-3.5 h-3.5 shrink-0 ${
+                                showInlineFollowups ? 'text-violet-600' : 'text-slate-400'
+                              }`}
+                            />
+                            <span>回复底部深挖建议</span>
+                          </span>
+                          <span
+                            className={`text-[10px] px-1.5 py-0.5 rounded-full font-bold ${
+                              showInlineFollowups
+                                ? 'bg-violet-100 text-violet-700'
+                                : 'bg-slate-100 text-slate-500'
+                            }`}
+                          >
+                            {showInlineFollowups ? '显示' : '隐藏'}
+                          </span>
+                        </button>
+                      )}
+                    </div>
+                  )}
+                </div>
+              )}
+
+              {layout.showInlineTones ? (
+                <>
+                  <span className="w-px h-3.5 bg-slate-200 mx-0.5 shrink-0" />
+                  {/* 宽屏下 5 项教学风格平铺展示（严格禁止文字折行竖排） */}
+                  <div className="flex items-center gap-0.5 bg-slate-100/90 p-0.5 rounded-xl shrink-0">
+                    {TONE_OPTIONS.map(t => (
+                      <button
+                        key={t.key}
+                        type="button"
+                        onClick={() => onStudyToneChange(t.key)}
+                        className={`px-2 py-1 rounded-lg text-2xs font-medium transition-all cursor-pointer whitespace-nowrap shrink-0 ${
+                          studyTone === t.key
+                            ? t.key === 'followup'
+                              ? 'bg-amber-500 text-white shadow-xs font-bold'
+                              : t.key === 'socratic'
+                                ? 'bg-emerald-600 text-white shadow-xs font-bold'
+                                : 'bg-white text-slate-900 shadow-xs font-semibold'
+                            : 'text-slate-500 hover:text-slate-800'
+                        }`}
+                        title={t.tip}
+                      >
+                        {t.label}
+                      </button>
+                    ))}
+                  </div>
+                </>
+              ) : (
+                /* 中/窄容器宽度自动收纳为风格胶囊上拉菜单，彻底避免文字被挤成竖排 */
+                <div className="relative shrink-0">
+                  <button
+                    type="button"
+                    onClick={() => setOpenMenu(prev => (prev === 'tone' ? 'none' : 'tone'))}
+                    className={`inline-flex items-center gap-1 px-2 py-1 rounded-lg text-2xs font-semibold border transition-all cursor-pointer whitespace-nowrap ${
+                      studyTone === 'followup'
+                        ? 'bg-amber-500 text-white border-amber-500 shadow-xs'
+                        : studyTone === 'socratic'
+                          ? 'bg-emerald-600 text-white border-emerald-600 shadow-xs'
+                          : 'bg-slate-100/90 text-slate-800 border-slate-200/80 hover:bg-slate-200/70'
+                    }`}
+                    title={`当前回答风格：${activeToneMeta.label} — ${activeToneMeta.tip}（点击切换）`}
+                  >
+                    <span>{activeToneMeta.label}</span>
+                    <ChevronDown className="w-3 h-3 opacity-80 shrink-0" />
+                  </button>
+
+                  {openMenu === 'tone' && (
+                    <div className="absolute left-0 bottom-full mb-2 w-60 max-w-[calc(100vw-2rem)] rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 shadow-xl p-1.5 space-y-0.5 z-40">
+                      <div className="px-2.5 py-1 text-[10px] font-bold text-slate-400">
+                        选择导师回答风格
+                      </div>
+                      {TONE_OPTIONS.map(t => {
+                        const active = studyTone === t.key
+                        return (
+                          <button
+                            key={t.key}
+                            type="button"
+                            onClick={() => {
+                              onStudyToneChange(t.key)
+                              setOpenMenu('none')
+                            }}
+                            className={`w-full text-left px-2.5 py-1.5 rounded-xl transition-colors cursor-pointer flex items-start justify-between gap-2 ${
+                              active
+                                ? 'bg-indigo-50 text-indigo-900 dark:bg-indigo-950/60 dark:text-indigo-100'
+                                : 'text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800'
+                            }`}
+                          >
+                            <div className="min-w-0">
+                              <div className="text-xs font-bold leading-tight">{t.label}</div>
+                              <div className="text-[10px] text-slate-500 dark:text-slate-400 leading-snug mt-0.5">
+                                {t.tip}
+                              </div>
+                            </div>
+                            {active && <Check className="w-3.5 h-3.5 text-indigo-600 shrink-0 mt-0.5" />}
+                          </button>
+                        )
+                      })}
+                    </div>
+                  )}
+                </div>
+              )}
             </div>
 
-            {/* 右侧：清空输入 + 快捷键提示 + 发送/停止按钮 (移动端不折行) */}
-            <div className="flex items-center gap-1.5 sm:gap-2.5 shrink-0">
+            {/* 右侧：清空输入 + 快捷键提示 + 发送/停止按钮 (自适应精简不折行) */}
+            <div className="flex items-center gap-1 sm:gap-2 shrink-0 ml-auto">
               {/* 开源纯净研学标识 */}
               <span
-                className="inline-flex items-center gap-1 text-2xs px-1.5 sm:px-2 py-0.5 rounded-md border border-emerald-200/80 bg-emerald-50/70 text-emerald-800"
+                className="inline-flex items-center gap-1 text-2xs px-1.5 sm:px-2 py-0.5 rounded-md border border-emerald-200/80 bg-emerald-50/70 text-emerald-800 whitespace-nowrap shrink-0"
                 title="开源单机纯净版 · 本地模型零门槛无限使用"
               >
-                <Sparkles className="w-2.5 h-2.5 sm:w-3 sm:h-3 text-emerald-600" />
-                <span className="font-medium text-emerald-700 hidden sm:inline">开源无限</span>
+                <Sparkles className="w-3 h-3 text-emerald-600 shrink-0" />
+                {layout.showFullPointsText && (
+                  <span className="font-medium text-emerald-700">开源无限</span>
+                )}
               </span>
               {input.length > 0 && (
                 <button
                   type="button"
                   onClick={() => onInputChange('')}
-                  className="text-2xs sm:text-xs text-slate-400 hover:text-slate-600 px-1 py-0.5 rounded hover:bg-slate-100 cursor-pointer"
+                  className="text-2xs sm:text-xs text-slate-400 hover:text-slate-600 px-1 py-0.5 rounded hover:bg-slate-100 cursor-pointer whitespace-nowrap shrink-0"
                   title="清空输入框"
                 >
                   清空
                 </button>
               )}
 
-              <span className="hidden xl:inline text-2xs text-slate-400 select-none">
-                Enter 发送
-              </span>
+              {layout.showEnterHint && (
+                <span className="text-2xs text-slate-400 select-none whitespace-nowrap shrink-0">
+                  Enter 发送
+                </span>
+              )}
 
               {isCurrentRunning ? (
-                <div className="flex items-center gap-1">
+                <div className="flex items-center gap-1 shrink-0">
                   <button
                     type="button"
                     onClick={onStop}
-                    className="h-6 sm:h-8 px-2 sm:px-3.5 rounded-md sm:rounded-xl bg-red-500 hover:bg-red-600 text-white text-2xs sm:text-xs font-semibold transition-all cursor-pointer shadow-xs active:scale-95 flex items-center gap-0.5 sm:gap-1"
+                    className="h-7 sm:h-8 px-2.5 sm:px-3.5 rounded-lg sm:rounded-xl bg-red-500 hover:bg-red-600 text-white text-2xs sm:text-xs font-semibold transition-all cursor-pointer shadow-xs active:scale-95 flex items-center gap-1 whitespace-nowrap shrink-0"
                     title="停止当前会话生成"
                   >
-                    <Square className="w-2.5 h-2.5 fill-current" />
+                    <Square className="w-2.5 h-2.5 fill-current shrink-0" />
                     <span>停止</span>
                   </button>
                   {(input.trim() || stagedImages.length > 0 || stagedFiles.length > 0) && (
                     <button
                       type="button"
                       onClick={() => onSend(undefined, true)}
-                      className="h-6 sm:h-8 px-2 sm:px-4 rounded-md sm:rounded-lg bg-slate-900 hover:bg-black text-white text-2xs sm:text-xs font-medium transition-all cursor-pointer shadow-xs active:scale-95 flex items-center gap-0.5 sm:gap-1"
+                      className="h-7 sm:h-8 px-2.5 sm:px-4 rounded-lg bg-slate-900 hover:bg-black text-white text-2xs sm:text-xs font-medium transition-all cursor-pointer shadow-xs active:scale-95 flex items-center gap-1 whitespace-nowrap shrink-0"
                       title="打断当前回答并立即发送新问题"
                     >
-                      <Send className="w-2.5 h-2.5 sm:w-3.5 sm:h-3.5" />
+                      <Send className="w-3 h-3 sm:w-3.5 sm:h-3.5 shrink-0" />
                       <span>抢发</span>
                     </button>
                   )}
@@ -718,9 +946,9 @@ export const ChatComposerDock = memo(function ChatComposerDock({
                     stagedImages.length === 0 &&
                     stagedFiles.length === 0
                   }
-                  className="h-6.5 sm:h-8 px-2.5 sm:px-4 rounded-md sm:rounded-xl bg-slate-900 hover:bg-indigo-600 text-white text-2xs sm:text-xs font-semibold transition-all disabled:opacity-30 disabled:cursor-not-allowed cursor-pointer shadow-xs active:scale-95 flex items-center gap-1"
+                  className="h-7 sm:h-8 px-2.5 sm:px-4 rounded-lg sm:rounded-xl bg-slate-900 hover:bg-indigo-600 text-white text-2xs sm:text-xs font-semibold transition-all disabled:opacity-30 disabled:cursor-not-allowed cursor-pointer shadow-xs active:scale-95 flex items-center gap-1 whitespace-nowrap shrink-0"
                 >
-                  <Send className="w-2.5 h-2.5 sm:w-3.5 sm:h-3.5" />
+                  <Send className="w-3 h-3 sm:w-3.5 sm:h-3.5 shrink-0" />
                   <span>发送</span>
                 </button>
               )}
