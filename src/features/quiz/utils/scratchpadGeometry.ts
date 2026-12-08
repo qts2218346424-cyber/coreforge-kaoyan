@@ -44,6 +44,74 @@ export interface ScratchpadDocV2 {
 export const MIN_ZOOM = 0.25
 export const MAX_ZOOM = 3.0
 export const SCRATCHPAD_V2_PREFIX = 'v2::'
+export const PALM_CONTACT_THRESHOLD_PX = 34
+export const PINCH_MIN_INIT_DIST_PX = 36
+export const PINCH_ZOOM_DEADZONE_PX = 18
+export const PINCH_ZOOM_DEADZONE_RATIO = 0.12
+
+/** 检测大面积掌压触摸误触（如 Apple Pencil 伴随手掌边缘压屏） */
+export function isPalmTouchEvent(pointerType: string, width?: number, height?: number): boolean {
+  if (pointerType !== 'touch') return false
+  const contactMax = Math.max(Number(width) || 0, Number(height) || 0)
+  return contactMax >= PALM_CONTACT_THRESHOLD_PX
+}
+
+/** 判定双指捏合手势是否已真正达到有意缩放阈值（防普通双指滑屏漂移引发误缩放） */
+export function shouldAcceptPinchZoom(
+  initDist: number,
+  currentDist: number,
+  zoomLocked: boolean
+): boolean {
+  if (zoomLocked) return false
+  if (!Number.isFinite(initDist) || !Number.isFinite(currentDist) || initDist < PINCH_MIN_INIT_DIST_PX) {
+    return false
+  }
+  const diff = Math.abs(currentDist - initDist)
+  const ratioDiff = Math.abs(currentDist / initDist - 1)
+  return diff >= PINCH_ZOOM_DEADZONE_PX && ratioDiff >= PINCH_ZOOM_DEADZONE_RATIO
+}
+
+/**
+ * 统一处理滚轮与触控板事件：
+ * - 普通滚轮默认执行平移翻阅（不再触发误缩放）；
+ * - 仅 Ctrl/Meta + 滚轮（含触控板捏合）且未锁定缩放时执行阻尼平滑缩放。
+ */
+export function computeWheelViewportUpdate(
+  vp: ScratchpadViewport,
+  params: {
+    deltaX: number
+    deltaY: number
+    ctrlKey: boolean
+    metaKey: boolean
+    shiftKey: boolean
+    anchorScreen: Point
+    zoomLocked: boolean
+  }
+): { viewport: ScratchpadViewport; action: 'pan' | 'zoom' | 'ignored' } {
+  const { deltaX, deltaY, ctrlKey, metaKey, shiftKey, anchorScreen, zoomLocked } = params
+  if (ctrlKey || metaKey) {
+    if (zoomLocked) {
+      return { viewport: vp, action: 'ignored' }
+    }
+    const clampedDelta = Math.max(-120, Math.min(120, deltaY))
+    const factor = Math.exp(-clampedDelta * 0.0038)
+    return {
+      viewport: zoomViewportAtPoint(vp, vp.zoom * factor, anchorScreen),
+      action: 'zoom',
+    }
+  }
+
+  const dx = shiftKey && Math.abs(deltaX) < 0.01 ? deltaY * 0.9 : deltaX * 0.9
+  const dy = shiftKey && Math.abs(deltaX) < 0.01 ? 0 : deltaY * 0.9
+  return {
+    viewport: {
+      ...vp,
+      x: vp.x - dx,
+      y: vp.y - dy,
+    },
+    action: 'pan',
+  }
+}
 
 const DEFAULT_VIEWPORT: ScratchpadViewport = { x: 0, y: 0, zoom: 1 }
 

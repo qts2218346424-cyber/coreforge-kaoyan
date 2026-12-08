@@ -5485,7 +5485,7 @@ export const CS408_REAL_EXAM_PAPERS: ExamPaper[] = [
     "subject": "操作系统",
     "chapter": "进程管理·互斥的硬件实现（swap 指令）",
     "type": "analysis",
-    "question": "（7分）现要求学生使用 swap 指令和布尔型变量 lock 实现临界区互斥。lock 为线程间共享的变量，lock 的值为 TRUE 时线程不能进入临界区，为 FALSE 时线程能够进入临界区。某同学编写的实现临界区互斥的伪代码如题45（a）图所示。\n【图】题45图（a）某同学编写的伪代码：\n```text\nbool lock = FALSE;   // 共享变量\n……\n// 进入区\nbool key = TRUE;\nif(key == TRUE)\n    swap key, lock;  // 交换key和lock的值\n临界区；\n// 退出区\nlock = TRUE;\n……\n```\n（b）newSwap() 的代码：\n```c\nvoid newSwap(bool *a, bool *b)\n{\n    bool temp = *a;\n    *a = *b;\n    *b = temp;\n}\n```\n请回答下列问题。\n（1）题45（a）图的伪代码中哪些语句存在错误？将其改为正确的语句（不增加语句的条数）。\n（2）题45（b）图给出了交换两个变量值的函数 newSwap()的代码，是否可以用函数调用语句“`newSwap(&key, &lock)`”代替指令“`swap key, lock`”以实现临界区互斥？为什么？",
+    "question": "（7分）现要求学生使用 swap 指令和布尔型变量 lock 实现临界区互斥。lock 为线程间共享的变量，lock 的值为 TRUE 时线程不能进入临界区，为 FALSE 时线程能够进入临界区。某同学编写的实现临界区互斥的伪代码如题45（a）图所示。\n\n（a）某同学编写的伪代码：\n```text\nbool lock = FALSE;   // 共享变量\n……\n// 进入区\nbool key = TRUE;\nif(key == TRUE)\n    swap key, lock;  // 交换key和lock的值\n临界区；\n// 退出区\nlock = TRUE;\n……\n```\n（b）newSwap() 的代码：\n```c\nvoid newSwap(bool *a, bool *b)\n{\n    bool temp = *a;\n    *a = *b;\n    *b = temp;\n}\n```\n请回答下列问题。\n（1）题45（a）图的伪代码中哪些语句存在错误？将其改为正确的语句（不增加语句的条数）。\n（2）题45（b）图给出了交换两个变量值的函数 newSwap()的代码，是否可以用函数调用语句“`newSwap(&key, &lock)`”代替指令“`swap key, lock`”以实现临界区互斥？为什么？",
     "correctAnswer": "（1）进入区的 if(key == TRUE) 应改为 while(key == TRUE)；退出区的 lock = TRUE 应改为 lock = FALSE。（2）不能，newSwap() 由多条普通指令组成，对共享变量 lock 的读和写不是原子操作，多个线程并发执行时可能同时读到 FALSE 而一起进入临界区。",
     "explanation": "swap 指令由硬件保证原子地交换 key 与 lock：交换后若 key 为 FALSE，说明原来 lock 为 FALSE（可进入），同时 lock 已被置 TRUE。没有进入就要反复交换（循环等待），离开临界区时把 lock 恢复为 FALSE。",
     "steps": [

@@ -19,6 +19,8 @@ import {
   ArrowDownToLine,
   GripHorizontal,
   Check,
+  Lock,
+  Unlock,
 } from 'lucide-react'
 import {
   MIN_ZOOM,
@@ -35,6 +37,9 @@ import {
   findStrokesInRect,
   serializeScratchpadDoc,
   parseScratchpadDoc,
+  isPalmTouchEvent,
+  shouldAcceptPinchZoom,
+  computeWheelViewportUpdate,
   type Point,
   type ScratchpadStroke,
   type ScratchpadViewport,
@@ -155,6 +160,23 @@ export default function DoodleScratchpadCanvas({
   const [isFullscreen, setIsFullscreen] = useState(false)
   const [showPreview, setShowPreview] = useState<boolean>(defaultShowPreview)
   const [panelHeight, setPanelHeight] = useState<number>(defaultHeight)
+  // 防误缩放（默认锁定手势/滚轮缩放，杜绝动不动乱缩放）与防误触仅手写笔模式
+  const [zoomLocked, setZoomLocked] = useState<boolean>(() => {
+    try {
+      return localStorage.getItem('coreforge_scratchpad_zoom_locked') !== 'false'
+    } catch {
+      return true
+    }
+  })
+  const [palmRejectOnlyPen, setPalmRejectOnlyPen] = useState<boolean>(() => {
+    try {
+      return localStorage.getItem('coreforge_scratchpad_palm_reject') === 'true'
+    } catch {
+      return false
+    }
+  })
+  const [clearConfirmPending, setClearConfirmPending] = useState(false)
+  const [lockedHint, setLockedHint] = useState<string | null>(null)
 
   // 无界矢量数据状态
   const [strokes, setStrokes] = useState<ScratchpadStroke[]>([])
@@ -178,13 +200,20 @@ export default function DoodleScratchpadCanvas({
   const toolModeRef = useRef<ToolMode>('pen')
   const spacePressedRef = useRef<boolean>(false)
   const showGridRef = useRef<boolean>(true)
+  const zoomLockedRef = useRef<boolean>(zoomLocked)
+  const palmRejectRef = useRef<boolean>(palmRejectOnlyPen)
 
   const lastEmittedRef = useRef<string | undefined>(undefined)
   const lastQuestionIdRef = useRef<string>('')
   const rafIdRef = useRef<number | null>(null)
+  const clearConfirmTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const lockedHintTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
 
-  // 指针交互控制（单指绘写 / 框选 / 平移 / 橡皮 / 双指捏合）
-  const activePointersRef = useRef<Map<number, Point>>(new Map())
+  // 指针交互控制（单指绘写 / 框选 / 平移 / 橡皮 / 双指平移与可控缩放 / 掌压屏蔽）
+  const activePointersRef = useRef<
+    Map<number, { pt: Point; pointerType: string; downAt: number; totalDist: number }>
+  >(new Map())
+  const activePenPointerIdRef = useRef<number | null>(null)
   const pointerModeRef = useRef<
     'none' | 'draw' | 'erase' | 'pan' | 'lasso' | 'move_selection' | 'pinch'
   >('none')
@@ -195,7 +224,10 @@ export default function DoodleScratchpadCanvas({
     dist: number
     mid: Point
     vp: ScratchpadViewport
+    zoomUnlocked: boolean
   } | null>(null)
+  const pinchWaitAllUpRef = useRef<boolean>(false)
+  const pinchCooldownUntilRef = useRef<number>(0)
   const eraseChangedRef = useRef<boolean>(false)
 
   // 同步 state -> ref
@@ -208,6 +240,24 @@ export default function DoodleScratchpadCanvas({
   useEffect(() => {
     showGridRef.current = showGrid
   }, [showGrid])
+  useEffect(() => {
+    zoomLockedRef.current = zoomLocked
+    try {
+      localStorage.setItem('coreforge_scratchpad_zoom_locked', String(zoomLocked))
+    } catch {}
+  }, [zoomLocked])
+  useEffect(() => {
+    palmRejectRef.current = palmRejectOnlyPen
+    try {
+      localStorage.setItem('coreforge_scratchpad_palm_reject', String(palmRejectOnlyPen))
+    } catch {}
+  }, [palmRejectOnlyPen])
+
+  const showTemporaryHint = useCallback((msg: string) => {
+    setLockedHint(msg)
+    if (lockedHintTimerRef.current) clearTimeout(lockedHintTimerRef.current)
+    lockedHintTimerRef.current = setTimeout(() => setLockedHint(null), 1800)
+  }, [])
 
   // 默认高度 prop 变化时同步（未手动拖拽过情况下）
   useEffect(() => {
@@ -497,7 +547,7 @@ export default function DoodleScratchpadCanvas({
     }
   }, [])
 
-  // 原生滚轮缩放（支持普通滚轮 / Ctrl+滚轮 / 触控板捏合，阻止外层页面滚动）
+  // 原生滚轮交互（普通滚轮默认平滑移动演算纸，不再乱缩放；仅 Ctrl/Meta+滚轮且未锁缩放时执行缩放）
   useEffect(() => {
     const canvas = canvasRef.current
     if (!canvas) return
@@ -509,28 +559,25 @@ export default function DoodleScratchpadCanvas({
         x: e.clientX - rect.left,
         y: e.clientY - rect.top,
       }
-
-      if (e.shiftKey && !e.ctrlKey && !e.metaKey) {
-        // Shift + 滚轮横向延展画布
-        const vp = viewportRef.current
-        applyViewport({ ...vp, x: vp.x - e.deltaY * 0.8 }, true)
+      const res = computeWheelViewportUpdate(viewportRef.current, {
+        deltaX: e.deltaX,
+        deltaY: e.deltaY,
+        ctrlKey: e.ctrlKey,
+        metaKey: e.metaKey,
+        shiftKey: e.shiftKey,
+        anchorScreen,
+        zoomLocked: zoomLockedRef.current,
+      })
+      if (res.action === 'ignored') {
+        showTemporaryHint('已锁缩放：点上方锁图标解锁，或用 + / - 按钮调节')
         return
       }
-
-      // 缩放画布（锚定光标）
-      const delta = e.deltaY
-      const scaleFactor = delta < 0 ? 1.1 : 0.9
-      const nextVp = zoomViewportAtPoint(
-        viewportRef.current,
-        viewportRef.current.zoom * scaleFactor,
-        anchorScreen
-      )
-      applyViewport(nextVp, true)
+      applyViewport(res.viewport, true)
     }
 
     canvas.addEventListener('wheel', onWheel, { passive: false })
     return () => canvas.removeEventListener('wheel', onWheel)
-  }, [applyViewport])
+  }, [applyViewport, showTemporaryHint])
 
   // 获取相对于 Canvas 的屏幕坐标
   const getScreenPoint = (clientX: number, clientY: number): Point => {
@@ -544,29 +591,70 @@ export default function DoodleScratchpadCanvas({
   const handlePointerDown = (e: React.PointerEvent<HTMLCanvasElement>) => {
     const canvas = canvasRef.current
     if (!canvas) return
+
+    // 0. 屏蔽大面积手掌压屏误触
+    if (isPalmTouchEvent(e.pointerType, e.width, e.height)) {
+      return
+    }
+
+    // 若检测到手写笔（Apple Pencil / 电磁笔），自动切入手写笔优先防误触模式
+    if (e.pointerType === 'pen') {
+      activePenPointerIdRef.current = e.pointerId
+      if (!palmRejectRef.current) {
+        palmRejectRef.current = true
+        setPalmRejectOnlyPen(true)
+        showTemporaryHint('已自动开启「仅笔书写」防掌压误触')
+      }
+    }
+
+    // 手写笔正在书写时，忽略额外手指或手掌触摸，防止打断笔画触发缩放
+    if (
+      activePenPointerIdRef.current !== null &&
+      activePenPointerIdRef.current !== e.pointerId &&
+      e.pointerType === 'touch'
+    ) {
+      return
+    }
+
     try {
       canvas.setPointerCapture(e.pointerId)
     } catch {}
 
     const screenPt = getScreenPoint(e.clientX, e.clientY)
-    activePointersRef.current.set(e.pointerId, screenPt)
+    activePointersRef.current.set(e.pointerId, {
+      pt: screenPt,
+      pointerType: e.pointerType,
+      downAt: Date.now(),
+      totalDist: 0,
+    })
 
-    // 1. 双指捏合缩放 + 双指平移（优先触发并中止误触单指笔画）
-    if (activePointersRef.current.size >= 2) {
+    // 1. 双指触摸（默认平滑平移画布；仅未锁缩放且超越死区时才允许捏合缩放）
+    const touchEntries = Array.from(activePointersRef.current.entries()).filter(
+      ([, info]) => info.pointerType === 'touch'
+    )
+    if (touchEntries.length >= 2 && activePenPointerIdRef.current === null) {
       activeStrokeRef.current = null
       lassoRectRef.current = null
-      const pts = Array.from(activePointersRef.current.values())
-      const p1 = pts[0]
-      const p2 = pts[1]
+      panStartRef.current = null
+      selectionDragStartRef.current = null
+      const p1 = touchEntries[0][1].pt
+      const p2 = touchEntries[1][1].pt
       const dist = Math.hypot(p2.x - p1.x, p2.y - p1.y)
       const mid = { x: (p1.x + p2.x) / 2, y: (p1.y + p2.y) / 2 }
       pointerModeRef.current = 'pinch'
+      pinchWaitAllUpRef.current = true
       pinchStartRef.current = {
         dist: Math.max(10, dist),
         mid,
         vp: { ...viewportRef.current },
+        zoomUnlocked: false,
       }
       scheduleRedraw()
+      return
+    }
+
+    // 双指松手冷却期：防止残余单指瞬间误触落笔
+    if (e.pointerType === 'touch' && (pinchWaitAllUpRef.current || Date.now() < pinchCooldownUntilRef.current)) {
       return
     }
 
@@ -580,6 +668,12 @@ export default function DoodleScratchpadCanvas({
     if (isPanGesture) {
       pointerModeRef.current = 'pan'
       panStartRef.current = { screen: screenPt, vp: { ...viewportRef.current } }
+      return
+    }
+
+    // 开启「仅笔书写」时：单指触摸绝不落墨/误擦，防止手碰草稿纸留下杂线（双指仍可平移）
+    if (palmRejectRef.current && e.pointerType === 'touch') {
+      pointerModeRef.current = 'none'
       return
     }
 
@@ -648,25 +742,50 @@ export default function DoodleScratchpadCanvas({
   // 指针移动
   const handlePointerMove = (e: React.PointerEvent<HTMLCanvasElement>) => {
     const screenPt = getScreenPoint(e.clientX, e.clientY)
-    if (activePointersRef.current.has(e.pointerId)) {
-      activePointersRef.current.set(e.pointerId, screenPt)
+    const prevInfo = activePointersRef.current.get(e.pointerId)
+    if (prevInfo) {
+      const step = Math.hypot(screenPt.x - prevInfo.pt.x, screenPt.y - prevInfo.pt.y)
+      activePointersRef.current.set(e.pointerId, {
+        ...prevInfo,
+        pt: screenPt,
+        totalDist: prevInfo.totalDist + step,
+      })
     }
 
-    if (pointerModeRef.current === 'pinch' && activePointersRef.current.size >= 2 && pinchStartRef.current) {
-      const pts = Array.from(activePointersRef.current.values())
-      const p1 = pts[0]
-      const p2 = pts[1]
+    if (pointerModeRef.current === 'pinch' && pinchStartRef.current) {
+      const touchEntries = Array.from(activePointersRef.current.values()).filter(
+        (info) => info.pointerType === 'touch'
+      )
+      if (touchEntries.length < 2) return
+      const p1 = touchEntries[0].pt
+      const p2 = touchEntries[1].pt
       const dist = Math.max(10, Math.hypot(p2.x - p1.x, p2.y - p1.y))
       const mid = { x: (p1.x + p2.x) / 2, y: (p1.y + p2.y) / 2 }
-      const { dist: initDist, mid: initMid, vp: initVp } = pinchStartRef.current
+      const { dist: initDist, mid: initMid, vp: initVp, zoomUnlocked } = pinchStartRef.current
 
-      const targetZoom = clampZoom(initVp.zoom * (dist / initDist))
-      const worldMidAtStart = screenToWorld(initMid, initVp)
-      applyViewport({
-        x: mid.x - worldMidAtStart.x * targetZoom,
-        y: mid.y - worldMidAtStart.y * targetZoom,
-        zoom: targetZoom,
-      })
+      let nextZoomUnlocked = zoomUnlocked && !zoomLockedRef.current
+      if (!nextZoomUnlocked && shouldAcceptPinchZoom(initDist, dist, zoomLockedRef.current)) {
+        nextZoomUnlocked = true
+        pinchStartRef.current.zoomUnlocked = true
+      } else if (zoomLockedRef.current && shouldAcceptPinchZoom(initDist, dist, false)) {
+        showTemporaryHint('已锁缩放：仅双指平移，点上方锁图标可解锁捏合缩放')
+      }
+
+      if (nextZoomUnlocked) {
+        const targetZoom = clampZoom(initVp.zoom * (dist / initDist))
+        const worldMidAtStart = screenToWorld(initMid, initVp)
+        applyViewport({
+          x: mid.x - worldMidAtStart.x * targetZoom,
+          y: mid.y - worldMidAtStart.y * targetZoom,
+          zoom: targetZoom,
+        })
+      } else {
+        applyViewport({
+          x: initVp.x + (mid.x - initMid.x),
+          y: initVp.y + (mid.y - initMid.y),
+          zoom: initVp.zoom,
+        })
+      }
       return
     }
 
@@ -741,12 +860,21 @@ export default function DoodleScratchpadCanvas({
     }
   }
 
-  // 指针抬起
-  const handlePointerUp = (e: React.PointerEvent<HTMLCanvasElement>) => {
+  // 指针抬起或系统取消
+  const handlePointerEnd = (e: React.PointerEvent<HTMLCanvasElement>, isCancel = false) => {
+    const info = activePointersRef.current.get(e.pointerId)
     activePointersRef.current.delete(e.pointerId)
+    if (activePenPointerIdRef.current === e.pointerId) {
+      activePenPointerIdRef.current = null
+    }
     try {
       e.currentTarget.releasePointerCapture(e.pointerId)
     } catch {}
+
+    if (activePointersRef.current.size === 0 && pinchWaitAllUpRef.current) {
+      pinchWaitAllUpRef.current = false
+      pinchCooldownUntilRef.current = Date.now() + 140
+    }
 
     if (pointerModeRef.current === 'pinch') {
       if (activePointersRef.current.size < 2) {
@@ -765,7 +893,7 @@ export default function DoodleScratchpadCanvas({
     }
 
     if (pointerModeRef.current === 'lasso') {
-      if (lassoRectRef.current && (lassoRectRef.current.width > 4 || lassoRectRef.current.height > 4)) {
+      if (!isCancel && lassoRectRef.current && (lassoRectRef.current.width > 4 || lassoRectRef.current.height > 4)) {
         const hitIds = findStrokesInRect(strokesRef.current, lassoRectRef.current)
         selectedIdsRef.current = hitIds
         setSelectedIds(hitIds)
@@ -779,7 +907,7 @@ export default function DoodleScratchpadCanvas({
 
     if (pointerModeRef.current === 'move_selection' && selectionDragStartRef.current) {
       const { snapshotStrokes } = selectionDragStartRef.current
-      if (strokesRef.current !== snapshotStrokes) {
+      if (!isCancel && strokesRef.current !== snapshotStrokes) {
         // 撤销快照用移动前笔画
         setUndoStack((prev) => {
           const next = [...prev, { strokes: snapshotStrokes, legacyImage: legacyImageRef.current }]
@@ -799,6 +927,18 @@ export default function DoodleScratchpadCanvas({
       const finished = activeStrokeRef.current
       activeStrokeRef.current = null
       pointerModeRef.current = 'none'
+
+      // 防极短轻触废点或系统掌压取消：触屏轻点 <90ms 且移动 <3px 直接丢弃
+      const elapsed = info ? Date.now() - info.downAt : 999
+      const totalDist = info ? info.totalDist : 999
+      const isAccidentalTap =
+        (isCancel && e.pointerType === 'touch') ||
+        (e.pointerType === 'touch' && elapsed < 90 && totalDist < 3)
+      if (isAccidentalTap) {
+        scheduleRedraw()
+        return
+      }
+
       commitEdit([...strokesRef.current, finished], legacyImageRef.current, true)
       return
     }
@@ -844,9 +984,17 @@ export default function DoodleScratchpadCanvas({
     scheduleRedraw()
   }
 
-  // 清空整张草稿纸
+  // 清空整张草稿纸（两段防误触确认）
   const handleClear = () => {
     if (strokesRef.current.length === 0 && !legacyImageRef.current) return
+    if (!clearConfirmPending) {
+      setClearConfirmPending(true)
+      if (clearConfirmTimerRef.current) clearTimeout(clearConfirmTimerRef.current)
+      clearConfirmTimerRef.current = setTimeout(() => setClearConfirmPending(false), 3000)
+      return
+    }
+    if (clearConfirmTimerRef.current) clearTimeout(clearConfirmTimerRef.current)
+    setClearConfirmPending(false)
     selectedIdsRef.current = new Set()
     setSelectedIds(new Set())
     legacyHtmlImgRef.current = null
@@ -922,12 +1070,14 @@ export default function DoodleScratchpadCanvas({
     applyViewport({ ...vp, y: vp.y - shift }, true)
   }
 
-  // 底部拖拽高度调节（非全屏卡片高度 260px ~ 760px）
+  // 底部拖拽高度调节（非全屏卡片高度 260px ~ 760px，屏蔽掌压及微小抖动）
   const handleHeightResizeStart = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (isPalmTouchEvent(e.pointerType, e.width, e.height)) return
     e.preventDefault()
     const startY = e.clientY
     const startH = panelHeight
     const onMove = (ev: PointerEvent) => {
+      if (Math.abs(ev.clientY - startY) < 6) return
       const nextH = Math.max(260, Math.min(760, Math.round(startH + (ev.clientY - startY))))
       setPanelHeight(nextH)
     }
@@ -1162,10 +1312,15 @@ export default function DoodleScratchpadCanvas({
           <button
             type="button"
             onClick={handleClear}
-            className="p-1.5 rounded-lg text-rose-600 hover:bg-rose-50 border border-transparent hover:border-rose-200 transition-all cursor-pointer"
-            title="清空本题草稿"
+            className={`rounded-lg border transition-all cursor-pointer flex items-center gap-1 ${
+              clearConfirmPending
+                ? 'px-2 py-1 bg-rose-600 border-rose-600 text-white text-[11px] font-bold shadow-xs'
+                : 'p-1.5 text-rose-600 hover:bg-rose-50 border-transparent hover:border-rose-200'
+            }`}
+            title={clearConfirmPending ? '再次点击确认清空本题草稿' : '清空本题草稿'}
           >
             <Trash2 className="w-3.5 h-3.5" />
+            {clearConfirmPending && <span>确认清空?</span>}
           </button>
           <button
             type="button"
@@ -1253,6 +1408,43 @@ export default function DoodleScratchpadCanvas({
             </button>
           </div>
 
+          {/* 锁缩放 & 防误触开关 */}
+          <button
+            type="button"
+            onClick={() => setZoomLocked((v) => !v)}
+            className={`px-1.5 py-0.5 rounded-lg border font-semibold flex items-center gap-0.5 transition-all cursor-pointer ${
+              zoomLocked
+                ? 'bg-amber-50 border-amber-300 text-amber-800'
+                : 'bg-white border-slate-200 text-slate-600 hover:text-slate-900'
+            }`}
+            title={
+              zoomLocked
+                ? '已锁定手势/滚轮缩放（彻底防误缩放，仍可用 +/- 按钮或双指平移）；点击可解锁'
+                : '手势缩放已解锁（支持 Ctrl+滚轮 或 双指明显捏合缩放）；点击可重新锁定'
+            }
+          >
+            {zoomLocked ? <Lock className="w-3 h-3" /> : <Unlock className="w-3 h-3" />}
+            <span>{zoomLocked ? '已锁缩放' : '可捏合'}</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setPalmRejectOnlyPen((v) => !v)}
+            className={`px-1.5 py-0.5 rounded-lg border font-semibold flex items-center gap-0.5 transition-all cursor-pointer ${
+              palmRejectOnlyPen
+                ? 'bg-emerald-50 border-emerald-300 text-emerald-800'
+                : 'bg-white border-slate-200 text-slate-600 hover:text-slate-900'
+            }`}
+            title={
+              palmRejectOnlyPen
+                ? '已开启仅笔书写（手指/手掌碰屏不落墨，仅双指可平移）；点击恢复指触书写'
+                : '开启防误触：仅手写笔/鼠标落墨，手指碰屏不误画'
+            }
+          >
+            <PenTool className="w-3 h-3" />
+            <span>{palmRejectOnlyPen ? '仅笔防误触' : '指触可写'}</span>
+          </button>
+
           {/* 向下延展空白演草区 */}
           <button
             type="button"
@@ -1318,12 +1510,18 @@ export default function DoodleScratchpadCanvas({
           ref={canvasRef}
           onPointerDown={handlePointerDown}
           onPointerMove={handlePointerMove}
-          onPointerUp={handlePointerUp}
-          onPointerCancel={handlePointerUp}
+          onPointerUp={(e) => handlePointerEnd(e, false)}
+          onPointerCancel={(e) => handlePointerEnd(e, true)}
           onContextMenu={(e) => e.preventDefault()}
           className={`absolute inset-0 touch-none ${effectiveCursor}`}
           style={{ touchAction: 'none' }}
         />
+
+        {lockedHint && (
+          <div className="absolute left-1/2 top-2 -translate-x-1/2 z-10 pointer-events-none px-2.5 py-1 rounded-full bg-slate-900/85 text-white text-[11px] font-medium shadow-md">
+            {lockedHint}
+          </div>
+        )}
 
         {/* 框选局部悬浮操作条 */}
         {selectionFloatingPos && (
@@ -1372,8 +1570,9 @@ export default function DoodleScratchpadCanvas({
 
         {/* 右下角视口坐标与操作提示 */}
         <div className="absolute right-2.5 bottom-1.5 pointer-events-none text-[10px] text-slate-400 font-mono select-none bg-white/75 px-1.5 py-0.5 rounded border border-slate-200/60">
-          {Math.abs(viewport.zoom - 1) <= 0.01 ? '1:1 绝对' : `${zoomPercent}% 相对`} · 滚轮/双指缩放 · 第{' '}
-          {questionIndex + 1} 题
+          {Math.abs(viewport.zoom - 1) <= 0.01 ? '1:1 绝对' : `${zoomPercent}% 相对`} ·{' '}
+          {zoomLocked ? '已锁缩放·滚轮翻纸' : 'Ctrl+滚轮/双指缩放'}
+          {palmRejectOnlyPen ? ' · 仅笔' : ''} · 第 {questionIndex + 1} 题
         </div>
       </div>
 

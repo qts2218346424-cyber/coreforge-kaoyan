@@ -1679,3 +1679,89 @@ describe('自定义模型持久化与导师自进化严格隔离引擎', () => {
     assert.equal(promptBlock.includes('精炼直击重点'), true)
   })
 })
+
+describe('草稿本防误触与防误缩放引擎及 408 真题就地配图清理', () => {
+  it('scratchpadGeometry: 掌压屏蔽、捏合死区及默认滚轮平移锁定缩放生效', async () => {
+    const geom = await import('../../src/features/quiz/utils/scratchpadGeometry.js')
+    assert.equal(geom.isPalmTouchEvent('touch', 42, 30), true)
+    assert.equal(geom.isPalmTouchEvent('touch', 14, 14), false)
+    assert.equal(geom.isPalmTouchEvent('pen', 50, 50), false)
+
+    assert.equal(geom.shouldAcceptPinchZoom(100, 140, true), false)
+    assert.equal(geom.shouldAcceptPinchZoom(100, 108, false), false)
+    assert.equal(geom.shouldAcceptPinchZoom(100, 130, false), true)
+
+    const vp = { x: 0, y: 0, zoom: 1 }
+    const wheelPan = geom.computeWheelViewportUpdate(vp, {
+      deltaX: 0,
+      deltaY: 60,
+      ctrlKey: false,
+      metaKey: false,
+      shiftKey: false,
+      anchorScreen: { x: 200, y: 150 },
+      zoomLocked: true,
+    })
+    assert.equal(wheelPan.action, 'pan')
+    assert.equal(wheelPan.viewport.zoom, 1)
+    assert.ok(wheelPan.viewport.y < 0)
+
+    const wheelLockedCtrl = geom.computeWheelViewportUpdate(vp, {
+      deltaX: 0,
+      deltaY: -40,
+      ctrlKey: true,
+      metaKey: false,
+      shiftKey: false,
+      anchorScreen: { x: 200, y: 150 },
+      zoomLocked: true,
+    })
+    assert.equal(wheelLockedCtrl.action, 'ignored')
+    assert.equal(wheelLockedCtrl.viewport.zoom, 1)
+
+    const wheelUnlockedCtrl = geom.computeWheelViewportUpdate(vp, {
+      deltaX: 0,
+      deltaY: -40,
+      ctrlKey: true,
+      metaKey: false,
+      shiftKey: false,
+      anchorScreen: { x: 200, y: 150 },
+      zoomLocked: false,
+    })
+    assert.equal(wheelUnlockedCtrl.action, 'zoom')
+    assert.ok(wheelUnlockedCtrl.viewport.zoom > 1)
+  })
+
+  it('figures: attachExamFigures 对已有原图 408 真题 100% 清除【图】说明并就地挂载图片且保留所有设问', async () => {
+    const [{ attachExamFigures }, { CS408_REAL_EXAM_PAPERS }] = await Promise.all([
+      import('../../src/data/examPapers/figures.js'),
+      import('../../src/data/examPapers/real/cs408Real.js'),
+    ])
+    const attached = attachExamFigures(CS408_REAL_EXAM_PAPERS)
+    const leftoverQuestions: string[] = []
+    const leftoverOptions: string[] = []
+    let q202341: any = null
+    let q201844: any = null
+    let q201003: any = null
+
+    for (const paper of attached) {
+      for (const q of paper.questions) {
+        if (q.question.includes('【图】')) leftoverQuestions.push(q.id)
+        if (q.options?.some(o => o.includes('【图】'))) leftoverOptions.push(q.id)
+        if (q.id === '408-2023-41') q202341 = q
+        if (q.id === '408-2018-44') q201844 = q
+        if (q.id === '408-2010-03') q201003 = q
+      }
+    }
+
+    assert.deepEqual(leftoverQuestions, [])
+    assert.deepEqual(leftoverOptions, [])
+
+    assert.ok(q202341?.question.includes('![题41图 有向图](/images/exam-figures/cs408/2023-q41.png)'))
+    assert.ok(q202341?.question.includes('请设计算法：`int printVertices(MGraph G)`'))
+
+    assert.ok(q201844?.question.includes('![题44图 CPU存储访问过程（TLB、页表、Cache）](/images/exam-figures/cs408/2018-q44.png)'))
+    assert.ok(q201844?.question.includes('根据题44图回答下列问题。'))
+
+    assert.ok(q201003?.question.includes('![选项 A～D 四棵线索二叉树（虚线为线索）](/images/exam-figures/cs408/2010-q3.png)'))
+    assert.ok(q201003?.options?.every((o: string) => /^([A-D])\.\s*见上图/.test(o)))
+  })
+})
