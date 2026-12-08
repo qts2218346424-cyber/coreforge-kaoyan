@@ -706,7 +706,7 @@ export interface LocalAgentStatus {
   detail?: string
   models?: string[]
   defaultModel?: string
-  source?: 'local-cli' | 'host-bridge' | 'local-http'
+  source?: 'local-host' | 'bridge-tunnel' | 'cloud-fallback'
   latencyMs?: number
   hostName?: string
   lastCheckedAt?: string

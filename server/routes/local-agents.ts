@@ -500,7 +500,7 @@ localAgentsRouter.post('/local-agents/sync-models', async (req, res) => {
       summary: {
         availableCount: agents.filter(a => a.available).length,
         totalModels: agents.reduce((sum, a) => sum + (Array.isArray(a.models) ? a.models.length : 0), 0),
-        hostBridgeOnline: agents.some(a => a.source === 'host-bridge'),
+        hostBridgeOnline: agents.some(a => a.source === 'bridge-tunnel'),
       },
       defaultCwd: config.localAgents?.defaultCwd || config.vaultPath,
     })

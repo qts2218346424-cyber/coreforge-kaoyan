@@ -2241,7 +2241,7 @@ export default function Settings() {
                     <span className="text-xs font-bold text-slate-800 uppercase">{agent.provider}</span>
                     {agent.source && (
                       <span className="text-[10px] px-1.5 py-0.5 rounded bg-white border border-slate-200 text-slate-600">
-                        {agent.source === 'host-bridge' ? '宿主机桥接' : agent.source === 'local-cli' ? '本机CLI' : '本地服务'}
+                        {agent.source === 'bridge-tunnel' ? '宿主机隧道' : agent.source === 'local-host' ? '本机直连' : '云端兜底'}
                       </span>
                     )}
                   </div>

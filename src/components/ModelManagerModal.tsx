@@ -324,11 +324,11 @@ export default function ModelManagerModal({
                 </span>
                 {currentAgent.source && (
                   <span className="px-1.5 py-0.5 rounded bg-orange-500/10 text-orange-700 dark:text-orange-300">
-                    {currentAgent.source === 'host-bridge'
-                      ? '宿主机实时桥接'
-                      : currentAgent.source === 'local-cli'
-                        ? '本机直连 CLI'
-                        : '本地服务'}
+                    {currentAgent.source === 'bridge-tunnel'
+                      ? '宿主机隧道实时桥接'
+                      : currentAgent.source === 'local-host'
+                        ? '本机直连 CLI / 服务'
+                        : '云端自动兜底'}
                   </span>
                 )}
                 {currentAgent.version && (

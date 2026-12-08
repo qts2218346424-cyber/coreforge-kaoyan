@@ -304,7 +304,7 @@ async function probeBridgeHostAgents(
   try {
     const res = await fetch(`${bridgeURL}/v1/host-agents${forceRefresh ? '?refresh=1' : ''}`, {
       headers: { Authorization: `Bearer ${bridgeToken}` },
-      signal: AbortSignal.timeout(3500),
+      signal: AbortSignal.timeout(8000),
     })
     const latencyMs = Date.now() - start
     if (res.ok) {
@@ -432,7 +432,7 @@ export async function detectAllLocalAgents(
       target.defaultModel = merged[0] || target.defaultModel
       target.lastCheckedAt = checkedAt
 
-      if (!isHostLocalOnline && bItem.available) {
+      if (bItem.available && (!isHostLocalOnline || process.platform === 'linux')) {
         target.available = true
         target.source = 'bridge-tunnel'
         target.latencyMs = bridgeProbe.latencyMs
