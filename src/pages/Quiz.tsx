@@ -3196,6 +3196,45 @@ export default function Quiz() {
         [`doodle::${currentQ.id}`]: val,
       }))
     }
+    const questionPreviewNode = (
+      <div className="space-y-2 text-left">
+        <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
+          <span className="px-2 py-0.5 rounded-md bg-indigo-600 text-white font-mono font-bold">
+            第 {currentIndex + 1} 题
+          </span>
+          <span className="px-2 py-0.5 rounded-md bg-slate-100 text-slate-600 font-semibold">
+            {isMultiChoice ? '多选题' : currentQ.type === 'blank' ? '填空题' : currentQ.type === 'analysis' ? '解答题' : '单选题'}
+          </span>
+          <span className="text-slate-400 font-medium truncate">
+            {currentQ.chapter || currentQ.subject}
+          </span>
+        </div>
+        <div className="text-[13.5px] sm:text-sm font-medium text-slate-900 leading-relaxed academic-body min-w-0 max-w-full">
+          <MarkdownRenderer content={currentQ.question} />
+        </div>
+        {hasOptions && (
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5 pt-1 text-xs text-slate-700">
+            {activeOptionEntries.map(([rawKey, rawVal]) => {
+              const optText = String(rawVal || '')
+              if (!optText) return null
+              return (
+                <div
+                  key={rawKey}
+                  className="px-2.5 py-1 rounded-lg bg-slate-50 border border-slate-200/80 flex items-start gap-1.5 min-w-0"
+                >
+                  <span className="font-mono font-bold text-indigo-700 shrink-0">
+                    {rawKey.trim().toUpperCase()}.
+                  </span>
+                  <span className="min-w-0 break-words">
+                    <MarkdownRenderer content={optText} inline />
+                  </span>
+                </div>
+              )
+            })}
+          </div>
+        )}
+      </div>
+    )
 
     return (
       <div className="mx-auto max-w-[1560px] w-full min-w-0 space-y-3 sm:space-y-4 pb-28 lg:pb-24 animate-fade-in-up">
@@ -3573,7 +3612,7 @@ export default function Quiz() {
                         onClick={() => handleOptionSelect(key)}
                         disabled={mode === 'practice' && showFeedback && hasSubmitted}
                         aria-label={`选项 ${key}: ${optionText}`}
-                        className={`w-full min-w-0 max-w-full overflow-hidden text-left rounded-xl sm:rounded-2xl border px-3 py-2.5 sm:px-4 sm:py-3.5 transition-all duration-150 group flex items-start gap-2.5 sm:gap-3.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-400 ${btnStyle} ${
+                        className={`w-full min-w-0 max-w-full text-left rounded-xl sm:rounded-2xl border px-3 py-2.5 sm:px-4 sm:py-3.5 transition-all duration-150 group flex items-start gap-2.5 sm:gap-3.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-400 ${btnStyle} ${
                           mode === 'practice' && showFeedback && hasSubmitted
                             ? 'cursor-default'
                             : 'cursor-pointer hover:scale-[1.006] active:scale-[0.99] hover:shadow-sm'
@@ -4357,6 +4396,8 @@ export default function Quiz() {
                   questionId={currentQ.id}
                   questionIndex={currentIndex}
                   initialDataUrl={currentDoodleDraft}
+                  questionPreview={questionPreviewNode}
+                  defaultShowPreview={false}
                   onChange={updateCurrentDoodleDraft}
                   onClear={() => updateCurrentDoodleDraft('')}
                 />
@@ -4473,47 +4514,53 @@ export default function Quiz() {
         {mobileDrawerOpen && (
           <div className="lg:hidden fixed inset-0 z-50 flex flex-col justify-end modal-backdrop-contain">
             <div className="absolute inset-0 bg-slate-950/50 backdrop-blur-xs" onClick={() => setMobileDrawerOpen(false)} />
-            <div className="relative bg-white rounded-t-3xl p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] shadow-xl border-t border-slate-200 max-h-[82dvh] overflow-y-auto modal-scroll-contain space-y-4 animate-sheet-up">
-              <div className="flex items-center justify-between pb-2 border-b border-slate-100">
-                <div className="text-sm font-bold text-slate-900">答题卡大纲 &amp; 辅助工具</div>
-                <button
-                  onClick={() => setMobileDrawerOpen(false)}
-                  className="p-1 rounded-xl text-slate-400 hover:text-slate-700 hover:bg-slate-100"
-                >
-                  <X size={18} />
-                </button>
+            <div className="relative bg-white rounded-t-3xl flex flex-col overflow-hidden shadow-xl border-t border-slate-200 max-h-[92dvh] animate-sheet-up">
+              <div className="shrink-0 px-4 sm:px-6 pt-3.5 pb-3 border-b border-slate-100 bg-white space-y-2.5">
+                <div className="flex items-center justify-between gap-2">
+                  <div className="text-sm font-bold text-slate-900 truncate">答题卡大纲 &amp; 辅助工具</div>
+                  <button
+                    type="button"
+                    onClick={() => setMobileDrawerOpen(false)}
+                    className="p-1.5 rounded-xl text-slate-500 hover:text-slate-900 hover:bg-slate-100 shrink-0 cursor-pointer"
+                    title="关闭辅助抽屉"
+                  >
+                    <X size={18} />
+                  </button>
+                </div>
+
+                {/* Tab Header */}
+                <div className="flex rounded-xl bg-slate-100 p-1">
+                  <button
+                    onClick={() => setActiveSideTab('palette')}
+                    className={`flex-1 py-1.5 text-xs font-semibold rounded-lg transition-all flex items-center justify-center gap-1 cursor-pointer ${
+                      activeSideTab === 'palette' ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-500 hover:text-slate-800'
+                    }`}
+                  >
+                    <LayoutGrid size={12} />
+                    <span>答题卡</span>
+                  </button>
+                  <button
+                    onClick={() => setActiveSideTab('scratchpad')}
+                    className={`flex-1 py-1.5 text-xs font-semibold rounded-lg transition-all flex items-center justify-center gap-1 cursor-pointer ${
+                      activeSideTab === 'scratchpad' ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-500 hover:text-slate-800'
+                    }`}
+                  >
+                    <PenLine size={12} />
+                    <span>草稿纸</span>
+                  </button>
+                  <button
+                    onClick={() => setActiveSideTab('hints')}
+                    className={`flex-1 py-1.5 text-xs font-semibold rounded-lg transition-all flex items-center justify-center gap-1 cursor-pointer ${
+                      activeSideTab === 'hints' ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-500 hover:text-slate-800'
+                    }`}
+                  >
+                    <Lightbulb size={12} />
+                    <span>定理提示</span>
+                  </button>
+                </div>
               </div>
 
-              {/* Tab Header */}
-              <div className="flex rounded-xl bg-slate-100 p-1">
-                <button
-                  onClick={() => setActiveSideTab('palette')}
-                  className={`flex-1 py-1.5 text-xs font-semibold rounded-lg transition-all flex items-center justify-center gap-1 cursor-pointer ${
-                    activeSideTab === 'palette' ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-500 hover:text-slate-800'
-                  }`}
-                >
-                  <LayoutGrid size={12} />
-                  <span>答题卡</span>
-                </button>
-                <button
-                  onClick={() => setActiveSideTab('scratchpad')}
-                  className={`flex-1 py-1.5 text-xs font-semibold rounded-lg transition-all flex items-center justify-center gap-1 cursor-pointer ${
-                    activeSideTab === 'scratchpad' ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-500 hover:text-slate-800'
-                  }`}
-                >
-                  <PenLine size={12} />
-                  <span>草稿纸</span>
-                </button>
-                <button
-                  onClick={() => setActiveSideTab('hints')}
-                  className={`flex-1 py-1.5 text-xs font-semibold rounded-lg transition-all flex items-center justify-center gap-1 cursor-pointer ${
-                    activeSideTab === 'hints' ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-500 hover:text-slate-800'
-                  }`}
-                >
-                  <Lightbulb size={12} />
-                  <span>定理提示</span>
-                </button>
-              </div>
+              <div className="flex-1 min-h-0 overflow-y-auto modal-scroll-contain p-4 sm:p-6 pb-[max(1.25rem,env(safe-area-inset-bottom))] space-y-4">
 
               {/* TAB 1: Answer Palette */}
               {activeSideTab === 'palette' && (
@@ -4599,24 +4646,32 @@ export default function Quiz() {
                       questionId={currentQ.id}
                       questionIndex={currentIndex}
                       initialDataUrl={currentDoodleDraft}
+                      questionPreview={questionPreviewNode}
+                      defaultShowPreview={true}
+                      onClose={() => setMobileDrawerOpen(false)}
                       defaultHeight={
                         typeof window !== 'undefined'
-                          ? Math.max(380, Math.min(560, Math.floor(window.innerHeight * 0.52)))
-                          : 420
+                          ? Math.max(300, Math.min(440, Math.floor(window.innerHeight * 0.42)))
+                          : 360
                       }
                       onChange={updateCurrentDoodleDraft}
                       onClear={() => updateCurrentDoodleDraft('')}
                     />
                   ) : (
-                    <textarea
-                      value={currentScratchpad}
-                      onChange={(e) =>
-                        setScratchpads((prev) => ({ ...prev, [currentQ.id]: e.target.value }))
-                      }
-                      placeholder={`在此输入第 ${currentIndex + 1} 题的推导思路、公式或关键步骤（每题独立保存）...`}
-                      rows={10}
-                      className="w-full text-xs sm:text-sm font-mono bg-slate-50 border border-slate-200 rounded-2xl p-3.5 text-slate-900 outline-none focus:border-accent-orange leading-relaxed min-h-[260px]"
-                    />
+                    <div className="space-y-2.5">
+                      <div className="rounded-2xl border border-slate-200 bg-white p-3.5 max-h-[40dvh] overflow-y-auto shadow-2xs">
+                        {questionPreviewNode}
+                      </div>
+                      <textarea
+                        value={currentScratchpad}
+                        onChange={(e) =>
+                          setScratchpads((prev) => ({ ...prev, [currentQ.id]: e.target.value }))
+                        }
+                        placeholder={`在此输入第 ${currentIndex + 1} 题的推导思路、公式或关键步骤（每题独立保存）...`}
+                        rows={8}
+                        className="w-full text-xs sm:text-sm font-mono bg-slate-50 border border-slate-200 rounded-2xl p-3.5 text-slate-900 outline-none focus:border-accent-orange leading-relaxed min-h-[220px]"
+                      />
+                    </div>
                   )}
                 </div>
               )}
@@ -4643,6 +4698,7 @@ export default function Quiz() {
                   )}
                 </div>
               )}
+              </div>
             </div>
           </div>
         )}

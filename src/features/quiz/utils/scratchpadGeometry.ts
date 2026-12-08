@@ -37,6 +37,8 @@ export interface ScratchpadBounds {
 export interface ScratchpadDocV2 {
   version: 2
   strokes: ScratchpadStroke[]
+  /** 叠加在「原题对照区」上的直接书写/高亮批注笔画 */
+  questionStrokes?: ScratchpadStroke[]
   viewport: ScratchpadViewport
   legacyImage?: string
 }
@@ -356,21 +358,43 @@ function round1(n: number): number {
   return Math.round(n * 10) / 10
 }
 
+function compactStrokeList(list?: ScratchpadStroke[]): ScratchpadStroke[] {
+  return (list || []).map((s) => ({
+    id: s.id,
+    color: s.color,
+    width: Math.round(s.width * 100) / 100,
+    ...(s.isHighlighter ? { isHighlighter: true } : {}),
+    points: s.points.map((p) => ({ x: round1(p.x), y: round1(p.y) })),
+  }))
+}
+
+function parseStrokeList(rawList: unknown): ScratchpadStroke[] {
+  if (!Array.isArray(rawList)) return []
+  return rawList
+    .filter((s: any) => s && Array.isArray(s.points) && s.points.length > 0)
+    .map((s: any, idx: number) => ({
+      id: typeof s.id === 'string' && s.id ? s.id : `s_${idx}`,
+      color: typeof s.color === 'string' ? s.color : '#0f172a',
+      width: typeof s.width === 'number' && s.width > 0 ? s.width : 3,
+      ...(s.isHighlighter ? { isHighlighter: true } : {}),
+      points: s.points.map((p: any) => ({
+        x: Number.isFinite(p.x) ? p.x : 0,
+        y: Number.isFinite(p.y) ? p.y : 0,
+      })),
+    }))
+}
+
 /** 序列化矢量草稿为 v2:: 字符串（无内容且无旧底图时返回空串） */
 export function serializeScratchpadDoc(doc: ScratchpadDocV2): string {
   const hasStrokes = Array.isArray(doc.strokes) && doc.strokes.length > 0
+  const hasQuestionStrokes = Array.isArray(doc.questionStrokes) && doc.questionStrokes.length > 0
   const hasLegacy = Boolean(doc.legacyImage && doc.legacyImage.startsWith('data:image'))
-  if (!hasStrokes && !hasLegacy) return ''
+  if (!hasStrokes && !hasQuestionStrokes && !hasLegacy) return ''
 
   const compact: ScratchpadDocV2 = {
     version: 2,
-    strokes: (doc.strokes || []).map((s) => ({
-      id: s.id,
-      color: s.color,
-      width: Math.round(s.width * 100) / 100,
-      ...(s.isHighlighter ? { isHighlighter: true } : {}),
-      points: s.points.map((p) => ({ x: round1(p.x), y: round1(p.y) })),
-    })),
+    strokes: compactStrokeList(doc.strokes),
+    ...(hasQuestionStrokes ? { questionStrokes: compactStrokeList(doc.questionStrokes) } : {}),
     viewport: {
       x: round1(doc.viewport?.x || 0),
       y: round1(doc.viewport?.y || 0),
@@ -385,27 +409,17 @@ export function serializeScratchpadDoc(doc: ScratchpadDocV2): string {
 /** 解析草稿字符串（兼容 v2:: 矢量文档、旧版 PNG base64 与空字符串） */
 export function parseScratchpadDoc(raw?: string): ScratchpadDocV2 {
   if (!raw || typeof raw !== 'string') {
-    return { version: 2, strokes: [], viewport: { ...DEFAULT_VIEWPORT } }
+    return { version: 2, strokes: [], questionStrokes: [], viewport: { ...DEFAULT_VIEWPORT } }
   }
 
   if (raw.startsWith(SCRATCHPAD_V2_PREFIX)) {
     try {
       const parsed = JSON.parse(raw.slice(SCRATCHPAD_V2_PREFIX.length)) as Partial<ScratchpadDocV2>
-      if (parsed && parsed.version === 2 && Array.isArray(parsed.strokes)) {
+      if (parsed && parsed.version === 2 && (Array.isArray(parsed.strokes) || Array.isArray(parsed.questionStrokes))) {
         return {
           version: 2,
-          strokes: parsed.strokes
-            .filter((s) => s && Array.isArray(s.points) && s.points.length > 0)
-            .map((s, idx) => ({
-              id: typeof s.id === 'string' && s.id ? s.id : `s_${idx}`,
-              color: typeof s.color === 'string' ? s.color : '#0f172a',
-              width: typeof s.width === 'number' && s.width > 0 ? s.width : 3,
-              ...(s.isHighlighter ? { isHighlighter: true } : {}),
-              points: s.points.map((p) => ({
-                x: Number.isFinite(p.x) ? p.x : 0,
-                y: Number.isFinite(p.y) ? p.y : 0,
-              })),
-            })),
+          strokes: parseStrokeList(parsed.strokes),
+          questionStrokes: parseStrokeList(parsed.questionStrokes),
           viewport: {
             x: Number.isFinite(parsed.viewport?.x) ? Number(parsed.viewport?.x) : 0,
             y: Number.isFinite(parsed.viewport?.y) ? Number(parsed.viewport?.y) : 0,
@@ -419,17 +433,18 @@ export function parseScratchpadDoc(raw?: string): ScratchpadDocV2 {
     } catch {
       // 解析异常则降级返回空文档
     }
-    return { version: 2, strokes: [], viewport: { ...DEFAULT_VIEWPORT } }
+    return { version: 2, strokes: [], questionStrokes: [], viewport: { ...DEFAULT_VIEWPORT } }
   }
 
   if (raw.startsWith('data:image')) {
     return {
       version: 2,
       strokes: [],
+      questionStrokes: [],
       viewport: { ...DEFAULT_VIEWPORT },
       legacyImage: raw,
     }
   }
 
-  return { version: 2, strokes: [], viewport: { ...DEFAULT_VIEWPORT } }
+  return { version: 2, strokes: [], questionStrokes: [], viewport: { ...DEFAULT_VIEWPORT } }
 }

@@ -1,4 +1,5 @@
 import React, { memo, useState, useEffect, useMemo } from 'react'
+import { createPortal } from 'react-dom'
 import ReactMarkdown from 'react-markdown'
 import remarkGfm from 'remark-gfm'
 import remarkMath from 'remark-math'
@@ -7,7 +8,7 @@ import rehypeKatex from 'rehype-katex'
 // 公式与代码高亮样式随渲染器按需加载，不再阻塞首屏
 import 'katex/dist/katex.min.css'
 import 'highlight.js/styles/github-dark.css'
-import { Copy, Check, ChevronDown, Sparkles } from 'lucide-react'
+import { Copy, Check, ChevronDown, Sparkles, ZoomIn, X } from 'lucide-react'
 
 let katexFontsWarmed = false
 function warmKatexFonts(onReady?: () => void) {
@@ -30,13 +31,32 @@ function warmKatexFonts(onReady?: () => void) {
 function MarkdownImageWithSkeleton({ src, alt, ...props }: { src: string; alt?: string; [k: string]: any }) {
   const [loaded, setLoaded] = useState(false)
   const [errored, setErrored] = useState(false)
+  const [lightboxOpen, setLightboxOpen] = useState(false)
+  const [lightboxScale, setLightboxScale] = useState<1 | 1.5 | 2>(1)
   const isExamFigure = src.startsWith('/images/exam-figures/')
+
+  useEffect(() => {
+    if (!lightboxOpen) return
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setLightboxOpen(false)
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [lightboxOpen])
+
   return (
     <span className="block my-3 text-center">
       <span
-        className={`relative inline-flex items-center justify-center max-w-full rounded-xl border border-cream-200 dark:border-slate-800 shadow-sm bg-white dark:bg-slate-900 overflow-hidden ${
+        onClick={() => {
+          if (loaded && !errored) {
+            setLightboxScale(1)
+            setLightboxOpen(true)
+          }
+        }}
+        title={loaded && !errored ? '点击高清放大查看整张图片' : undefined}
+        className={`group relative inline-flex items-center justify-center max-w-full rounded-xl border border-cream-200 dark:border-slate-800 shadow-sm bg-white dark:bg-slate-900 overflow-hidden ${
           !loaded && !errored ? 'min-w-[220px] min-h-[150px]' : ''
-        }`}
+        } ${loaded && !errored ? 'cursor-zoom-in' : ''}`}
       >
         {!loaded && !errored && (
           <span
@@ -61,14 +81,76 @@ function MarkdownImageWithSkeleton({ src, alt, ...props }: { src: string; alt?: 
             decoding="async"
             onLoad={() => setLoaded(true)}
             onError={() => setErrored(true)}
-            className={`inline-block max-w-full object-contain max-h-[520px] transition-opacity duration-200 ${
-              loaded ? 'opacity-100' : 'opacity-0'
-            }`}
+            className={`block w-auto h-auto max-w-full object-contain mx-auto transition-opacity duration-200 ${
+              isExamFigure ? 'sm:max-w-[min(100%,760px)]' : 'max-h-[680px]'
+            } ${loaded ? 'opacity-100' : 'opacity-0'}`}
             {...props}
           />
         )}
+        {loaded && !errored && (
+          <span className="pointer-events-none absolute right-2 bottom-2 px-1.5 py-0.5 rounded-md bg-slate-900/75 text-white text-[10px] font-medium flex items-center gap-1 opacity-85 sm:opacity-0 sm:group-hover:opacity-100 transition-opacity">
+            <ZoomIn className="w-3 h-3" />
+            <span>点击放大</span>
+          </span>
+        )}
       </span>
       {alt && <span className="block mt-1 text-xs text-slate-400 dark:text-slate-500 italic">{alt}</span>}
+
+      {lightboxOpen && typeof document !== 'undefined' && createPortal(
+        <div
+          className="fixed inset-0 z-[90] bg-slate-950/85 backdrop-blur-xs flex flex-col"
+          onClick={() => setLightboxOpen(false)}
+        >
+          <div
+            className="shrink-0 flex items-center justify-between gap-2 px-4 py-2.5 bg-slate-900/90 border-b border-white/10 text-white text-xs"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <span className="truncate font-medium text-slate-200">{alt || '高清原图查看'}</span>
+            <div className="flex items-center gap-1.5 shrink-0">
+              {([1, 1.5, 2] as const).map((ratio) => (
+                <button
+                  key={ratio}
+                  type="button"
+                  onClick={() => setLightboxScale(ratio)}
+                  className={`px-2 py-1 rounded-lg font-mono font-bold transition-colors cursor-pointer ${
+                    lightboxScale === ratio
+                      ? 'bg-indigo-600 text-white'
+                      : 'bg-white/10 text-slate-300 hover:bg-white/20'
+                  }`}
+                >
+                  {ratio}x
+                </button>
+              ))}
+              <button
+                type="button"
+                onClick={() => setLightboxOpen(false)}
+                className="ml-1 p-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-white cursor-pointer"
+                title="关闭大图查看 (Esc)"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+          </div>
+
+          <div
+            className="flex-1 min-h-0 overflow-auto p-3 sm:p-6 flex items-center justify-center"
+            onClick={() => setLightboxOpen(false)}
+          >
+            <img
+              src={src}
+              alt={alt || '高清原图'}
+              onClick={(e) => e.stopPropagation()}
+              style={
+                lightboxScale === 1
+                  ? undefined
+                  : { transform: `scale(${lightboxScale})`, transformOrigin: 'center center' }
+              }
+              className="max-w-full max-h-full object-contain rounded-lg bg-white shadow-2xl transition-transform duration-150"
+            />
+          </div>
+        </div>,
+        document.body
+      )}
     </span>
   )
 }

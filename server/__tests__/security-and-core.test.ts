@@ -1764,4 +1764,25 @@ describe('草稿本防误触与防误缩放引擎及 408 真题就地配图清�
     assert.ok(q201003?.question.includes('![选项 A～D 四棵线索二叉树（虚线为线索）](/images/exam-figures/cs408/2010-q3.png)'))
     assert.ok(q201003?.options?.every((o: string) => /^([A-D])\.\s*见上图/.test(o)))
   })
+
+  it('scratchpadGeometry: 支持原题区手写批注 questionStrokes 往返序列化并兼容旧版草稿', async () => {
+    const geom = await import('../../src/features/quiz/utils/scratchpadGeometry.js')
+    const onlyQuestionAnnotated = geom.serializeScratchpadDoc({
+      version: 2,
+      strokes: [],
+      questionStrokes: [
+        { id: 'qst_1', color: '#dc2626', width: 3, points: [{ x: 12.34, y: 45.67 }, { x: 88.91, y: 45.67 }] },
+      ],
+      viewport: { x: 0, y: 0, zoom: 1 },
+    })
+    assert.ok(onlyQuestionAnnotated.startsWith(geom.SCRATCHPAD_V2_PREFIX))
+    const parsed = geom.parseScratchpadDoc(onlyQuestionAnnotated)
+    assert.equal(parsed.strokes.length, 0)
+    assert.equal(parsed.questionStrokes?.length, 1)
+    assert.equal(parsed.questionStrokes?.[0]?.id, 'qst_1')
+
+    const legacyV2 = geom.parseScratchpadDoc('v2::{"version":2,"strokes":[{"id":"s1","color":"#0f172a","width":3,"points":[{"x":1,"y":2}]}],"viewport":{"x":0,"y":0,"zoom":1}}')
+    assert.equal(legacyV2.strokes.length, 1)
+    assert.deepEqual(legacyV2.questionStrokes, [])
+  })
 })

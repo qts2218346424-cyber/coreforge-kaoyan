@@ -21,6 +21,7 @@ import {
   Check,
   Lock,
   Unlock,
+  X,
 } from 'lucide-react'
 import {
   MIN_ZOOM,
@@ -53,6 +54,7 @@ export interface DoodleScratchpadCanvasProps {
   defaultHeight?: number
   questionPreview?: React.ReactNode
   defaultShowPreview?: boolean
+  onClose?: () => void
   onChange?: (dataUrl: string) => void
   onClear?: () => void
   className?: string
@@ -63,6 +65,7 @@ type ToolMode = 'pen' | 'eraser' | 'select' | 'pan'
 
 interface HistoryEntry {
   strokes: ScratchpadStroke[]
+  questionStrokes: ScratchpadStroke[]
   legacyImage?: string
 }
 
@@ -143,6 +146,7 @@ export default function DoodleScratchpadCanvas({
   defaultHeight = 360,
   questionPreview,
   defaultShowPreview = false,
+  onClose,
   onChange,
   onClear,
   className = '',
@@ -150,6 +154,8 @@ export default function DoodleScratchpadCanvas({
   const containerRef = useRef<HTMLDivElement>(null)
   const stageRef = useRef<HTMLDivElement>(null)
   const canvasRef = useRef<HTMLCanvasElement>(null)
+  const questionInnerRef = useRef<HTMLDivElement>(null)
+  const questionCanvasRef = useRef<HTMLCanvasElement>(null)
 
   // 核心绘图与工具状态
   const [toolMode, setToolMode] = useState<ToolMode>('pen')
@@ -159,7 +165,11 @@ export default function DoodleScratchpadCanvas({
   const [showGrid, setShowGrid] = useState(true)
   const [isFullscreen, setIsFullscreen] = useState(false)
   const [showPreview, setShowPreview] = useState<boolean>(defaultShowPreview)
+  const [previewHeight, setPreviewHeight] = useState<number>(240)
+  const [previewExpanded, setPreviewExpanded] = useState<boolean>(false)
+  const [questionAnnotateMode, setQuestionAnnotateMode] = useState<'draw' | 'scroll'>('draw')
   const [panelHeight, setPanelHeight] = useState<number>(defaultHeight)
+  const [visualBox, setVisualBox] = useState<{ top: number; left: number; width: number; height: number } | null>(null)
   // 防误缩放（默认锁定手势/滚轮缩放，杜绝动不动乱缩放）与防误触仅手写笔模式
   const [zoomLocked, setZoomLocked] = useState<boolean>(() => {
     try {
@@ -180,6 +190,7 @@ export default function DoodleScratchpadCanvas({
 
   // 无界矢量数据状态
   const [strokes, setStrokes] = useState<ScratchpadStroke[]>([])
+  const [questionStrokes, setQuestionStrokes] = useState<ScratchpadStroke[]>([])
   const [viewport, setViewport] = useState<ScratchpadViewport>({ x: 0, y: 0, zoom: 1 })
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set())
   const [undoStack, setUndoStack] = useState<HistoryEntry[]>([])
@@ -191,11 +202,13 @@ export default function DoodleScratchpadCanvas({
 
   // 高频交互 Ref 镜像，保证 60-120fps 绘制不卡顿
   const strokesRef = useRef<ScratchpadStroke[]>([])
+  const questionStrokesRef = useRef<ScratchpadStroke[]>([])
   const viewportRef = useRef<ScratchpadViewport>({ x: 0, y: 0, zoom: 1 })
   const legacyImageRef = useRef<string | undefined>(undefined)
   const legacyHtmlImgRef = useRef<HTMLImageElement | null>(null)
   const selectedIdsRef = useRef<Set<string>>(new Set())
   const activeStrokeRef = useRef<ScratchpadStroke | null>(null)
+  const activeQuestionStrokeRef = useRef<ScratchpadStroke | null>(null)
   const lassoRectRef = useRef<ScratchpadBounds | null>(null)
   const toolModeRef = useRef<ToolMode>('pen')
   const spacePressedRef = useRef<boolean>(false)
@@ -206,8 +219,15 @@ export default function DoodleScratchpadCanvas({
   const lastEmittedRef = useRef<string | undefined>(undefined)
   const lastQuestionIdRef = useRef<string>('')
   const rafIdRef = useRef<number | null>(null)
+  const questionRafIdRef = useRef<number | null>(null)
   const clearConfirmTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
   const lockedHintTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+
+  const questionPointersRef = useRef<
+    Map<number, { pt: Point; pointerType: string; downAt: number; totalDist: number }>
+  >(new Map())
+  const questionActivePenIdRef = useRef<number | null>(null)
+  const questionPointerModeRef = useRef<'none' | 'draw' | 'erase'>('none')
 
   // 指针交互控制（单指绘写 / 框选 / 平移 / 橡皮 / 双指平移与可控缩放 / 掌压屏蔽）
   const activePointersRef = useRef<
@@ -373,19 +393,51 @@ export default function DoodleScratchpadCanvas({
   useEffect(() => {
     return () => {
       if (rafIdRef.current !== null) cancelAnimationFrame(rafIdRef.current)
+      if (questionRafIdRef.current !== null) cancelAnimationFrame(questionRafIdRef.current)
     }
   }, [])
+
+  // 原题批注画布重绘
+  const drawQuestionFrame = useCallback(() => {
+    questionRafIdRef.current = null
+    const canvas = questionCanvasRef.current
+    if (!canvas) return
+    const ctx = canvas.getContext('2d')
+    if (!ctx) return
+
+    const dpr = window.devicePixelRatio || 1
+    const viewW = canvas.width / dpr
+    const viewH = canvas.height / dpr
+    if (viewW <= 0 || viewH <= 0) return
+
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
+    ctx.clearRect(0, 0, viewW, viewH)
+
+    for (const s of questionStrokesRef.current) {
+      drawSmoothStroke(ctx, s, 1, false)
+    }
+    if (activeQuestionStrokeRef.current) {
+      drawSmoothStroke(ctx, activeQuestionStrokeRef.current, 1, false)
+    }
+  }, [])
+
+  const scheduleQuestionRedraw = useCallback(() => {
+    if (questionRafIdRef.current !== null) return
+    questionRafIdRef.current = requestAnimationFrame(drawQuestionFrame)
+  }, [drawQuestionFrame])
 
   // 同步外部文档持久化输出
   const emitDocChange = useCallback(
     (
       nextStrokes: ScratchpadStroke[],
       nextVp: ScratchpadViewport,
-      nextLegacy?: string
+      nextLegacy?: string,
+      nextQuestionStrokes: ScratchpadStroke[] = questionStrokesRef.current,
     ) => {
       const serialized = serializeScratchpadDoc({
         version: 2,
         strokes: nextStrokes,
+        questionStrokes: nextQuestionStrokes,
         viewport: nextVp,
         legacyImage: nextLegacy,
       })
@@ -407,6 +459,7 @@ export default function DoodleScratchpadCanvas({
       if (recordUndo) {
         const snap: HistoryEntry = {
           strokes: strokesRef.current,
+          questionStrokes: questionStrokesRef.current,
           legacyImage: legacyImageRef.current,
         }
         setUndoStack((prev) => {
@@ -420,10 +473,35 @@ export default function DoodleScratchpadCanvas({
       strokesRef.current = nextStrokes
       legacyImageRef.current = nextLegacy
       setStrokes(nextStrokes)
-      emitDocChange(nextStrokes, viewportRef.current, nextLegacy)
+      emitDocChange(nextStrokes, viewportRef.current, nextLegacy, questionStrokesRef.current)
       scheduleRedraw()
     },
     [emitDocChange, scheduleRedraw]
+  )
+
+  // 提交原题区批注编辑（共用同一撤销/重做历史与持久化文档）
+  const commitQuestionEdit = useCallback(
+    (nextQuestionStrokes: ScratchpadStroke[], recordUndo = true) => {
+      if (recordUndo) {
+        const snap: HistoryEntry = {
+          strokes: strokesRef.current,
+          questionStrokes: questionStrokesRef.current,
+          legacyImage: legacyImageRef.current,
+        }
+        setUndoStack((prev) => {
+          const next = [...prev, snap]
+          if (next.length > 40) next.shift()
+          return next
+        })
+        setRedoStack([])
+      }
+
+      questionStrokesRef.current = nextQuestionStrokes
+      setQuestionStrokes(nextQuestionStrokes)
+      emitDocChange(strokesRef.current, viewportRef.current, legacyImageRef.current, nextQuestionStrokes)
+      scheduleQuestionRedraw()
+    },
+    [emitDocChange, scheduleQuestionRedraw]
   )
 
   // 更新视口（平移或缩放画面）
@@ -437,8 +515,13 @@ export default function DoodleScratchpadCanvas({
       viewportRef.current = clamped
       setViewport(clamped)
       scheduleRedraw()
-      if (persist && (strokesRef.current.length > 0 || legacyImageRef.current)) {
-        emitDocChange(strokesRef.current, clamped, legacyImageRef.current)
+      if (
+        persist &&
+        (strokesRef.current.length > 0 ||
+          questionStrokesRef.current.length > 0 ||
+          legacyImageRef.current)
+      ) {
+        emitDocChange(strokesRef.current, clamped, legacyImageRef.current, questionStrokesRef.current)
       }
     },
     [emitDocChange, scheduleRedraw]
@@ -457,13 +540,16 @@ export default function DoodleScratchpadCanvas({
 
     const doc = parseScratchpadDoc(initialDataUrl)
     strokesRef.current = doc.strokes
+    questionStrokesRef.current = doc.questionStrokes || []
     viewportRef.current = doc.viewport
     legacyImageRef.current = doc.legacyImage
     selectedIdsRef.current = new Set()
     activeStrokeRef.current = null
+    activeQuestionStrokeRef.current = null
     lassoRectRef.current = null
 
     setStrokes(doc.strokes)
+    setQuestionStrokes(doc.questionStrokes || [])
     setViewport(doc.viewport)
     setSelectedIds(new Set())
     setUndoStack([])
@@ -480,7 +566,8 @@ export default function DoodleScratchpadCanvas({
       legacyHtmlImgRef.current = null
       scheduleRedraw()
     }
-  }, [questionId, initialDataUrl, scheduleRedraw])
+    scheduleQuestionRedraw()
+  }, [questionId, initialDataUrl, scheduleRedraw, scheduleQuestionRedraw])
 
   // 监测舞台尺寸变化与 DPR 适配
   const syncCanvasResolution = useCallback(() => {
@@ -521,11 +608,86 @@ export default function DoodleScratchpadCanvas({
       window.removeEventListener('resize', handleWinResize)
       if (ro) ro.disconnect()
     }
-  }, [syncCanvasResolution, isFullscreen, showPreview, panelHeight])
+  }, [syncCanvasResolution, isFullscreen, showPreview, panelHeight, previewHeight, previewExpanded])
 
-  // 键盘空格抓手快捷键
+  // 原题区批注画布分辨率与高度同步（随原题内容和配图撑开自适应）
+  const syncQuestionCanvasResolution = useCallback(() => {
+    const inner = questionInnerRef.current
+    const canvas = questionCanvasRef.current
+    if (!inner || !canvas) return
+
+    const w = Math.floor(inner.clientWidth)
+    const h = Math.floor(Math.max(inner.scrollHeight, inner.clientHeight))
+    if (w <= 0 || h <= 0) return
+
+    const dpr = window.devicePixelRatio || 1
+    const targetW = Math.floor(w * dpr)
+    const targetH = Math.floor(h * dpr)
+
+    if (canvas.width !== targetW || canvas.height !== targetH) {
+      canvas.width = targetW
+      canvas.height = targetH
+      canvas.style.width = `${w}px`
+      canvas.style.height = `${h}px`
+    }
+    scheduleQuestionRedraw()
+  }, [scheduleQuestionRedraw])
+
+  useEffect(() => {
+    if (!showPreview || !questionPreview) return
+    syncQuestionCanvasResolution()
+    let ro: ResizeObserver | null = null
+    if (typeof ResizeObserver !== 'undefined' && questionInnerRef.current) {
+      ro = new ResizeObserver(() => syncQuestionCanvasResolution())
+      ro.observe(questionInnerRef.current)
+    }
+    return () => {
+      if (ro) ro.disconnect()
+    }
+  }, [showPreview, questionPreview, syncQuestionCanvasResolution, questionId, isFullscreen])
+
+  // 全屏模式下锁定 visualViewport，彻底避免外层往外缩放后按钮溢出屏幕外
+  useEffect(() => {
+    if (!isFullscreen || typeof window === 'undefined') {
+      setVisualBox(null)
+      return
+    }
+    const syncVisual = () => {
+      const vv = window.visualViewport
+      if (vv) {
+        setVisualBox({
+          top: Math.round(vv.offsetTop),
+          left: Math.round(vv.offsetLeft),
+          width: Math.round(vv.width),
+          height: Math.round(vv.height),
+        })
+      } else {
+        setVisualBox({
+          top: 0,
+          left: 0,
+          width: window.innerWidth,
+          height: window.innerHeight,
+        })
+      }
+    }
+    syncVisual()
+    window.visualViewport?.addEventListener('resize', syncVisual)
+    window.visualViewport?.addEventListener('scroll', syncVisual)
+    window.addEventListener('resize', syncVisual)
+    return () => {
+      window.visualViewport?.removeEventListener('resize', syncVisual)
+      window.visualViewport?.removeEventListener('scroll', syncVisual)
+      window.removeEventListener('resize', syncVisual)
+    }
+  }, [isFullscreen])
+
+  // 键盘空格抓手与 Esc 退出全屏
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && isFullscreen) {
+        setIsFullscreen(false)
+        return
+      }
       if (
         e.code === 'Space' &&
         !['INPUT', 'TEXTAREA'].includes((e.target as HTMLElement)?.tagName || '')
@@ -545,7 +707,7 @@ export default function DoodleScratchpadCanvas({
       window.removeEventListener('keydown', onKeyDown)
       window.removeEventListener('keyup', onKeyUp)
     }
-  }, [])
+  }, [isFullscreen])
 
   // 原生滚轮交互（普通滚轮默认平滑移动演算纸，不再乱缩放；仅 Ctrl/Meta+滚轮且未锁缩放时执行缩放）
   useEffect(() => {
@@ -910,7 +1072,7 @@ export default function DoodleScratchpadCanvas({
       if (!isCancel && strokesRef.current !== snapshotStrokes) {
         // 撤销快照用移动前笔画
         setUndoStack((prev) => {
-          const next = [...prev, { strokes: snapshotStrokes, legacyImage: legacyImageRef.current }]
+          const next = [...prev, { strokes: snapshotStrokes, questionStrokes: questionStrokesRef.current, legacyImage: legacyImageRef.current }]
           if (next.length > 40) next.shift()
           return next
         })
@@ -953,16 +1115,23 @@ export default function DoodleScratchpadCanvas({
     const prevEntry = nextUndo.pop()!
     setRedoStack((r) => [
       ...r,
-      { strokes: strokesRef.current, legacyImage: legacyImageRef.current },
+      {
+        strokes: strokesRef.current,
+        questionStrokes: questionStrokesRef.current,
+        legacyImage: legacyImageRef.current,
+      },
     ])
     setUndoStack(nextUndo)
     strokesRef.current = prevEntry.strokes
+    questionStrokesRef.current = prevEntry.questionStrokes
     legacyImageRef.current = prevEntry.legacyImage
     selectedIdsRef.current = new Set()
     setStrokes(prevEntry.strokes)
+    setQuestionStrokes(prevEntry.questionStrokes)
     setSelectedIds(new Set())
-    emitDocChange(prevEntry.strokes, viewportRef.current, prevEntry.legacyImage)
+    emitDocChange(prevEntry.strokes, viewportRef.current, prevEntry.legacyImage, prevEntry.questionStrokes)
     scheduleRedraw()
+    scheduleQuestionRedraw()
   }
 
   // 重做
@@ -972,21 +1141,34 @@ export default function DoodleScratchpadCanvas({
     const redoEntry = nextRedo.pop()!
     setUndoStack((u) => [
       ...u,
-      { strokes: strokesRef.current, legacyImage: legacyImageRef.current },
+      {
+        strokes: strokesRef.current,
+        questionStrokes: questionStrokesRef.current,
+        legacyImage: legacyImageRef.current,
+      },
     ])
     setRedoStack(nextRedo)
     strokesRef.current = redoEntry.strokes
+    questionStrokesRef.current = redoEntry.questionStrokes
     legacyImageRef.current = redoEntry.legacyImage
     selectedIdsRef.current = new Set()
     setStrokes(redoEntry.strokes)
+    setQuestionStrokes(redoEntry.questionStrokes)
     setSelectedIds(new Set())
-    emitDocChange(redoEntry.strokes, viewportRef.current, redoEntry.legacyImage)
+    emitDocChange(redoEntry.strokes, viewportRef.current, redoEntry.legacyImage, redoEntry.questionStrokes)
     scheduleRedraw()
+    scheduleQuestionRedraw()
   }
 
-  // 清空整张草稿纸（两段防误触确认）
+  // 清空整张草稿纸（两段防误触确认，支持同时清空下白板与原题批注）
   const handleClear = () => {
-    if (strokesRef.current.length === 0 && !legacyImageRef.current) return
+    if (
+      strokesRef.current.length === 0 &&
+      questionStrokesRef.current.length === 0 &&
+      !legacyImageRef.current
+    ) {
+      return
+    }
     if (!clearConfirmPending) {
       setClearConfirmPending(true)
       if (clearConfirmTimerRef.current) clearTimeout(clearConfirmTimerRef.current)
@@ -998,9 +1180,152 @@ export default function DoodleScratchpadCanvas({
     selectedIdsRef.current = new Set()
     setSelectedIds(new Set())
     legacyHtmlImgRef.current = null
+    questionStrokesRef.current = []
+    setQuestionStrokes([])
     commitEdit([], undefined, true)
     applyViewport({ x: 0, y: 0, zoom: 1 }, true)
+    scheduleQuestionRedraw()
     onClear?.()
+  }
+
+  const handleClearQuestionOnly = () => {
+    if (questionStrokesRef.current.length === 0) return
+    commitQuestionEdit([], true)
+  }
+
+  // 原题批注画布事件（与下方演算纸共享笔色、粗细、橡皮、防误触及手写笔优先）
+  const getQuestionPt = (clientX: number, clientY: number): Point => {
+    const canvas = questionCanvasRef.current
+    if (!canvas) return { x: 0, y: 0 }
+    const rect = canvas.getBoundingClientRect()
+    return { x: clientX - rect.left, y: clientY - rect.top }
+  }
+
+  const handleQuestionPointerDown = (e: React.PointerEvent<HTMLCanvasElement>) => {
+    if (questionAnnotateMode !== 'draw') return
+    if (isPalmTouchEvent(e.pointerType, e.width, e.height)) return
+    if (e.pointerType === 'pen') {
+      questionActivePenIdRef.current = e.pointerId
+      if (!palmRejectRef.current) {
+        palmRejectRef.current = true
+        setPalmRejectOnlyPen(true)
+        showTemporaryHint('已自动开启「仅笔书写」防掌压误触')
+      }
+    }
+    if (
+      questionActivePenIdRef.current !== null &&
+      questionActivePenIdRef.current !== e.pointerId &&
+      e.pointerType === 'touch'
+    ) {
+      return
+    }
+    if (palmRejectRef.current && e.pointerType === 'touch') {
+      return
+    }
+
+    try {
+      e.currentTarget.setPointerCapture(e.pointerId)
+    } catch {}
+    const pt = getQuestionPt(e.clientX, e.clientY)
+    questionPointersRef.current.set(e.pointerId, {
+      pt,
+      pointerType: e.pointerType,
+      downAt: Date.now(),
+      totalDist: 0,
+    })
+
+    if (toolModeRef.current === 'eraser') {
+      questionPointerModeRef.current = 'erase'
+      const remaining = questionStrokesRef.current.filter((s) => !hitTestStroke(s, pt, 12))
+      if (remaining.length !== questionStrokesRef.current.length) {
+        commitQuestionEdit(remaining, true)
+      }
+      return
+    }
+
+    questionPointerModeRef.current = 'draw'
+    const isHL = currentColor.includes('rgba')
+    activeQuestionStrokeRef.current = {
+      id: makeStrokeId(),
+      color: currentColor,
+      width: strokeWidth,
+      ...(isHL ? { isHighlighter: true } : {}),
+      points: [pt],
+    }
+    scheduleQuestionRedraw()
+  }
+
+  const handleQuestionPointerMove = (e: React.PointerEvent<HTMLCanvasElement>) => {
+    const pt = getQuestionPt(e.clientX, e.clientY)
+    const info = questionPointersRef.current.get(e.pointerId)
+    if (info) {
+      const step = Math.hypot(pt.x - info.pt.x, pt.y - info.pt.y)
+      questionPointersRef.current.set(e.pointerId, { ...info, pt, totalDist: info.totalDist + step })
+    }
+    if (questionPointerModeRef.current === 'erase') {
+      const remaining = questionStrokesRef.current.filter((s) => !hitTestStroke(s, pt, 12))
+      if (remaining.length !== questionStrokesRef.current.length) {
+        commitQuestionEdit(remaining, false)
+      }
+      return
+    }
+    if (questionPointerModeRef.current === 'draw' && activeQuestionStrokeRef.current) {
+      const pts = activeQuestionStrokeRef.current.points
+      const last = pts[pts.length - 1]
+      if (!last || Math.hypot(pt.x - last.x, pt.y - last.y) >= 1.2) {
+        pts.push(pt)
+        scheduleQuestionRedraw()
+      }
+    }
+  }
+
+  const handleQuestionPointerEnd = (e: React.PointerEvent<HTMLCanvasElement>, isCancel = false) => {
+    const info = questionPointersRef.current.get(e.pointerId)
+    questionPointersRef.current.delete(e.pointerId)
+    if (questionActivePenIdRef.current === e.pointerId) {
+      questionActivePenIdRef.current = null
+    }
+    try {
+      e.currentTarget.releasePointerCapture(e.pointerId)
+    } catch {}
+
+    if (questionPointerModeRef.current === 'draw' && activeQuestionStrokeRef.current) {
+      const finished = activeQuestionStrokeRef.current
+      activeQuestionStrokeRef.current = null
+      questionPointerModeRef.current = 'none'
+      const elapsed = info ? Date.now() - info.downAt : 999
+      const totalDist = info ? info.totalDist : 999
+      if ((isCancel && e.pointerType === 'touch') || (e.pointerType === 'touch' && elapsed < 90 && totalDist < 3)) {
+        scheduleQuestionRedraw()
+        return
+      }
+      commitQuestionEdit([...questionStrokesRef.current, finished], true)
+      return
+    }
+    questionPointerModeRef.current = 'none'
+  }
+
+  // 原题区底部拖拽调节高度
+  const handlePreviewResizeStart = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (isPalmTouchEvent(e.pointerType, e.width, e.height)) return
+    e.preventDefault()
+    const startY = e.clientY
+    const startH = previewExpanded ? Math.max(previewHeight, 340) : previewHeight
+    setPreviewExpanded(false)
+    const onMove = (ev: PointerEvent) => {
+      if (Math.abs(ev.clientY - startY) < 4) return
+      const maxAllow = isFullscreen && visualBox ? Math.max(240, Math.round(visualBox.height * 0.68)) : 520
+      const nextH = Math.max(110, Math.min(maxAllow, Math.round(startH + (ev.clientY - startY))))
+      setPreviewHeight(nextH)
+    }
+    const onUp = () => {
+      window.removeEventListener('pointermove', onMove)
+      window.removeEventListener('pointerup', onUp)
+      window.removeEventListener('pointercancel', onUp)
+    }
+    window.addEventListener('pointermove', onMove)
+    window.addEventListener('pointerup', onUp)
+    window.addEventListener('pointercancel', onUp)
   }
 
   // 画面缩放（相对当前视窗中心）
@@ -1176,27 +1501,29 @@ export default function DoodleScratchpadCanvas({
           ? 'cursor-default'
           : 'cursor-crosshair'
 
-  const stageHeightStyle = isFullscreen
-    ? questionPreview && showPreview
-      ? 'max(300px, calc(100vh - 375px))'
-      : 'calc(100vh - 165px)'
-    : `${panelHeight}px`
+  const resolvedPreviewHeight = isFullscreen
+    ? previewExpanded
+      ? Math.max(260, Math.round((visualBox?.height || 760) * 0.62))
+      : Math.min(previewHeight, Math.max(180, Math.round((visualBox?.height || 760) * 0.45)))
+    : previewExpanded
+      ? 420
+      : previewHeight
 
   const boardContent = (
     <div
       ref={containerRef}
       tabIndex={-1}
       className={`relative flex flex-col rounded-2xl border border-slate-200/90 bg-white shadow-xs overflow-hidden outline-none ${
-        isFullscreen ? 'fixed inset-2 sm:inset-4 z-[70] shadow-2xl border-slate-300' : ''
+        isFullscreen ? 'w-full h-full min-h-0 min-w-0 shadow-2xl border-slate-300' : ''
       } ${className}`}
     >
-      {/* 顶部第 1 排：绘画工具、颜色、粗细、框选/抓手、撤销重做、全屏 */}
-      <div className="flex flex-wrap items-center justify-between gap-1.5 px-2 py-1.5 bg-slate-50/95 border-b border-slate-200/80 text-xs select-none">
-        <div className="flex flex-wrap items-center gap-1">
+      {/* 顶部第 1 排：左侧可横滑工具栏 + 右侧永远固定可见的操作组（永不因页面缩放挤出屏幕） */}
+      <div className="shrink-0 flex items-center justify-between gap-1.5 px-2 py-1.5 bg-slate-50/95 border-b border-slate-200/80 text-xs select-none min-w-0">
+        <div className="flex items-center gap-1 overflow-x-auto no-scrollbar min-w-0 flex-1">
           <button
             type="button"
             onClick={() => setToolMode('pen')}
-            className={`p-1.5 rounded-lg border transition-all cursor-pointer ${
+            className={`p-1.5 rounded-lg border transition-all cursor-pointer shrink-0 ${
               toolMode === 'pen'
                 ? 'bg-white border-indigo-300 shadow-xs text-indigo-600 font-bold'
                 : 'border-transparent text-slate-500 hover:text-slate-800'
@@ -1207,7 +1534,7 @@ export default function DoodleScratchpadCanvas({
           </button>
 
           {/* 4色笔 */}
-          <div className="flex items-center gap-1 px-1 py-0.5 rounded-lg bg-white/90 border border-slate-200/70">
+          <div className="flex items-center gap-1 px-1 py-0.5 rounded-lg bg-white/90 border border-slate-200/70 shrink-0">
             {COLOR_OPTIONS.map((c) => (
               <button
                 key={c.color}
@@ -1227,7 +1554,7 @@ export default function DoodleScratchpadCanvas({
           </div>
 
           {/* 笔触粗细 */}
-          <div className="flex items-center gap-0.5 px-0.5 py-0.5 rounded-lg bg-white/90 border border-slate-200/70">
+          <div className="flex items-center gap-0.5 px-0.5 py-0.5 rounded-lg bg-white/90 border border-slate-200/70 shrink-0">
             {STROKE_WIDTHS.map((s) => (
               <button
                 key={s.width}
@@ -1250,7 +1577,7 @@ export default function DoodleScratchpadCanvas({
           <button
             type="button"
             onClick={() => setToolMode('eraser')}
-            className={`p-1.5 rounded-lg border transition-all cursor-pointer ${
+            className={`p-1.5 rounded-lg border transition-all cursor-pointer shrink-0 ${
               toolMode === 'eraser'
                 ? 'bg-rose-50 border-rose-300 text-rose-600 shadow-xs font-bold'
                 : 'border-transparent text-slate-500 hover:text-slate-800'
@@ -1263,7 +1590,7 @@ export default function DoodleScratchpadCanvas({
           <button
             type="button"
             onClick={() => setToolMode('select')}
-            className={`px-1.5 py-1 rounded-lg border transition-all cursor-pointer flex items-center gap-1 text-[11px] font-semibold ${
+            className={`px-1.5 py-1 rounded-lg border transition-all cursor-pointer flex items-center gap-1 text-[11px] font-semibold shrink-0 ${
               toolMode === 'select'
                 ? 'bg-blue-50 border-blue-300 text-blue-700 shadow-xs'
                 : 'border-transparent text-slate-500 hover:text-slate-800'
@@ -1277,7 +1604,7 @@ export default function DoodleScratchpadCanvas({
           <button
             type="button"
             onClick={() => setToolMode('pan')}
-            className={`px-1.5 py-1 rounded-lg border transition-all cursor-pointer flex items-center gap-1 text-[11px] font-semibold ${
+            className={`px-1.5 py-1 rounded-lg border transition-all cursor-pointer flex items-center gap-1 text-[11px] font-semibold shrink-0 ${
               toolMode === 'pan' || spacePressed
                 ? 'bg-amber-50 border-amber-300 text-amber-700 shadow-xs'
                 : 'border-transparent text-slate-500 hover:text-slate-800'
@@ -1289,8 +1616,8 @@ export default function DoodleScratchpadCanvas({
           </button>
         </div>
 
-        {/* 右侧编辑组：撤销、重做、清空、全屏 */}
-        <div className="flex items-center gap-1">
+        {/* 右侧编辑组：永远锁定可见（shrink-0），绝不被挤出屏幕 */}
+        <div className="flex items-center gap-1 shrink-0">
           <button
             type="button"
             onClick={handleUndo}
@@ -1325,17 +1652,35 @@ export default function DoodleScratchpadCanvas({
           <button
             type="button"
             onClick={() => setIsFullscreen((v) => !v)}
-            className="p-1.5 rounded-lg text-slate-600 hover:text-slate-900 hover:bg-white transition-all cursor-pointer"
-            title={isFullscreen ? '退出全屏' : '全屏演草纸'}
+            className={`rounded-lg border transition-all cursor-pointer flex items-center gap-1 text-[11px] font-semibold shrink-0 ${
+              isFullscreen
+                ? 'px-2 py-1 bg-indigo-600 border-indigo-600 text-white shadow-xs'
+                : 'p-1.5 border-transparent text-slate-600 hover:text-slate-900 hover:bg-white'
+            }`}
+            title={isFullscreen ? '退出全屏演草纸 (Esc)' : '全屏演草纸'}
           >
             {isFullscreen ? <Minimize2 className="w-3.5 h-3.5" /> : <Maximize2 className="w-3.5 h-3.5" />}
+            {isFullscreen && <span>收起</span>}
           </button>
+          {onClose && (
+            <button
+              type="button"
+              onClick={() => {
+                if (isFullscreen) setIsFullscreen(false)
+                onClose()
+              }}
+              className="p-1.5 rounded-lg border border-slate-200 bg-white text-slate-500 hover:text-slate-900 hover:bg-slate-100 transition-all cursor-pointer shrink-0"
+              title="关闭草稿面板"
+            >
+              <X className="w-3.5 h-3.5" />
+            </button>
+          )}
         </div>
       </div>
 
-      {/* 顶部第 2 排：双轨缩放控制栏（相对/绝对画面缩放 + 已写字迹缩放 + 向下延展） */}
-      <div className="flex flex-wrap items-center justify-between gap-1.5 px-2 py-1 bg-white border-b border-slate-200/75 text-[11px] select-none">
-        <div className="flex flex-wrap items-center gap-1">
+      {/* 顶部第 2 排：双轨缩放控制栏（支持横向滑动防止小屏撑爆） */}
+      <div className="shrink-0 flex items-center justify-between gap-1.5 px-2 py-1 bg-white border-b border-slate-200/75 text-[11px] select-none min-w-0">
+        <div className="flex items-center gap-1 overflow-x-auto no-scrollbar min-w-0 flex-1">
           {/* 画面视口缩放（支持绝对 1:1 与相对全稿适配） */}
           <div
             className="inline-flex items-center rounded-lg bg-slate-100/90 border border-slate-200/70 p-0.5"
@@ -1489,22 +1834,104 @@ export default function DoodleScratchpadCanvas({
         </div>
       </div>
 
-      {/* 清晰原题速览区 */}
+      {/* 清晰原题速览与直接在原题上涂画批注区 */}
       {questionPreview && showPreview && (
-        <div
-          className={`border-b border-slate-200 bg-white px-3.5 py-2.5 overflow-y-auto text-slate-900 select-text shadow-2xs ${
-            isFullscreen ? 'max-h-[26vh]' : 'max-h-[24dvh]'
-          }`}
-        >
-          {questionPreview}
+        <div className="shrink-0 flex flex-col border-b border-slate-200 bg-white">
+          <div className="flex flex-wrap items-center justify-between gap-1.5 px-2.5 py-1 bg-indigo-50/60 border-b border-indigo-100 text-[11px] select-none">
+            <div className="flex items-center gap-1">
+              <div className="inline-flex rounded-lg bg-white border border-indigo-200/80 p-0.5">
+                <button
+                  type="button"
+                  onClick={() => setQuestionAnnotateMode('draw')}
+                  className={`px-2 py-0.5 rounded font-semibold transition-all cursor-pointer ${
+                    questionAnnotateMode === 'draw'
+                      ? 'bg-indigo-600 text-white shadow-2xs'
+                      : 'text-slate-600 hover:text-slate-900'
+                  }`}
+                  title="直接在原题字面和配图上进行手写批注、画辅助线、圈重点"
+                >
+                  ✏️ 题面直接写
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setQuestionAnnotateMode('scroll')}
+                  className={`px-2 py-0.5 rounded font-semibold transition-all cursor-pointer ${
+                    questionAnnotateMode === 'scroll'
+                      ? 'bg-indigo-600 text-white shadow-2xs'
+                      : 'text-slate-600 hover:text-slate-900'
+                  }`}
+                  title="滚动长题或点击配图放大看细节（批注已安全保留）"
+                >
+                  📖 滚动/看图
+                </button>
+              </div>
+              {questionStrokes.length > 0 && (
+                <button
+                  type="button"
+                  onClick={handleClearQuestionOnly}
+                  className="px-2 py-0.5 rounded-lg border border-rose-200 bg-white text-rose-600 hover:bg-rose-50 font-semibold cursor-pointer"
+                  title="仅清除原题面上的标注，下方演草纸内容完整保留"
+                >
+                  清题面标注 ({questionStrokes.length})
+                </button>
+              )}
+            </div>
+
+            <button
+              type="button"
+              onClick={() => setPreviewExpanded((v) => !v)}
+              className="px-2 py-0.5 rounded-lg border border-indigo-200/80 bg-white text-indigo-700 hover:bg-indigo-50 font-semibold cursor-pointer"
+              title={previewExpanded ? '还原原题区域高度' : '展开原题高度，便于完整看图和读长题'}
+            >
+              {previewExpanded ? '收起题面' : '展开大题面'}
+            </button>
+          </div>
+
+          <div
+            className="relative overflow-y-auto text-slate-900 shadow-2xs"
+            style={{ height: `${resolvedPreviewHeight}px` }}
+          >
+            <div ref={questionInnerRef} className="relative min-h-full px-3.5 py-2.5 select-text">
+              {questionPreview}
+              <canvas
+                ref={questionCanvasRef}
+                onPointerDown={handleQuestionPointerDown}
+                onPointerMove={handleQuestionPointerMove}
+                onPointerUp={(e) => handleQuestionPointerEnd(e, false)}
+                onPointerCancel={(e) => handleQuestionPointerEnd(e, true)}
+                onContextMenu={(e) => e.preventDefault()}
+                className={`absolute inset-0 z-10 ${
+                  questionAnnotateMode === 'draw'
+                    ? toolMode === 'eraser'
+                      ? 'cursor-cell'
+                      : 'cursor-crosshair'
+                    : 'pointer-events-none'
+                }`}
+                style={{
+                  touchAction:
+                    questionAnnotateMode === 'scroll' || palmRejectOnlyPen ? 'pan-y' : 'none',
+                }}
+              />
+            </div>
+          </div>
+
+          <div
+            onPointerDown={handlePreviewResizeStart}
+            className="h-3 bg-indigo-50/40 hover:bg-indigo-100/80 border-t border-indigo-100 flex items-center justify-center cursor-ns-resize transition-colors select-none touch-none"
+            title="上下拖拽自由调节原题对照区高度"
+          >
+            <GripHorizontal className="w-4 h-3 text-indigo-400" />
+          </div>
         </div>
       )}
 
       {/* 无界矢量演算视窗 */}
       <div
         ref={stageRef}
-        className="relative w-full overflow-hidden select-none touch-none"
-        style={{ height: stageHeightStyle }}
+        className={`relative w-full overflow-hidden select-none touch-none ${
+          isFullscreen ? 'flex-1 min-h-[150px]' : ''
+        }`}
+        style={isFullscreen ? undefined : { height: `${panelHeight}px` }}
       >
         <canvas
           ref={canvasRef}
@@ -1609,7 +2036,19 @@ export default function DoodleScratchpadCanvas({
 
   if (isFullscreen && typeof document !== 'undefined') {
     return createPortal(
-      <div className="fixed inset-0 z-[70] bg-slate-950/55 backdrop-blur-xs">
+      <div
+        className="fixed z-[70] bg-slate-950/60 backdrop-blur-xs p-1.5 sm:p-3 overflow-hidden"
+        style={
+          visualBox
+            ? {
+                top: `${visualBox.top}px`,
+                left: `${visualBox.left}px`,
+                width: `${visualBox.width}px`,
+                height: `${visualBox.height}px`,
+              }
+            : { inset: 0 }
+        }
+      >
         {boardContent}
       </div>,
       document.body
