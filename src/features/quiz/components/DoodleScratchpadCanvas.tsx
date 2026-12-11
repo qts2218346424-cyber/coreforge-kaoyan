@@ -41,11 +41,16 @@ import {
   isPalmTouchEvent,
   shouldAcceptPinchZoom,
   computeWheelViewportUpdate,
+  clientPointToCanvasLocal,
+  computeSafeFullscreenViewportBox,
+  rescaleQuestionStrokesForWidth,
   type Point,
   type ScratchpadStroke,
   type ScratchpadViewport,
   type ScratchpadBounds,
+  type SafeFullscreenViewportBox,
 } from '../utils/scratchpadGeometry'
+import { useBodyScrollLock } from '../../../hooks/useBodyScrollLock'
 
 export interface DoodleScratchpadCanvasProps {
   questionId: string
@@ -54,6 +59,7 @@ export interface DoodleScratchpadCanvasProps {
   defaultHeight?: number
   questionPreview?: React.ReactNode
   defaultShowPreview?: boolean
+  fillContainer?: boolean
   onClose?: () => void
   onChange?: (dataUrl: string) => void
   onClear?: () => void
@@ -146,6 +152,7 @@ export default function DoodleScratchpadCanvas({
   defaultHeight = 360,
   questionPreview,
   defaultShowPreview = false,
+  fillContainer = false,
   onClose,
   onChange,
   onClear,
@@ -154,6 +161,7 @@ export default function DoodleScratchpadCanvas({
   const containerRef = useRef<HTMLDivElement>(null)
   const stageRef = useRef<HTMLDivElement>(null)
   const canvasRef = useRef<HTMLCanvasElement>(null)
+  const questionScrollRef = useRef<HTMLDivElement>(null)
   const questionInnerRef = useRef<HTMLDivElement>(null)
   const questionCanvasRef = useRef<HTMLCanvasElement>(null)
 
@@ -169,7 +177,7 @@ export default function DoodleScratchpadCanvas({
   const [previewExpanded, setPreviewExpanded] = useState<boolean>(false)
   const [questionAnnotateMode, setQuestionAnnotateMode] = useState<'draw' | 'scroll'>('draw')
   const [panelHeight, setPanelHeight] = useState<number>(defaultHeight)
-  const [visualBox, setVisualBox] = useState<{ top: number; left: number; width: number; height: number } | null>(null)
+  const [visualBox, setVisualBox] = useState<SafeFullscreenViewportBox | null>(null)
   // 防误缩放（默认锁定手势/滚轮缩放，杜绝动不动乱缩放）与防误触仅手写笔模式
   const [zoomLocked, setZoomLocked] = useState<boolean>(() => {
     try {
@@ -228,6 +236,11 @@ export default function DoodleScratchpadCanvas({
   >(new Map())
   const questionActivePenIdRef = useRef<number | null>(null)
   const questionPointerModeRef = useRef<'none' | 'draw' | 'erase'>('none')
+  const questionAnnotateModeRef = useRef<'draw' | 'scroll'>('draw')
+  const questionBaseWidthRef = useRef<number>(0)
+
+  // 全屏模式彻底锁定底层文档滚动
+  useBodyScrollLock(isFullscreen)
 
   // 指针交互控制（单指绘写 / 框选 / 平移 / 橡皮 / 双指平移与可控缩放 / 掌压屏蔽）
   const activePointersRef = useRef<
@@ -260,6 +273,9 @@ export default function DoodleScratchpadCanvas({
   useEffect(() => {
     showGridRef.current = showGrid
   }, [showGrid])
+  useEffect(() => {
+    questionAnnotateModeRef.current = questionAnnotateMode
+  }, [questionAnnotateMode])
   useEffect(() => {
     zoomLockedRef.current = zoomLocked
     try {
@@ -438,6 +454,7 @@ export default function DoodleScratchpadCanvas({
         version: 2,
         strokes: nextStrokes,
         questionStrokes: nextQuestionStrokes,
+        ...(questionBaseWidthRef.current > 40 ? { questionBaseWidth: questionBaseWidthRef.current } : {}),
         viewport: nextVp,
         legacyImage: nextLegacy,
       })
@@ -541,6 +558,7 @@ export default function DoodleScratchpadCanvas({
     const doc = parseScratchpadDoc(initialDataUrl)
     strokesRef.current = doc.strokes
     questionStrokesRef.current = doc.questionStrokes || []
+    questionBaseWidthRef.current = doc.questionBaseWidth || 0
     viewportRef.current = doc.viewport
     legacyImageRef.current = doc.legacyImage
     selectedIdsRef.current = new Set()
@@ -610,7 +628,7 @@ export default function DoodleScratchpadCanvas({
     }
   }, [syncCanvasResolution, isFullscreen, showPreview, panelHeight, previewHeight, previewExpanded])
 
-  // 原题区批注画布分辨率与高度同步（随原题内容和配图撑开自适应）
+  // 原题区批注画布分辨率与高度同步（随原题内容和配图撑开自适应，并在宽度变化时等比校准批注坐标）
   const syncQuestionCanvasResolution = useCallback(() => {
     const inner = questionInnerRef.current
     const canvas = questionCanvasRef.current
@@ -619,6 +637,18 @@ export default function DoodleScratchpadCanvas({
     const w = Math.floor(inner.clientWidth)
     const h = Math.floor(Math.max(inner.scrollHeight, inner.clientHeight))
     if (w <= 0 || h <= 0) return
+
+    if (w > 40) {
+      const prevBaseW = questionBaseWidthRef.current
+      if (prevBaseW > 40 && questionStrokesRef.current.length > 0 && Math.abs(w / prevBaseW - 1) > 0.02) {
+        const rescaled = rescaleQuestionStrokesForWidth(questionStrokesRef.current, prevBaseW, w)
+        if (rescaled !== questionStrokesRef.current) {
+          questionStrokesRef.current = rescaled
+          setQuestionStrokes(rescaled)
+        }
+      }
+      questionBaseWidthRef.current = w
+    }
 
     const dpr = window.devicePixelRatio || 1
     const targetW = Math.floor(w * dpr)
@@ -634,6 +664,14 @@ export default function DoodleScratchpadCanvas({
   }, [scheduleQuestionRedraw])
 
   useEffect(() => {
+    const id = requestAnimationFrame(() => {
+      syncCanvasResolution()
+      syncQuestionCanvasResolution()
+    })
+    return () => cancelAnimationFrame(id)
+  }, [isFullscreen, fillContainer, syncCanvasResolution, syncQuestionCanvasResolution])
+
+  useEffect(() => {
     if (!showPreview || !questionPreview) return
     syncQuestionCanvasResolution()
     let ro: ResizeObserver | null = null
@@ -646,29 +684,20 @@ export default function DoodleScratchpadCanvas({
     }
   }, [showPreview, questionPreview, syncQuestionCanvasResolution, questionId, isFullscreen])
 
-  // 全屏模式下锁定 visualViewport，彻底避免外层往外缩放后按钮溢出屏幕外
+  // 全屏模式下锁定 visualViewport（仅页面确实双指放大时贴合偏移；未放大时永远 inset:0 杜绝定位偏移）
   useEffect(() => {
     if (!isFullscreen || typeof window === 'undefined') {
       setVisualBox(null)
       return
     }
     const syncVisual = () => {
-      const vv = window.visualViewport
-      if (vv) {
-        setVisualBox({
-          top: Math.round(vv.offsetTop),
-          left: Math.round(vv.offsetLeft),
-          width: Math.round(vv.width),
-          height: Math.round(vv.height),
-        })
-      } else {
-        setVisualBox({
-          top: 0,
-          left: 0,
-          width: window.innerWidth,
-          height: window.innerHeight,
-        })
-      }
+      setVisualBox(
+        computeSafeFullscreenViewportBox(
+          window.visualViewport,
+          window.innerWidth,
+          window.innerHeight
+        )
+      )
     }
     syncVisual()
     window.visualViewport?.addEventListener('resize', syncVisual)
@@ -741,12 +770,65 @@ export default function DoodleScratchpadCanvas({
     return () => canvas.removeEventListener('wheel', onWheel)
   }, [applyViewport, showTemporaryHint])
 
-  // 获取相对于 Canvas 的屏幕坐标
+  // 原生非 passive 触摸屏蔽：在主画布内绝不允许浏览器触发页面滚动、下滑穿透或系统双击缩放
+  useEffect(() => {
+    const canvas = canvasRef.current
+    if (!canvas) return
+    const stopTouchScroll = (e: TouchEvent) => {
+      if (e.cancelable) e.preventDefault()
+    }
+    canvas.addEventListener('touchstart', stopTouchScroll, { passive: false })
+    canvas.addEventListener('touchmove', stopTouchScroll, { passive: false })
+    return () => {
+      canvas.removeEventListener('touchstart', stopTouchScroll)
+      canvas.removeEventListener('touchmove', stopTouchScroll)
+    }
+  }, [])
+
+  // 原题对照区原生边界守卫：写批注时不让手指滑跑容器，看题滚动滑到顶/底时绝不穿透滑走下一层屏幕
+  useEffect(() => {
+    const el = questionScrollRef.current
+    if (!el || !showPreview) return
+    let touchStartY = 0
+    const onTouchStart = (e: TouchEvent) => {
+      if (e.touches.length === 1) {
+        touchStartY = e.touches[0].clientY
+      }
+    }
+    const onTouchMove = (e: TouchEvent) => {
+      if (e.touches.length !== 1) return
+      if (questionAnnotateModeRef.current === 'draw' && !palmRejectRef.current) {
+        if (e.cancelable) e.preventDefault()
+        return
+      }
+      const deltaY = e.touches[0].clientY - touchStartY
+      const noScrollNeeded = el.scrollHeight <= el.clientHeight + 1
+      const atTop = el.scrollTop <= 0 && deltaY > 0
+      const atBottom = el.scrollTop + el.clientHeight >= el.scrollHeight - 1 && deltaY < 0
+      if (noScrollNeeded || atTop || atBottom) {
+        if (e.cancelable) e.preventDefault()
+      }
+    }
+    el.addEventListener('touchstart', onTouchStart, { passive: true })
+    el.addEventListener('touchmove', onTouchMove, { passive: false })
+    return () => {
+      el.removeEventListener('touchstart', onTouchStart)
+      el.removeEventListener('touchmove', onTouchMove)
+    }
+  }, [showPreview, questionId, isFullscreen])
+
+  // 获取相对于 Canvas 的精准逻辑坐标（消除缩放/CSS 像素偏差造成的落笔偏移）
   const getScreenPoint = (clientX: number, clientY: number): Point => {
     const canvas = canvasRef.current
     if (!canvas) return { x: 0, y: 0 }
     const rect = canvas.getBoundingClientRect()
-    return { x: clientX - rect.left, y: clientY - rect.top }
+    return clientPointToCanvasLocal(
+      clientX,
+      clientY,
+      rect,
+      canvas.clientWidth || rect.width,
+      canvas.clientHeight || rect.height
+    )
   }
 
   // 指针按下
@@ -1198,7 +1280,17 @@ export default function DoodleScratchpadCanvas({
     const canvas = questionCanvasRef.current
     if (!canvas) return { x: 0, y: 0 }
     const rect = canvas.getBoundingClientRect()
-    return { x: clientX - rect.left, y: clientY - rect.top }
+    const logicalW = canvas.clientWidth || rect.width
+    if (logicalW > 40 && questionBaseWidthRef.current <= 0) {
+      questionBaseWidthRef.current = logicalW
+    }
+    return clientPointToCanvasLocal(
+      clientX,
+      clientY,
+      rect,
+      logicalW,
+      canvas.clientHeight || rect.height
+    )
   }
 
   const handleQuestionPointerDown = (e: React.PointerEvent<HTMLCanvasElement>) => {
@@ -1505,17 +1597,23 @@ export default function DoodleScratchpadCanvas({
     ? previewExpanded
       ? Math.max(260, Math.round((visualBox?.height || 760) * 0.62))
       : Math.min(previewHeight, Math.max(180, Math.round((visualBox?.height || 760) * 0.45)))
-    : previewExpanded
-      ? 420
-      : previewHeight
+    : fillContainer
+      ? previewExpanded
+        ? Math.max(220, Math.round((stageSize.height || 380) * 0.56))
+        : Math.min(previewHeight, 210)
+      : previewExpanded
+        ? 420
+        : previewHeight
+
+  const isExpandedFill = isFullscreen || fillContainer
 
   const boardContent = (
     <div
       ref={containerRef}
       tabIndex={-1}
-      className={`relative flex flex-col rounded-2xl border border-slate-200/90 bg-white shadow-xs overflow-hidden outline-none ${
-        isFullscreen ? 'w-full h-full min-h-0 min-w-0 shadow-2xl border-slate-300' : ''
-      } ${className}`}
+      className={`relative flex flex-col rounded-2xl border border-slate-200/90 bg-white shadow-xs overflow-hidden outline-none overscroll-none ${
+        isExpandedFill ? 'w-full h-full min-h-0 min-w-0' : ''
+      } ${isFullscreen ? 'shadow-2xl border-slate-300' : ''} ${className}`}
     >
       {/* 顶部第 1 排：左侧可横滑工具栏 + 右侧永远固定可见的操作组（永不因页面缩放挤出屏幕） */}
       <div className="shrink-0 flex items-center justify-between gap-1.5 px-2 py-1.5 bg-slate-50/95 border-b border-slate-200/80 text-xs select-none min-w-0">
@@ -1888,10 +1986,15 @@ export default function DoodleScratchpadCanvas({
           </div>
 
           <div
-            className="relative overflow-y-auto text-slate-900 shadow-2xs"
+            ref={questionScrollRef}
+            className="relative overflow-y-auto overscroll-contain text-slate-900 shadow-2xs"
             style={{ height: `${resolvedPreviewHeight}px` }}
           >
-            <div ref={questionInnerRef} className="relative min-h-full px-3.5 py-2.5 select-text">
+            <div
+              ref={questionInnerRef}
+              onLoadCapture={() => syncQuestionCanvasResolution()}
+              className="relative min-h-full px-3.5 py-2.5 select-text"
+            >
               {questionPreview}
               <canvas
                 ref={questionCanvasRef}
@@ -1928,10 +2031,10 @@ export default function DoodleScratchpadCanvas({
       {/* 无界矢量演算视窗 */}
       <div
         ref={stageRef}
-        className={`relative w-full overflow-hidden select-none touch-none ${
-          isFullscreen ? 'flex-1 min-h-[150px]' : ''
+        className={`relative w-full overflow-hidden select-none touch-none overscroll-none ${
+          isExpandedFill ? 'flex-1 min-h-[160px]' : ''
         }`}
-        style={isFullscreen ? undefined : { height: `${panelHeight}px` }}
+        style={isExpandedFill ? undefined : { height: `${panelHeight}px` }}
       >
         <canvas
           ref={canvasRef}
@@ -2003,8 +2106,8 @@ export default function DoodleScratchpadCanvas({
         </div>
       </div>
 
-      {/* 非全屏模式下可拖拽伸展视窗高度把手 */}
-      {!isFullscreen && (
+      {/* 独立/小卡片模式下可拖拽伸展视窗高度把手（全屏或填满抽屉时不展示，避免溢出容器） */}
+      {!isExpandedFill && (
         <div
           onPointerDown={handleHeightResizeStart}
           className="h-3 bg-slate-50 hover:bg-indigo-50/70 border-t border-slate-200/70 flex items-center justify-center cursor-ns-resize transition-colors select-none touch-none"
@@ -2037,16 +2140,16 @@ export default function DoodleScratchpadCanvas({
   if (isFullscreen && typeof document !== 'undefined') {
     return createPortal(
       <div
-        className="fixed z-[70] bg-slate-950/60 backdrop-blur-xs p-1.5 sm:p-3 overflow-hidden"
+        className="fixed z-[70] bg-slate-950/60 backdrop-blur-xs p-1.5 sm:p-3 overflow-hidden overscroll-none touch-none"
         style={
-          visualBox
+          visualBox && !visualBox.useInsetZero
             ? {
                 top: `${visualBox.top}px`,
                 left: `${visualBox.left}px`,
                 width: `${visualBox.width}px`,
                 height: `${visualBox.height}px`,
               }
-            : { inset: 0 }
+            : { inset: 0, width: '100%', height: '100dvh' }
         }
       >
         {boardContent}

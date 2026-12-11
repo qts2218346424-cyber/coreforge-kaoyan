@@ -97,6 +97,48 @@ const VOCABULARY_UPGRADE_RULES: Array<{
     reason: 'help 词义单一，学术写作中根据语境选用促进 (facilitate) 或支撑 (bolster)。',
     exampleSentence: 'Advanced digital technologies drastically facilitate remote education.',
   },
+  {
+    pattern: /\bvery\s+(?!good\b)[a-z]+\b/gi,
+    original: 'very + adj.',
+    suggested: ['exceedingly', 'remarkably', 'profoundly', 'tremendously'],
+    reason: '少用口语副词 very 叠加原级形容词，选用高级程度副词或更精确的强势形容词更显功底。',
+    exampleSentence: 'Digital transformation is profoundly reshaping modern workplaces.',
+  },
+  {
+    pattern: /\bbad\b/gi,
+    original: 'bad',
+    suggested: ['detrimental', 'adverse', 'undesirable', 'deleterious'],
+    reason: '表达负面影响时用 detrimental/adverse 替代小学词汇 bad，学术感立刻提升。',
+    exampleSentence: 'Excessive screen time exerts an adverse impact on teenagers.',
+  },
+  {
+    pattern: /\bget\b/gi,
+    original: 'get',
+    suggested: ['acquire', 'obtain', 'attain', 'reap'],
+    reason: 'get 在正式书面语中过于随意，依据语境替换为 acquire/attain/reap。',
+    exampleSentence: 'Students can reap substantial benefits from disciplined daily reading.',
+  },
+  {
+    pattern: /\bmake\b/gi,
+    original: 'make',
+    suggested: ['forge', 'foster', 'generate', 'render'],
+    reason: '避免反复使用万能动词 make，换用精准动宾搭配可有效减少词频重复。',
+    exampleSentence: 'Concerted efforts foster a harmonious and resilient community.',
+  },
+  {
+    pattern: /\bbig\b/gi,
+    original: 'big',
+    suggested: ['substantial', 'considerable', 'pronounced', 'immense'],
+    reason: '书面语中常用 substantial 或 considerable 取代泛指规模大小的 big。',
+    exampleSentence: 'There exists a considerable gap between theory and real-world practice.',
+  },
+  {
+    pattern: /\bpeople\b/gi,
+    original: 'people',
+    suggested: ['individuals', 'the general public', 'citizens', 'aspirants'],
+    reason: '通篇高频出现 people 易显得单薄，建议交替使用 individuals/citizens/the public。',
+    exampleSentence: 'More and more individuals attach growing weight to mental well-being.',
+  },
 ]
 
 // 考研大纲高级词汇探测集合
@@ -160,9 +202,100 @@ export function gradeEssayLocally(
     }
   })
 
-  // 句式与标点语法诊断
+  // 句式、拼写与高频中式英语语法诊断
   const syntaxAndGrammarIssues: EssayGradingResult['syntaxAndGrammarIssues'] = []
+  const CHINESE_ENGLISH_CHECKS: Array<{
+    pattern: RegExp
+    issueType: EssayGradingResult['syntaxAndGrammarIssues'][number]['issueType']
+    description: string
+    fix: (matched: string) => string
+  }> = [
+    {
+      pattern: /\bi\b(?!['’]?[a-z])/g,
+      issueType: '语法错误',
+      description: '英文第一人称主格代词 I 在任何位置都必须大写。',
+      fix: () => 'I',
+    },
+    {
+      pattern: /\b([a-z]{2,})\s+\1\b/i,
+      issueType: '标点规范',
+      description: '检测到相邻重复单词，属于常见笔误或手写漏查，务必通读剔除多余词。',
+      fix: (m) => m.split(/\s+/)[0],
+    },
+    {
+      pattern: /\ba\s+(apple|important|essay|hour|honest|idea|organization|environment|example|effect|opportunity|issue|increase|event|opinion)\b/i,
+      issueType: '语法错误',
+      description: '以元音音素开头的单词前应使用不定冠词 an 而非 a。',
+      fix: (m) => m.replace(/^a\s+/i, 'an '),
+    },
+    {
+      pattern: /\bI\s+am\s+agree\b/i,
+      issueType: '语法错误',
+      description: 'agree 为实义动词，不能在前面直接套系动词 am（常见中式英语高频扣分错）。',
+      fix: () => 'I agree',
+    },
+    {
+      pattern: /\bvery\s+(?:like|enjoy|love|hope|want)\b/i,
+      issueType: '语法错误',
+      description: 'very 不可直接修饰实义动词，应改用 very much 置于句末，或换用 deeply/keenly/genuinely 等副词。',
+      fix: (m) => m.replace(/\bvery\s+/i, 'genuinely '),
+    },
+    {
+      pattern: /\bmore\s+(?:better|easier|harder|worse|faster|higher|stronger)\b/i,
+      issueType: '语法错误',
+      description: '单音节比较级前不能再叠加 more 构成双重比较级。',
+      fix: (m) => m.replace(/\bmore\s+/i, 'far '),
+    },
+    {
+      pattern: /\bin\s+the\s+future\s+years\b/i,
+      issueType: '语法错误',
+      description: 'future 无需与 years 堆叠成 in the future years，地道表达为 in the coming years 或 in the future。',
+      fix: () => 'in the coming years',
+    },
+    {
+      pattern: /\bthere\s+(?:have|has)\b/i,
+      issueType: '语法错误',
+      description: 'There be 存现句不可混用 have/has 替代 is/are。',
+      fix: () => 'there are',
+    },
+    {
+      pattern: /\b(?:although|though)\b[^.?!]{1,120}\bbut\b/i,
+      issueType: '语法错误',
+      description: '英文中 although/though 与 but 不能在同一复句中同时连用，保留其一即可。',
+      fix: (m) => m.replace(/\bbut\b/i, '').replace(/\s{2,}/g, ' ').trim(),
+    },
+    {
+      pattern: /\bbecause\b[^.?!]{1,120}\bso\b/i,
+      issueType: '语法错误',
+      description: '英文中 because 与 so 不可同时使用，请删去其中之一。',
+      fix: (m) => m.replace(/\bso\b/i, '').replace(/\s{2,}/g, ' ').trim(),
+    },
+  ]
+
   rawSentences.forEach((sentence) => {
+    // 句首小写检查（跳过落款缩写或纯数字起始）
+    if (/^[a-z]/.test(sentence)) {
+      syntaxAndGrammarIssues.push({
+        sentence,
+        issueType: '标点规范',
+        description: '英文句子首字母未大写，属于阅卷印象扣分细节。',
+        improvement: sentence.charAt(0).toUpperCase() + sentence.slice(1),
+      })
+    }
+
+    for (const chk of CHINESE_ENGLISH_CHECKS) {
+      chk.pattern.lastIndex = 0
+      const match = chk.pattern.exec(sentence)
+      if (match) {
+        syntaxAndGrammarIssues.push({
+          sentence,
+          issueType: chk.issueType,
+          description: chk.description,
+          improvement: sentence.replace(match[0], chk.fix(match[0])),
+        })
+      }
+    }
+
     // 检查逗号连接两句无连词 (Comma Splice 初步扫描)
     if (sentence.includes(',') && sentence.split(',').length >= 3 && !complexConnectors.test(sentence)) {
       syntaxAndGrammarIssues.push({

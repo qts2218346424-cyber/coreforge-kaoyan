@@ -39,6 +39,8 @@ export interface ScratchpadDocV2 {
   strokes: ScratchpadStroke[]
   /** 叠加在「原题对照区」上的直接书写/高亮批注笔画 */
   questionStrokes?: ScratchpadStroke[]
+  /** 记录原题批注落笔时的容器逻辑宽度，用于横竖屏或全屏切换时等比坐标重映射 */
+  questionBaseWidth?: number
   viewport: ScratchpadViewport
   legacyImage?: string
 }
@@ -391,10 +393,14 @@ export function serializeScratchpadDoc(doc: ScratchpadDocV2): string {
   const hasLegacy = Boolean(doc.legacyImage && doc.legacyImage.startsWith('data:image'))
   if (!hasStrokes && !hasQuestionStrokes && !hasLegacy) return ''
 
+  const hasValidBaseW =
+    hasQuestionStrokes && typeof doc.questionBaseWidth === 'number' && Number.isFinite(doc.questionBaseWidth) && doc.questionBaseWidth > 40
+
   const compact: ScratchpadDocV2 = {
     version: 2,
     strokes: compactStrokeList(doc.strokes),
     ...(hasQuestionStrokes ? { questionStrokes: compactStrokeList(doc.questionStrokes) } : {}),
+    ...(hasValidBaseW ? { questionBaseWidth: Math.round(doc.questionBaseWidth!) } : {}),
     viewport: {
       x: round1(doc.viewport?.x || 0),
       y: round1(doc.viewport?.y || 0),
@@ -416,10 +422,15 @@ export function parseScratchpadDoc(raw?: string): ScratchpadDocV2 {
     try {
       const parsed = JSON.parse(raw.slice(SCRATCHPAD_V2_PREFIX.length)) as Partial<ScratchpadDocV2>
       if (parsed && parsed.version === 2 && (Array.isArray(parsed.strokes) || Array.isArray(parsed.questionStrokes))) {
+        const baseW =
+          typeof parsed.questionBaseWidth === 'number' && Number.isFinite(parsed.questionBaseWidth) && parsed.questionBaseWidth > 40
+            ? Math.round(parsed.questionBaseWidth)
+            : undefined
         return {
           version: 2,
           strokes: parseStrokeList(parsed.strokes),
           questionStrokes: parseStrokeList(parsed.questionStrokes),
+          ...(baseW !== undefined ? { questionBaseWidth: baseW } : {}),
           viewport: {
             x: Number.isFinite(parsed.viewport?.x) ? Number(parsed.viewport?.x) : 0,
             y: Number.isFinite(parsed.viewport?.y) ? Number(parsed.viewport?.y) : 0,
@@ -447,4 +458,93 @@ export function parseScratchpadDoc(raw?: string): ScratchpadDocV2 {
   }
 
   return { version: 2, strokes: [], questionStrokes: [], viewport: { ...DEFAULT_VIEWPORT } }
+}
+
+/**
+ * 将客户端 Pointer 坐标精确换算为 Canvas 逻辑坐标系坐标，
+ * 消除 CSS 缩放、移动端布局变化或亚像素尺寸差异导致的落笔定位偏差。
+ */
+export function clientPointToCanvasLocal(
+  clientX: number,
+  clientY: number,
+  rect: { left: number; top: number; width: number; height: number },
+  logicalWidth: number,
+  logicalHeight: number
+): Point {
+  const safeW = rect.width > 0 ? rect.width : logicalWidth || 1
+  const safeH = rect.height > 0 ? rect.height : logicalHeight || 1
+  const targetW = logicalWidth > 0 ? logicalWidth : safeW
+  const targetH = logicalHeight > 0 ? logicalHeight : safeH
+  return {
+    x: ((clientX - rect.left) / safeW) * targetW,
+    y: ((clientY - rect.top) / safeH) * targetH,
+  }
+}
+
+export interface SafeFullscreenViewportBox {
+  useInsetZero: boolean
+  top: number
+  left: number
+  width: number
+  height: number
+}
+
+/**
+ * 计算全屏模式下的安全定位盒子：
+ * - 页面未处于双指放大状态（scale <= 1.02）时，固定使用 inset: 0（useInsetZero=true），
+ *   彻底避免 fixed 元素叠加 visualViewport.offsetTop 引起的移动端地址栏/滚动定位偏移。
+ * - 页面已往外双指放大时，紧贴 visualViewport，确保操作栏与关闭按钮永不溢出视野。
+ */
+export function computeSafeFullscreenViewportBox(
+  vv: { offsetTop: number; offsetLeft: number; width: number; height: number; scale?: number } | null | undefined,
+  innerWidth: number,
+  innerHeight: number
+): SafeFullscreenViewportBox {
+  const safeW = Math.max(240, Math.round(vv?.width || innerWidth || 375))
+  const safeH = Math.max(240, Math.round(vv?.height || innerHeight || 667))
+  const scale = typeof vv?.scale === 'number' && Number.isFinite(vv.scale) ? vv.scale : 1
+
+  if (!vv || Math.abs(scale - 1) <= 0.02) {
+    return {
+      useInsetZero: true,
+      top: 0,
+      left: 0,
+      width: safeW,
+      height: safeH,
+    }
+  }
+
+  return {
+    useInsetZero: false,
+    top: Math.max(0, Math.round(vv.offsetTop)),
+    left: Math.max(0, Math.round(vv.offsetLeft)),
+    width: safeW,
+    height: safeH,
+  }
+}
+
+/**
+ * 当原题对照区宽度在全屏/小屏切换发生明显变化（>2%）时，等比缩放原题批注坐标以保持相对位置稳定
+ */
+export function rescaleQuestionStrokesForWidth(
+  strokes: ScratchpadStroke[],
+  fromWidth: number,
+  toWidth: number
+): ScratchpadStroke[] {
+  if (!Array.isArray(strokes) || strokes.length === 0) return strokes
+  if (!Number.isFinite(fromWidth) || !Number.isFinite(toWidth) || fromWidth <= 20 || toWidth <= 20) {
+    return strokes
+  }
+  const ratio = toWidth / fromWidth
+  if (Math.abs(ratio - 1) <= 0.02) {
+    return strokes
+  }
+  return strokes.map((s) => ({
+    ...s,
+    width: Math.max(0.75, Math.round(s.width * ratio * 100) / 100),
+    points: s.points.map((p) => ({
+      x: round1(p.x * ratio),
+      y: round1(p.y * ratio),
+    })),
+  }))
 }

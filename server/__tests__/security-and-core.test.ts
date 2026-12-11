@@ -1786,3 +1786,161 @@ describe('草稿本防误触与防误缩放引擎及 408 真题就地配图清�
     assert.deepEqual(legacyV2.questionStrokes, [])
   })
 })
+
+describe('考研英语作文 OCR 清洗、批改校准与草稿精准定位引擎', () => {
+  it('cleanEssayOcrText: 准确清除印刷题干、装订线与乱码并保留真实手写段落与拼写', async () => {
+    const { cleanEssayOcrText } = await import('../services/essay-grading-service.js')
+    const dirtyOcr = `<think>Thinking about OCR</think>
+Here is the transcribed handwritten essay:
+\`\`\`text
+Directions: Write an essay of 160-200 words based on the drawing below.
+Part B
+请在各题目答题区域内作答，超出黑色矩形边框限定区域的答案无效
+--- 装订线内禁止答题 ---
+1 | 12345
+Dear Paul,
+I am very glad to hear that you are interested in our tradi-
+tional culture club.
+
+I think it is a important chance for young peple to learn more about calligraphy
+and folk music.
+Yours sincerely,
+Li Ming
+©®¤
+注意：以上为识别结果，如有字迹不清请核对
+\`\`\``
+
+    const res = cleanEssayOcrText(dirtyOcr)
+    assert.ok(res.removedNoiseLines >= 7)
+    assert.ok(!res.text.includes('Directions:'))
+    assert.ok(!res.text.includes('装订线'))
+    assert.ok(!res.text.includes('©®¤'))
+    assert.ok(!res.text.includes('12345'))
+    assert.ok(res.text.includes('traditional culture club.'))
+    assert.ok(res.text.includes('calligraphy and folk music.'))
+    assert.ok(res.text.includes('a important'))
+    assert.ok(res.text.includes('peple'))
+    assert.ok(res.text.startsWith('Dear Paul,\n\n'))
+    assert.ok(res.text.endsWith('Yours sincerely,\n\nLi Ming'))
+  })
+
+  it('extractJsonObjectFromModelOutput 与 sanitizeAndCalibrateEssayEvaluation: 去幻觉并严格按偏题与大纲校准总分', async () => {
+    const { extractJsonObjectFromModelOutput, sanitizeAndCalibrateEssayEvaluation } = await import(
+      '../services/essay-grading-service.js'
+    )
+
+    const rawModelText = `<think>reasoning</think>
+\`\`\`json
+{
+  "topicRelevance": "off_topic",
+  "relevanceComment": "考生写的是旅游见闻，与环保倡议题目无关。",
+  "taskPointChecklist": [
+    { "point": "说明活动意义", "covered": false, "note": "未提及" }
+  ],
+  "totalScore": 18,
+  "dimensions": [
+    { "dimension": "题旨切合与图画/图表要点阐述", "score": 88, "comment": "偏高打分" },
+    { "dimension": "词汇多样性与高级表达", "score": 82, "comment": "一般" }
+  ],
+  "sentenceDiagnostics": [
+    {
+      "original": "I very enjoy travelling last summer in Beijing.",
+      "corrected": "I thoroughly enjoyed travelling in Beijing last summer.",
+      "errorType": "语法错误",
+      "explanation": "very 不能直接修饰动词且时态应为过去式"
+    },
+    {
+      "original": "This hallucinated sentence never existed in student writing.",
+      "corrected": "Fixed hallucinated sentence.",
+      "errorType": "语法错误",
+      "explanation": "幽灵句必须被过滤"
+    },
+  ],
+  "sparkleUpgrades": [
+    {
+      "original": "Travelling in Beijing is very good.",
+      "upgrade": "A sojourn in Beijing proved truly rewarding.",
+      "reason": "升级书面表达"
+    },
+    {
+      "original": "Nonexistent sentence for upgrade.",
+      "upgrade": "Nope",
+      "reason": "幽灵句过滤"
+    }
+  ],
+}
+\`\`\``
+
+    const extracted = extractJsonObjectFromModelOutput(rawModelText)
+    assert.ok(extracted)
+    assert.equal(extracted?.totalScore, 18)
+
+    const studentEssay =
+      'As we all know, travelling has become popular in daily life. I very enjoy travelling last summer in Beijing. ' +
+      'Travelling in Beijing is very good. We saw many historic museums and tasted local food together with classmates. ' +
+      'Furthermore, taking photos helped us remember those happy moments for a very long time in our university years. ' +
+      'In a word, every student should travel more during holidays to relax and broaden horizons with good friends.'
+
+    const calibrated = sanitizeAndCalibrateEssayEvaluation(extracted!, studentEssay, 'english_1', 'big_essay')
+    assert.equal(calibrated.topicRelevance, 'off_topic')
+    assert.ok(calibrated.totalScore <= 7)
+    assert.equal(calibrated.sentenceDiagnostics.length, 1)
+    assert.ok(calibrated.sentenceDiagnostics[0].original.includes('very enjoy travelling'))
+    assert.equal(calibrated.sparkleUpgrades.length, 1)
+    assert.ok(calibrated.sparkleUpgrades[0].original.includes('Travelling in Beijing'))
+  })
+
+  it('isVisionCapableModel: 准确放行视觉通道与桥接并阻断纯文本 DeepSeek', async () => {
+    const { isVisionCapableModel } = await import('../services/essay-grading-service.js')
+    assert.equal(isVisionCapableModel('deepseek-v4-pro', 'https://api.deepseek.com/v1'), false)
+    assert.equal(isVisionCapableModel('deepseek-chat', undefined), false)
+    assert.equal(isVisionCapableModel('gemini-4-hydrogen-medium', 'http://127.0.0.1:18765'), true)
+    assert.equal(isVisionCapableModel('claude-sonnet-4-20250514', 'https://api.anthropic.com'), true)
+    assert.equal(isVisionCapableModel('qwen2.5-vl-72b', 'https://example.com/v1'), true)
+  })
+
+  it('scratchpadGeometry: 精准坐标映射、安全全屏视口框与原题宽度切换坐标重缩放', async () => {
+    const geom = await import('../../src/features/quiz/utils/scratchpadGeometry.js')
+
+    const pt = geom.clientPointToCanvasLocal(
+      250,
+      140,
+      { left: 50, top: 40, width: 200, height: 100 },
+      400,
+      200
+    )
+    assert.deepEqual(pt, { x: 400, y: 200 })
+
+    const unscaledBox = geom.computeSafeFullscreenViewportBox(
+      { offsetTop: 64, offsetLeft: 0, width: 390, height: 844, scale: 1 },
+      390,
+      844
+    )
+    assert.equal(unscaledBox.useInsetZero, true)
+
+    const zoomedBox = geom.computeSafeFullscreenViewportBox(
+      { offsetTop: 120, offsetLeft: 45, width: 260, height: 560, scale: 1.5 },
+      390,
+      844
+    )
+    assert.equal(zoomedBox.useInsetZero, false)
+    assert.equal(zoomedBox.top, 120)
+    assert.equal(zoomedBox.left, 45)
+    assert.equal(zoomedBox.width, 260)
+
+    const serialized = geom.serializeScratchpadDoc({
+      version: 2,
+      strokes: [],
+      questionStrokes: [{ id: 'q1', color: '#2563eb', width: 4, points: [{ x: 100, y: 50 }] }],
+      questionBaseWidth: 320,
+      viewport: { x: 0, y: 0, zoom: 1 },
+    })
+    const parsed = geom.parseScratchpadDoc(serialized)
+    assert.equal(parsed.questionBaseWidth, 320)
+
+    const scaled = geom.rescaleQuestionStrokesForWidth(parsed.questionStrokes!, 320, 640)
+    assert.equal(scaled[0].points[0].x, 200)
+    assert.equal(scaled[0].points[0].y, 100)
+    assert.equal(scaled[0].width, 8)
+  })
+})

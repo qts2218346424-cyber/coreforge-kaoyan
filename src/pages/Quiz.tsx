@@ -39,6 +39,7 @@ import {
 import WarmButton from '../components/ui/WarmButton'
 import MarkdownRenderer from '../components/MarkdownRenderer'
 import DoodleScratchpadCanvas from '../features/quiz/components/DoodleScratchpadCanvas'
+import { useBodyScrollLock } from '../hooks/useBodyScrollLock'
 import { api, type ResourceDomain } from '../services/api'
 import { updateMasteryFromQuizResult } from '../data/masteryData'
 import type { MathCategory, CsSubject } from '../types/subject'
@@ -299,6 +300,7 @@ export default function Quiz() {
   const [isExitModalOpen, setIsExitModalOpen] = useState(false)
   const [isSubmitModalOpen, setIsSubmitModalOpen] = useState(false)
   const [mobileDrawerOpen, setMobileDrawerOpen] = useState(false)
+  useBodyScrollLock(mobileDrawerOpen)
 
   const handleOpenSideTool = useCallback((tab: 'palette' | 'scratchpad' | 'hints') => {
     setActiveSideTab(tab)
@@ -4512,9 +4514,15 @@ export default function Quiz() {
 
         {/* ── 📱 Mobile Bottom Sheet Drawer (小屏抽屉式答题卡与工具) ── */}
         {mobileDrawerOpen && (
-          <div className="lg:hidden fixed inset-0 z-50 flex flex-col justify-end modal-backdrop-contain">
-            <div className="absolute inset-0 bg-slate-950/50 backdrop-blur-xs" onClick={() => setMobileDrawerOpen(false)} />
-            <div className="relative bg-white rounded-t-3xl flex flex-col overflow-hidden shadow-xl border-t border-slate-200 max-h-[92dvh] animate-sheet-up">
+          <div className="lg:hidden fixed inset-0 z-50 flex flex-col justify-end modal-backdrop-contain touch-none overscroll-none">
+            <div className="absolute inset-0 bg-slate-950/50 backdrop-blur-xs touch-none overscroll-none" onClick={() => setMobileDrawerOpen(false)} />
+            <div
+              className={`relative bg-white rounded-t-3xl flex flex-col overflow-hidden overscroll-none shadow-xl border-t border-slate-200 animate-sheet-up ${
+                activeSideTab === 'scratchpad' && drawerScratchpadMode === 'doodle'
+                  ? 'h-[90dvh] max-h-[92dvh]'
+                  : 'max-h-[92dvh]'
+              }`}
+            >
               <div className="shrink-0 px-4 sm:px-6 pt-3.5 pb-3 border-b border-slate-100 bg-white space-y-2.5">
                 <div className="flex items-center justify-between gap-2">
                   <div className="text-sm font-bold text-slate-900 truncate">答题卡大纲 &amp; 辅助工具</div>
@@ -4560,7 +4568,13 @@ export default function Quiz() {
                 </div>
               </div>
 
-              <div className="flex-1 min-h-0 overflow-y-auto modal-scroll-contain p-4 sm:p-6 pb-[max(1.25rem,env(safe-area-inset-bottom))] space-y-4">
+              <div
+                className={
+                  activeSideTab === 'scratchpad' && drawerScratchpadMode === 'doodle'
+                    ? 'flex-1 min-h-0 flex flex-col overflow-hidden overscroll-none px-3 pt-2.5 pb-[max(0.75rem,env(safe-area-inset-bottom))] gap-2'
+                    : 'flex-1 min-h-0 overflow-y-auto modal-scroll-contain overscroll-contain p-4 sm:p-6 pb-[max(1.25rem,env(safe-area-inset-bottom))] space-y-4'
+                }
+              >
 
               {/* TAB 1: Answer Palette */}
               {activeSideTab === 'palette' && (
@@ -4604,8 +4618,14 @@ export default function Quiz() {
 
               {/* TAB 2: Scratchpad */}
               {activeSideTab === 'scratchpad' && (
-                <div className="space-y-3">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
+                <div
+                  className={
+                    drawerScratchpadMode === 'doodle'
+                      ? 'flex-1 min-h-0 flex flex-col gap-2'
+                      : 'space-y-3'
+                  }
+                >
+                  <div className="shrink-0 flex flex-wrap items-center justify-between gap-2">
                     <div className="flex items-center gap-2 text-xs">
                       <span className="font-bold text-slate-800">
                         ✍️ 第 {currentIndex + 1} / {questions.length} 题专属草稿
@@ -4642,21 +4662,19 @@ export default function Quiz() {
                   </div>
 
                   {drawerScratchpadMode === 'doodle' ? (
-                    <DoodleScratchpadCanvas
-                      questionId={currentQ.id}
-                      questionIndex={currentIndex}
-                      initialDataUrl={currentDoodleDraft}
-                      questionPreview={questionPreviewNode}
-                      defaultShowPreview={true}
-                      onClose={() => setMobileDrawerOpen(false)}
-                      defaultHeight={
-                        typeof window !== 'undefined'
-                          ? Math.max(300, Math.min(440, Math.floor(window.innerHeight * 0.42)))
-                          : 360
-                      }
-                      onChange={updateCurrentDoodleDraft}
-                      onClear={() => updateCurrentDoodleDraft('')}
-                    />
+                    <div className="flex-1 min-h-0 flex flex-col">
+                      <DoodleScratchpadCanvas
+                        questionId={currentQ.id}
+                        questionIndex={currentIndex}
+                        initialDataUrl={currentDoodleDraft}
+                        questionPreview={questionPreviewNode}
+                        defaultShowPreview={true}
+                        fillContainer={true}
+                        onClose={() => setMobileDrawerOpen(false)}
+                        onChange={updateCurrentDoodleDraft}
+                        onClear={() => updateCurrentDoodleDraft('')}
+                      />
+                    </div>
                   ) : (
                     <div className="space-y-2.5">
                       <div className="rounded-2xl border border-slate-200 bg-white p-3.5 max-h-[40dvh] overflow-y-auto shadow-2xs">

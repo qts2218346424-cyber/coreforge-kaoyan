@@ -92,6 +92,65 @@ type EnglishMainTab =
 
 type GradingEngineMode = 'local' | 'ai_standard' | 'mojuan'
 
+interface OcrExtractMeta {
+  confidence: 'high' | 'medium' | 'low'
+  wordCount: number
+  removedNoiseLines: number
+  uncertainWords: string[]
+  warnings: string[]
+  modelUsed?: string
+}
+
+/**
+ * 将上传/粘贴的手写作文图片规范化为高清白底 JPEG（最长边 <= 2048px），
+ * 避免透明 PNG 黑底或手机超大图触发超时和乱码干扰。
+ */
+async function normalizeHandwritingImageFile(file: Blob): Promise<string> {
+  const rawDataUrl = await new Promise<string>((resolve, reject) => {
+    const reader = new FileReader()
+    reader.onload = () => resolve(String(reader.result || ''))
+    reader.onerror = () => reject(new Error('图片读取失败'))
+    reader.readAsDataURL(file)
+  })
+  if (typeof document === 'undefined' || !rawDataUrl.startsWith('data:image/')) {
+    return rawDataUrl
+  }
+
+  return await new Promise<string>((resolve) => {
+    const img = new Image()
+    img.onload = () => {
+      try {
+        const w = img.naturalWidth || img.width
+        const h = img.naturalHeight || img.height
+        if (!w || !h) {
+          resolve(rawDataUrl)
+          return
+        }
+        const maxSide = 2048
+        const scale = Math.max(w, h) > maxSide ? maxSide / Math.max(w, h) : 1
+        const targetW = Math.max(1, Math.round(w * scale))
+        const targetH = Math.max(1, Math.round(h * scale))
+        const canvas = document.createElement('canvas')
+        canvas.width = targetW
+        canvas.height = targetH
+        const ctx = canvas.getContext('2d')
+        if (!ctx) {
+          resolve(rawDataUrl)
+          return
+        }
+        ctx.fillStyle = '#ffffff'
+        ctx.fillRect(0, 0, targetW, targetH)
+        ctx.drawImage(img, 0, 0, targetW, targetH)
+        resolve(canvas.toDataURL('image/jpeg', 0.92))
+      } catch {
+        resolve(rawDataUrl)
+      }
+    }
+    img.onerror = () => resolve(rawDataUrl)
+    img.src = rawDataUrl
+  })
+}
+
 export default function English() {
   const { user } = useAuth()
   const isAdmin = user?.role === 'admin'
@@ -314,38 +373,71 @@ export default function English() {
   // 拍照/截图答题卡 OCR 识别状态
   const [handwritingImage, setHandwritingImage] = useState<string | null>(null)
   const [isOcrExtracting, setIsOcrExtracting] = useState(false)
+  const [ocrMeta, setOcrMeta] = useState<OcrExtractMeta | null>(null)
+  const [replaceNotice, setReplaceNotice] = useState<string | null>(null)
   const handwritingInputRef = useRef<HTMLInputElement>(null)
   const [templateDrawerOpen, setTemplateDrawerOpen] = useState(false)
 
-  // 原位采纳替换句子或短语至左侧作文草稿框
+  // 原位采纳替换句子或短语至左侧作文草稿框（安全匹配，找不到原句时提示而非粗暴破坏正文）
   const handleAdoptReplacement = (key: string, originalStr: string, replacementStr: string) => {
     const cleanOrig = (originalStr || '').trim()
     const cleanNext = (replacementStr || '').replace(/^[✓✨\s]+/, '').trim()
     if (!cleanOrig || !cleanNext) return
 
+    let matched = false
     setEssayInput((prev) => {
       if (prev.includes(cleanOrig)) {
+        matched = true
         return prev.replace(cleanOrig, cleanNext)
       }
-      // 忽略句末标点或多余空格进行容错定位替换
+      // 忽略句末标点进行容错定位替换
       const strippedOrig = cleanOrig.replace(/[.!?]+$/, '').trim()
       if (strippedOrig && prev.includes(strippedOrig)) {
+        matched = true
         return prev.replace(strippedOrig, cleanNext.replace(/[.!?]+$/, ''))
+      }
+      // 忽略空白换行与中英文引号差异进行定位替换
+      const tokens = cleanOrig
+        .replace(/[“”"'`’‘]/g, "'")
+        .split(/\s+/)
+        .filter(Boolean)
+        .map((t) => t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'))
+      if (tokens.length >= 2) {
+        const fuzzyRe = new RegExp(tokens.join('[\\s\\n]+'), 'i')
+        if (fuzzyRe.test(prev)) {
+          matched = true
+          return prev.replace(fuzzyRe, cleanNext)
+        }
       }
       // 单词级不区分大小写替换（用于平庸词升级）
       if (!/\s/.test(cleanOrig)) {
         const wordRegex = new RegExp(`\\b${cleanOrig.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`, 'i')
         if (wordRegex.test(prev)) {
+          matched = true
           return prev.replace(wordRegex, cleanNext)
         }
       }
-      return prev + '\n' + cleanNext
+      // 仅对应用文缺失称呼/落款类的格式建议允许安全首尾补全
+      if (/^(dear\s+|to\s+whom|notice\b)/i.test(cleanNext) && !/^(dear\s+|to\s+whom|notice\b)/im.test(prev)) {
+        matched = true
+        return `${cleanNext}\n\n${prev.trimStart()}`
+      }
+      if (/(yours\s+sincerely|yours\s+faithfully|li\s+ming)/i.test(cleanNext) && !/(yours\s+sincerely|yours\s+faithfully|li\s+ming)/i.test(prev)) {
+        matched = true
+        return `${prev.trimEnd()}\n\n${cleanNext}`
+      }
+      return prev
     })
 
-    setAdoptedReplacements((prev) => ({ ...prev, [key]: true }))
+    if (matched) {
+      setReplaceNotice(null)
+      setAdoptedReplacements((prev) => ({ ...prev, [key]: true }))
+    } else {
+      setReplaceNotice(`未能定位原句「${cleanOrig.slice(0, 36)}…」，可能已被您提前修改；可参照下方建议手动调整。`)
+    }
   }
 
-  const handleHandwritingPaste = (e: React.ClipboardEvent) => {
+  const handleHandwritingPaste = async (e: React.ClipboardEvent) => {
     const items = e.clipboardData?.items
     if (!items) return
     for (let i = 0; i < items.length; i++) {
@@ -353,50 +445,46 @@ export default function English() {
         const file = items[i].getAsFile()
         if (file) {
           e.preventDefault()
-          const reader = new FileReader()
-          reader.onload = (loadEvent) => {
-            const base64 = loadEvent.target?.result as string
-            setHandwritingImage(base64)
-          }
-          reader.readAsDataURL(file)
+          const normalized = await normalizeHandwritingImageFile(file)
+          setHandwritingImage(normalized)
+          setOcrMeta(null)
           break
         }
       }
     }
   }
 
-  const handleHandwritingFile = (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleHandwritingFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0]
     if (file) {
-      const reader = new FileReader()
-      reader.onload = (loadEvent) => {
-        const base64 = loadEvent.target?.result as string
-        setHandwritingImage(base64)
-      }
-      reader.readAsDataURL(file)
+      const normalized = await normalizeHandwritingImageFile(file)
+      setHandwritingImage(normalized)
+      setOcrMeta(null)
     }
   }
 
+  // 第一步：仅高精度提取图片手写正文至草稿框并给出可疑字迹标注，供考生核对后再批改
   const handleOcrExtractHandwriting = async () => {
     if (!handwritingImage) return
     setIsOcrExtracting(true)
+    setReplaceNotice(null)
     try {
-      const res = await fetch('/api/english/grade-essay', {
+      const res = await fetch('/api/english/ocr-essay', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', ...authService.getAuthHeaders() },
-        body: JSON.stringify({
-          image: handwritingImage,
-          essayType: activeEssayType,
-          examType: gradingExamType,
-          questionPrompt: `${activePrompt.title}: ${activePrompt.promptZh}`,
-          visualDescription: activePrompt.visualDescription,
-        }),
+        body: JSON.stringify({ image: handwritingImage }),
       })
       const data = await res.json()
-      if (data.extractedText) {
+      if (res.ok && data.extractedText) {
         setEssayInput(data.extractedText)
-        setAiEssayEvaluation(data)
-        setActiveGradingEngine('ai_standard')
+        setOcrMeta({
+          confidence: data.confidence || 'medium',
+          wordCount: Number(data.wordCount) || 0,
+          removedNoiseLines: Number(data.removedNoiseLines) || 0,
+          uncertainWords: Array.isArray(data.uncertainWords) ? data.uncertainWords : [],
+          warnings: Array.isArray(data.warnings) ? data.warnings : [],
+          modelUsed: data.modelUsed,
+        })
         setAdoptedReplacements({})
       } else {
         alert(data.error || '图片文本识别失败，请确保图片清晰包含手写英文作文')
@@ -414,6 +502,7 @@ export default function English() {
     setIsLocalGrading(true)
     setActiveGradingEngine('local')
     setAdoptedReplacements({})
+    setReplaceNotice(null)
     setTimeout(() => {
       const res = gradeEssayLocally(essayInput, activeEssayType, gradingExamType)
       setGradingResult(res)
@@ -421,15 +510,16 @@ export default function English() {
     }, 220)
   }
 
-  // 引擎 2：🤖 AI 标准阅卷批改
+  // 引擎 2：🤖 AI 标准阅卷批改（严格基于当前草稿框文本批改，绝不传图片触发二次 OCR 覆盖用户改好的字迹）
   const handleStartAiGrading = async () => {
     if (!essayInput.trim()) {
-      alert('请先输入或粘贴英文作文草稿')
+      alert('请先输入英文作文草稿，或先上传图片并点击「提取文字」')
       return
     }
     setIsAiStandardGrading(true)
     setActiveGradingEngine('ai_standard')
     setAdoptedReplacements({})
+    setReplaceNotice(null)
     try {
       const res = await fetch('/api/english/grade-essay', {
         method: 'POST',
@@ -440,7 +530,6 @@ export default function English() {
           examType: gradingExamType,
           questionPrompt: `${activePrompt.title}: ${activePrompt.promptZh}`,
           visualDescription: activePrompt.visualDescription,
-          image: handwritingImage || undefined,
         }),
       })
       const data = await res.json()
@@ -1748,17 +1837,73 @@ ${essayInput.trim()}
                         ) : (
                           <Sparkles className="w-3 h-3" />
                         )}
-                        <span>{isOcrExtracting ? '识别中...' : '提取文字'}</span>
+                        <span>{isOcrExtracting ? '识图中...' : '提取文字核对'}</span>
                       </button>
                       <button
                         type="button"
-                        onClick={() => setHandwritingImage(null)}
+                        onClick={() => {
+                          setHandwritingImage(null)
+                          setOcrMeta(null)
+                        }}
                         className="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40 transition-colors cursor-pointer"
                         title="移除此图片"
                       >
                         <X className="w-4 h-4" />
                       </button>
                     </div>
+                  </div>
+                )}
+
+                {ocrMeta && (
+                  <div
+                    className={`rounded-2xl border p-3 text-xs space-y-1.5 animate-fade-in ${
+                      ocrMeta.confidence === 'low'
+                        ? 'border-amber-300 bg-amber-50/70 dark:border-amber-700/70 dark:bg-amber-950/30 text-amber-900 dark:text-amber-200'
+                        : 'border-emerald-200 bg-emerald-50/60 dark:border-emerald-800/70 dark:bg-emerald-950/30 text-emerald-950 dark:text-emerald-200'
+                    }`}
+                  >
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div className="flex items-center gap-1.5 font-bold">
+                        <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 shrink-0" />
+                        <span>已将手写正文提取到下方草稿框（{ocrMeta.wordCount} 词）</span>
+                        <span className="px-1.5 py-0.5 rounded bg-white/80 dark:bg-slate-800 text-2xs font-mono">
+                          识别置信度:{' '}
+                          {ocrMeta.confidence === 'high' ? '高' : ocrMeta.confidence === 'medium' ? '中' : '低·建议精校'}
+                        </span>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => setOcrMeta(null)}
+                        className="text-2xs text-slate-500 hover:text-slate-800 dark:hover:text-slate-200 cursor-pointer"
+                      >
+                        收起提示
+                      </button>
+                    </div>
+                    <p className="text-2xs opacity-85">
+                      请先核对下方草稿是否有个别连笔误识，修改确认无误后点击「🤖 AI 标准阅卷批改」或「🖋️ 墨卷名师流式精批」（已自动过滤印刷题干/噪声 {ocrMeta.removedNoiseLines} 行{ocrMeta.modelUsed ? ` · 识别通道 ${ocrMeta.modelUsed}` : ''}）。
+                    </p>
+                    {ocrMeta.uncertainWords.length > 0 && (
+                      <div className="flex flex-wrap items-center gap-1 pt-0.5">
+                        <span className="text-2xs font-semibold text-amber-800 dark:text-amber-300">
+                          字迹待核对词：
+                        </span>
+                        {ocrMeta.uncertainWords.map((w, idx) => (
+                          <span
+                            key={idx}
+                            className="px-1.5 py-0.5 rounded bg-amber-100 dark:bg-amber-900/60 border border-amber-300/70 dark:border-amber-700 font-mono text-2xs text-amber-900 dark:text-amber-100"
+                          >
+                            {w}
+                          </span>
+                        ))}
+                      </div>
+                    )}
+                    {ocrMeta.warnings.length > 0 && (
+                      <ul className="list-disc pl-4 text-2xs opacity-85 space-y-0.5">
+                        {ocrMeta.warnings.map((warn, i) => (
+                          <li key={i}>{warn}</li>
+                        ))}
+                      </ul>
+                    )}
                   </div>
                 )}
 
@@ -2017,18 +2162,30 @@ ${essayInput.trim()}
                     </div>
 
                     {aiEssayEvaluation.gradingSource === 'rule_fallback' && (
-                      <div className="rounded-xl bg-amber-500/15 border border-amber-400/40 px-3 py-2 text-2xs text-amber-200 leading-relaxed">
-                        ⚠️ 当前 AI 阅卷通道未就绪或响应超时，系统已按词数、文体格式与句法规则为您自动降级估算得分（仅供参考）。
+                      <div className="rounded-xl bg-amber-500/15 border border-amber-400/40 px-3 py-2 text-2xs text-amber-200 leading-relaxed space-y-1">
+                        <div>
+                          ⚠️ 当前 AI 阅卷通道未就绪或响应异常，系统已切换至客观规则估算模式（仅供参考，无语义审题能力）。
+                        </div>
+                        {aiEssayEvaluation.fallbackReason && (
+                          <div className="font-mono opacity-85">原因：{aiEssayEvaluation.fallbackReason}</div>
+                        )}
                       </div>
                     )}
 
-                    <div className="flex items-baseline gap-2.5">
-                      <span className="text-5xl font-black font-mono text-amber-300">
-                        {aiEssayEvaluation.totalScore}
-                      </span>
-                      <span className="text-xl text-slate-400 font-mono">
-                        / {aiEssayEvaluation.maxScore} 分
-                      </span>
+                    <div className="flex items-baseline justify-between gap-2">
+                      <div className="flex items-baseline gap-2.5">
+                        <span className="text-5xl font-black font-mono text-amber-300">
+                          {aiEssayEvaluation.totalScore}
+                        </span>
+                        <span className="text-xl text-slate-400 font-mono">
+                          / {aiEssayEvaluation.maxScore} 分
+                        </span>
+                      </div>
+                      {aiEssayEvaluation.modelUsed && aiEssayEvaluation.gradingSource === 'ai' && (
+                        <span className="text-[10px] font-mono px-2 py-0.5 rounded-md bg-white/10 text-indigo-200">
+                          阅卷引擎: {aiEssayEvaluation.modelUsed}
+                        </span>
+                      )}
                     </div>
 
                     <div className="grid grid-cols-3 gap-2 pt-2 border-t border-white/10 text-center">
@@ -2052,6 +2209,81 @@ ${essayInput.trim()}
                       </div>
                     </div>
                   </div>
+
+                  {/* 审题偏题与题目要点核查预警 */}
+                  {(aiEssayEvaluation.topicRelevance === 'off_topic' ||
+                    aiEssayEvaluation.topicRelevance === 'partially_off_topic') && (
+                    <div
+                      className={`rounded-2xl border p-4 text-xs space-y-1.5 ${
+                        aiEssayEvaluation.topicRelevance === 'off_topic'
+                          ? 'border-rose-300 bg-rose-50 dark:border-rose-800 dark:bg-rose-950/35 text-rose-900 dark:text-rose-200'
+                          : 'border-amber-300 bg-amber-50 dark:border-amber-800 dark:bg-amber-950/35 text-amber-900 dark:text-amber-200'
+                      }`}
+                    >
+                      <div className="font-bold flex items-center gap-1.5">
+                        <AlertCircle className="w-4 h-4 shrink-0" />
+                        <span>
+                          {aiEssayEvaluation.topicRelevance === 'off_topic'
+                            ? '审题预警：文章立意疑似严重偏题（请检查左侧选中的真题年份/题型是否一致）'
+                            : '审题提醒：文章仅覆盖部分任务要点，建议补全缺失细节'}
+                        </span>
+                      </div>
+                      {aiEssayEvaluation.relevanceComment && (
+                        <p className="text-2xs leading-relaxed opacity-90">{aiEssayEvaluation.relevanceComment}</p>
+                      )}
+                    </div>
+                  )}
+
+                  {Array.isArray(aiEssayEvaluation.taskPointChecklist) &&
+                    aiEssayEvaluation.taskPointChecklist.length > 0 && (
+                      <div className="rounded-3xl border border-slate-200/90 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 shadow-xs space-y-2.5">
+                        <h3 className="text-xs font-bold text-slate-900 dark:text-slate-100 flex items-center gap-1.5">
+                          <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
+                          <span>题目要点逐项核查 ({aiEssayEvaluation.taskPointChecklist.length})</span>
+                        </h3>
+                        <div className="space-y-1.5">
+                          {aiEssayEvaluation.taskPointChecklist.map((chk: any, idx: number) => (
+                            <div
+                              key={idx}
+                              className={`p-2.5 rounded-xl border text-xs flex items-start gap-2 ${
+                                chk.covered
+                                  ? 'border-emerald-200/80 bg-emerald-50/40 dark:border-emerald-800/50 dark:bg-emerald-950/20'
+                                  : 'border-rose-200/80 bg-rose-50/40 dark:border-rose-800/50 dark:bg-rose-950/20'
+                              }`}
+                            >
+                              <span
+                                className={`font-bold shrink-0 mt-0.5 ${
+                                  chk.covered ? 'text-emerald-600' : 'text-rose-600'
+                                }`}
+                              >
+                                {chk.covered ? '✓' : '✗'}
+                              </span>
+                              <div className="min-w-0 space-y-0.5">
+                                <div className="font-semibold text-slate-800 dark:text-slate-100">{chk.point}</div>
+                                {chk.note && (
+                                  <div className="text-2xs text-slate-500 dark:text-slate-400 leading-snug">
+                                    {chk.note}
+                                  </div>
+                                )}
+                              </div>
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+                    )}
+
+                  {replaceNotice && (
+                    <div className="rounded-2xl border border-amber-300 bg-amber-50 dark:border-amber-800 dark:bg-amber-950/40 px-3.5 py-2 text-xs text-amber-900 dark:text-amber-200 flex items-center justify-between gap-2">
+                      <span>{replaceNotice}</span>
+                      <button
+                        type="button"
+                        onClick={() => setReplaceNotice(null)}
+                        className="text-2xs font-bold underline shrink-0 cursor-pointer"
+                      >
+                        知道了
+                      </button>
+                    </div>
+                  )}
 
                   {aiEssayEvaluation.dimensions && (
                     <div className="rounded-3xl border border-slate-200/90 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 sm:p-6 shadow-xs space-y-3">

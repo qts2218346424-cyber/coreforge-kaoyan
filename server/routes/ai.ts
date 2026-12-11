@@ -26,11 +26,14 @@ import { createMemoryRateLimiter } from '../utils/security.js'
 import { translateEnglishParagraphs } from '../services/english-translator.js'
 import {
   getEssayMaxScore,
-  getEssayTierForScore,
   getEssayWordCountRule,
   normalizeEssayScore,
-  formatRubricForPrompt,
 } from '../../shared/data/englishEssays.js'
+import {
+  resolveVisionTarget,
+  runEssayOcr,
+  runEssayGrading,
+} from '../services/essay-grading-service.js'
 import {
   assertSafeExternalUrlWithDns,
   maskSecret,
@@ -1191,6 +1194,28 @@ aiRouter.delete('/ai/conversations/:id', requireAuth, (req, res) => {
   }
 })
 
+// ===== 考研英语手写作文卡专用高精度 OCR 识图接口 =====
+aiRouter.post('/english/ocr-essay', async (req, res) => {
+  try {
+    const { image } = req.body as { image?: string }
+    if (!image || typeof image !== 'string' || image.trim().length < 50) {
+      res.status(400).json({ error: '请先上传清晰的手写英文作文图片。' })
+      return
+    }
+    if (!resolveVisionTarget()) {
+      res.status(422).json({
+        error: '当前未配置支持看图的视觉模型（纯文本模型无法精准识别手写字迹），请先开启 Antigravity 视觉通道或在设置中配置视觉模型。',
+      })
+      return
+    }
+    const result = await runEssayOcr(image)
+    res.json(result)
+  } catch (err: any) {
+    console.warn('[Essay OCR Error]', err?.message)
+    res.status(422).json({ error: err?.message || '图片手写体识别失败，请更换光线充足、正面清晰的作文照片重试。' })
+  }
+})
+
 // ===== 考研英语大小作文 AI 智能多维精批与范文升华接口 =====
 aiRouter.post('/english/grade-essay', async (req, res) => {
   try {
@@ -1213,59 +1238,26 @@ aiRouter.post('/english/grade-essay', async (req, res) => {
     const essayType: 'big_essay' | 'small_essay' = rawEssayType === 'small_essay' ? 'small_essay' : 'big_essay'
     const isBig = essayType === 'big_essay'
     const examKey: 'english_1' | 'english_2' = rawExamType === 'english_2' ? 'english_2' : 'english_1'
-    const aiTarget = getAiClientForModel()
-    const client = aiTarget?.client || anthropic
-    const modelName = aiTarget?.model || config.ai?.model || 'deepseek-v4-pro'
 
     let rawText = essayText?.trim() || ''
 
-    // 如果上传了手写图片，先通过多模态 Vision 提取英文字符
-    if (image && typeof image === 'string' && image.length > 50 && client) {
+    // 关键约束：仅当用户未提供文字草稿（!rawText）且附带图片时才执行 OCR，绝不覆盖用户在草稿框确认/修改过的正文！
+    if (!rawText && image && typeof image === 'string' && image.length > 50) {
       try {
-        let mediaType = 'image/png'
-        let base64Data = image
-        if (image.includes(';base64,')) {
-          const parts = image.split(';base64,')
-          mediaType = parts[0].replace('data:', '') || 'image/png'
-          base64Data = parts[1]
-        }
-        const ocrRes = await client.messages.create({
-          model: modelName,
-          max_tokens: 1500,
-          system: '你是一位专业英语答题卡手写体 OCR 识别助手。请完整提取图中考生的英文手写作文全文，不要添加任何额外开场白，保持原汁原味的原生分段与拼写。',
-          messages: [
-            {
-              role: 'user',
-              content: [
-                {
-                  type: 'image',
-                  source: {
-                    type: 'base64',
-                    media_type: mediaType,
-                    data: base64Data,
-                  },
-                },
-                {
-                  type: 'text',
-                  text: '请转录图片中考生的英文手写作文文本，保持原始换行与标点：',
-                },
-              ],
-            },
-          ],
-        })
-        const ocrExtracted = (ocrRes.content?.find((b: any) => b.type === 'text') as any)?.text || ''
-        if (ocrExtracted.trim().length > 10) {
-          rawText = ocrExtracted.trim()
-        }
+        const ocr = await runEssayOcr(image)
+        rawText = ocr.extractedText
       } catch (ocrErr: any) {
-        console.warn('[Essay Grading] 手写图片OCR识别降级:', ocrErr.message)
+        res.status(422).json({
+          error: ocrErr?.message || '图片文字提取失败，请先点击「提取文字」核对识别正文后再提交批改。',
+        })
+        return
       }
     }
 
     const words = rawText.match(/[A-Za-z]+(?:'[A-Za-z]+)?/g) || []
     const wordCount = words.length
     if (!rawText || wordCount < 5) {
-      res.status(400).json({ error: '作文字数过少，请至少输入 5 个英文单词或上传清晰的作文图片。' })
+      res.status(400).json({ error: '作文字数过少，请至少输入 5 个英文单词或先从图片提取清晰英文作文。' })
       return
     }
 
@@ -1274,7 +1266,24 @@ aiRouter.post('/english/grade-essay', async (req, res) => {
     const sentenceCount = sentences.length || 1
     const avgWordsPerSentence = Number((wordCount / sentenceCount).toFixed(1))
 
-    // 官方大纲：小作文 10 分（约100词）；大作文英一 20 分（160~200词）、英二 15 分（约150词）
+    // 优先走多通道强推理 AI 精准批改（含审题要点核查、原文引用防幻觉与 0.5 分大纲校准）
+    let aiFallbackReason: string | undefined
+    if (wordCount >= 15) {
+      const aiOutcome = await runEssayGrading({
+        rawText,
+        examKey,
+        essayType,
+        questionPrompt,
+        visualDescription,
+      })
+      if ('evaluation' in aiOutcome) {
+        res.json(aiOutcome.evaluation)
+        return
+      }
+      aiFallbackReason = aiOutcome.errorReason
+    }
+
+    // 官方大纲规则降级兜底（仅当所有 AI 通道均不可用或词数极短 < 15 词时触发）
     const wordRule = getEssayWordCountRule(examKey, essayType)
     const uniqueRatio = wordCount > 0 ? new Set(words.map((w) => w.toLowerCase())).size / wordCount : 0
     const complexCount = sentences.filter((s) =>
@@ -1283,7 +1292,6 @@ aiRouter.post('/english/grade-essay', async (req, res) => {
     const hasSalutation = /^(dear\s+|to\s+whom|hi\s+|hello\s+|notice\b|announcement\b)/im.test(rawText)
     const hasSignOff = /(yours\s+(sincerely|faithfully|truly)|sincerely|best\s+regards|li\s+ming|student\s+union)/i.test(rawText)
 
-    // 真实规则离线估算分（不硬编码 80% 假分）
     const estimateFallbackRawScore = (): number => {
       if (wordCount < 15) return 0
       let pct = 0.62
@@ -1345,8 +1353,7 @@ aiRouter.post('/english/grade-essay', async (req, res) => {
               ? 90
               : 84
 
-    // 真实降级兜底结构，确保 AI 未连通或超时时仍给出现实、客观、不误导考生的规则报告
-    let evaluation: Record<string, any> = {
+    const evaluation: Record<string, any> = {
       extractedText: rawText,
       totalScore: fallbackNorm.score,
       maxScore: fallbackNorm.maxScore,
@@ -1355,6 +1362,7 @@ aiRouter.post('/english/grade-essay', async (req, res) => {
       examType: examKey,
       wordCountRule: wordRule.label,
       gradingSource: 'rule_fallback',
+      fallbackReason: typeof aiFallbackReason === 'string' ? aiFallbackReason : '文本字数少于 15 词，按零档处理',
       wordCount,
       avgWordsPerSentence,
       dimensions: isBig
@@ -1407,118 +1415,6 @@ aiRouter.post('/english/grade-essay', async (req, res) => {
       polishedVersion: '',
       translation: '',
       flashcardsVocab: [],
-    }
-
-    if (client && wordCount >= 15) {
-      try {
-        const promptHeader = questionPrompt
-          ? `【真题题目与指令】：\n"""\n${questionPrompt}\n"""\n`
-          : ''
-        const visualBlock = visualDescription
-          ? `【图画/图表核心要素与任务要点（必须逐条核查考生是否覆盖）】：\n"""\n${visualDescription}\n"""\n`
-          : ''
-
-        const dimensionSchemaPrompt = isBig
-          ? `    { "dimension": "题旨切合与图画/图表要点阐述", "score": 85, "comment": "逐项核查描述、阐释、评论及核心图画/图表要点是否写全写准" },
-    { "dimension": "词汇多样性与高级表达", "score": 82, "comment": "详细考评词汇丰富度、搭配地道性与高级词运用" },
-    { "dimension": "语法复杂度与语言准确性", "score": 80, "comment": "详细考评从句丰富度及语法错误对交际理解的影响" },
-    { "dimension": "篇章结构与逻辑衔接", "score": 86, "comment": "详细考评段落层次与显性/隐性衔接手段" }`
-          : `    { "dimension": "内容要点覆盖度", "score": 85, "comment": "逐项核查题目要求要点是否全部覆盖、有无偏题漏点或照抄指导语整句" },
-    { "dimension": "文体格式与语体恰当性", "score": 88, "comment": "核查称呼、正文、落款格式及 Li Ming 署名要求，评估正式/半正式语体是否得体" },
-    { "dimension": "语言准确性与语法规范", "score": 82, "comment": "评估句法拼写准确度（A节重在表意准确自然，不强求过度堆砌长难句）" },
-    { "dimension": "篇章组织与连贯衔接", "score": 84, "comment": "评估书信/告示分段结构与衔接自然度" }`
-
-        const exampleScore = isBig ? (examKey === 'english_2' ? 11.5 : 15) : 7.5
-        const exampleTier = getEssayTierForScore(exampleScore, examKey, essayType)
-
-        const prompt = `你是一位拥有二十年考研英语一与英语二全国统考阅卷经验的官方阅卷组大组长。
-请严格依照下方《考试大纲》写作评分标准原文，先根据内容和语言确定档次（第五档最高，第一档最低非零档，零档为 0 分），再在档内给出 0.5 分粒度的客观得分，严禁随意给虚高分或混淆档次。
-
-【作文类型】：${examKey === 'english_2' ? '英语二' : '英语一'}${isBig ? ` B节大作文（满分 ${wordRule.label ? `${fallbackNorm.maxScore} 分，大纲词数要求：${wordRule.label}` : fallbackNorm.maxScore}）` : ` A节小作文（应用文，满分 10 分，大纲词数要求：${wordRule.label}）`}
-【考生实际词数】：${wordCount} 词（标点符号不计算在内；若明显偏离大纲词数要求，须按“文章长度不符合要求的，酌情扣分”原则扣分）
-
-【官方写作评分标准】：
-${formatRubricForPrompt(examKey, essayType)}
-${promptHeader}${visualBlock}
-【考生提交的作文全文】：
-"""
-${rawText}
-"""
-
-【阅卷踩分与 JSON 输出规范】：
-1. ${isBig ? 'B节大作文须重点核查图画寓意/图表数据要点是否描述准确、解释与评论是否充分、语法与词汇多样性是否达到对应档次要求。' : 'A节小作文须重点核查应用文各内容要点是否齐全、称呼/落款格式与署名（如须用 Li Ming）是否正确、语体是否符合目标读者、是否生硬照抄 Directions 整句。'}
-2. 请输出且仅输出纯 JSON 格式对象，严禁包含任何前缀、后缀或 Markdown 解释：
-{
-  "totalScore": ${exampleScore},
-  "maxScore": ${fallbackNorm.maxScore},
-  "tier": "${exampleTier.tier} (${exampleTier.range}分)",
-  "wordCount": ${wordCount},
-  "avgWordsPerSentence": ${avgWordsPerSentence},
-  "dimensions": [
-${dimensionSchemaPrompt}
-  ],
-  "sentenceDiagnostics": [
-    {
-      "original": "必须精准摘自考生原文的有语法、拼写、搭配或格式问题的句子",
-      "corrected": "修改后的规范表达",
-      "errorType": "主谓不一致 / 时态误用 / 介词搭配不当 / 冠词缺失 / 格式或语体不妥",
-      "explanation": "详细原因与大纲采分点拨"
-    }
-  ],
-  "sparkleUpgrades": [
-    {
-      "original": "必须精准摘自考生原文的较平淡表达或句子",
-      "upgrade": "${isBig ? '替换为适合B节议论文的高分闪光表达（倒装/强调/分词/无灵主语等）' : '替换为适合A节应用文的自然得体书面高分表达（礼貌委婉、搭配精准，切忌浮夸空洞）'}",
-      "reason": "升级原理解析与提分要点"
-    }
-  ],
-  "polishedVersion": "严格保留考生原立意并补齐题目全部要点的考研第五档满分示范全文（严格控制在 ${wordRule.label} 范围内）",
-  "translation": "润色第五档范文对应的地道中文参考译文",
-  "flashcardsVocab": [
-    { "word": "本主题高分核心词或短语", "meaning": "中文释义" }
-  ]
-}`
-
-        const aiRes = await client.messages.create({
-          model: modelName,
-          max_tokens: 3500,
-          system: '你是一位极其严谨的全国统考考研英语阅卷组长，严格遵守《考试大纲》“第五档最高、第一档最低、零档0分”及A/B两节差异化侧重点，只输出纯 JSON。',
-          messages: [{ role: 'user', content: prompt }],
-        })
-
-        const content = aiRes.content
-        let text = ''
-        if (Array.isArray(content)) {
-          text = content
-            .filter((b: any) => b?.type === 'text' && typeof b.text === 'string')
-            .map((b: any) => b.text)
-            .join('\n')
-        } else if (typeof content === 'string') {
-          text = content
-        }
-        const cleaned = text.replace(/^```json\s*/i, '').replace(/^```\s*/i, '').replace(/\s*```$/i, '').trim()
-        const jsonMatch = cleaned.match(/\{[\s\S]*\}/)
-        const parsed = JSON.parse(jsonMatch ? jsonMatch[0] : cleaned)
-        if (parsed && typeof parsed.totalScore === 'number') {
-          const calibrated = normalizeEssayScore(parsed.totalScore, examKey, essayType)
-          evaluation = {
-            ...evaluation,
-            ...parsed,
-            extractedText: rawText,
-            totalScore: calibrated.score,
-            maxScore: calibrated.maxScore,
-            tier: calibrated.tierLabel,
-            essayType,
-            examType: examKey,
-            wordCountRule: wordRule.label,
-            gradingSource: 'ai',
-            wordCount,
-            avgWordsPerSentence,
-          }
-        }
-      } catch (aiErr: any) {
-        console.warn('[Essay Grading] AI 评分异常，已切换客观规则估算兜底:', aiErr.message)
-      }
     }
 
     res.json(evaluation)
