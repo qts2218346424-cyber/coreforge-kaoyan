@@ -44,6 +44,8 @@ import {
   clientPointToCanvasLocal,
   computeSafeFullscreenViewportBox,
   rescaleQuestionStrokesForWidth,
+  shouldPreventScrollEscape,
+  type ScratchpadScrollZone,
   type Point,
   type ScratchpadStroke,
   type ScratchpadViewport,
@@ -159,6 +161,7 @@ export default function DoodleScratchpadCanvas({
   className = '',
 }: DoodleScratchpadCanvasProps) {
   const containerRef = useRef<HTMLDivElement>(null)
+  const fullscreenOverlayRef = useRef<HTMLDivElement>(null)
   const stageRef = useRef<HTMLDivElement>(null)
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const questionScrollRef = useRef<HTMLDivElement>(null)
@@ -744,7 +747,8 @@ export default function DoodleScratchpadCanvas({
     if (!canvas) return
 
     const onWheel = (e: WheelEvent) => {
-      e.preventDefault()
+      if (e.cancelable) e.preventDefault()
+      e.stopPropagation()
       const rect = canvas.getBoundingClientRect()
       const anchorScreen: Point = {
         x: e.clientX - rect.left,
@@ -768,54 +772,119 @@ export default function DoodleScratchpadCanvas({
 
     canvas.addEventListener('wheel', onWheel, { passive: false })
     return () => canvas.removeEventListener('wheel', onWheel)
-  }, [applyViewport, showTemporaryHint])
+  }, [applyViewport, showTemporaryHint, isFullscreen])
 
-  // 原生非 passive 触摸屏蔽：在主画布内绝不允许浏览器触发页面滚动、下滑穿透或系统双击缩放
+  // 整块草稿本原生防拖动穿透隔离墙：覆盖内嵌栏/抽屉/全屏Portal任意部位，彻底杜绝拖到底层题目页或浏览器整页
   useEffect(() => {
-    const canvas = canvasRef.current
-    if (!canvas) return
-    const stopTouchScroll = (e: TouchEvent) => {
-      if (e.cancelable) e.preventDefault()
-    }
-    canvas.addEventListener('touchstart', stopTouchScroll, { passive: false })
-    canvas.addEventListener('touchmove', stopTouchScroll, { passive: false })
-    return () => {
-      canvas.removeEventListener('touchstart', stopTouchScroll)
-      canvas.removeEventListener('touchmove', stopTouchScroll)
-    }
-  }, [])
+    const roots = [containerRef.current, fullscreenOverlayRef.current].filter(
+      (n): n is HTMLDivElement => Boolean(n)
+    )
+    if (roots.length === 0) return
 
-  // 原题对照区原生边界守卫：写批注时不让手指滑跑容器，看题滚动滑到顶/底时绝不穿透滑走下一层屏幕
-  useEffect(() => {
-    const el = questionScrollRef.current
-    if (!el || !showPreview) return
+    let touchStartX = 0
     let touchStartY = 0
+
     const onTouchStart = (e: TouchEvent) => {
       if (e.touches.length === 1) {
+        touchStartX = e.touches[0].clientX
         touchStartY = e.touches[0].clientY
       }
     }
+
     const onTouchMove = (e: TouchEvent) => {
-      if (e.touches.length !== 1) return
-      if (questionAnnotateModeRef.current === 'draw' && !palmRejectRef.current) {
+      const target = e.target as Element | null
+      const qEl = questionScrollRef.current
+      const hScrollEl = target?.closest('[data-scratchpad-hscroll="true"]') as HTMLElement | null
+
+      let zone: ScratchpadScrollZone = 'chrome'
+      if (
+        activePointersRef.current.size > 0 ||
+        (canvasRef.current && target && canvasRef.current.contains(target)) ||
+        (stageRef.current && target && stageRef.current.contains(target))
+      ) {
+        zone = 'canvas'
+      } else if (qEl && target && qEl.contains(target)) {
+        zone =
+          questionAnnotateModeRef.current === 'draw' && !palmRejectRef.current
+            ? 'question_draw'
+            : 'question_scroll'
+      } else if (hScrollEl) {
+        zone = 'hscroll_toolbar'
+      }
+
+      const touch = e.touches[0]
+      const deltaX = touch ? touch.clientX - touchStartX : 0
+      const deltaY = touch ? touch.clientY - touchStartY : 0
+
+      const shouldStop = shouldPreventScrollEscape({
+        zone,
+        touchCount: e.touches.length,
+        deltaX,
+        deltaY,
+        scrollTop: qEl?.scrollTop ?? 0,
+        scrollHeight: qEl?.scrollHeight ?? 0,
+        clientHeight: qEl?.clientHeight ?? 0,
+        scrollLeft: hScrollEl?.scrollLeft ?? 0,
+        scrollWidth: hScrollEl?.scrollWidth ?? 0,
+        clientWidth: hScrollEl?.clientWidth ?? 0,
+      })
+
+      if (shouldStop) {
         if (e.cancelable) e.preventDefault()
+        e.stopPropagation()
+      }
+    }
+
+    const onWheelTrap = (e: WheelEvent) => {
+      if (e.defaultPrevented) return
+      const target = e.target as Element | null
+      const qEl = questionScrollRef.current
+      if (qEl && target && qEl.contains(target)) {
+        const absX = Math.abs(e.deltaX)
+        const absY = Math.abs(e.deltaY)
+        if (absX > absY) {
+          if (e.cancelable) e.preventDefault()
+          e.stopPropagation()
+          return
+        }
+        const noScrollNeeded = qEl.scrollHeight <= qEl.clientHeight + 1
+        const atTop = qEl.scrollTop <= 0 && e.deltaY < 0
+        const atBottom = qEl.scrollTop + qEl.clientHeight >= qEl.scrollHeight - 1 && e.deltaY > 0
+        if (noScrollNeeded || atTop || atBottom) {
+          if (e.cancelable) e.preventDefault()
+          e.stopPropagation()
+        }
         return
       }
-      const deltaY = e.touches[0].clientY - touchStartY
-      const noScrollNeeded = el.scrollHeight <= el.clientHeight + 1
-      const atTop = el.scrollTop <= 0 && deltaY > 0
-      const atBottom = el.scrollTop + el.clientHeight >= el.scrollHeight - 1 && deltaY < 0
-      if (noScrollNeeded || atTop || atBottom) {
-        if (e.cancelable) e.preventDefault()
+
+      // 工具栏、状态栏、边框或全屏背景上的滚轮全部截断，绝不滚走底层题目
+      if (e.cancelable) e.preventDefault()
+      e.stopPropagation()
+    }
+
+    const onGestureTrap = (e: Event) => {
+      if (e.cancelable) e.preventDefault()
+      e.stopPropagation()
+    }
+
+    for (const root of roots) {
+      root.addEventListener('touchstart', onTouchStart, { passive: true })
+      root.addEventListener('touchmove', onTouchMove, { passive: false })
+      root.addEventListener('wheel', onWheelTrap, { passive: false })
+      root.addEventListener('gesturestart', onGestureTrap, { passive: false })
+      root.addEventListener('gesturechange', onGestureTrap, { passive: false })
+    }
+
+    return () => {
+      for (const root of roots) {
+        root.removeEventListener('touchstart', onTouchStart)
+        root.removeEventListener('touchmove', onTouchMove)
+        root.removeEventListener('wheel', onWheelTrap)
+        root.removeEventListener('gesturestart', onGestureTrap)
+        root.removeEventListener('gesturechange', onGestureTrap)
       }
     }
-    el.addEventListener('touchstart', onTouchStart, { passive: true })
-    el.addEventListener('touchmove', onTouchMove, { passive: false })
-    return () => {
-      el.removeEventListener('touchstart', onTouchStart)
-      el.removeEventListener('touchmove', onTouchMove)
-    }
-  }, [showPreview, questionId, isFullscreen])
+  }, [isFullscreen, showPreview, questionId])
 
   // 获取相对于 Canvas 的精准逻辑坐标（消除缩放/CSS 像素偏差造成的落笔偏移）
   const getScreenPoint = (clientX: number, clientY: number): Point => {
@@ -1611,13 +1680,16 @@ export default function DoodleScratchpadCanvas({
     <div
       ref={containerRef}
       tabIndex={-1}
-      className={`relative flex flex-col rounded-2xl border border-slate-200/90 bg-white shadow-xs overflow-hidden outline-none overscroll-none ${
+      className={`relative flex flex-col rounded-2xl border border-slate-200/90 bg-white shadow-xs overflow-hidden outline-none overscroll-none touch-none ${
         isExpandedFill ? 'w-full h-full min-h-0 min-w-0' : ''
       } ${isFullscreen ? 'shadow-2xl border-slate-300' : ''} ${className}`}
     >
       {/* 顶部第 1 排：左侧可横滑工具栏 + 右侧永远固定可见的操作组（永不因页面缩放挤出屏幕） */}
-      <div className="shrink-0 flex items-center justify-between gap-1.5 px-2 py-1.5 bg-slate-50/95 border-b border-slate-200/80 text-xs select-none min-w-0">
-        <div className="flex items-center gap-1 overflow-x-auto no-scrollbar min-w-0 flex-1">
+      <div className="shrink-0 flex items-center justify-between gap-1.5 px-2 py-1.5 bg-slate-50/95 border-b border-slate-200/80 text-xs select-none min-w-0 touch-none overscroll-none">
+        <div
+          data-scratchpad-hscroll="true"
+          className="flex items-center gap-1 overflow-x-auto no-scrollbar min-w-0 flex-1 overscroll-x-contain touch-pan-x"
+        >
           <button
             type="button"
             onClick={() => setToolMode('pen')}
@@ -1777,8 +1849,11 @@ export default function DoodleScratchpadCanvas({
       </div>
 
       {/* 顶部第 2 排：双轨缩放控制栏（支持横向滑动防止小屏撑爆） */}
-      <div className="shrink-0 flex items-center justify-between gap-1.5 px-2 py-1 bg-white border-b border-slate-200/75 text-[11px] select-none min-w-0">
-        <div className="flex items-center gap-1 overflow-x-auto no-scrollbar min-w-0 flex-1">
+      <div className="shrink-0 flex items-center justify-between gap-1.5 px-2 py-1 bg-white border-b border-slate-200/75 text-[11px] select-none min-w-0 touch-none overscroll-none">
+        <div
+          data-scratchpad-hscroll="true"
+          className="flex items-center gap-1 overflow-x-auto no-scrollbar min-w-0 flex-1 overscroll-x-contain touch-pan-x"
+        >
           {/* 画面视口缩放（支持绝对 1:1 与相对全稿适配） */}
           <div
             className="inline-flex items-center rounded-lg bg-slate-100/90 border border-slate-200/70 p-0.5"
@@ -1935,7 +2010,10 @@ export default function DoodleScratchpadCanvas({
       {/* 清晰原题速览与直接在原题上涂画批注区 */}
       {questionPreview && showPreview && (
         <div className="shrink-0 flex flex-col border-b border-slate-200 bg-white">
-          <div className="flex flex-wrap items-center justify-between gap-1.5 px-2.5 py-1 bg-indigo-50/60 border-b border-indigo-100 text-[11px] select-none">
+          <div
+            data-touch-lock="true"
+            className="flex flex-wrap items-center justify-between gap-1.5 px-2.5 py-1 bg-indigo-50/60 border-b border-indigo-100 text-[11px] select-none touch-none overscroll-none"
+          >
             <div className="flex items-center gap-1">
               <div className="inline-flex rounded-lg bg-white border border-indigo-200/80 p-0.5">
                 <button
@@ -1988,7 +2066,10 @@ export default function DoodleScratchpadCanvas({
           <div
             ref={questionScrollRef}
             className="relative overflow-y-auto overscroll-contain text-slate-900 shadow-2xs"
-            style={{ height: `${resolvedPreviewHeight}px` }}
+            style={{
+              height: `${resolvedPreviewHeight}px`,
+              touchAction: questionAnnotateMode === 'draw' && !palmRejectOnlyPen ? 'none' : 'pan-y',
+            }}
           >
             <div
               ref={questionInnerRef}
@@ -2031,6 +2112,7 @@ export default function DoodleScratchpadCanvas({
       {/* 无界矢量演算视窗 */}
       <div
         ref={stageRef}
+        data-touch-lock="true"
         className={`relative w-full overflow-hidden select-none touch-none overscroll-none ${
           isExpandedFill ? 'flex-1 min-h-[160px]' : ''
         }`}
@@ -2038,12 +2120,13 @@ export default function DoodleScratchpadCanvas({
       >
         <canvas
           ref={canvasRef}
+          data-touch-lock="true"
           onPointerDown={handlePointerDown}
           onPointerMove={handlePointerMove}
           onPointerUp={(e) => handlePointerEnd(e, false)}
           onPointerCancel={(e) => handlePointerEnd(e, true)}
           onContextMenu={(e) => e.preventDefault()}
-          className={`absolute inset-0 touch-none ${effectiveCursor}`}
+          className={`absolute inset-0 touch-none overscroll-none ${effectiveCursor}`}
           style={{ touchAction: 'none' }}
         />
 
@@ -2118,7 +2201,10 @@ export default function DoodleScratchpadCanvas({
       )}
 
       {/* 底部微型状态栏 */}
-      <div className="px-2.5 py-1.5 bg-slate-50/90 border-t border-slate-100 flex items-center justify-between text-[11px] text-slate-400">
+      <div
+        data-touch-lock="true"
+        className="px-2.5 py-1.5 bg-slate-50/90 border-t border-slate-100 flex items-center justify-between text-[11px] text-slate-400 select-none touch-none overscroll-none"
+      >
         <span className="truncate">
           {toolMode === 'select'
             ? '拉框选中公式可移动或单独缩小 · 空白处按住空格可拖动延展'
@@ -2140,6 +2226,8 @@ export default function DoodleScratchpadCanvas({
   if (isFullscreen && typeof document !== 'undefined') {
     return createPortal(
       <div
+        ref={fullscreenOverlayRef}
+        data-touch-lock="true"
         className="fixed z-[70] bg-slate-950/60 backdrop-blur-xs p-1.5 sm:p-3 overflow-hidden overscroll-none touch-none"
         style={
           visualBox && !visualBox.useInsetZero

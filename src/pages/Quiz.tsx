@@ -4515,7 +4515,11 @@ export default function Quiz() {
         {/* ── 📱 Mobile Bottom Sheet Drawer (小屏抽屉式答题卡与工具) ── */}
         {mobileDrawerOpen && (
           <div className="lg:hidden fixed inset-0 z-50 flex flex-col justify-end modal-backdrop-contain touch-none overscroll-none">
-            <div className="absolute inset-0 bg-slate-950/50 backdrop-blur-xs touch-none overscroll-none" onClick={() => setMobileDrawerOpen(false)} />
+            <div
+              data-touch-lock="true"
+              className="absolute inset-0 bg-slate-950/50 backdrop-blur-xs touch-none overscroll-none"
+              onClick={() => setMobileDrawerOpen(false)}
+            />
             <div
               className={`relative bg-white rounded-t-3xl flex flex-col overflow-hidden overscroll-none shadow-xl border-t border-slate-200 animate-sheet-up ${
                 activeSideTab === 'scratchpad' && drawerScratchpadMode === 'doodle'
@@ -4523,7 +4527,10 @@ export default function Quiz() {
                   : 'max-h-[92dvh]'
               }`}
             >
-              <div className="shrink-0 px-4 sm:px-6 pt-3.5 pb-3 border-b border-slate-100 bg-white space-y-2.5">
+              <div
+                data-touch-lock="true"
+                className="shrink-0 px-4 sm:px-6 pt-3.5 pb-3 border-b border-slate-100 bg-white space-y-2.5 touch-none overscroll-none select-none"
+              >
                 <div className="flex items-center justify-between gap-2">
                   <div className="text-sm font-bold text-slate-900 truncate">答题卡大纲 &amp; 辅助工具</div>
                   <button
@@ -4625,7 +4632,12 @@ export default function Quiz() {
                       : 'space-y-3'
                   }
                 >
-                  <div className="shrink-0 flex flex-wrap items-center justify-between gap-2">
+                  <div
+                    data-touch-lock={drawerScratchpadMode === 'doodle' ? 'true' : undefined}
+                    className={`shrink-0 flex flex-wrap items-center justify-between gap-2 ${
+                      drawerScratchpadMode === 'doodle' ? 'touch-none overscroll-none select-none' : ''
+                    }`}
+                  >
                     <div className="flex items-center gap-2 text-xs">
                       <span className="font-bold text-slate-800">
                         ✍️ 第 {currentIndex + 1} / {questions.length} 题专属草稿

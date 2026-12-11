@@ -1943,4 +1943,135 @@ Li Ming
     assert.equal(scaled[0].points[0].y, 100)
     assert.equal(scaled[0].width, 8)
   })
+
+  it('scratchpadGeometry: shouldPreventScrollEscape 严格阻断画布/外框/双指及滚动边界穿透到底层页面', async () => {
+    const geom = await import('../../src/features/quiz/utils/scratchpadGeometry.js')
+
+    assert.equal(geom.shouldPreventScrollEscape({ zone: 'canvas', touchCount: 1, deltaX: 0, deltaY: 20 }), true)
+    assert.equal(geom.shouldPreventScrollEscape({ zone: 'question_draw', touchCount: 1, deltaX: -12, deltaY: 0 }), true)
+    assert.equal(geom.shouldPreventScrollEscape({ zone: 'chrome', touchCount: 1, deltaX: 5, deltaY: -30 }), true)
+
+    assert.equal(
+      geom.shouldPreventScrollEscape({
+        zone: 'question_scroll',
+        touchCount: 2,
+        deltaX: 0,
+        deltaY: -10,
+        scrollTop: 50,
+        scrollHeight: 400,
+        clientHeight: 200,
+      }),
+      true
+    )
+
+    assert.equal(
+      geom.shouldPreventScrollEscape({
+        zone: 'question_scroll',
+        touchCount: 1,
+        deltaX: 2,
+        deltaY: -20,
+        scrollTop: 50,
+        scrollHeight: 400,
+        clientHeight: 200,
+      }),
+      false
+    )
+    assert.equal(
+      geom.shouldPreventScrollEscape({
+        zone: 'question_scroll',
+        touchCount: 1,
+        deltaX: 0,
+        deltaY: 15,
+        scrollTop: 0,
+        scrollHeight: 400,
+        clientHeight: 200,
+      }),
+      true
+    )
+    assert.equal(
+      geom.shouldPreventScrollEscape({
+        zone: 'question_scroll',
+        touchCount: 1,
+        deltaX: 0,
+        deltaY: -15,
+        scrollTop: 200,
+        scrollHeight: 400,
+        clientHeight: 200,
+      }),
+      true
+    )
+    assert.equal(
+      geom.shouldPreventScrollEscape({
+        zone: 'question_scroll',
+        touchCount: 1,
+        deltaX: 0,
+        deltaY: -15,
+        scrollTop: 0,
+        scrollHeight: 200,
+        clientHeight: 200,
+      }),
+      true
+    )
+    assert.equal(
+      geom.shouldPreventScrollEscape({
+        zone: 'question_scroll',
+        touchCount: 1,
+        deltaX: 40,
+        deltaY: 5,
+        scrollTop: 50,
+        scrollHeight: 400,
+        clientHeight: 200,
+      }),
+      true
+    )
+
+    assert.equal(
+      geom.shouldPreventScrollEscape({
+        zone: 'hscroll_toolbar',
+        touchCount: 1,
+        deltaX: -25,
+        deltaY: 3,
+        scrollLeft: 30,
+        scrollWidth: 500,
+        clientWidth: 300,
+      }),
+      false
+    )
+    assert.equal(
+      geom.shouldPreventScrollEscape({
+        zone: 'hscroll_toolbar',
+        touchCount: 1,
+        deltaX: 5,
+        deltaY: 20,
+        scrollLeft: 30,
+        scrollWidth: 500,
+        clientWidth: 300,
+      }),
+      true
+    )
+    assert.equal(
+      geom.shouldPreventScrollEscape({
+        zone: 'hscroll_toolbar',
+        touchCount: 1,
+        deltaX: 25,
+        deltaY: 0,
+        scrollLeft: 0,
+        scrollWidth: 500,
+        clientWidth: 300,
+      }),
+      true
+    )
+    assert.equal(
+      geom.shouldPreventScrollEscape({
+        zone: 'hscroll_toolbar',
+        touchCount: 1,
+        deltaX: -25,
+        deltaY: 0,
+        scrollLeft: 200,
+        scrollWidth: 500,
+        clientWidth: 300,
+      }),
+      true
+    )
+  })
 })

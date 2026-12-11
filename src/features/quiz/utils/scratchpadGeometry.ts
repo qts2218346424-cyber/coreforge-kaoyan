@@ -548,3 +548,76 @@ export function rescaleQuestionStrokesForWidth(
     })),
   }))
 }
+
+export type ScratchpadScrollZone =
+  | 'canvas'
+  | 'question_draw'
+  | 'question_scroll'
+  | 'hscroll_toolbar'
+  | 'chrome'
+
+export interface ScrollEscapeCheckInput {
+  zone: ScratchpadScrollZone
+  touchCount: number
+  deltaX: number
+  deltaY: number
+  scrollTop?: number
+  scrollHeight?: number
+  clientHeight?: number
+  scrollLeft?: number
+  scrollWidth?: number
+  clientWidth?: number
+}
+
+/**
+ * 判定在草稿本交互区域内的触摸滑动是否可能穿透到底层题目页或触发浏览器翻页/缩放，
+ * 返回 true 表示必须立即 preventDefault 拦截。
+ */
+export function shouldPreventScrollEscape(input: ScrollEscapeCheckInput): boolean {
+  const {
+    zone,
+    touchCount,
+    deltaX,
+    deltaY,
+    scrollTop = 0,
+    scrollHeight = 0,
+    clientHeight = 0,
+    scrollLeft = 0,
+    scrollWidth = 0,
+    clientWidth = 0,
+  } = input
+
+  if (zone === 'canvas' || zone === 'question_draw' || zone === 'chrome') {
+    return true
+  }
+
+  if (touchCount >= 2) {
+    return true
+  }
+
+  if (zone === 'question_scroll') {
+    if (Math.abs(deltaX) > Math.abs(deltaY) * 1.2) {
+      return true
+    }
+    if (scrollHeight <= clientHeight + 1) {
+      return true
+    }
+    const atTop = scrollTop <= 0 && deltaY > 0
+    const atBottom = scrollTop + clientHeight >= scrollHeight - 1 && deltaY < 0
+    return atTop || atBottom
+  }
+
+  if (zone === 'hscroll_toolbar') {
+    if (Math.abs(deltaY) >= Math.abs(deltaX)) {
+      return true
+    }
+    if (scrollWidth <= clientWidth + 1) {
+      return true
+    }
+    const atLeft = scrollLeft <= 0 && deltaX > 0
+    const atRight = scrollLeft + clientWidth >= scrollWidth - 1 && deltaX < 0
+    return atLeft || atRight
+  }
+
+  return true
+}
