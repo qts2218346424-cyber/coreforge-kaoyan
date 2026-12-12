@@ -23,6 +23,8 @@ import {
   Palette,
 } from 'lucide-react'
 import { useChatBackdrop } from '../../features/ai-chat/useChatBackdrop'
+import { useThemeStyle, THEME_CONFIGS, THEME_CYCLE_ORDER } from '../../hooks/useThemeStyle'
+import { THEME_PREVIEW_PALETTES } from '../theme/ThemeMiniPreview'
 import { STUDY_AGENTS, type StudyAgent } from '../../data/studyAgents'
 import { STUDY_SKILLS, type StudySkill } from '../../data/studySkills'
 import { formatUnifiedModelName } from '../../utils/modelDisplay'
@@ -199,6 +201,7 @@ export const ChatStudioHeader = memo(function ChatStudioHeader({
   }
 
   const { backdropId, setBackdrop, currentMeta: currentBackdropMeta, options: backdropOptions } = useChatBackdrop()
+  const { themeStyle, setThemeStyle, currentThemeMeta } = useThemeStyle()
   const [backdropPopoverOpen, setBackdropPopoverOpen] = useState(false)
 
   const displayModelName = formatUnifiedModelName(provider, selectedModel)
@@ -209,6 +212,106 @@ export const ChatStudioHeader = memo(function ChatStudioHeader({
   const activeProviderMeta = PROVIDER_META[provider]
 
   const isAnyPopoverOpen = modelPopoverOpen || skillsDropdownOpen || hubPopoverOpen || agentDropdownOpen || backdropPopoverOpen
+
+  const renderAppearancePopover = (topOffsetClass: string) =>
+    backdropPopoverOpen && (
+      <>
+        <div
+          className="fixed inset-0 z-30"
+          onClick={() => setBackdropPopoverOpen(false)}
+        />
+        <div className={`absolute right-0 ${topOffsetClass} z-50 w-80 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-700/80 shadow-xl p-3 space-y-3 animate-fade-in-up`}>
+          <div className="space-y-1.5">
+            <div className="flex items-center justify-between px-1">
+              <span className="text-xs font-bold text-slate-900 dark:text-slate-100 flex items-center gap-1.5">
+                <Palette className="w-3.5 h-3.5 text-indigo-600" />
+                <span>全局界面风格</span>
+              </span>
+              <span className="text-2xs text-slate-400">{currentThemeMeta.shortName}</span>
+            </div>
+            <div className="grid grid-cols-2 gap-1.5">
+              {THEME_CYCLE_ORDER.map(styleKey => {
+                const meta = THEME_CONFIGS[styleKey]
+                const pal = THEME_PREVIEW_PALETTES[styleKey]
+                const active = themeStyle === styleKey
+                return (
+                  <button
+                    key={styleKey}
+                    type="button"
+                    onClick={() => setThemeStyle(styleKey)}
+                    className={`px-2 py-1.5 rounded-xl border text-left transition-all cursor-pointer flex items-center justify-between gap-1.5 ${
+                      active
+                        ? 'chat-accent-soft-active font-bold shadow-2xs'
+                        : 'border-slate-200/80 dark:border-slate-700/70 hover:border-slate-300 bg-slate-50/60 dark:bg-slate-800/60 hover:bg-white dark:hover:bg-slate-800'
+                    }`}
+                  >
+                    <div className="min-w-0">
+                      <div className="text-2xs font-bold truncate">
+                        {meta.icon} {meta.shortName}
+                      </div>
+                      <div className="text-[10px] text-slate-400 truncate">
+                        {pal.badgeLabel}
+                      </div>
+                    </div>
+                    <div className="flex items-center gap-0.5 shrink-0">
+                      {pal.swatches.map((hex, i) => (
+                        <span
+                          key={i}
+                          style={{ backgroundColor: hex }}
+                          className="w-2 h-2 rounded-full border border-black/10"
+                        />
+                      ))}
+                    </div>
+                  </button>
+                )
+              })}
+            </div>
+          </div>
+
+          <div className="border-t border-slate-100 dark:border-slate-800 pt-2.5 space-y-1.5">
+            <div className="flex items-center justify-between px-1">
+              <span className="text-xs font-bold text-slate-900 dark:text-slate-100">
+                对话空间画布
+              </span>
+              <span className="text-2xs text-slate-400">自动记忆</span>
+            </div>
+            <div className="grid grid-cols-2 gap-1.5">
+              {backdropOptions.map(opt => {
+                const active = backdropId === opt.id
+                return (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    onClick={() => {
+                      setBackdrop(opt.id)
+                      setBackdropPopoverOpen(false)
+                    }}
+                    className={`p-2 rounded-xl border text-left transition-all cursor-pointer flex items-center gap-2 ${
+                      active
+                        ? 'chat-accent-soft-active font-semibold'
+                        : 'border-slate-200/80 dark:border-slate-700/70 hover:border-slate-300 bg-slate-50/50 dark:bg-slate-800/60 hover:bg-white dark:hover:bg-slate-800'
+                    }`}
+                  >
+                    <span
+                      className="w-5 h-5 rounded-lg border border-black/10 shrink-0 shadow-2xs"
+                      style={{ background: opt.swatchStyle }}
+                    />
+                    <div className="min-w-0">
+                      <div className="text-2xs font-bold text-slate-900 dark:text-slate-100 truncate">
+                        {opt.label}
+                      </div>
+                      <div className="text-[10px] text-slate-500 dark:text-slate-400 truncate">
+                        {opt.shortDesc}
+                      </div>
+                    </div>
+                  </button>
+                )
+              })}
+            </div>
+          </div>
+        </div>
+      </>
+    )
 
   return (
     <div className={`shrink-0 space-y-2 relative ${isAnyPopoverOpen ? 'z-40' : 'z-20'}`}>
@@ -421,7 +524,7 @@ export const ChatStudioHeader = memo(function ChatStudioHeader({
 
       {/* 🖥️ 桌面端收起态微型悬浮条 */}
       {isHeaderCollapsed && (
-        <div className={`hidden md:flex items-center justify-between gap-3 bg-white/70 dark:bg-slate-900/70 border border-slate-200/70 dark:border-slate-800/70 rounded-xl px-3 py-1.5 shadow-xs backdrop-blur-xl relative ${agentDropdownOpen ? 'z-50' : 'z-20'}`}>
+        <div className={`hidden md:flex items-center justify-between gap-3 chat-header-bar border rounded-xl px-3 py-1.5 relative ${(agentDropdownOpen || backdropPopoverOpen) ? 'z-50' : 'z-20'}`}>
           <div className="flex items-center gap-2 min-w-0">
             <button
               type="button"
@@ -504,10 +607,29 @@ export const ChatStudioHeader = memo(function ChatStudioHeader({
           </div>
 
           <div className="flex items-center gap-1.5 shrink-0">
+            <div className="relative">
+              <button
+                type="button"
+                onClick={() => {
+                  const next = !backdropPopoverOpen
+                  closeAllPopovers()
+                  setBackdropPopoverOpen(next)
+                }}
+                className="h-7 px-2 rounded-lg bg-slate-100/80 hover:bg-slate-200/70 dark:bg-slate-800/80 dark:hover:bg-slate-700/80 text-slate-700 dark:text-slate-200 border border-slate-200/80 dark:border-slate-700/80 text-2xs font-medium flex items-center gap-1.5 cursor-pointer transition-colors"
+                title={`主题风格：${currentThemeMeta.shortName} · 画布：${currentBackdropMeta.label}`}
+              >
+                <span
+                  className="w-2.5 h-2.5 rounded-full border border-black/15 shrink-0"
+                  style={{ background: currentBackdropMeta.swatchStyle }}
+                />
+                <span className="hidden lg:inline">{currentThemeMeta.shortName}</span>
+              </button>
+              {renderAppearancePopover('top-9')}
+            </div>
             <button
               type="button"
               onClick={onCreateNewConversation}
-              className="h-7 px-2.5 rounded-lg bg-slate-900 hover:bg-slate-800 dark:bg-slate-100 dark:hover:bg-white text-white dark:text-slate-900 text-2xs font-medium flex items-center gap-1 cursor-pointer shadow-xs transition-colors"
+              className="h-7 px-2.5 rounded-lg chat-accent-btn text-2xs font-medium flex items-center gap-1 cursor-pointer transition-colors"
               title="开启全新伴学对话"
             >
               <Plus className="w-3 h-3" />
@@ -527,7 +649,7 @@ export const ChatStudioHeader = memo(function ChatStudioHeader({
       )}
 
       {/* 🖥️ 桌面端：清爽呼吸感双组工作台顶栏 (支持一键收缩，轻透磨砂质感) */}
-      <div className={`${isHeaderCollapsed ? 'hidden' : 'hidden md:flex'} flex-wrap items-center justify-between gap-2 gap-y-2 lg:gap-3 bg-white/60 dark:bg-slate-900/60 border border-slate-200/70 dark:border-slate-800/70 rounded-xl px-3 py-2 shadow-xs backdrop-blur-xl relative ${isAnyPopoverOpen ? 'z-40' : 'z-20'} transition-colors`}>
+      <div className={`${isHeaderCollapsed ? 'hidden' : 'hidden md:flex'} flex-wrap items-center justify-between gap-2 gap-y-2 lg:gap-3 chat-header-bar border rounded-xl px-3 py-2 relative ${isAnyPopoverOpen ? 'z-40' : 'z-20'} transition-colors`}>
         {/* 左组：侧栏开关 + 当值导师切换 + 新对话 */}
         <div className="flex items-center gap-1.5 lg:gap-2 shrink-0">
           <button
@@ -1123,72 +1245,27 @@ export const ChatStudioHeader = memo(function ChatStudioHeader({
             )}
           </div>
 
-          {/* 伴学聊天背景氛围快切器 */}
+          {/* 全局风格与伴学聊天空间背景快切器 */}
           <div className="relative hidden sm:block shrink-0">
             <button
               type="button"
-              onClick={() => setBackdropPopoverOpen(prev => !prev)}
+              onClick={() => {
+                const next = !backdropPopoverOpen
+                closeAllPopovers()
+                setBackdropPopoverOpen(next)
+              }}
               className="h-9 px-2.5 inline-flex items-center gap-1.5 rounded-xl border border-slate-200/85 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-700 hover:text-slate-900 transition-all cursor-pointer active:scale-95"
-              title="切换 AI 伴学聊天背景氛围"
+              title={`切换界面风格与聊天背景（当前：${currentThemeMeta.shortName} · ${currentBackdropMeta.label}）`}
             >
               <span
                 className="w-3.5 h-3.5 rounded-full border border-black/15 shrink-0"
                 style={{ background: currentBackdropMeta.swatchStyle }}
               />
               <Palette className="w-3.5 h-3.5 text-indigo-600 lg:hidden" />
-              <span className="hidden lg:inline">{currentBackdropMeta.label}</span>
+              <span className="hidden lg:inline">{currentThemeMeta.shortName} · {currentBackdropMeta.label}</span>
             </button>
 
-            {backdropPopoverOpen && (
-              <>
-                <div
-                  className="fixed inset-0 z-30"
-                  onClick={() => setBackdropPopoverOpen(false)}
-                />
-                <div className="absolute right-0 top-11 z-40 w-72 rounded-2xl bg-white border border-slate-200/90 shadow-xl p-3 space-y-2.5 animate-fade-in-up">
-                  <div className="flex items-center justify-between px-1">
-                    <span className="text-xs font-bold text-slate-900 flex items-center gap-1.5">
-                      <Palette className="w-3.5 h-3.5 text-indigo-600" />
-                      <span>伴学聊天空间背景</span>
-                    </span>
-                    <span className="text-2xs text-slate-400">自动记忆</span>
-                  </div>
-                  <div className="grid grid-cols-2 gap-1.5">
-                    {backdropOptions.map(opt => {
-                      const active = backdropId === opt.id
-                      return (
-                        <button
-                          key={opt.id}
-                          type="button"
-                          onClick={() => {
-                            setBackdrop(opt.id)
-                            setBackdropPopoverOpen(false)
-                          }}
-                          className={`p-2 rounded-xl border text-left transition-all cursor-pointer flex items-center gap-2 ${
-                            active
-                              ? 'border-indigo-500 bg-indigo-50/60 ring-1 ring-indigo-500/30'
-                              : 'border-slate-200/80 hover:border-slate-300 bg-slate-50/50 hover:bg-white'
-                          }`}
-                        >
-                          <span
-                            className="w-6 h-6 rounded-lg border border-black/10 shrink-0 shadow-2xs"
-                            style={{ background: opt.swatchStyle }}
-                          />
-                          <div className="min-w-0">
-                            <div className="text-xs font-bold text-slate-900 truncate">
-                              {opt.label}
-                            </div>
-                            <div className="text-[10px] text-slate-500 truncate">
-                              {opt.shortDesc}
-                            </div>
-                          </div>
-                        </button>
-                      )
-                    })}
-                  </div>
-                </div>
-              </>
-            )}
+            {renderAppearancePopover('top-11')}
           </div>
 
           {/* 专注大视野开关 */}

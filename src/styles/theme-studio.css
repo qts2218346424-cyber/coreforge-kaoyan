@@ -1,0 +1,359 @@
+/* ==========================================================================
+   CoreForge 四大视觉风格精修 & AI 对话旗舰研学讲义流专属样式层
+   严格遵循 myui 8px 栅格、60-30-10 色彩克制、WCAG AA 对比度与同心圆角规范
+   ========================================================================== */
+
+/* --------------------------------------------------------------------------
+   1. 四大全局视觉风格精细调优 (跨页面 & 全站控件协同)
+   -------------------------------------------------------------------------- */
+
+/* 1.1 经典极简黑白：低眩光瑞士冷灰纸面 + 克制 1px 边框 + 收敛聊天区高饱和色 */
+.theme-minimal .chat-studio-shell .text-indigo-600,
+.theme-minimal .chat-studio-shell .text-indigo-700,
+.theme-minimal .chat-studio-shell .text-violet-600,
+.theme-minimal .chat-studio-shell .text-violet-700 {
+  color: #18181b !important;
+}
+
+.theme-minimal .chat-studio-shell .bg-indigo-50,
+.theme-minimal .chat-studio-shell .bg-violet-50 {
+  background-color: #f4f4f5 !important;
+  border-color: #e4e4e7 !important;
+}
+
+.theme-minimal .chat-canvas-aurora {
+  background-color: #f8f9fb !important;
+  background-image: radial-gradient(rgba(24, 24, 27, 0.045) 1px, transparent 1px) !important;
+  background-size: 24px 24px !important;
+}
+
+/* 1.2 温润纸质护眼：豆沙宣纸柔和化 + 苍竹墨绿品牌焦点 + 去除默认极光冷紫刺眼感 */
+.theme-eyecare .chat-canvas-aurora {
+  background-color: #f2f7f1 !important;
+  background-image:
+    radial-gradient(62% 45% at 18% 0%, rgba(45, 106, 79, 0.075) 0%, transparent 70%),
+    radial-gradient(55% 40% at 85% 8%, rgba(82, 183, 136, 0.06) 0%, transparent 70%),
+    radial-gradient(rgba(45, 106, 79, 0.05) 1px, transparent 1px) !important;
+  background-size: 100% 100%, 100% 100%, 24px 24px !important;
+}
+
+.theme-eyecare .chat-studio-shell .text-indigo-600,
+.theme-eyecare .chat-studio-shell .text-indigo-700,
+.theme-eyecare .chat-studio-shell .text-violet-600,
+.theme-eyecare .chat-studio-shell .text-violet-700 {
+  color: #2d6a4f !important;
+}
+
+.theme-eyecare .chat-studio-shell .bg-indigo-50,
+.theme-eyecare .chat-studio-shell .bg-indigo-50\/80,
+.theme-eyecare .chat-studio-shell .bg-violet-50 {
+  background-color: #e6f1e8 !important;
+  border-color: #c7decb !important;
+}
+
+/* 1.3 暗夜余烬玻璃：恢复高质感炭黑半透明毛玻璃与暖橙余烬微光边界 */
+.dark .chat-header-bar,
+.theme-dark .chat-header-bar {
+  background-color: rgba(16, 17, 20, 0.78) !important;
+  border-color: rgba(255, 255, 255, 0.09) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06), 0 8px 24px -10px rgba(0, 0, 0, 0.7) !important;
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+}
+
+.dark .chat-sidebar-shell,
+.theme-dark .chat-sidebar-shell {
+  background-color: rgba(13, 14, 18, 0.84) !important;
+  border-color: rgba(255, 255, 255, 0.08) !important;
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+}
+
+.dark .chat-studio-shell,
+.theme-dark .chat-studio-shell {
+  border-color: rgba(255, 255, 255, 0.08) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05), 0 14px 36px -12px rgba(0, 0, 0, 0.78) !important;
+}
+
+/* --------------------------------------------------------------------------
+   2. AI 对话「旗舰研学讲义流」核心组件语义样式
+   -------------------------------------------------------------------------- */
+
+.chat-studio-shell {
+  border-color: var(--cf-border);
+  box-shadow: var(--cf-shadow-card);
+}
+
+.chat-header-bar {
+  background: var(--cf-surface-glass);
+  border-color: var(--cf-border);
+  box-shadow: var(--cf-shadow-card);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+}
+
+.chat-sidebar-shell {
+  background: var(--cf-surface-glass);
+  border-color: var(--cf-border);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+}
+
+/* 历史会话激活项：主题色左侧微指示条 + 主题柔和激活底色 */
+.chat-session-item-active {
+  position: relative;
+  background: var(--cf-sidebar-active-bg) !important;
+  color: var(--cf-sidebar-active-fg) !important;
+  border: 1px solid var(--cf-border-accent) !important;
+  font-weight: 600;
+  box-shadow: var(--cf-shadow-card);
+}
+
+.chat-session-item-active::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 7px;
+  bottom: 7px;
+  width: 3px;
+  border-radius: 999px;
+  background: var(--cf-sidebar-active-indicator);
+}
+
+/* 用户提问气泡：四风格专属渐变与内发光 */
+.chat-user-bubble {
+  background: var(--cf-user-bubble-bg) !important;
+  color: var(--cf-user-bubble-fg) !important;
+  border: 1px solid var(--cf-user-bubble-border) !important;
+  box-shadow: var(--cf-user-bubble-shadow) !important;
+}
+
+/* AI 研学讲义回复主卡片：主题质感微框 + 顶部高光微线 */
+.chat-ai-card {
+  background: var(--cf-ai-card-bg) !important;
+  border: 1px solid var(--cf-ai-card-border) !important;
+  box-shadow: var(--cf-ai-card-top-highlight), var(--cf-ai-card-shadow) !important;
+  transition: border-color 180ms ease, box-shadow 220ms ease;
+}
+
+.chat-ai-card:hover {
+  border-color: var(--cf-border-hover) !important;
+}
+
+/* 历史/折叠消息精巧胶囊 */
+.chat-collapsed-card {
+  background: var(--cf-surface-glass) !important;
+  border: 1px solid var(--cf-border) !important;
+  box-shadow: var(--cf-shadow-card);
+  transition: border-color 180ms ease, transform 180ms ease;
+}
+
+.chat-collapsed-card:hover {
+  border-color: var(--cf-border-accent) !important;
+}
+
+/* 底部三段式分组操作坞中的转化胶囊组 */
+.chat-action-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.125rem;
+  padding: 0.125rem;
+  border-radius: 0.625rem;
+  background: var(--cf-surface-subtle);
+  border: 1px solid var(--cf-border);
+}
+
+.dark .chat-action-group,
+.theme-dark .chat-action-group {
+  background: rgba(255, 255, 255, 0.04);
+  border-color: rgba(255, 255, 255, 0.08);
+}
+
+/* 顺着思路深挖追问胶囊 */
+.chat-followup-chip {
+  background: var(--cf-surface) !important;
+  border: 1px solid var(--cf-border) !important;
+  color: var(--color-text-primary, #1e293b);
+  box-shadow: var(--cf-shadow-card);
+  transition: border-color 160ms ease, background-color 160ms ease, transform 150ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.chat-followup-chip:hover:not(:disabled) {
+  border-color: var(--cf-border-accent) !important;
+  background: var(--cf-accent-soft) !important;
+  color: var(--cf-accent-fg) !important;
+  transform: translateY(-1px);
+}
+
+/* 主题主强调按钮（发送、抢发、最新回复浮窗） */
+.chat-accent-btn {
+  background: var(--cf-accent) !important;
+  color: #ffffff !important;
+  border: 1px solid transparent !important;
+  box-shadow: 0 3px 10px -3px var(--cf-accent-ring);
+  transition: background-color 160ms ease, transform 150ms cubic-bezier(0.16, 1, 0.3, 1), opacity 150ms ease;
+}
+
+.chat-accent-btn:hover:not(:disabled) {
+  background: var(--cf-accent-hover) !important;
+}
+
+.dark .chat-accent-btn,
+.theme-dark .chat-accent-btn {
+  color: #09090b !important;
+  font-weight: 700;
+}
+
+/* 主题激活小胶囊（深度思考、靶向考情等选中态） */
+.chat-accent-pill-active {
+  background: var(--cf-accent) !important;
+  color: #ffffff !important;
+  border-color: var(--cf-accent) !important;
+  box-shadow: 0 2px 8px -2px var(--cf-accent-ring);
+}
+
+.dark .chat-accent-pill-active,
+.theme-dark .chat-accent-pill-active {
+  color: #09090b !important;
+  font-weight: 700;
+}
+
+.chat-accent-soft-active {
+  background: var(--cf-accent-soft) !important;
+  color: var(--cf-accent-fg) !important;
+  border-color: var(--cf-border-accent) !important;
+}
+
+/* 输入舱主容器与主题聚焦环 */
+.chat-composer-shell {
+  background: var(--cf-surface-glass) !important;
+  border: 1px solid var(--cf-border) !important;
+  box-shadow: var(--cf-shadow-composer) !important;
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  transition: border-color 180ms ease, box-shadow 200ms ease;
+}
+
+.chat-composer-shell:focus-within {
+  border-color: var(--cf-border-accent) !important;
+  box-shadow: 0 0 0 3px var(--cf-accent-ring), var(--cf-shadow-composer) !important;
+}
+
+.chat-composer-fade {
+  background: linear-gradient(to top, color-mix(in srgb, var(--cf-canvas) 75%, transparent), transparent);
+}
+
+/* 风格分段器轨迹与选中项 */
+.chat-tone-track {
+  background: var(--cf-surface-subtle);
+  border: 1px solid var(--cf-border);
+}
+
+.chat-tone-btn-active {
+  background: var(--cf-surface) !important;
+  color: var(--cf-accent-fg) !important;
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.08);
+  font-weight: 600;
+}
+
+.dark .chat-tone-btn-active,
+.theme-dark .chat-tone-btn-active {
+  background: rgba(255, 255, 255, 0.12) !important;
+  color: #ffffff !important;
+}
+
+/* 欢迎舞台：主题联动光环与 2x2 研学卡片 */
+.chat-welcome-orb {
+  background: radial-gradient(circle, var(--cf-accent-soft) 0%, transparent 72%);
+}
+
+.chat-welcome-card {
+  background: var(--cf-surface-glass) !important;
+  border: 1px solid var(--cf-border) !important;
+  box-shadow: var(--cf-shadow-card);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  transition: border-color 180ms ease, box-shadow 200ms ease, transform 180ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.chat-welcome-card:hover:not(:disabled) {
+  border-color: var(--cf-border-accent) !important;
+  box-shadow: var(--cf-shadow-hover);
+  transform: translateY(-2px);
+}
+
+/* 等待输出态：主题流光进度条与温柔骨架光带 */
+.chat-progress-fill {
+  background: linear-gradient(90deg, var(--cf-progress-from) 0%, var(--cf-progress-to) 100%);
+}
+
+.chat-stream-cursor {
+  background: var(--cf-accent);
+}
+
+@keyframes cf-wait-shimmer-move {
+  0% {
+    background-position: 200% 0;
+  }
+  100% {
+    background-position: -200% 0;
+  }
+}
+
+.chat-wait-shimmer {
+  background: linear-gradient(
+    90deg,
+    var(--cf-surface-subtle) 25%,
+    var(--cf-accent-soft) 50%,
+    var(--cf-surface-subtle) 75%
+  );
+  background-size: 200% 100%;
+  animation: cf-wait-shimmer-move 1.8s ease-in-out infinite;
+}
+
+/* 当画布设为「深空星云 cosmos」时（即便全局处于亮色主题），保证气泡与卡片可读对比度 */
+.chat-canvas-cosmos .chat-ai-card {
+  background: rgba(15, 23, 42, 0.88) !important;
+  border-color: rgba(148, 163, 184, 0.20) !important;
+  color: #f1f5f9 !important;
+}
+
+.chat-canvas-cosmos .chat-composer-shell {
+  background: rgba(15, 23, 42, 0.86) !important;
+  border-color: rgba(148, 163, 184, 0.24) !important;
+}
+
+.chat-canvas-cosmos .chat-welcome-card {
+  background: rgba(15, 23, 42, 0.78) !important;
+  border-color: rgba(148, 163, 184, 0.22) !important;
+}
+
+/* --------------------------------------------------------------------------
+   3. 减动效无障碍降级 (Motion Reduction)
+   -------------------------------------------------------------------------- */
+@media (prefers-reduced-motion: reduce) {
+  .chat-wait-shimmer {
+    animation: none !important;
+  }
+  .chat-welcome-card,
+  .chat-followup-chip,
+  .chat-ai-card,
+  .chat-composer-shell,
+  .chat-accent-btn {
+    transition: none !important;
+    transform: none !important;
+  }
+}
+
+.motion-off .chat-wait-shimmer {
+  animation: none !important;
+}
+
+.motion-off .chat-welcome-card,
+.motion-off .chat-followup-chip,
+.motion-off .chat-ai-card,
+.motion-off .chat-composer-shell,
+.motion-off .chat-accent-btn {
+  transition: none !important;
+  transform: none !important;
+}

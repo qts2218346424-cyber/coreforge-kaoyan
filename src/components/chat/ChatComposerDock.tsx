@@ -238,7 +238,7 @@ export const ChatComposerDock = memo(function ChatComposerDock({
   )
 
   return (
-    <div className="shrink-0 bg-gradient-to-t from-white/50 via-white/20 to-transparent dark:from-slate-900/50 dark:via-slate-900/20 pt-0 sm:pt-1">
+    <div className="shrink-0 chat-composer-fade pt-0 sm:pt-1">
       <div className={`${messageWidthClass} mx-auto w-full px-1.5 sm:px-6 pb-0.5 sm:pb-2.5`}>
         {/* 1. 运行状态实时横幅 */}
         {runningStatus && (
@@ -354,7 +354,7 @@ export const ChatComposerDock = memo(function ChatComposerDock({
               onAddGeneralFiles(e.dataTransfer.files)
             }
           }}
-          className="relative composer-focus-aura rounded-2xl border border-slate-200/80 dark:border-slate-700/80 bg-white/95 dark:bg-slate-900/95 backdrop-blur-md focus-within:border-indigo-500/80 focus-within:ring-2 focus-within:ring-indigo-500/15 transition-all shadow-[0_4px_24px_rgba(0,0,0,0.06)]"
+          className="relative composer-focus-aura chat-composer-shell rounded-2xl"
         >
           {/* 3.0 划词引用靶向追问卡片 */}
           {quotedSelection && (
@@ -618,7 +618,7 @@ export const ChatComposerDock = memo(function ChatComposerDock({
                   onClick={onToggleDeepThink}
                   className={`inline-flex items-center gap-1 px-1.5 sm:px-2.5 py-1 sm:py-1.5 rounded-lg sm:rounded-xl text-2xs sm:text-xs font-medium transition-all cursor-pointer shrink-0 whitespace-nowrap ${
                     deepThink
-                      ? 'bg-indigo-600 text-white shadow-xs font-semibold'
+                      ? 'chat-accent-pill-active font-semibold'
                       : 'text-slate-600 hover:text-indigo-700 hover:bg-indigo-50/70'
                   }`}
                   title={
@@ -629,7 +629,7 @@ export const ChatComposerDock = memo(function ChatComposerDock({
                 >
                   <Brain
                     className={`w-3.5 h-3.5 shrink-0 ${
-                      deepThink ? 'text-white' : 'text-slate-500'
+                      deepThink ? 'text-current' : 'text-slate-500'
                     }`}
                   />
                   <span>
@@ -805,7 +805,7 @@ export const ChatComposerDock = memo(function ChatComposerDock({
                 <>
                   <span className="w-px h-3.5 bg-slate-200 mx-0.5 shrink-0" />
                   {/* 宽屏下 5 项教学风格平铺展示（严格禁止文字折行竖排） */}
-                  <div className="flex items-center gap-0.5 bg-slate-100/90 p-0.5 rounded-xl shrink-0">
+                  <div className="flex items-center gap-0.5 chat-tone-track p-0.5 rounded-xl shrink-0">
                     {TONE_OPTIONS.map(t => (
                       <button
                         key={t.key}
@@ -817,7 +817,7 @@ export const ChatComposerDock = memo(function ChatComposerDock({
                               ? 'bg-amber-500 text-white shadow-xs font-bold'
                               : t.key === 'socratic'
                                 ? 'bg-emerald-600 text-white shadow-xs font-bold'
-                                : 'bg-white text-slate-900 shadow-xs font-semibold'
+                                : 'chat-tone-btn-active'
                             : 'text-slate-500 hover:text-slate-800'
                         }`}
                         title={t.tip}
@@ -927,7 +927,7 @@ export const ChatComposerDock = memo(function ChatComposerDock({
                     <button
                       type="button"
                       onClick={() => onSend(undefined, true)}
-                      className="h-7 sm:h-8 px-2.5 sm:px-4 rounded-lg bg-slate-900 hover:bg-black text-white text-2xs sm:text-xs font-medium transition-all cursor-pointer shadow-xs active:scale-95 flex items-center gap-1 whitespace-nowrap shrink-0"
+                      className="h-7 sm:h-8 px-2.5 sm:px-4 rounded-lg chat-accent-btn text-2xs sm:text-xs font-medium cursor-pointer active:scale-95 flex items-center gap-1 whitespace-nowrap shrink-0"
                       title="打断当前回答并立即发送新问题"
                     >
                       <Send className="w-3 h-3 sm:w-3.5 sm:h-3.5 shrink-0" />
@@ -946,7 +946,7 @@ export const ChatComposerDock = memo(function ChatComposerDock({
                     stagedImages.length === 0 &&
                     stagedFiles.length === 0
                   }
-                  className="h-7 sm:h-8 px-2.5 sm:px-4 rounded-lg sm:rounded-xl bg-slate-900 hover:bg-indigo-600 text-white text-2xs sm:text-xs font-semibold transition-all disabled:opacity-30 disabled:cursor-not-allowed cursor-pointer shadow-xs active:scale-95 flex items-center gap-1 whitespace-nowrap shrink-0"
+                  className="h-7 sm:h-8 px-2.5 sm:px-4 rounded-lg sm:rounded-xl chat-accent-btn text-2xs sm:text-xs font-semibold disabled:opacity-30 disabled:cursor-not-allowed cursor-pointer active:scale-95 flex items-center gap-1 whitespace-nowrap shrink-0"
                 >
                   <Send className="w-3 h-3 sm:w-3.5 sm:h-3.5 shrink-0" />
                   <span>发送</span>

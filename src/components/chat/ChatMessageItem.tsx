@@ -82,28 +82,32 @@ function StreamingWaitBanner() {
   const progress = Math.min(94, 14 + elapsed * 3)
 
   return (
-    <div className="py-2 space-y-2 max-w-md">
+    <div className="py-2 space-y-2.5 max-w-lg">
       <div className="flex items-center justify-between gap-2 text-xs">
-        <span className="flex items-center gap-1.5 font-semibold text-indigo-700">
-          <Loader2 className="w-3.5 h-3.5 animate-spin text-indigo-600 shrink-0" />
+        <span className="flex items-center gap-1.5 font-semibold text-slate-800 dark:text-slate-100">
+          <Loader2 className="w-3.5 h-3.5 animate-spin text-[var(--cf-accent)] shrink-0" />
           <span>{stepTexts[stepIdx]}</span>
         </span>
-        <span className="text-[10.5px] font-mono text-slate-400 shrink-0">{elapsed}s</span>
+        <span className="text-[10.5px] font-mono tabular-nums text-slate-400 shrink-0">{elapsed}s</span>
       </div>
-      <div className="w-full h-1.5 rounded-full bg-slate-100 overflow-hidden">
+      <div className="w-full h-1.5 rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden">
         <div
-          className="h-full bg-gradient-to-r from-indigo-500 to-sky-500 rounded-full transition-all duration-700"
+          className="h-full chat-progress-fill rounded-full transition-all duration-700"
           style={{ width: `${progress}%` }}
         />
       </div>
+      <div className="space-y-1.5 pt-0.5" aria-hidden="true">
+        <div className="h-2.5 w-11/12 rounded-full chat-wait-shimmer" />
+        <div className="h-2.5 w-3/4 rounded-full chat-wait-shimmer" />
+      </div>
       <div className="flex items-center justify-between text-[10px] text-slate-400">
-        <span className={stepIdx === 0 ? 'text-indigo-600 font-semibold' : 'text-emerald-600'}>
+        <span className={stepIdx === 0 ? 'text-[var(--cf-accent-fg)] font-semibold' : 'text-emerald-600'}>
           ① 检索知识库
         </span>
-        <span className={stepIdx === 1 ? 'text-indigo-600 font-semibold' : stepIdx > 1 ? 'text-emerald-600' : ''}>
+        <span className={stepIdx === 1 ? 'text-[var(--cf-accent-fg)] font-semibold' : stepIdx > 1 ? 'text-emerald-600' : ''}>
           ② 推理核心逻辑
         </span>
-        <span className={stepIdx >= 2 ? 'text-indigo-600 font-semibold' : ''}>
+        <span className={stepIdx >= 2 ? 'text-[var(--cf-accent-fg)] font-semibold' : ''}>
           ③ 校对并输出
         </span>
       </div>
@@ -527,7 +531,7 @@ export const ChatMessageItem = memo(
 
     return (
       <div
-        className={`${messageWidthClass} mx-auto w-full flex gap-2 sm:gap-3 ${
+        className={`group/msg ${messageWidthClass} mx-auto w-full flex gap-2 sm:gap-3 ${
           isUser ? 'justify-end' : 'justify-start'
         } ${isDeferred ? 'chat-message-deferred' : ''}`}
       >
@@ -570,13 +574,13 @@ export const ChatMessageItem = memo(
                 )}
               </div>
 
-              {/* 右上角快捷操作组（无需滚到底部即可一键复制、保存、出题、折叠） */}
+              {/* 右上角轻量快捷操作（去重聚焦，转化操作收敛于底部三段式操作坞） */}
               {!msg.streaming && msg.content && msg.id !== 'welcome' && (
-                <div className="flex items-center gap-1 shrink-0">
+                <div className="flex items-center gap-1 shrink-0 sm:opacity-65 sm:group-hover/msg:opacity-100 transition-opacity">
                   <button
                     type="button"
                     onClick={() => onCopy(msg.id, msg.content)}
-                    className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md text-2xs text-slate-400 hover:text-slate-800 hover:bg-slate-200/60 transition-colors cursor-pointer"
+                    className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg text-2xs text-slate-400 hover:text-slate-800 hover:bg-slate-200/60 transition-colors cursor-pointer"
                     title="复制全文 Markdown"
                   >
                     {copiedId === msg.id ? (
@@ -588,40 +592,11 @@ export const ChatMessageItem = memo(
                       {copiedId === msg.id ? '已复制' : '复制'}
                     </span>
                   </button>
-                  <button
-                    type="button"
-                    onClick={() => onSaveMessage(msg)}
-                    className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md text-2xs text-slate-400 hover:text-purple-700 hover:bg-purple-50 transition-colors cursor-pointer"
-                    title="一键沉淀为知识库笔记"
-                  >
-                    <Save className="w-3 h-3 text-purple-500" />
-                    <span className="hidden lg:inline">存笔记</span>
-                  </button>
-                  {onCreateFlashcard && (
-                    <button
-                      type="button"
-                      onClick={() => onCreateFlashcard(msg)}
-                      className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md text-2xs text-slate-400 hover:text-emerald-700 hover:bg-emerald-50 transition-colors cursor-pointer"
-                      title="一键提炼为艾宾浩斯记忆闪卡"
-                    >
-                      <Layers className="w-3 h-3 text-emerald-600" />
-                      <span className="hidden xl:inline">转闪卡</span>
-                    </button>
-                  )}
-                  <button
-                    type="button"
-                    onClick={() => onTriggerPractice(msg)}
-                    className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md text-2xs text-slate-400 hover:text-orange-600 hover:bg-orange-50 transition-colors cursor-pointer"
-                    title="针对此解答现场考我 3 道题"
-                  >
-                    <Target className="w-3 h-3 text-orange-500" />
-                    <span className="hidden lg:inline">考3题</span>
-                  </button>
                   {(isLongMessage || !isLastAssistant) && (
                     <button
                       type="button"
                       onClick={() => setIsCollapsed(prev => !prev)}
-                      className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-md text-2xs text-slate-500 hover:text-indigo-600 hover:bg-indigo-50 transition-colors cursor-pointer"
+                      className="inline-flex items-center gap-0.5 px-2 py-0.5 rounded-lg text-2xs text-slate-500 hover:text-[var(--cf-accent-fg)] hover:bg-[var(--cf-accent-soft)] transition-colors cursor-pointer"
                       title={isCollapsed ? '展开完整回答' : '折叠回答'}
                     >
                       {isCollapsed ? (
@@ -642,12 +617,14 @@ export const ChatMessageItem = memo(
             </div>
           )}
 
-          {/* 消息卡片主体 (讲义级舒适呼吸留白与高可读排版) */}
+          {/* 消息卡片主体 (主题质感微框与讲义级舒适呼吸留白) */}
           <div
-            className={`px-3.5 py-2.5 sm:px-5 sm:py-3.5 rounded-2xl max-w-full overflow-x-hidden ${fontSizeClass} ${
+            className={`px-3 py-2.5 sm:px-6 sm:py-4 rounded-2xl max-w-full overflow-x-hidden ${fontSizeClass} ${
               isUser
-                ? 'bg-gradient-to-br from-slate-800 to-slate-900 dark:from-indigo-600 dark:to-blue-700 text-white rounded-2xl rounded-br-xs shadow-xs border border-slate-700/80 dark:border-indigo-500/40'
-                : 'w-full bg-white border border-slate-200/75 text-slate-900 rounded-2xl rounded-tl-xs shadow-[0_2px_12px_rgba(15,23,42,0.03)] academic-body'
+                ? 'chat-user-bubble rounded-br-xs'
+                : isCollapsed
+                  ? 'w-full chat-collapsed-card text-slate-900 rounded-tl-xs'
+                  : 'w-full chat-ai-card text-slate-900 rounded-tl-xs academic-body'
             }`}
           >
             {/* 助手消息顶部：个性化考情与本地笔记自动溯源胶囊 */}
@@ -771,15 +748,18 @@ export const ChatMessageItem = memo(
             {!isUser && isCollapsed ? (
               <div
                 onClick={() => setIsCollapsed(false)}
-                className="flex items-center justify-between gap-3 py-1 px-1 cursor-pointer text-slate-600 hover:text-slate-900"
+                className="flex items-center justify-between gap-3 py-0.5 px-0.5 cursor-pointer text-slate-600 hover:text-slate-900"
               >
-                <p className="text-xs truncate flex-1 font-medium">
-                  📌 <span className="text-slate-400 mr-1">[历史记录已折叠]</span>
-                  {summaryPreview}
-                </p>
-                <span className="text-2xs font-semibold text-slate-800 shrink-0 flex items-center gap-1 bg-slate-100 border border-slate-200 px-2.5 py-1 rounded-lg">
+                <div className="flex items-center gap-2 min-w-0 flex-1">
+                  <span className="w-1.5 h-1.5 rounded-full bg-[var(--cf-accent)] shrink-0" />
+                  <p className="text-xs truncate font-medium">
+                    <span className="text-slate-400 mr-1.5">历史解析 ·</span>
+                    {summaryPreview}
+                  </p>
+                </div>
+                <span className="text-2xs font-semibold text-slate-700 shrink-0 flex items-center gap-1 bg-slate-100/90 border border-slate-200/80 px-2.5 py-1 rounded-lg">
                   <ChevronDown className="w-3.5 h-3.5" />
-                  展开查看 ({msg.content.length} 字)
+                  <span className="tabular-nums">展开 ({msg.content.length} 字)</span>
                 </span>
               </div>
             ) : isUser ? (
@@ -792,7 +772,7 @@ export const ChatMessageItem = memo(
                   <MarkdownRenderer content={msg.content} isStreaming={msg.streaming} />
                 )}
                 {msg.streaming && (
-                  <span className="inline-block w-2 h-4 ml-1 rounded-full bg-accent-orange animate-pulse align-middle shadow-xs" />
+                  <span className="inline-block w-2 h-4 ml-1 rounded-full chat-stream-cursor animate-pulse align-middle shadow-xs" />
                 )}
                 {!msg.streaming && msg.error && (
                   <div className="mt-1 rounded-xl border border-amber-200 bg-amber-50/80 px-3.5 py-2.5 space-y-2">
@@ -862,97 +842,109 @@ export const ChatMessageItem = memo(
             </div>
           )}
 
-          {/* 助手消息底部完整操作栏 */}
+          {/* 助手消息底部三段式分组操作坞 */}
           {!isUser && !msg.streaming && msg.content && !isCollapsed && msg.id !== 'welcome' && (
-            <div className="flex items-center gap-1.5 sm:gap-2 mt-1.5 px-0.5 text-2xs text-slate-400 flex-wrap w-full">
-              <button
-                type="button"
-                onClick={() => onContinue(msg.id)}
-                disabled={isCurrentRunning}
-                className="text-indigo-600 hover:bg-indigo-50 border border-indigo-200/80 font-semibold flex items-center gap-1 px-2 py-0.5 rounded-lg transition-all cursor-pointer shadow-xs active:scale-95 disabled:opacity-50"
-                title="若回答未讲完或断在半句，一键让智能体紧接着断点无缝续写"
-              >
-                <Play className="w-3 h-3 fill-current" />
-                <span>继续生成</span>
-              </button>
+            <div
+              className={`flex items-center justify-between gap-2 mt-1.5 sm:mt-2 px-0.5 text-2xs text-slate-400 flex-wrap w-full transition-opacity ${
+                isLastAssistant ? 'opacity-100' : 'sm:opacity-65 sm:group-hover/msg:opacity-100'
+              }`}
+            >
+              {/* 左段：对话流控制 */}
+              <div className="flex items-center gap-1 flex-wrap">
+                <button
+                  type="button"
+                  onClick={() => onContinue(msg.id)}
+                  disabled={isCurrentRunning}
+                  className="chat-accent-soft-active border font-semibold flex items-center gap-1 px-2 py-1 rounded-lg transition-all cursor-pointer active:scale-95 disabled:opacity-50"
+                  title="若回答未讲完或断在半句，一键让智能体紧接着断点无缝续写"
+                >
+                  <Play className="w-3 h-3 fill-current" />
+                  <span>继续生成</span>
+                </button>
 
-              <button
-                type="button"
-                onClick={() => onRegenerate(msg.id)}
-                disabled={isCurrentRunning}
-                className="hover:text-slate-800 flex items-center gap-1 px-2 py-0.5 rounded-lg hover:bg-slate-100 transition-colors cursor-pointer disabled:opacity-50"
-                title="重新生成该条回答"
-              >
-                <RotateCcw className="w-3 h-3" />
-                <span>重新生成</span>
-              </button>
+                <button
+                  type="button"
+                  onClick={() => onRegenerate(msg.id)}
+                  disabled={isCurrentRunning}
+                  className="hover:text-slate-800 flex items-center gap-1 px-2 py-1 rounded-lg hover:bg-slate-100 transition-colors cursor-pointer disabled:opacity-50"
+                  title="重新生成该条回答"
+                >
+                  <RotateCcw className="w-3 h-3" />
+                  <span>重新生成</span>
+                </button>
 
-              <button
-                type="button"
-                onClick={() => onCopy(msg.id, msg.content)}
-                className="hover:text-slate-800 flex items-center gap-1 px-2 py-0.5 rounded-lg hover:bg-slate-100 transition-colors cursor-pointer"
-                title="复制完整回复 Markdown"
-              >
-                {copiedId === msg.id ? (
-                  <Check className="w-3 h-3 text-emerald-500" />
-                ) : (
-                  <Copy className="w-3 h-3" />
+                <button
+                  type="button"
+                  onClick={() => onCopy(msg.id, msg.content)}
+                  className="hover:text-slate-800 flex items-center gap-1 px-2 py-1 rounded-lg hover:bg-slate-100 transition-colors cursor-pointer"
+                  title="复制完整回复 Markdown"
+                >
+                  {copiedId === msg.id ? (
+                    <Check className="w-3 h-3 text-emerald-500" />
+                  ) : (
+                    <Copy className="w-3 h-3" />
+                  )}
+                  <span>{copiedId === msg.id ? '已复制' : '复制'}</span>
+                </button>
+              </div>
+
+              {/* 中段 + 右段：研学资产转化胶囊组与消息管理 */}
+              <div className="flex items-center gap-1.5 flex-wrap">
+                <div className="chat-action-group">
+                  <button
+                    type="button"
+                    onClick={() => onSaveMessage(msg)}
+                    className="hover:text-purple-700 text-purple-600 flex items-center gap-1 px-2 py-0.5 rounded-md hover:bg-purple-50 transition-colors cursor-pointer font-medium"
+                    title="一键将此讲解沉淀为知识库 Markdown 真实笔记"
+                  >
+                    <Save className="w-3 h-3" />
+                    <span>沉淀笔记</span>
+                  </button>
+
+                  {onCreateFlashcard && (
+                    <button
+                      type="button"
+                      onClick={() => onCreateFlashcard(msg)}
+                      className="hover:text-emerald-700 text-emerald-600 flex items-center gap-1 px-2 py-0.5 rounded-md hover:bg-emerald-50 transition-colors cursor-pointer font-medium"
+                      title="自动提取结论、口诀与避坑点生成艾宾浩斯复习闪卡"
+                    >
+                      <Layers className="w-3 h-3" />
+                      <span>转闪卡</span>
+                    </button>
+                  )}
+
+                  <button
+                    type="button"
+                    onClick={() => onTriggerPractice(msg)}
+                    className="hover:text-orange-700 text-orange-600 flex items-center gap-1 px-2 py-0.5 rounded-md hover:bg-orange-50 font-medium transition-colors cursor-pointer"
+                    title="针对本条考点讲解，现场命制 3 道真题自测"
+                  >
+                    <Target className="w-3 h-3" />
+                    <span>考我3道题</span>
+                  </button>
+                </div>
+
+                {isLongMessage && (
+                  <button
+                    type="button"
+                    onClick={() => setIsCollapsed(true)}
+                    className="hover:text-slate-700 flex items-center gap-0.5 px-2 py-1 rounded-lg hover:bg-slate-100 transition-colors cursor-pointer"
+                    title="收起此长回答"
+                  >
+                    <ChevronUp className="w-3 h-3" />
+                    <span>收起</span>
+                  </button>
                 )}
-                <span>{copiedId === msg.id ? '已复制' : '复制'}</span>
-              </button>
 
-              <button
-                type="button"
-                onClick={() => onSaveMessage(msg)}
-                className="hover:text-purple-700 text-purple-600 flex items-center gap-1 px-2 py-0.5 rounded-lg hover:bg-purple-50 transition-colors cursor-pointer font-medium"
-                title="一键将此讲解沉淀为知识库 Markdown 真实笔记"
-              >
-                <Save className="w-3 h-3" />
-                <span>沉淀笔记</span>
-              </button>
-
-              {onCreateFlashcard && (
                 <button
                   type="button"
-                  onClick={() => onCreateFlashcard(msg)}
-                  className="hover:text-emerald-700 text-emerald-600 flex items-center gap-1 px-2 py-0.5 rounded-lg hover:bg-emerald-50 transition-colors cursor-pointer font-medium"
-                  title="自动提取结论、口诀与避坑点生成艾宾浩斯复习闪卡"
+                  onClick={() => onDeleteMessage(msg.id)}
+                  className="hover:text-red-600 p-1.5 rounded-lg hover:bg-red-50 transition-colors cursor-pointer"
+                  title="删除此条回复"
                 >
-                  <Layers className="w-3 h-3" />
-                  <span>转闪卡</span>
+                  <Trash2 className="w-3 h-3" />
                 </button>
-              )}
-
-              <button
-                type="button"
-                onClick={() => onTriggerPractice(msg)}
-                className="hover:text-orange-700 text-orange-600 flex items-center gap-1 px-2 py-0.5 rounded-lg hover:bg-orange-50 font-medium transition-colors cursor-pointer"
-                title="针对本条考点讲解，现场命制 3 道真题自测"
-              >
-                <Target className="w-3 h-3" />
-                <span>考我3道题</span>
-              </button>
-
-              {isLongMessage && (
-                <button
-                  type="button"
-                  onClick={() => setIsCollapsed(true)}
-                  className="hover:text-slate-700 flex items-center gap-0.5 px-2 py-0.5 rounded-lg hover:bg-slate-100 transition-colors cursor-pointer"
-                  title="收起此长回答"
-                >
-                  <ChevronUp className="w-3 h-3" />
-                  <span>收起</span>
-                </button>
-              )}
-
-              <button
-                type="button"
-                onClick={() => onDeleteMessage(msg.id)}
-                className="hover:text-red-600 p-1 rounded-lg hover:bg-red-50 transition-colors cursor-pointer ml-auto"
-                title="删除此条回复"
-              >
-                <Trash2 className="w-3 h-3" />
-              </button>
+              </div>
             </div>
           )}
 
@@ -965,10 +957,10 @@ export const ChatMessageItem = memo(
             inlineFollowups &&
             inlineFollowups.length > 0 &&
             onSelectFollowup && (
-              <div className="mt-2.5 pt-2 border-t border-slate-200/60 w-full space-y-1.5 animate-fade-in">
-                <div className="text-[11px] font-semibold text-slate-400 flex items-center justify-between gap-2 px-0.5">
+              <div className="mt-2 sm:mt-3 pt-2 border-t border-slate-200/60 w-full space-y-1.5 animate-fade-in">
+                <div className="text-[10.5px] sm:text-[11px] font-semibold text-slate-400 flex items-center justify-between gap-2 px-0.5">
                   <div className="flex items-center gap-1">
-                    <Sparkles className="w-3 h-3 text-indigo-500" />
+                    <Sparkles className="w-3 h-3 text-[var(--cf-accent)]" />
                     <span>顺着思路继续深挖（点击即问）：</span>
                   </div>
                   {onCloseInlineFollowups && (
@@ -991,7 +983,7 @@ export const ChatMessageItem = memo(
                       type="button"
                       disabled={isCurrentRunning}
                       onClick={() => onSelectFollowup(q)}
-                      className="text-left text-xs px-3 py-1.5 rounded-xl bg-white hover:bg-indigo-50/80 text-slate-700 hover:text-indigo-700 border border-slate-200/85 hover:border-indigo-300 shadow-2xs transition-all cursor-pointer active:scale-[0.98] disabled:opacity-50"
+                      className="chat-followup-chip text-left text-xs px-3 py-1.5 rounded-xl cursor-pointer active:scale-[0.98] disabled:opacity-50"
                     >
                       {q}
                     </button>

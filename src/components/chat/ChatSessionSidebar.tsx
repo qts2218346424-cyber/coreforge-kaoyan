@@ -41,11 +41,11 @@ export default function ChatSessionSidebar({ activeConvId, activeProject, worksp
                   : undefined
                 : undefined,
             }}
-            className={`fixed inset-y-0 left-0 z-50 w-72 bg-white/45 dark:bg-slate-900/45 backdrop-blur-xl shadow-xl transition-transform duration-200 md:static md:z-auto md:shadow-xs md:transition-none ${
+            className={`fixed inset-y-0 left-0 z-50 w-72 chat-sidebar-shell shadow-xl transition-transform duration-200 md:static md:z-auto md:shadow-xs md:transition-none ${
               showSessions ? 'translate-x-0' : '-translate-x-full md:hidden'
-            } overflow-hidden md:border md:border-white/60 dark:md:border-slate-800/60 md:rounded-xl shrink-0 shadow-xs complex-panel-contain`}
+            } overflow-hidden md:border md:rounded-2xl shrink-0 complex-panel-contain`}
           >
-            <div className="h-full flex flex-col bg-white/40 dark:bg-slate-900/40 backdrop-blur-xl">
+            <div className="h-full flex flex-col bg-transparent">
               {/* 项目工作区与快捷操作一体顶栏 */}
               <div className="p-3 border-b border-slate-100 flex flex-col gap-2 shrink-0">
                 <div className="flex items-center justify-between gap-1">
@@ -135,18 +135,18 @@ export default function ChatSessionSidebar({ activeConvId, activeProject, worksp
                           handleSelectConversation(conv.id)
                           if (window.innerWidth < 768) setShowSessions(false)
                         }}
-                        className={`group flex items-center gap-2.5 px-3 py-2.5 mx-2 rounded-lg cursor-pointer text-xs transition-all ${
+                        className={`group flex items-center gap-2.5 px-3 py-2.5 mx-2 rounded-xl cursor-pointer text-xs transition-all ${
                           isCurrent
-                            ? 'bg-slate-900 text-white font-medium shadow-xs'
-                            : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
+                            ? 'chat-session-item-active'
+                            : 'text-slate-600 hover:bg-slate-100/80 hover:text-slate-900 border border-transparent'
                         }`}
                       >
                         {isConvRunning ? (
-                          <Loader2 className="w-3.5 h-3.5 shrink-0 text-indigo-600 mt-0.5 animate-spin self-start" />
+                          <Loader2 className="w-3.5 h-3.5 shrink-0 text-[var(--cf-accent)] mt-0.5 animate-spin self-start" />
                         ) : (
                           <MessageSquare
                             className={`w-3.5 h-3.5 shrink-0 mt-0.5 self-start ${
-                              isCurrent ? 'text-white' : 'text-slate-400'
+                              isCurrent ? 'text-[var(--cf-accent)]' : 'text-slate-400'
                             }`}
                           />
                         )}
