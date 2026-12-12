@@ -136,7 +136,7 @@ export function isRouteModuleEnabled(
   if (raw.startsWith('/english?tab=vocab') || raw === '/vocabulary') return enabledModules.vocabulary !== false
   if (raw === '/politics') return enabledModules.politics !== false
   if (raw === '/graph') return enabledModules.graph !== false
-  if (raw === '/study') return enabledModules.study !== false
+  if (raw === '/study' || raw === '/learn') return enabledModules.study !== false
   if (raw === '/workflow') return enabledModules.workflow !== false
   if (raw === '/retest') return enabledModules.retest !== false
   if (raw === '/pomodoro') return enabledModules.pomodoro !== false
