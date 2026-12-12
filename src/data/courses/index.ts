@@ -40,6 +40,12 @@ import { OS_PROCESS_CHAPTER } from './osProcess'
 import { OS_MEMORY_CHAPTER } from './osMemory'
 import { OS_FILE_CHAPTER } from './osFile'
 import { OS_IO_CHAPTER } from './osIo'
+import { CN_ARCH_CHAPTER } from './cnArch'
+import { CN_PHYSICAL_CHAPTER } from './cnPhysical'
+import { CN_LINK_CHAPTER } from './cnLink'
+import { CN_NETWORK_CHAPTER } from './cnNetwork'
+import { CN_TRANSPORT_CHAPTER } from './cnTransport'
+import { CN_APPLICATION_CHAPTER } from './cnApplication'
 import { allPointIds } from './syllabus'
 
 export * from './schema'
@@ -153,12 +159,12 @@ export const COURSES: Course[] = [
     domain: 'cs_408',
     description: '408 第四科。',
     chapters: [
-      soon('arch', '计算机网络体系结构'),
-      soon('physical', '物理层'),
-      soon('link', '数据链路层'),
-      soon('network', '网络层'),
-      soon('transport', '传输层'),
-      soon('application', '应用层'),
+      CN_ARCH_CHAPTER,
+      CN_PHYSICAL_CHAPTER,
+      CN_LINK_CHAPTER,
+      CN_NETWORK_CHAPTER,
+      CN_TRANSPORT_CHAPTER,
+      CN_APPLICATION_CHAPTER,
     ],
   },
 ]
