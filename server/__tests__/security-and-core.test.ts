@@ -2208,4 +2208,104 @@ Li Ming
     assert.equal(allSummary.masteredCount, 1)
     assert.equal(allSummary.dueCount, 2)
   })
+
+  it('quizSessionPersistence: 英语满模考接入统一会话持久化、保存退出与清除退出逻辑', async () => {
+    const store = new Map<string, string>()
+    const prevWindow = (globalThis as any).window
+    const prevStorage = (globalThis as any).localStorage
+    const events: string[] = []
+
+    const mockStorage = {
+      getItem: (k: string) => (store.has(k) ? store.get(k)! : null),
+      setItem: (k: string, v: string) => {
+        store.set(k, String(v))
+      },
+      removeItem: (k: string) => {
+        store.delete(k)
+      },
+    }
+    ;(globalThis as any).localStorage = mockStorage
+    ;(globalThis as any).window = {
+      localStorage: mockStorage,
+      dispatchEvent: (ev: any) => {
+        if (ev?.type) events.push(String(ev.type))
+        return true
+      },
+    }
+
+    try {
+      const persistenceMod = '../../src/features/quiz/utils/quizSessionPersistence.js'
+      const persistence = await import(persistenceMod)
+      assert.equal(persistence.getWorkspaceRoute('english'), '/english')
+
+      const baseRecord = {
+        id: 'english-paper-2024-en1',
+        title: '2024年全国硕士研究生招生考试英语（一）',
+        mode: 'exam' as const,
+        categoryType: 'paper' as const,
+        workspace: 'english' as const,
+        workspaceRoute: '/english' as const,
+        isActiveSession: true,
+        questions: [],
+        totalQuestions: 52,
+        currentIndex: 4,
+        answers: { '2024-en1-q1': 'A' },
+        timeElapsed: 180,
+        timerMode: 'countdown' as const,
+        timeLimitMinutes: 180,
+        bookmarkedIds: [],
+        errorReasons: {},
+        scratchpads: {},
+        activePaperContext: null,
+        activeTopicLabel: '英语(一) 全国统考原卷',
+        englishMeta: {
+          paperId: '2024-en1',
+          paperKind: 'full_raw' as const,
+          rawSectionFilter: 'all',
+          rawIsSubmitted: false,
+          activeModularSection: 'cloze' as const,
+          activeReadingIndex: 0,
+        },
+        updatedAt: Date.now(),
+      }
+
+      persistence.saveQuizProgressToStorage(baseRecord, 'english')
+      const loadedActive = persistence.loadSavedQuizProgress('english')
+      assert.ok(loadedActive)
+      assert.equal(loadedActive?.englishMeta?.paperId, '2024-en1')
+
+      const latestActive = persistence.getLatestActiveQuizSession()
+      assert.ok(latestActive)
+      assert.equal(latestActive?.workspace, 'english')
+      assert.equal(latestActive?.workspaceRoute, '/english')
+      assert.equal(latestActive?.title, baseRecord.title)
+      assert.equal(latestActive?.totalQuestions, 52)
+      assert.equal(latestActive?.answeredCount, 1)
+
+      // 1. 保存进度并退出：保留草稿供下次断点续考，但取消全局活跃横幅
+      persistence.saveQuizProgressToStorage(
+        { ...baseRecord, isActiveSession: false, updatedAt: Date.now() + 10 },
+        'english'
+      )
+      assert.ok(persistence.loadSavedQuizProgress('english'))
+      assert.equal(persistence.getLatestActiveQuizSession(), null)
+
+      // 2. 清除记录并退出：彻底删除进度草稿
+      persistence.clearQuizProgressFromStorage('english')
+      assert.equal(persistence.loadSavedQuizProgress('english'), null)
+      assert.equal(persistence.getLatestActiveQuizSession(), null)
+      assert.ok(events.includes(persistence.QUIZ_SESSION_CHANGED_EVENT))
+    } finally {
+      if (prevWindow === undefined) {
+        delete (globalThis as any).window
+      } else {
+        ;(globalThis as any).window = prevWindow
+      }
+      if (prevStorage === undefined) {
+        delete (globalThis as any).localStorage
+      } else {
+        ;(globalThis as any).localStorage = prevStorage
+      }
+    }
+  })
 })

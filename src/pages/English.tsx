@@ -174,6 +174,7 @@ export default function English() {
 
   useEffect(() => {
     const tab = searchParams.get('tab')
+    const resume = searchParams.get('resume') === '1'
     if (
       tab === 'papers' ||
       tab === 'practice' ||
@@ -185,6 +186,8 @@ export default function English() {
       tab === 'materials'
     ) {
       setActiveTab(tab)
+    } else if (resume) {
+      setActiveTab('papers')
     }
     const subtab = searchParams.get('subtab')
     if (subtab === 'today' || subtab === 'review' || subtab === 'stats') {

@@ -1,5 +1,13 @@
 import React, { useState, useMemo, useEffect, useRef, useCallback } from 'react'
 import { createPortal } from 'react-dom'
+import { useNavigate, useSearchParams } from 'react-router-dom'
+import { getAuthHeaders } from '../../services/auth'
+import {
+  clearQuizProgressFromStorage,
+  loadSavedQuizProgress,
+  saveQuizProgressToStorage,
+  type QuizProgressRecord,
+} from '../../features/quiz/utils/quizSessionPersistence'
 import {
   Clock,
   Sparkles,
@@ -22,6 +30,7 @@ import {
   X,
   AlertTriangle,
   LogOut,
+  Save,
   Eye,
   EyeOff,
   Loader2,
@@ -67,68 +76,27 @@ type SectionKey = 'cloze' | 'reading' | 'new_type' | 'translation' | 'writing'
 type PaperKind = 'modular' | 'full_raw'
 type FontScale = 'sm' | 'md' | 'lg'
 
-interface EnglishMockDraft {
-  paperId: string
-  rawUserAnswers: Record<string, string>
-  rawQuestionIndex: number
-  rawSectionFilter: string
-  rawIsSubmitted: boolean
-  timerSeconds: number
-  activeModularSection: SectionKey
-  activeReadingIndex: number
-  updatedAt: number
-}
-
-const DRAFT_STORAGE_PREFIX = 'coreforge_english_mock_draft_'
-
-function loadPaperDraft(paperId: string): EnglishMockDraft | null {
-  if (!paperId || typeof window === 'undefined') return null
-  try {
-    const raw = window.localStorage.getItem(`${DRAFT_STORAGE_PREFIX}${paperId}`)
-    if (!raw) return null
-    const parsed = JSON.parse(raw) as EnglishMockDraft
-    if (!parsed || parsed.paperId !== paperId) return null
-    return parsed
-  } catch {
-    return null
-  }
-}
-
-function savePaperDraft(draft: EnglishMockDraft): void {
-  if (!draft.paperId || typeof window === 'undefined') return
-  try {
-    window.localStorage.setItem(
-      `${DRAFT_STORAGE_PREFIX}${draft.paperId}`,
-      JSON.stringify(draft)
-    )
-  } catch {
-    // 忽略隐身模式或存储配额异常
-  }
-}
-
-function clearPaperDraft(paperId: string): void {
-  if (!paperId || typeof window === 'undefined') return
-  try {
-    window.localStorage.removeItem(`${DRAFT_STORAGE_PREFIX}${paperId}`)
-  } catch {
-    // ignore
-  }
+function getRemainingSecondsFromRecord(
+  rec: QuizProgressRecord | null,
+  defaultDurationSec: number
+): number {
+  if (!rec) return defaultDurationSec
+  return Math.max(0, defaultDurationSec - (rec.timeElapsed || 0))
 }
 
 function hasMeaningfulDraft(
-  draft: EnglishMockDraft | null,
+  draft: QuizProgressRecord | null,
   defaultDurationSec: number
 ): boolean {
-  if (!draft) return false
-  const answeredCount = Object.keys(draft.rawUserAnswers || {}).filter(
-    (k) => Boolean(draft.rawUserAnswers[k]?.trim())
+  if (!draft || !draft.englishMeta?.paperId) return false
+  const answeredCount = Object.keys(draft.answers || {}).filter((k) =>
+    Boolean(draft.answers[k]?.trim())
   ).length
   return (
     answeredCount > 0 ||
-    (draft.rawQuestionIndex || 0) > 0 ||
-    (typeof draft.timerSeconds === 'number' &&
-      draft.timerSeconds < defaultDurationSec - 5) ||
-    Boolean(draft.rawIsSubmitted)
+    (draft.currentIndex || 0) > 0 ||
+    (defaultDurationSec > 0 && (draft.timeElapsed || 0) > 5) ||
+    Boolean(draft.englishMeta.rawIsSubmitted)
   )
 }
 
@@ -248,6 +216,9 @@ export default function EnglishFullPaperView({
   onGoToEssayGrading,
   onGoToPractice,
 }: EnglishFullPaperViewProps) {
+  const navigate = useNavigate()
+  const [searchParams] = useSearchParams()
+  const autoRestoredRef = useRef<string | null>(null)
   const allPapers = useMemo<DisplayPaperItem[]>(() => {
     const list: DisplayPaperItem[] = []
     const coveredRealKeys = new Set(
@@ -351,7 +322,7 @@ export default function EnglishFullPaperView({
   const [resumeChoiceModalOpen, setResumeChoiceModalOpen] = useState<boolean>(false)
   const [pendingStartModularSection, setPendingStartModularSection] =
     useState<SectionKey | null>(null)
-  const [pendingDraftInfo, setPendingDraftInfo] = useState<EnglishMockDraft | null>(null)
+  const [pendingDraftInfo, setPendingDraftInfo] = useState<QuizProgressRecord | null>(null)
   // 内置退出模考确认 & 交卷二次确认弹窗（彻底规避 WebView 屏蔽 window.confirm）
   const [exitConfirmModalOpen, setExitConfirmModalOpen] = useState<boolean>(false)
   const [submitConfirmModalOpen, setSubmitConfirmModalOpen] = useState<boolean>(false)
@@ -533,26 +504,59 @@ export default function EnglishFullPaperView({
   }, [timerSeconds])
 
   const persistCurrentDraft = useCallback(
-    (overrideTimerSeconds?: number) => {
+    (overrideTimerSeconds?: number, options?: { isActiveSession?: boolean }) => {
       if (!currentPaper?.id) return
-      savePaperDraft({
-        paperId: currentPaper.id,
-        rawUserAnswers,
-        rawQuestionIndex,
-        rawSectionFilter,
-        rawIsSubmitted,
-        timerSeconds:
-          typeof overrideTimerSeconds === 'number'
-            ? overrideTimerSeconds
-            : latestTimerRef.current,
-        activeModularSection,
-        activeReadingIndex,
-        updatedAt: Date.now(),
-      })
+      const defaultDurationSec = (currentPaper.durationMinutes || 180) * 60
+      const remainingSec =
+        typeof overrideTimerSeconds === 'number'
+          ? overrideTimerSeconds
+          : latestTimerRef.current
+      const timeElapsed = Math.max(0, defaultDurationSec - remainingSec)
+      const totalCount =
+        currentPaper.kind === 'full_raw' ? rawPaperQuestions.length || 52 : 52
+
+      saveQuizProgressToStorage(
+        {
+          id: `english-paper-${currentPaper.id}`,
+          title: currentPaper.title,
+          mode: 'exam',
+          categoryType: 'paper',
+          workspace: 'english',
+          workspaceRoute: '/english',
+          isActiveSession: options?.isActiveSession ?? !rawIsSubmitted,
+          questions: [],
+          totalQuestions: totalCount,
+          currentIndex: rawQuestionIndex,
+          answers: rawUserAnswers,
+          timeElapsed,
+          timerMode: 'countdown',
+          timeLimitMinutes: currentPaper.durationMinutes || 180,
+          bookmarkedIds: [],
+          errorReasons: {},
+          scratchpads: {},
+          activePaperContext: null,
+          activeTopicLabel: currentPaper.categoryLabel,
+          englishMeta: {
+            paperId: currentPaper.id,
+            paperKind: currentPaper.kind,
+            rawSectionFilter,
+            rawIsSubmitted,
+            activeModularSection,
+            activeReadingIndex,
+          },
+          updatedAt: Date.now(),
+        },
+        'english'
+      )
       setDraftVersion((v) => v + 1)
     },
     [
       currentPaper?.id,
+      currentPaper?.title,
+      currentPaper?.durationMinutes,
+      currentPaper?.kind,
+      currentPaper?.categoryLabel,
+      rawPaperQuestions.length,
       rawUserAnswers,
       rawQuestionIndex,
       rawSectionFilter,
@@ -562,47 +566,31 @@ export default function EnglishFullPaperView({
     ]
   )
 
-  // 做题状态变化时自动暂存到 localStorage
+  // 做题状态变化时自动暂存到统一会话持久化（已交卷复盘态不再写活跃草稿）
   useEffect(() => {
-    if (!isExamMode || !currentPaper?.id) return
-    persistCurrentDraft()
-  }, [isExamMode, currentPaper?.id, persistCurrentDraft])
+    if (!isExamMode || !currentPaper?.id || rawIsSubmitted) return
+    persistCurrentDraft(undefined, { isActiveSession: true })
+  }, [isExamMode, currentPaper?.id, rawIsSubmitted, persistCurrentDraft])
 
-  // 倒计时每 5 秒同步一次剩余时间到 localStorage
+  // 倒计时每 5 秒同步一次剩余时间
   useEffect(() => {
-    if (!isExamMode || !currentPaper?.id) return
+    if (!isExamMode || !currentPaper?.id || rawIsSubmitted) return
     if (timerSeconds % 5 === 0) {
-      savePaperDraft({
-        paperId: currentPaper.id,
-        rawUserAnswers,
-        rawQuestionIndex,
-        rawSectionFilter,
-        rawIsSubmitted,
-        timerSeconds,
-        activeModularSection,
-        activeReadingIndex,
-        updatedAt: Date.now(),
-      })
+      persistCurrentDraft(timerSeconds, { isActiveSession: true })
     }
-  }, [
-    isExamMode,
-    timerSeconds,
-    currentPaper?.id,
-    rawUserAnswers,
-    rawQuestionIndex,
-    rawSectionFilter,
-    rawIsSubmitted,
-    activeModularSection,
-    activeReadingIndex,
-  ])
+  }, [isExamMode, timerSeconds, currentPaper?.id, rawIsSubmitted, persistCurrentDraft])
+
+  const savedEnglishProgress = useMemo(() => {
+    void draftVersion
+    return loadSavedQuizProgress('english')
+  }, [draftVersion])
 
   const currentPaperDraft = useMemo(() => {
-    void draftVersion
-    if (!currentPaper?.id) return null
-    const draft = loadPaperDraft(currentPaper.id)
+    if (!currentPaper?.id || !savedEnglishProgress) return null
+    if (savedEnglishProgress.englishMeta?.paperId !== currentPaper.id) return null
     const defaultSec = (currentPaper.durationMinutes || 180) * 60
-    return hasMeaningfulDraft(draft, defaultSec) ? draft : null
-  }, [currentPaper?.id, currentPaper?.durationMinutes, draftVersion])
+    return hasMeaningfulDraft(savedEnglishProgress, defaultSec) ? savedEnglishProgress : null
+  }, [currentPaper?.id, currentPaper?.durationMinutes, savedEnglishProgress])
 
   const formatTime = (secs: number) => {
     const h = Math.floor(secs / 3600)
@@ -622,6 +610,50 @@ export default function EnglishFullPaperView({
     setActiveReadingIndex(0)
   }, [])
 
+  const restoreProgressIntoSession = useCallback(
+    (target: QuizProgressRecord, targetModularSection?: SectionKey) => {
+      const paperId = target.englishMeta?.paperId
+      if (!paperId) return
+      const matchedPaper = allPapers.find((p) => p.id === paperId)
+      if (!matchedPaper) return
+
+      const totalSec = (matchedPaper.durationMinutes || 180) * 60
+      const wasSubmitted = Boolean(target.englishMeta?.rawIsSubmitted)
+      setSelectedPaperId(matchedPaper.id)
+      setRawUserAnswers(target.answers || {})
+      setRawQuestionIndex(target.currentIndex || 0)
+      setRawSectionFilter(target.englishMeta?.rawSectionFilter || 'all')
+      setRawIsSubmitted(wasSubmitted)
+      setRawShowExplanations({})
+      setActiveModularSection(
+        targetModularSection || target.englishMeta?.activeModularSection || 'cloze'
+      )
+      setActiveReadingIndex(target.englishMeta?.activeReadingIndex || 0)
+      setTimerSeconds(getRemainingSecondsFromRecord(target, totalSec))
+      setIsExamMode(true)
+      setIsTimerRunning(!wasSubmitted)
+    },
+    [allPapers]
+  )
+
+  // 刷新页面或从侧边栏/顶栏点击「继续刷题」返回时，自动恢复未退出的活跃英语模考现场
+  useEffect(() => {
+    const resumeParam = searchParams.get('resume') === '1'
+    const restoreSig = resumeParam ? '1' : '0'
+    if (autoRestoredRef.current === restoreSig && !resumeParam) return
+
+    const existing = loadSavedQuizProgress('english')
+    if (existing && existing.englishMeta?.paperId && (resumeParam || existing.isActiveSession)) {
+      autoRestoredRef.current = restoreSig
+      restoreProgressIntoSession(existing)
+      if (resumeParam) {
+        navigate('/english?tab=papers', { replace: true })
+      }
+    } else {
+      autoRestoredRef.current = restoreSig
+    }
+  }, [searchParams, restoreProgressIntoSession, navigate])
+
   const enterFreshExam = useCallback(
     (targetModularSection?: SectionKey) => {
       resetLocalPaperViewState()
@@ -638,9 +670,13 @@ export default function EnglishFullPaperView({
   const handleStartExam = (targetModularSection?: SectionKey) => {
     if (!currentPaper?.id) return
     const defaultDurationSec = (currentPaper.durationMinutes || 180) * 60
-    const draft = loadPaperDraft(currentPaper.id)
-    if (hasMeaningfulDraft(draft, defaultDurationSec) && draft) {
-      setPendingDraftInfo(draft)
+    const saved = loadSavedQuizProgress('english')
+    if (
+      saved &&
+      saved.englishMeta?.paperId === currentPaper.id &&
+      hasMeaningfulDraft(saved, defaultDurationSec)
+    ) {
+      setPendingDraftInfo(saved)
       setPendingStartModularSection(targetModularSection || null)
       setResumeChoiceModalOpen(true)
       return
@@ -650,32 +686,15 @@ export default function EnglishFullPaperView({
 
   const handleResumePreviousExam = () => {
     if (!pendingDraftInfo) return
-    setRawUserAnswers(pendingDraftInfo.rawUserAnswers || {})
-    setRawQuestionIndex(pendingDraftInfo.rawQuestionIndex || 0)
-    setRawSectionFilter(pendingDraftInfo.rawSectionFilter || 'all')
-    setRawIsSubmitted(Boolean(pendingDraftInfo.rawIsSubmitted))
-    setRawShowExplanations({})
-    setActiveModularSection(
-      pendingStartModularSection || pendingDraftInfo.activeModularSection || 'cloze'
-    )
-    setActiveReadingIndex(pendingDraftInfo.activeReadingIndex || 0)
-    setTimerSeconds(
-      typeof pendingDraftInfo.timerSeconds === 'number'
-        ? pendingDraftInfo.timerSeconds
-        : (currentPaper?.durationMinutes || 180) * 60
-    )
+    restoreProgressIntoSession(pendingDraftInfo, pendingStartModularSection || undefined)
     setResumeChoiceModalOpen(false)
     setPendingDraftInfo(null)
     setPendingStartModularSection(null)
-    setIsExamMode(true)
-    setIsTimerRunning(!pendingDraftInfo.rawIsSubmitted)
   }
 
   const handleRestartFreshExam = () => {
-    if (currentPaper?.id) {
-      clearPaperDraft(currentPaper.id)
-      setDraftVersion((v) => v + 1)
-    }
+    clearQuizProgressFromStorage('english')
+    setDraftVersion((v) => v + 1)
     const targetSec = pendingStartModularSection || undefined
     setResumeChoiceModalOpen(false)
     setPendingDraftInfo(null)
@@ -683,9 +702,17 @@ export default function EnglishFullPaperView({
     enterFreshExam(targetSec)
   }
 
-  const performExitExam = useCallback(
-    (goToPractice?: boolean) => {
-      persistCurrentDraft(timerSeconds)
+  const handleExitWithOption = useCallback(
+    (option: 'save' | 'clear', goToPractice?: boolean) => {
+      if (option === 'save' && !rawIsSubmitted) {
+        persistCurrentDraft(timerSeconds, { isActiveSession: false })
+      } else {
+        clearQuizProgressFromStorage('english')
+        if (option === 'clear') {
+          resetLocalPaperViewState()
+        }
+      }
+      setDraftVersion((v) => v + 1)
       setExitConfirmModalOpen(false)
       setSubmitConfirmModalOpen(false)
       setIsExamMode(false)
@@ -697,25 +724,81 @@ export default function EnglishFullPaperView({
         onGoToPractice()
       }
     },
-    [persistCurrentDraft, timerSeconds, onGoToPractice]
+    [
+      rawIsSubmitted,
+      persistCurrentDraft,
+      timerSeconds,
+      resetLocalPaperViewState,
+      onGoToPractice,
+    ]
   )
 
   const handleExitExam = () => {
-    persistCurrentDraft(timerSeconds)
-    const canExitDirectly =
-      currentPaper?.kind === 'full_raw' ? rawIsSubmitted || rawAnsweredCount === 0 : false
-    if (canExitDirectly) {
-      performExitExam(false)
+    const canClearDirectly =
+      currentPaper?.kind === 'full_raw' && (rawIsSubmitted || rawAnsweredCount === 0)
+    if (canClearDirectly) {
+      handleExitWithOption('clear', false)
       return
     }
     setExitConfirmModalOpen(true)
   }
 
-  const handleConfirmSubmitRawPaper = () => {
+  const handleConfirmSubmitRawPaper = async () => {
     setRawIsSubmitted(true)
     setIsTimerRunning(false)
     setSubmitConfirmModalOpen(false)
-    persistCurrentDraft(timerSeconds)
+    clearQuizProgressFromStorage('english')
+    setDraftVersion((v) => v + 1)
+
+    if (!currentPaper || currentPaper.kind !== 'full_raw') return
+    const totalSec = (currentPaper.durationMinutes || 180) * 60
+    const timeTaken = Math.max(1, totalSec - timerSeconds)
+    const objectiveQuestions = rawPaperQuestions.filter((q) => q.type === 'choice')
+    if (objectiveQuestions.length === 0) return
+
+    const objectiveAnswers: Record<string, string> = {}
+    for (const q of objectiveQuestions) {
+      if (rawUserAnswers[q.id]?.trim()) {
+        objectiveAnswers[q.id] = rawUserAnswers[q.id].trim()
+      }
+    }
+
+    try {
+      const resp = await fetch('/api/quiz/submit', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', ...getAuthHeaders() },
+        body: JSON.stringify({
+          mode: 'exam',
+          answers: objectiveAnswers,
+          questions: objectiveQuestions.map((q) => ({
+            id: q.id,
+            domain: 'english',
+            subject:
+              q.sectionName ||
+              (currentPaper.examType === 'english_2' ? '考研英语二' : '考研英语一'),
+            chapter: q.chapter || currentPaper.title,
+            type: q.type,
+            difficulty: q.difficulty || '真题',
+            passage: (q as any).passage,
+            question: q.question,
+            options: q.options,
+            answer: q.correctAnswer || '',
+            explanation: q.explanation || '',
+            tags: [
+              currentPaper.categoryLabel,
+              q.sectionName || '英语真题',
+              `${currentPaper.year}年`,
+            ],
+          })),
+          timeTaken,
+        }),
+      })
+      if (resp.ok) {
+        window.dispatchEvent(new CustomEvent('daily-errors-updated'))
+      }
+    } catch {
+      // 离线或接口异常时保留前端即时交卷复盘
+    }
   }
 
   const handleSelectRawChoice = (questionId: string, optKey: string) => {
@@ -1170,14 +1253,17 @@ export default function EnglishFullPaperView({
               const isSelected = selectedPaperId === paper.id
               const isRaw = paper.kind === 'full_raw'
               void draftVersion
-              const paperDraft = loadPaperDraft(paper.id)
+              const paperDraft =
+                savedEnglishProgress && savedEnglishProgress.englishMeta?.paperId === paper.id
+                  ? savedEnglishProgress
+                  : null
               const paperHasDraft = hasMeaningfulDraft(
                 paperDraft,
                 (paper.durationMinutes || 180) * 60
               )
               const draftAnsweredCount = paperDraft
-                ? Object.keys(paperDraft.rawUserAnswers || {}).filter((k) =>
-                    Boolean(paperDraft.rawUserAnswers[k]?.trim())
+                ? Object.keys(paperDraft.answers || {}).filter((k) =>
+                    Boolean(paperDraft.answers[k]?.trim())
                   ).length
                 : 0
 
@@ -1280,7 +1366,13 @@ export default function EnglishFullPaperView({
                 <span className="px-2 py-0.5 rounded-md bg-amber-50 dark:bg-amber-950/60 text-amber-700 dark:text-amber-300 border border-amber-200/70 dark:border-amber-800/60 inline-flex items-center gap-1">
                   <History className="w-3 h-3" />
                   <span>
-                    已暂存进度 · 剩余 {formatTime(currentPaperDraft.timerSeconds)}
+                    已暂存进度 · 剩余{' '}
+                    {formatTime(
+                      getRemainingSecondsFromRecord(
+                        currentPaperDraft,
+                        (currentPaper.durationMinutes || 180) * 60
+                      )
+                    )}
                   </span>
                 </span>
               )}
@@ -2296,17 +2388,22 @@ export default function EnglishFullPaperView({
                   <span className="text-slate-500 dark:text-slate-400">已作答进度</span>
                   <span className="font-mono font-bold text-indigo-600 dark:text-indigo-400">
                     {
-                      Object.keys(pendingDraftInfo.rawUserAnswers || {}).filter((k) =>
-                        Boolean(pendingDraftInfo.rawUserAnswers[k]?.trim())
+                      Object.keys(pendingDraftInfo.answers || {}).filter((k) =>
+                        Boolean(pendingDraftInfo.answers[k]?.trim())
                       ).length
                     }{' '}
-                    / {rawPaperQuestions.length || 52} 题
+                    / {pendingDraftInfo.totalQuestions || rawPaperQuestions.length || 52} 题
                   </span>
                 </div>
                 <div className="flex items-center justify-between">
                   <span className="text-slate-500 dark:text-slate-400">剩余倒计时</span>
                   <span className="font-mono font-bold text-amber-600 dark:text-amber-400">
-                    {formatTime(pendingDraftInfo.timerSeconds)}
+                    {formatTime(
+                      getRemainingSecondsFromRecord(
+                        pendingDraftInfo,
+                        (currentPaper.durationMinutes || 180) * 60
+                      )
+                    )}
                   </span>
                 </div>
               </div>
@@ -2359,10 +2456,10 @@ export default function EnglishFullPaperView({
                   </div>
                   <div>
                     <h3 className="text-base font-black text-slate-900 dark:text-slate-100">
-                      确认退出全真模考？
+                      确定退出当前模考？
                     </h3>
                     <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-                      当前作答进度与剩余倒计时已自动保存至本地草稿，下次可断点续考。
+                      您可以保存进度以便下次断点续考，也可以彻底清除本次记录。
                     </p>
                   </div>
                 </div>
@@ -2387,28 +2484,37 @@ export default function EnglishFullPaperView({
               <div className="flex flex-col gap-2.5">
                 <button
                   type="button"
-                  onClick={() => setExitConfirmModalOpen(false)}
-                  className="w-full py-2.5 px-4 rounded-2xl bg-indigo-600 hover:bg-indigo-500 text-white font-bold text-xs transition-all cursor-pointer"
+                  onClick={() => handleExitWithOption('save', false)}
+                  className="w-full py-2.5 px-4 rounded-2xl bg-indigo-600 hover:bg-indigo-500 text-white font-bold text-xs inline-flex items-center justify-center gap-1.5 shadow-sm transition-all cursor-pointer"
                 >
-                  继续当前考试
+                  <Save className="w-3.5 h-3.5" />
+                  <span>保存进度并退出 (推荐，下次可回溯继续)</span>
                 </button>
                 <button
                   type="button"
-                  onClick={() => performExitExam(false)}
-                  className="w-full py-2.5 px-4 rounded-2xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-200 font-bold text-xs transition-all cursor-pointer"
+                  onClick={() => handleExitWithOption('clear', false)}
+                  className="w-full py-2.5 px-4 rounded-2xl bg-rose-50 dark:bg-rose-950/40 hover:bg-rose-100 dark:hover:bg-rose-900/50 text-rose-600 dark:text-rose-300 border border-rose-200/80 dark:border-rose-800/60 font-bold text-xs inline-flex items-center justify-center gap-1.5 transition-all cursor-pointer"
                 >
-                  退出模考，返回真题套卷库
+                  <Trash2 className="w-3.5 h-3.5" />
+                  <span>清除记录并退出 (放弃本次进度，不再保留)</span>
                 </button>
                 {onGoToPractice && (
                   <button
                     type="button"
-                    onClick={() => performExitExam(true)}
+                    onClick={() => handleExitWithOption('save', true)}
                     className="w-full py-2.5 px-4 rounded-2xl bg-indigo-50 dark:bg-indigo-950/40 hover:bg-indigo-100 dark:hover:bg-indigo-900/50 text-indigo-700 dark:text-indigo-300 border border-indigo-200/70 dark:border-indigo-800/60 font-bold text-xs inline-flex items-center justify-center gap-1.5 transition-all cursor-pointer"
                   >
                     <span>保存并前往分题型专项刷题</span>
                     <ArrowRight className="w-3.5 h-3.5" />
                   </button>
                 )}
+                <button
+                  type="button"
+                  onClick={() => setExitConfirmModalOpen(false)}
+                  className="w-full py-2 px-4 rounded-2xl text-slate-500 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 font-semibold text-xs transition-colors cursor-pointer"
+                >
+                  取消，继续做题
+                </button>
               </div>
             </div>
           </div>,
