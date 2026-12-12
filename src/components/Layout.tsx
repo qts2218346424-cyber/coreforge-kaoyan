@@ -43,6 +43,7 @@ import {
   WifiOff,
   RefreshCw,
   CheckCircle2,
+  Presentation,
 } from 'lucide-react'
 import { useVaultStats, useApiHealth } from '../hooks/useVaultData'
 import { useThemeStyle } from '../hooks/useThemeStyle'
@@ -118,6 +119,7 @@ const primaryNavItems: NavItem[] = [
   { to: '/editor', label: '笔记编辑', shortLabel: '笔记', icon: FileEdit, iconBg: 'bg-teal-50', iconColor: 'text-teal-600', badge: '双链核心', desc: '双模写作、Σ公式与Obsidian同步' },
   { to: '/quiz', label: '刷题中心', shortLabel: '刷题', icon: ClipboardList, iconBg: 'bg-indigo-50', iconColor: 'text-indigo-600', badge: '真题+错题', desc: '历年整卷、演草白板与错题本' },
   { to: '/study', label: '研学中心', shortLabel: '研学', icon: GraduationCap, iconBg: 'bg-amber-50', iconColor: 'text-amber-600', desc: '讲义、PDF提取、闪卡与仿真课件' },
+  { to: '/learn', label: '课堂学习', shortLabel: '学习', icon: Presentation, iconBg: 'bg-indigo-50', iconColor: 'text-indigo-600', desc: '讲解、例题、小测，一节课讲透一个知识点' },
   { to: '/vocabulary', label: '考研背词', shortLabel: '单词', icon: Headphones, iconBg: 'bg-sky-50', iconColor: 'text-sky-600', badge: '默写巡航', desc: '拼写默写、随身连播与词根色谱' },
   { to: '/english', label: '考研英语', shortLabel: '英语', icon: BookOpen, iconBg: 'bg-emerald-50', iconColor: 'text-emerald-600', badge: '20分精批', desc: '整卷点词精读与四维智能批改' },
   { to: '/politics', label: '考研政治', shortLabel: '政治', icon: Landmark, iconBg: 'bg-rose-50', iconColor: 'text-rose-600', badge: '1839–2026', desc: '史纲全景中国地图与千题精粹' },
@@ -814,7 +816,7 @@ export default function Layout({ children }: LayoutProps) {
       '/english': '考研英语 · 研核 CoreForge',
       '/vocabulary': '考研英语 · 研核 CoreForge',
       '/study': '学习中心 · 研核 CoreForge',
-      '/learn': '学习中心 · 研核 CoreForge',
+      '/learn': '课堂学习 · 研核 CoreForge',
       '/graph': '知识图谱 · 研核 CoreForge',
       '/editor': '笔记编辑 · 研核 CoreForge',
       '/chat': 'AI 伴学导师 · 研核 CoreForge',
@@ -823,7 +825,7 @@ export default function Layout({ children }: LayoutProps) {
       '/music': '声学专注氛围 · 研核 CoreForge',
       '/settings': '系统与账号设置 · 研核 CoreForge',
     }
-    document.title = ROUTE_PAGE_TITLES[location.pathname] || (currentPage ? `${currentPage.label} · 研核 CoreForge` : '研核 CoreForge')
+    document.title = ROUTE_PAGE_TITLES[location.pathname] || (location.pathname.startsWith('/learn/') ? ROUTE_PAGE_TITLES['/learn'] : '') || (currentPage ? `${currentPage.label} · 研核 CoreForge` : '研核 CoreForge')
     setMobileNavOpen(false)
     setMobileSubjectOpen(false)
     setMoreOpen(false)
