@@ -1,5 +1,11 @@
 import type { Course, CourseChapter, CourseLesson } from './types'
 import { DATA_STRUCTURE_COURSE } from './dataStructure'
+import { COMPUTER_ORGANIZATION_COURSE } from './computerOrganization'
+import { OPERATING_SYSTEM_COURSE } from './operatingSystem'
+import { COMPUTER_NETWORK_COURSE } from './computerNetwork'
+import { MATH_COURSE } from './math'
+import { ENGLISH_COURSE } from './english'
+import { POLITICS_COURSE } from './politics'
 import { COURSE_RESOURCES, type CourseResource } from './resources'
 
 export type {
@@ -13,71 +19,23 @@ export type {
 } from './types'
 export { COURSE_RESOURCES, type CourseResource } from './resources'
 export { DATA_STRUCTURE_COURSE } from './dataStructure'
-
-/**
- * 尚未开课的科目骨架：先建课程卡片并标注「待更新」。
- * 后续整合任务为某科目开课时，把它抽成独立数据文件（如
- * operatingSystem.ts），填入 chapters 后在此替换对应条目即可。
- */
-const COMING_SOON_COURSES: Course[] = [
-  {
-    id: 'computer-organization',
-    subject: '计算机组成原理',
-    domain: 'cs_408',
-    title: '计算机组成原理 · 系统课程',
-    description: '数据表示、运算器、存储系统、指令系统、CPU 与总线 I/O，按 408 大纲系统推进。',
-    status: 'coming_soon',
-    chapters: [],
-  },
-  {
-    id: 'operating-system',
-    subject: '操作系统',
-    domain: 'cs_408',
-    title: '操作系统 · 系统课程',
-    description: '进程与线程、内存管理、文件系统、I/O 管理，按 408 大纲系统推进。',
-    status: 'coming_soon',
-    chapters: [],
-  },
-  {
-    id: 'computer-network',
-    subject: '计算机网络',
-    domain: 'cs_408',
-    title: '计算机网络 · 系统课程',
-    description: '体系结构、物理层到应用层逐层精讲，按 408 大纲系统推进。',
-    status: 'coming_soon',
-    chapters: [],
-  },
-  {
-    id: 'math-1',
-    subject: '数学一',
-    domain: 'math',
-    title: '数学一 · 系统课程',
-    description: '高等数学、线性代数、概率论与数理统计，按数学一大纲系统推进。',
-    status: 'coming_soon',
-    chapters: [],
-  },
-  {
-    id: 'english',
-    subject: '考研英语',
-    domain: 'english',
-    title: '考研英语 · 系统课程',
-    description: '词汇、语法长难句、阅读、翻译与写作分题型系统推进。',
-    status: 'coming_soon',
-    chapters: [],
-  },
-  {
-    id: 'politics',
-    subject: '考研政治',
-    domain: 'politics',
-    title: '考研政治 · 系统课程',
-    description: '马原、毛中特、史纲、思修与时事政治，按大纲系统推进。',
-    status: 'coming_soon',
-    chapters: [],
-  },
-]
+export { COMPUTER_ORGANIZATION_COURSE } from './computerOrganization'
+export { OPERATING_SYSTEM_COURSE } from './operatingSystem'
+export { COMPUTER_NETWORK_COURSE } from './computerNetwork'
+export { MATH_COURSE } from './math'
+export { ENGLISH_COURSE } from './english'
+export { POLITICS_COURSE } from './politics'
 
 /** 全部系统课程（课程列表页按此顺序展示）。新增科目在此注册。 */
-export const COURSES: Course[] = [DATA_STRUCTURE_COURSE, ...COMING_SOON_COURSES]
+export const COURSES: Course[] = [
+  DATA_STRUCTURE_COURSE,
+  COMPUTER_ORGANIZATION_COURSE,
+  OPERATING_SYSTEM_COURSE,
+  COMPUTER_NETWORK_COURSE,
+  MATH_COURSE,
+  ENGLISH_COURSE,
+  POLITICS_COURSE,
+]
 
 export function getCourseById(courseId: string): Course | undefined {
   return COURSES.find(c => c.id === courseId)

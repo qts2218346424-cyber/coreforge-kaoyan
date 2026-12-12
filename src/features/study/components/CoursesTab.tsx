@@ -757,7 +757,7 @@ export default function CoursesTab() {
         </h2>
         <p className="text-xs text-warm-500 mt-1 leading-relaxed">
           按考试大纲章节系统推进：每讲包含学习目标、讲义正文、例题精讲、随堂练习与延伸免费资源。
-          数据结构已开放第 1、2 章共 5 讲，其余科目与章节待更新。
+          四科已开放 17 讲（数据结构 5、高数 5、英语 4、马原 3），其余章节与 408 另外三门待更新。
         </p>
       </div>
 
@@ -765,7 +765,7 @@ export default function CoursesTab() {
         {COURSES.map(course => {
           const { done, total } = courseProgress(course)
           const domainBadge = DOMAIN_BADGE[course.domain]
-          const disabled = course.status === 'coming_soon'
+          const disabled = course.status === 'coming_soon' && course.chapters.length === 0
           const chapterCount = course.chapters.length
           const lessonCount = countableLessons(course).length
           return (
@@ -796,7 +796,9 @@ export default function CoursesTab() {
                 <p className="text-2xs text-warm-400 mt-2.5">
                   {disabled
                     ? '章节与讲次待更新'
-                    : `${chapterCount} 章大纲 · 已开放 ${lessonCount} 讲`}
+                    : lessonCount > 0
+                      ? `${chapterCount} 章大纲 · 已开放 ${lessonCount} 讲`
+                      : `${chapterCount} 章大纲 · 讲次待更新`}
                 </p>
               </div>
 
