@@ -29,6 +29,12 @@ import { PR_LIMIT_THEOREM_CHAPTER } from './prLimitTheorem'
 import { PR_STATISTICS_CHAPTER } from './prStatistics'
 import { PR_ESTIMATION_CHAPTER } from './prEstimation'
 import { PR_HYPOTHESIS_CHAPTER } from './prHypothesis'
+import { CO_OVERVIEW_CHAPTER } from './coOverview'
+import { CO_DATA_CHAPTER } from './coData'
+import { CO_MEMORY_CHAPTER } from './coMemory'
+import { CO_ISA_CHAPTER } from './coIsa'
+import { CO_CPU_CHAPTER } from './coCpu'
+import { CO_BUS_IO_CHAPTER } from './coBusIo'
 import { allPointIds } from './syllabus'
 
 export * from './schema'
@@ -113,12 +119,12 @@ export const COURSES: Course[] = [
     domain: 'cs_408',
     description: '408 第二科。',
     chapters: [
-      soon('overview', '计算机系统概述'),
-      soon('data', '数据的表示和运算'),
-      soon('memory', '存储器层次结构'),
-      soon('isa', '指令系统'),
-      soon('cpu', '中央处理器'),
-      soon('bus-io', '总线和输入/输出系统'),
+      CO_OVERVIEW_CHAPTER,
+      CO_DATA_CHAPTER,
+      CO_MEMORY_CHAPTER,
+      CO_ISA_CHAPTER,
+      CO_CPU_CHAPTER,
+      CO_BUS_IO_CHAPTER,
     ],
   },
   {
