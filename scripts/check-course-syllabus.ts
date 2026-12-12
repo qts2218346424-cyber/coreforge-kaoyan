@@ -10,6 +10,15 @@
 import { COURSES, OUT_OF_SYLLABUS, getSubjectSyllabus, getSyllabusPoint, type Lesson } from '../src/data/courses'
 
 const quiet = process.argv.includes('--quiet')
+
+/** 英文/数字术语按整词匹配（避免 FCFS 命中 CFS），中文术语按子串匹配。 */
+function hasTerm(text: string, term: string): boolean {
+  const t = term.toLowerCase()
+  const lower = text.toLowerCase()
+  if (!/^[\x20-\x7e]+$/.test(term)) return lower.includes(t)
+  const esc = t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+  return new RegExp(`(^|[^a-z0-9])${esc}($|[^a-z0-9])`).test(lower)
+}
 const errors: string[] = []
 const warns: string[] = []
 
@@ -48,7 +57,7 @@ for (const course of COURSES) {
       }
       const text = collectText(lesson.steps).join('\n') + '\n' + lesson.title + '\n' + lesson.goal
       for (const t of terms) {
-        if (text.toLowerCase().includes(t.term.toLowerCase())) {
+        if (hasTerm(text, t.term)) {
           const msg = `${where} 出现超纲词「${t.term}」${t.note ? `（${t.note}）` : ''}`
           if (t.level === 'error') errors.push(msg)
           else warns.push(msg)
