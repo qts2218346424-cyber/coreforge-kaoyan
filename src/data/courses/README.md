@@ -7,7 +7,8 @@ src/data/courses/
 ├── schema.ts          # 类型定义（唯一的结构来源）
 ├── syllabus.ts        # 考试大纲考点表 + 超纲词（内容边界）
 ├── index.ts           # 课程注册表 COURSES + 工具函数
-├── dsLinearList.ts    # 试点章节：数据结构 · 线性表（4 课时）
+├── dsLinearList.ts    # 数据结构 · 线性表（4 课时）
+├── dsStackQueue.ts    # 数据结构 · 栈、队列和数组（4 课时）
 └── README.md
 ```
 

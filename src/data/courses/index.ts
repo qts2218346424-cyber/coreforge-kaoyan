@@ -1,5 +1,6 @@
 import type { Chapter, Course, Lesson } from './schema'
 import { DS_LINEAR_LIST_CHAPTER } from './dsLinearList'
+import { DS_STACK_QUEUE_CHAPTER } from './dsStackQueue'
 import { allPointIds } from './syllabus'
 
 export * from './schema'
@@ -20,7 +21,7 @@ export const COURSES: Course[] = [
     chapters: [
       soon('basics', '绪论：基本概念与复杂度'),
       DS_LINEAR_LIST_CHAPTER,
-      soon('stack-queue', '栈、队列和数组'),
+      DS_STACK_QUEUE_CHAPTER,
       soon('string', '串的模式匹配（KMP）'),
       soon('tree', '树与二叉树'),
       soon('graph', '图'),
