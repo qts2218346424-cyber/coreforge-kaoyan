@@ -10,6 +10,11 @@ import { DS_SORT_CHAPTER } from './dsSort'
 import { CALC_LIMIT_CHAPTER } from './calcLimit'
 import { CALC_DERIVATIVE_CHAPTER } from './calcDerivative'
 import { CALC_INTEGRAL_CHAPTER } from './calcIntegral'
+import { CALC_VECTOR_CHAPTER } from './calcVector'
+import { CALC_MULTI_DERIVATIVE_CHAPTER } from './calcMultiDerivative'
+import { CALC_MULTI_INTEGRAL_CHAPTER } from './calcMultiIntegral'
+import { CALC_SERIES_CHAPTER } from './calcSeries'
+import { CALC_ODE_CHAPTER } from './calcOde'
 import { allPointIds } from './syllabus'
 
 export * from './schema'
@@ -48,11 +53,11 @@ export const COURSES: Course[] = [
       CALC_LIMIT_CHAPTER,
       CALC_DERIVATIVE_CHAPTER,
       CALC_INTEGRAL_CHAPTER,
-      soon('vector', '向量代数与空间解析几何（数一）'),
-      soon('multi-derivative', '多元函数微分学'),
-      soon('multi-integral', '多元函数积分学'),
-      soon('series', '无穷级数（数一、数三）'),
-      soon('ode', '常微分方程与差分方程'),
+      CALC_VECTOR_CHAPTER,
+      CALC_MULTI_DERIVATIVE_CHAPTER,
+      CALC_MULTI_INTEGRAL_CHAPTER,
+      CALC_SERIES_CHAPTER,
+      CALC_ODE_CHAPTER,
     ],
   },
   {
