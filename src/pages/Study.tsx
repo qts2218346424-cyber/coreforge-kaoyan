@@ -4,7 +4,7 @@ import ChunkErrorBoundary from '../components/ChunkErrorBoundary'
 import SuspenseTimeoutFallback from '../components/ui/SuspenseTimeoutFallback'
 import { createPortal } from 'react-dom'
 import { useNavigate, useSearchParams } from 'react-router-dom'
-import { BookOpen, Code2, XCircle, Search, RefreshCw, Loader2, Sparkles, Edit3, Network, Flame, FileText, Target, Camera, BarChart3, Upload } from 'lucide-react'
+import { BookOpen, Presentation, Code2, XCircle, Search, RefreshCw, Loader2, Sparkles, Edit3, Network, Flame, FileText, Target, Camera, BarChart3, Upload } from 'lucide-react'
 import { api, type BookItem, type BookScope } from '../services/api'
 import { useBodyScrollLock } from '../hooks/useBodyScrollLock'
 import { getAuthHeaders } from '../services/auth'
@@ -88,6 +88,15 @@ export default function Study() {
   const [graphSubTab, setGraphSubTab] = useState<'graph' | 'topology'>(() =>
     initialRawTab === 'topology' ? 'topology' : 'graph'
   )
+
+  // 整合后学习模块只有一个主场 /learn；旧「系统课程」深链直接跳转对应讲次，
+  // 学习中心内不再保留第二个竞争性的课程 tab。
+  useEffect(() => {
+    if (searchParams.get('tab') !== 'courses') return
+    const courseId = searchParams.get('course')
+    const lessonId = searchParams.get('lesson')
+    navigate(courseId && lessonId ? `/learn/${courseId}/${lessonId}` : '/learn', { replace: true })
+  }, [navigate, searchParams])
 
   const handleTabChange = useCallback((newTab: LegacyOrTab) => {
     const resolved = resolveTabGroup(newTab)
@@ -887,6 +896,15 @@ export default function Study() {
 
           <div className="flex items-center gap-1.5 sm:gap-2 shrink-0 self-auto justify-end">
 
+            <button
+              type="button"
+              onClick={() => navigate('/learn')}
+              className="h-7 sm:h-8 px-2 sm:px-3 rounded-lg bg-indigo-600 text-white text-2xs sm:text-xs font-semibold cursor-pointer whitespace-nowrap flex items-center gap-1 leading-none shrink-0 hover:bg-indigo-500 transition-colors shadow-xs"
+              title="课堂学习：讲解、例题、小测逐步进行"
+            >
+              <Presentation className="w-3.5 h-3.5 shrink-0" />
+              <span>课堂学习</span>
+            </button>
             <button
 
               type="button"
