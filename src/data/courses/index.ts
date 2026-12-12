@@ -21,6 +21,14 @@ import { LA_VECTOR_CHAPTER } from './laVector'
 import { LA_LINEAR_SYSTEM_CHAPTER } from './laLinearSystem'
 import { LA_EIGEN_CHAPTER } from './laEigen'
 import { LA_QUADRATIC_CHAPTER } from './laQuadratic'
+import { PR_EVENT_CHAPTER } from './prEvent'
+import { PR_RANDOM_VAR_CHAPTER } from './prRandomVar'
+import { PR_MULTI_VAR_CHAPTER } from './prMultiVar'
+import { PR_MOMENT_CHAPTER } from './prMoment'
+import { PR_LIMIT_THEOREM_CHAPTER } from './prLimitTheorem'
+import { PR_STATISTICS_CHAPTER } from './prStatistics'
+import { PR_ESTIMATION_CHAPTER } from './prEstimation'
+import { PR_HYPOTHESIS_CHAPTER } from './prHypothesis'
 import { allPointIds } from './syllabus'
 
 export * from './schema'
@@ -88,14 +96,14 @@ export const COURSES: Course[] = [
     domain: 'math',
     description: '数一、数三考，数二不考。',
     chapters: [
-      soon('event', '随机事件和概率'),
-      soon('random-var', '随机变量及其分布'),
-      soon('multi-var', '多维随机变量及其分布'),
-      soon('moment', '随机变量的数字特征'),
-      soon('limit-theorem', '大数定律和中心极限定理'),
-      soon('statistics', '数理统计的基本概念'),
-      soon('estimation', '参数估计'),
-      soon('hypothesis', '假设检验（数一）'),
+      PR_EVENT_CHAPTER,
+      PR_RANDOM_VAR_CHAPTER,
+      PR_MULTI_VAR_CHAPTER,
+      PR_MOMENT_CHAPTER,
+      PR_LIMIT_THEOREM_CHAPTER,
+      PR_STATISTICS_CHAPTER,
+      PR_ESTIMATION_CHAPTER,
+      PR_HYPOTHESIS_CHAPTER,
     ],
   },
   {
