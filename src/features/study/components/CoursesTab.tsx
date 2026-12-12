@@ -757,7 +757,7 @@ export default function CoursesTab() {
         </h2>
         <p className="text-xs text-warm-500 mt-1 leading-relaxed">
           按考试大纲章节系统推进：每讲包含学习目标、讲义正文、例题精讲、随堂练习与延伸免费资源。
-          数据结构试点开放第 1、2 章讲次位（内容占位、待充实），其余科目与章节待更新。
+          数据结构已开放第 1、2 章共 5 讲，其余科目与章节待更新。
         </p>
       </div>
 
