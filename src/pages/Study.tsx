@@ -4,7 +4,7 @@ import ChunkErrorBoundary from '../components/ChunkErrorBoundary'
 import SuspenseTimeoutFallback from '../components/ui/SuspenseTimeoutFallback'
 import { createPortal } from 'react-dom'
 import { useNavigate, useSearchParams } from 'react-router-dom'
-import { BookOpen, Code2, XCircle, Search, RefreshCw, Loader2, Sparkles, Edit3, Network, Flame, FileText, Target, Camera, BarChart3, Upload } from 'lucide-react'
+import { BookOpen, Code2, XCircle, Search, RefreshCw, Loader2, Sparkles, Edit3, Network, Flame, FileText, Target, Camera, BarChart3, Upload, GraduationCap } from 'lucide-react'
 import { api, type BookItem, type BookScope } from '../services/api'
 import { useBodyScrollLock } from '../hooks/useBodyScrollLock'
 import { getAuthHeaders } from '../services/auth'
@@ -35,6 +35,8 @@ const MasteryTopologyView = lazy(() => import('../components/study/MasteryTopolo
 
 const FlashcardsTab = lazy(() => import('../components/study/FlashcardsTab'))
 
+const CoursesTab = lazy(() => import('../features/study/components/CoursesTab'))
+
 const ProgressDashboardTab = lazy(() => import('../components/study/ProgressDashboardTab'))
 
 const loadKnowledgeGraph = () => import('./KnowledgeGraph')
@@ -49,7 +51,7 @@ let cachedBooksList: BookItem[] | null = null
 
 
 
-type Tab = 'handouts' | 'flashcards' | 'materials' | 'graph' | 'progress'
+type Tab = 'handouts' | 'courses' | 'flashcards' | 'materials' | 'graph' | 'progress'
 type LegacyOrTab = Tab | 'coursewares' | 'pdfs' | 'topology' | 'mastery'
 
 
@@ -76,6 +78,7 @@ export default function Study() {
     if (rawTab === 'topology' || rawTab === 'graph') return 'graph'
     if (rawTab === 'mastery' || rawTab === 'progress') return 'progress'
     if (rawTab === 'flashcards') return 'flashcards'
+    if (rawTab === 'courses') return 'courses'
     return 'handouts'
   }
 
@@ -102,6 +105,10 @@ export default function Study() {
     if (resolved !== 'materials') {
       newParams.delete('cw')
       newParams.delete('courseware')
+    }
+    if (resolved !== 'courses') {
+      newParams.delete('course')
+      newParams.delete('lesson')
     }
     setSearchParams(newParams, { replace: true })
   }, [searchParams, setSearchParams])
@@ -1051,10 +1058,11 @@ export default function Study() {
 
       <div className="bento-card rounded-xl px-3 py-2 sm:px-4 sm:py-2.5 flex flex-col xl:flex-row items-stretch xl:items-center justify-between gap-2 sm:gap-3 shrink-0">
 
-        {/* Navigation tabs - 精简 5 大核心模块 */}
+        {/* Navigation tabs - 精简 6 大核心模块 */}
         <div className="flex items-center gap-1 overflow-x-auto no-scrollbar py-0.5 scroll-smooth shrink-0">
           {[
             { key: 'handouts' as Tab, icon: BookOpen, label: '核心讲义', shortLabel: '讲义', count: filteredHandouts.length, tip: '高频必读 · 各科精编核心讲义与公式体系' },
+            { key: 'courses' as Tab, icon: GraduationCap, label: '系统课程', shortLabel: '课程', count: null, tip: '按大纲系统学 · 章节讲次、例题精讲与随堂练习' },
             { key: 'flashcards' as Tab, icon: Sparkles, label: '记忆闪卡', shortLabel: '闪卡', count: null, tip: '每日必刷 · 艾宾浩斯间隔记忆抽认卡' },
             { key: 'materials' as Tab, icon: Code2, label: '仿真课件 & 资料', shortLabel: '课件资料', count: INTERACTIVE_COURSEWARES.length + filteredPdfs.length, dividerAfter: true, tip: '交互单步仿真演示与真题 PDF 教材书架' },
             { key: 'graph' as Tab, icon: Network, label: '全景图谱', shortLabel: '图谱', count: null, tip: '全局脉络 · 双链网络图谱、掌握热力与红黄绿急救舱' },
@@ -1286,6 +1294,9 @@ export default function Study() {
 
           {/* TAB: 408 / 全科易忘考点记忆闪卡 */}
           {tab === 'flashcards' && <FlashcardsTab />}
+
+          {/* TAB: 系统课程（按大纲章节讲次系统学习） */}
+          {tab === 'courses' && <CoursesTab />}
 
         </Suspense>
 
