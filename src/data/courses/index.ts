@@ -15,6 +15,12 @@ import { CALC_MULTI_DERIVATIVE_CHAPTER } from './calcMultiDerivative'
 import { CALC_MULTI_INTEGRAL_CHAPTER } from './calcMultiIntegral'
 import { CALC_SERIES_CHAPTER } from './calcSeries'
 import { CALC_ODE_CHAPTER } from './calcOde'
+import { LA_DETERMINANT_CHAPTER } from './laDeterminant'
+import { LA_MATRIX_CHAPTER } from './laMatrix'
+import { LA_VECTOR_CHAPTER } from './laVector'
+import { LA_LINEAR_SYSTEM_CHAPTER } from './laLinearSystem'
+import { LA_EIGEN_CHAPTER } from './laEigen'
+import { LA_QUADRATIC_CHAPTER } from './laQuadratic'
 import { allPointIds } from './syllabus'
 
 export * from './schema'
@@ -67,12 +73,12 @@ export const COURSES: Course[] = [
     domain: 'math',
     description: '数一 / 数二 / 数三共同内容。',
     chapters: [
-      soon('determinant', '行列式'),
-      soon('matrix', '矩阵'),
-      soon('vector-group', '向量'),
-      soon('linear-system', '线性方程组'),
-      soon('eigen', '特征值与特征向量'),
-      soon('quadratic', '二次型'),
+      LA_DETERMINANT_CHAPTER,
+      LA_MATRIX_CHAPTER,
+      LA_VECTOR_CHAPTER,
+      LA_LINEAR_SYSTEM_CHAPTER,
+      LA_EIGEN_CHAPTER,
+      LA_QUADRATIC_CHAPTER,
     ],
   },
   {
