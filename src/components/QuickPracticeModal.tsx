@@ -424,7 +424,7 @@ export default function QuickPracticeModal({
   const modalContent = (
     <div
       onClick={onClose}
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-3 md:p-4 backdrop-blur-xs animate-in fade-in duration-200 modal-backdrop-contain"
+      className="fixed inset-0 z-[95] flex items-center justify-center bg-black/60 p-3 md:p-4 backdrop-blur-xs animate-in fade-in duration-200 modal-backdrop-contain overscroll-none"
     >
       <div
         onClick={(e) => e.stopPropagation()}
