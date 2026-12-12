@@ -35,6 +35,11 @@ import { CO_MEMORY_CHAPTER } from './coMemory'
 import { CO_ISA_CHAPTER } from './coIsa'
 import { CO_CPU_CHAPTER } from './coCpu'
 import { CO_BUS_IO_CHAPTER } from './coBusIo'
+import { OS_OVERVIEW_CHAPTER } from './osOverview'
+import { OS_PROCESS_CHAPTER } from './osProcess'
+import { OS_MEMORY_CHAPTER } from './osMemory'
+import { OS_FILE_CHAPTER } from './osFile'
+import { OS_IO_CHAPTER } from './osIo'
 import { allPointIds } from './syllabus'
 
 export * from './schema'
@@ -134,11 +139,11 @@ export const COURSES: Course[] = [
     domain: 'cs_408',
     description: '408 第三科。',
     chapters: [
-      soon('overview', '操作系统概述'),
-      soon('process', '进程管理'),
-      soon('memory', '内存管理'),
-      soon('file', '文件管理'),
-      soon('io', '输入/输出管理'),
+      OS_OVERVIEW_CHAPTER,
+      OS_PROCESS_CHAPTER,
+      OS_MEMORY_CHAPTER,
+      OS_FILE_CHAPTER,
+      OS_IO_CHAPTER,
     ],
   },
   {
