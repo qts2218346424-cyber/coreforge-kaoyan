@@ -6,6 +6,7 @@ export const routeLoaders = {
   workflow: () => import('../pages/Workflow'),
   editor: () => import('../pages/Editor'),
   study: () => import('../pages/Study'),
+  learn: () => import('../pages/Learn'),
   settings: () => import('../pages/Settings'),
   quiz: () => import('../pages/Quiz'),
   vocabulary: () => import('../pages/Vocabulary'),
@@ -30,6 +31,8 @@ export function prefetchRoute(routePath: string) {
   try {
     switch (routePath) {
       case '/learn':
+        routeLoaders.learn()
+        break
       case '/study':
         routeLoaders.study()
         break

@@ -12,6 +12,7 @@ const Chat = safeLazy(routeLoaders.chat, 'chat')
 const Workflow = safeLazy(routeLoaders.workflow, 'workflow')
 const Editor = safeLazy(routeLoaders.editor, 'editor')
 const Study = safeLazy(routeLoaders.study, 'study')
+const Learn = safeLazy(routeLoaders.learn, 'learn')
 const Settings = safeLazy(routeLoaders.settings, 'settings')
 const Quiz = safeLazy(routeLoaders.quiz, 'quiz')
 const Vocabulary = safeLazy(routeLoaders.vocabulary, 'vocabulary')
@@ -55,7 +56,8 @@ export default function ProtectedRoutes() {
               <Route path="/workflow" element={<Workflow />} />
               <Route path="/editor" element={<Editor />} />
               <Route path="/study" element={<Study />} />
-              <Route path="/learn" element={<Navigate to="/study" replace />} />
+              <Route path="/learn" element={<Learn />} />
+              <Route path="/learn/:courseId/:lessonId" element={<Learn />} />
               <Route path="/quiz" element={<Quiz />} />
               <Route path="/vocabulary" element={<Vocabulary />} />
               <Route path="/english" element={<English />} />

@@ -17,6 +17,7 @@ import {
   Network,
   PanelLeftClose,
   PanelLeftOpen,
+  Presentation,
   RotateCcw,
   Search,
   Settings,
@@ -64,6 +65,7 @@ const RAIL_GROUPS: RailNavGroup[] = [
     title: '输入与建构',
     items: [
       { id: 'editor', label: 'Obsidian 笔记', to: '/editor', icon: FileEdit, dataTour: 'nav-editor' },
+      { id: 'learn', label: '课堂学习', to: '/learn', icon: Presentation },
       { id: 'handouts', label: '核心讲义', to: '/study?tab=handouts', icon: BookOpen, dataTour: 'nav-handouts' },
       { id: 'graph', label: '3D 知识拓扑', to: '/study?tab=graph', icon: Network },
       { id: 'coursewares', label: '交互式课件库', to: '/study?tab=coursewares', icon: Boxes, dataTour: 'nav-study' },
@@ -126,6 +128,7 @@ export default function RailSidebar({
 
   const isPathMatch = (to: string): boolean => {
     const [targetPath, targetQuery] = to.split('?')
+    if (targetPath === '/learn') return location.pathname === '/learn' || location.pathname.startsWith('/learn/')
     if (location.pathname !== targetPath) return false
     if (!targetQuery) {
       if (targetPath === '/quiz') {
