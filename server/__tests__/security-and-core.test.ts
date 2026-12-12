@@ -2074,4 +2074,138 @@ Li Ming
       true
     )
   })
+
+  it('workbookCatalog: 按学科域严格隔离 408（王道/天勤/真题）与数学（660/880/1000题/严选）参考教程目录', async () => {
+    const catalog = await import('../../src/data/workbookCatalog.js')
+
+    const csBooks = catalog.getWorkbooksByDomain('cs_408')
+    const csIds = csBooks.map((b) => b.id)
+    assert.ok(csBooks.length > 0)
+    assert.ok(csBooks.every((b) => b.domain === 'cs_408'))
+    assert.ok(csIds.includes('wd_ds'))
+    assert.ok(csIds.includes('wd_co'))
+    assert.ok(csIds.includes('wd_os'))
+    assert.ok(csIds.includes('wd_cn'))
+    assert.ok(csIds.includes('wd_408_real'))
+    assert.ok(csIds.includes('tq_408'))
+    assert.equal(csIds.includes('math_660'), false)
+    assert.equal(csIds.includes('math_1000'), false)
+    assert.equal(csIds.includes('xiao_1000'), false)
+
+    const mathBooks = catalog.getWorkbooksByDomain('math')
+    const mathIds = mathBooks.map((b) => b.id)
+    assert.ok(mathBooks.length > 0)
+    assert.ok(mathBooks.every((b) => b.domain === 'math'))
+    assert.ok(mathIds.includes('math_660'))
+    assert.ok(mathIds.includes('math_880'))
+    assert.ok(mathIds.includes('math_1000'))
+    assert.ok(mathIds.includes('math_1800'))
+    assert.ok(mathIds.includes('math_yanxuan'))
+    assert.equal(mathIds.includes('wd_ds'), false)
+    assert.equal(mathIds.includes('xiao_1000'), false)
+
+    const allBooks = catalog.getWorkbooksByDomain('all')
+    assert.equal(allBooks.length, catalog.WORKBOOK_CATALOG.length)
+    assert.ok(catalog.getWorkbookDomainLabel('cs_408').title.trim().length > 0)
+    assert.ok(catalog.getWorkbookDomainLabel('cs_408').bookHint.trim().length > 0)
+    assert.ok(catalog.getWorkbookDomainLabel('math').title.trim().length > 0)
+    assert.ok(catalog.getWorkbookDomainLabel('math').bookHint.trim().length > 0)
+    assert.ok(catalog.getWorkbookDomainLabel('all').title.trim().length > 0)
+  })
+
+  it('CoreForgeDatabase: 习题册错题列表与汇总统计按 domain 严格隔离互不串科', () => {
+    const dbDir = makeTempDir('cf-book-iso-')
+    database.init(dbDir)
+
+    const now = new Date().toISOString()
+    const userId = 'usr_book_iso'
+    database.insertUser({
+      id: userId,
+      username: 'book_iso_user',
+      displayName: 'Book Iso User',
+      passwordHash: 'h',
+      salt: 's',
+      role: 'student',
+      points: 10,
+      createdAt: now,
+      updatedAt: now,
+    })
+
+    database.createOrBumpBookMistake({
+      userId,
+      bookId: 'wd_ds',
+      bookName: '王道数据结构',
+      domain: 'cs_408',
+      subject: '数据结构',
+      chapterId: 'wd-ds-5',
+      chapterName: '树与二叉树（AVL/哈夫曼）',
+      questionNo: '12',
+      reason: '思路阻塞',
+      baseDate: '2026-12-01',
+    })
+    const csMastered = database.createOrBumpBookMistake({
+      userId,
+      bookId: 'wd_cn',
+      bookName: '王道计网',
+      domain: 'cs_408',
+      subject: '计算机网络',
+      chapterId: 'wd-cn-5',
+      chapterName: '传输层（TCP 握手/拥塞控制）',
+      questionNo: '5',
+      reason: '概念不清',
+      baseDate: '2026-12-01',
+    }).item
+    database.reviewBookMistake(csMastered.id, userId, 'correct', true, '2026-12-02')
+
+    database.createOrBumpBookMistake({
+      userId,
+      bookId: 'math_660',
+      bookName: '李永乐 660 题',
+      domain: 'math',
+      subject: '高等数学',
+      chapterId: 'math_limit',
+      chapterName: '极限与连续',
+      questionNo: '18',
+      reason: '计算失误',
+      baseDate: '2026-12-01',
+    })
+    database.createOrBumpBookMistake({
+      userId,
+      bookId: 'math_1000',
+      bookName: '张宇 1000 题',
+      domain: 'math',
+      subject: '高等数学',
+      chapterId: 'math_deriv',
+      chapterName: '导数与微分',
+      questionNo: '33',
+      reason: '公式记错',
+      baseDate: '2026-12-10',
+    })
+
+    const csActiveList = database.listBookMistakes(userId, { status: 'active', domain: 'cs_408' })
+    assert.equal(csActiveList.length, 1)
+    assert.equal(csActiveList[0].domain, 'cs_408')
+    assert.equal(csActiveList[0].bookId, 'wd_ds')
+
+    const mathActiveList = database.listBookMistakes(userId, { status: 'active', domain: 'math' })
+    assert.equal(mathActiveList.length, 2)
+    assert.ok(mathActiveList.every((x) => x.domain === 'math'))
+
+    const csSummary = database.getBookMistakeSummary(userId, '2026-12-05', 'cs_408')
+    assert.equal(csSummary.activeCount, 1)
+    assert.equal(csSummary.masteredCount, 1)
+    assert.equal(csSummary.dueCount, 1)
+    assert.ok(csSummary.dueItems.every((x) => x.domain === 'cs_408'))
+
+    const mathSummary = database.getBookMistakeSummary(userId, '2026-12-05', 'math')
+    assert.equal(mathSummary.activeCount, 2)
+    assert.equal(mathSummary.masteredCount, 0)
+    assert.equal(mathSummary.dueCount, 1)
+    assert.ok(mathSummary.dueItems.every((x) => x.domain === 'math'))
+
+    const allSummary = database.getBookMistakeSummary(userId, '2026-12-05')
+    assert.equal(allSummary.activeCount, 3)
+    assert.equal(allSummary.masteredCount, 1)
+    assert.equal(allSummary.dueCount, 2)
+  })
 })

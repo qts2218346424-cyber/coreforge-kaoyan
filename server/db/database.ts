@@ -2573,7 +2573,7 @@ class CoreForgeDatabase {
     return Number(info.changes || 0) > 0
   }
 
-  getBookMistakeSummary(userId: string, todayIso?: string): {
+  getBookMistakeSummary(userId: string, todayIso?: string, domain?: string): {
     activeCount: number
     dueCount: number
     masteredCount: number
@@ -2584,24 +2584,28 @@ class CoreForgeDatabase {
     }
     const uid = userId || 'default'
     const today = todayIso || this.getTodayDateString()
+    const scopedDomain = domain && domain !== 'all' ? domain : undefined
+    const domainFilterSql = scopedDomain ? ' AND domain = ?' : ''
+    const countParams: any[] = scopedDomain ? [today, uid, scopedDomain] : [today, uid]
     const counts = this.db
       .prepare(
         `SELECT
           SUM(CASE WHEN status = 'active' THEN 1 ELSE 0 END) AS active_count,
           SUM(CASE WHEN status = 'active' AND next_review_at <= ? THEN 1 ELSE 0 END) AS due_count,
           SUM(CASE WHEN status = 'mastered' THEN 1 ELSE 0 END) AS mastered_count
-         FROM book_mistakes WHERE user_id = ?`
+         FROM book_mistakes WHERE user_id = ?${domainFilterSql}`
       )
-      .get(today, uid) as any
+      .get(...countParams) as any
 
+    const dueParams: any[] = scopedDomain ? [uid, today, scopedDomain] : [uid, today]
     const dueRows = this.db
       .prepare(
         `SELECT * FROM book_mistakes
-         WHERE user_id = ? AND status = 'active' AND next_review_at <= ?
+         WHERE user_id = ? AND status = 'active' AND next_review_at <= ?${domainFilterSql}
          ORDER BY next_review_at ASC, wrong_count DESC
          LIMIT 20`
       )
-      .all(uid, today) as any[]
+      .all(...dueParams) as any[]
 
     return {
       activeCount: Number(counts?.active_count || 0),

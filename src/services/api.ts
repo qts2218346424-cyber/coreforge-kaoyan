@@ -2323,8 +2323,10 @@ export const api = {
   deleteBookMistake: (id: string) =>
     deleteJSON<{ success: boolean }>(`/book-mistakes/${encodeURIComponent(id)}`),
 
-  exportBookMistakesMd: () =>
-    fetchJSON<{ filename: string; markdown: string; count: number }>('/book-mistakes/export-md'),
+  exportBookMistakesMd: (domain?: string) => {
+    const suffix = domain && domain !== 'all' ? `?domain=${encodeURIComponent(domain)}` : ''
+    return fetchJSON<{ filename: string; markdown: string; count: number }>(`/book-mistakes/export-md${suffix}`)
+  },
 
   // ===== 目标院校分差诊断 + 首页今日清单 =====
   getScoreGap: () => fetchJSON<ScoreGapSummary>('/study/score-gap'),

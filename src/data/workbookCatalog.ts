@@ -68,6 +68,31 @@ export const WORKBOOK_CATALOG: WorkbookDef[] = [
     ],
   },
   {
+    id: 'math_1000',
+    name: '张宇题源探析经典 1000 题',
+    shortName: '张宇 1000 题',
+    domain: 'math',
+    subject: '考研数学',
+    chapters: [
+      { id: '1000-a1', name: '基础篇 · 高等数学（极限/微分/积分）', defaultMaxNo: 180, subject: '高等数学', defaultQuestionType: '极限计算与泰勒展开' },
+      { id: '1000-a2', name: '强化篇 · 高等数学（中值/二重/级数）', defaultMaxNo: 220, subject: '高等数学', defaultQuestionType: '中值定理构造辅助函数' },
+      { id: '1000-a3', name: '基础/强化 · 线性代数', defaultMaxNo: 160, subject: '线性代数', defaultQuestionType: '矩阵秩与线性方程组' },
+      { id: '1000-a4', name: '基础/强化 · 概率论与数理统计', defaultMaxNo: 140, subject: '概率统计', defaultQuestionType: '概率分布与数字特征' },
+    ],
+  },
+  {
+    id: 'math_yanxuan',
+    name: '武忠祥高等数学严选题',
+    shortName: '武忠祥严选',
+    domain: 'math',
+    subject: '考研数学',
+    chapters: [
+      { id: 'yx-c1', name: '第 1 篇 · 极限、连续与一元微分', defaultMaxNo: 120, subject: '高等数学', defaultQuestionType: '极限计算与泰勒展开' },
+      { id: 'yx-c2', name: '第 2 篇 · 一元积分与中值定理', defaultMaxNo: 120, subject: '高等数学', defaultQuestionType: '定积分与反常积分' },
+      { id: 'yx-c3', name: '第 3 篇 · 多元微分、二重积分与级数', defaultMaxNo: 140, subject: '高等数学', defaultQuestionType: '二重积分与极坐标' },
+    ],
+  },
+  {
     id: 'wd_ds',
     name: '王道数据结构单科书',
     shortName: '王道数构',
@@ -130,6 +155,33 @@ export const WORKBOOK_CATALOG: WorkbookDef[] = [
     ],
   },
   {
+    id: 'wd_408_real',
+    name: '王道 408 历年真题与模拟卷',
+    shortName: '王道 408 真题',
+    domain: 'cs_408',
+    subject: '408综合',
+    chapters: [
+      { id: 'wd-real-ds', name: '数据结构真题专项', defaultMaxNo: 150, subject: '数据结构' },
+      { id: 'wd-real-co', name: '计算机组成原理真题专项', defaultMaxNo: 150, subject: '计算机组成原理' },
+      { id: 'wd-real-os', name: '操作系统真题专项', defaultMaxNo: 150, subject: '操作系统' },
+      { id: 'wd-real-cn', name: '计算机网络真题专项', defaultMaxNo: 150, subject: '计算机网络' },
+      { id: 'wd-sim-8', name: '王道 408 最后 8 套模拟卷', defaultMaxNo: 45, subject: '408综合' },
+    ],
+  },
+  {
+    id: 'tq_408',
+    name: '天勤 408 高分笔记与单科习题',
+    shortName: '天勤 408',
+    domain: 'cs_408',
+    subject: '408综合',
+    chapters: [
+      { id: 'tq-ds', name: '数据结构高分笔记习题', defaultMaxNo: 90, subject: '数据结构' },
+      { id: 'tq-co', name: '计算机组成原理高分笔记习题', defaultMaxNo: 90, subject: '计算机组成原理' },
+      { id: 'tq-os', name: '操作系统高分笔记习题', defaultMaxNo: 90, subject: '操作系统' },
+      { id: 'tq-cn', name: '计算机网络高分笔记习题', defaultMaxNo: 90, subject: '计算机网络' },
+    ],
+  },
+  {
     id: 'xiao_1000',
     name: '肖秀荣 1000 题',
     shortName: '肖 1000',
@@ -183,4 +235,39 @@ export function inferMathProblemType(chapterOrText: string, fallback = ''): stri
   if (/期望|方差|协方差|分布函数|概率/.test(s)) return '概率分布与数字特征'
   if (/极大似然|矩估计|置信区间|假设检验/.test(s)) return '参数估计与数理统计'
   return fallback || '极限计算与泰勒展开'
+}
+
+/** 根据所属学科域过滤匹配的参考教程/习题册清单（严格隔离 408 / 数学 / 政治） */
+export function getWorkbooksByDomain(domain?: 'all' | WorkbookDomain): WorkbookDef[] {
+  if (!domain || domain === 'all') return WORKBOOK_CATALOG
+  return WORKBOOK_CATALOG.filter((book) => book.domain === domain)
+}
+
+/** 返回所属学科域在错题本/秒录弹窗中的名称与对应教辅示例提示 */
+export function getWorkbookDomainLabel(domain?: 'all' | WorkbookDomain): {
+  title: string
+  bookHint: string
+} {
+  if (domain === 'cs_408') {
+    return {
+      title: '408 计算机',
+      bookHint: '王道数构 / 王道计组 / 王道 OS / 王道计网 / 王道 408 真题 / 天勤',
+    }
+  }
+  if (domain === 'math') {
+    return {
+      title: '考研数学',
+      bookHint: '660 题 / 880 题 / 张宇 1000 题 / 1800 题 / 武忠祥严选',
+    }
+  }
+  if (domain === 'politics') {
+    return {
+      title: '考研政治',
+      bookHint: '肖秀荣 1000 题',
+    }
+  }
+  return {
+    title: '全学科',
+    bookHint: '660 / 880 / 1000 / 1800 / 王道四本 / 肖 1000',
+  }
 }

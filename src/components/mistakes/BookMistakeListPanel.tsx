@@ -12,7 +12,12 @@ import {
   XCircle,
 } from 'lucide-react'
 import { api, type BookMistakeItem } from '../../services/api'
-import { REVIEW_STAGE_DAYS, WORKBOOK_CATALOG } from '../../data/workbookCatalog'
+import {
+  REVIEW_STAGE_DAYS,
+  getWorkbooksByDomain,
+  getWorkbookDomainLabel,
+  type WorkbookDomain,
+} from '../../data/workbookCatalog'
 import { findMatchingCoursewares } from '../../data/coursewareMapping'
 import type { InteractiveCoursewareItem } from '../../data/interactiveCourseware'
 import {
@@ -27,15 +32,30 @@ const CoursewareViewerModal = lazy(() => import('../CoursewareViewerModal'))
 interface BookMistakeListPanelProps {
   compact?: boolean
   onChanged?: () => void
+  domain?: 'all' | WorkbookDomain
 }
 
-export default function BookMistakeListPanel({ compact = false, onChanged }: BookMistakeListPanelProps) {
-  const [items, setItems] = useState<BookMistakeItem[]>(() => loadBookMistakesCache())
+export default function BookMistakeListPanel({
+  compact = false,
+  onChanged,
+  domain = 'all',
+}: BookMistakeListPanelProps) {
+  const [items, setItems] = useState<BookMistakeItem[]>(() => {
+    const cached = loadBookMistakesCache()
+    return domain === 'all' ? cached : cached.filter((x) => x.domain === domain)
+  })
   const [summary, setSummary] = useState({ activeCount: 0, dueCount: 0, masteredCount: 0 })
   const [loading, setLoading] = useState(true)
   const [statusFilter, setStatusFilter] = useState<'due' | 'active' | 'mastered'>('due')
   const [bookFilter, setBookFilter] = useState<string>('all')
   const [typeFilter, setTypeFilter] = useState<string>('all')
+  const domainBooks = useMemo(() => getWorkbooksByDomain(domain), [domain])
+  const domainMeta = useMemo(() => getWorkbookDomainLabel(domain), [domain])
+
+  useEffect(() => {
+    setBookFilter('all')
+    setTypeFilter('all')
+  }, [domain])
   const [quickModalOpen, setQuickModalOpen] = useState(false)
   const [toast, setToast] = useState<string | null>(null)
   const [previewPhoto, setPreviewPhoto] = useState<string | null>(null)
@@ -48,24 +68,26 @@ export default function BookMistakeListPanel({ compact = false, onChanged }: Boo
 
   const loadData = useCallback(async () => {
     setLoading(true)
+    const effectiveDomain = domain !== 'all' ? domain : undefined
     try {
       const res = await api.getBookMistakes({
         status: statusFilter === 'mastered' ? 'mastered' : 'active',
         dueOnly: statusFilter === 'due',
         bookId: bookFilter !== 'all' ? bookFilter : undefined,
+        domain: effectiveDomain,
       })
       setItems(res.items)
       setSummary(res.summary)
-      if (statusFilter === 'active' && bookFilter === 'all') {
+      if (statusFilter === 'active' && bookFilter === 'all' && domain === 'all') {
         saveBookMistakesCache(res.items)
       }
     } catch {
       const cached = loadBookMistakesCache()
-      setItems(cached)
+      setItems(effectiveDomain ? cached.filter((x) => x.domain === effectiveDomain) : cached)
     } finally {
       setLoading(false)
     }
-  }, [statusFilter, bookFilter])
+  }, [statusFilter, bookFilter, domain])
 
   useEffect(() => {
     loadData()
@@ -113,7 +135,7 @@ export default function BookMistakeListPanel({ compact = false, onChanged }: Boo
 
   const handleExportMd = async () => {
     try {
-      const res = await api.exportBookMistakesMd()
+      const res = await api.exportBookMistakesMd(domain !== 'all' ? domain : undefined)
       const blob = new Blob([res.markdown], { type: 'text/markdown;charset=utf-8' })
       const url = URL.createObjectURL(blob)
       const a = document.createElement('a')
@@ -140,7 +162,7 @@ export default function BookMistakeListPanel({ compact = false, onChanged }: Boo
         <div className="space-y-1">
           <div className="flex items-center gap-2 flex-wrap">
             <h3 className="text-sm sm:text-base font-extrabold text-slate-900 dark:text-zinc-100">
-              习题册错题秒录本
+              {domain === 'all' ? '习题册错题秒录本' : `${domainMeta.title}错题秒录本`}
             </h3>
             <span className="px-2 py-0.5 rounded-full text-[11px] font-bold bg-amber-500/15 text-amber-700 dark:text-amber-300 tabular-nums">
               今日待重做 {summary.dueCount}
@@ -204,15 +226,15 @@ export default function BookMistakeListPanel({ compact = false, onChanged }: Boo
           onChange={(e) => setBookFilter(e.target.value)}
           className="min-h-[36px] rounded-lg border border-slate-200 dark:border-white/10 bg-white dark:bg-[#12141a] px-2.5 text-xs font-medium text-slate-700 dark:text-zinc-200"
         >
-          <option value="all">全部习题册</option>
-          {WORKBOOK_CATALOG.map((b) => (
+          <option value="all">{domain === 'all' ? '全部习题册' : `全部${domainMeta.title}`}</option>
+          {domainBooks.map((b) => (
             <option key={b.id} value={b.id}>
               {b.shortName}
             </option>
           ))}
         </select>
 
-        {mathTypes.length > 0 && (
+        {domain !== 'cs_408' && mathTypes.length > 0 && (
           <select
             value={typeFilter}
             onChange={(e) => setTypeFilter(e.target.value)}
@@ -242,7 +264,11 @@ export default function BookMistakeListPanel({ compact = false, onChanged }: Boo
             {statusFilter === 'due' ? '今日到期重做错题已清空！' : '还没有录入习题册错题'}
           </div>
           <p className="text-xs text-slate-500 dark:text-zinc-400">
-            做 660 / 880 / 1800 / 王道四本遇到错题？点右上角「3 步秒录错题」，10 秒记下题号和错因。
+            {domain === 'cs_408'
+              ? '刷王道数据结构 / 计组 / 操作系统 / 计网 / 天勤 / 408 真题遇到错题？点右上角「3 步秒录错题」，10 秒记下题号和错因。'
+              : domain === 'math'
+                ? '刷 660 / 880 / 1000 题 / 1800 / 武忠祥严选遇到错题？点右上角「3 步秒录错题」，10 秒记下题号和错因。'
+                : '做 660 / 880 / 1000 题 / 1800 / 王道四本遇到错题？点右上角「3 步秒录错题」，10 秒记下题号和错因。'}
           </p>
         </div>
       ) : (
@@ -372,6 +398,7 @@ export default function BookMistakeListPanel({ compact = false, onChanged }: Boo
       <QuickBookMistakeModal
         open={quickModalOpen}
         onClose={() => setQuickModalOpen(false)}
+        domain={domain}
         onSaved={(_item, msg) => {
           showToast(msg)
           loadData()

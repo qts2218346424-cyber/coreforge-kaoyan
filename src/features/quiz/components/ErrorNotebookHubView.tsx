@@ -57,6 +57,33 @@ interface ErrorNotebookHubViewProps {
   onAskAI?: (question: DetailedErrorQuestion) => void
   onGenerateVariants?: (question: DetailedErrorQuestion) => void | Promise<void>
   generatingVariantId?: string | null
+  workspaceDomain?: 'all' | 'cs_408' | 'math'
+}
+
+const MATH_ERROR_SUBJECTS = ['高等数学', '线性代数', '概率统计', '概率论与数理统计']
+const CS408_ERROR_SUBJECTS = ['数据结构', '计算机组成原理', '操作系统', '计算机网络']
+
+function isErrorInDomain(e: DetailedErrorQuestion, targetDomain: 'math' | 'cs_408'): boolean {
+  const domain = (e as any).domain
+  if (targetDomain === 'math') {
+    return domain === 'math' || MATH_ERROR_SUBJECTS.some((s) => (e.subject || '').includes(s))
+  }
+  return domain === 'cs_408' || CS408_ERROR_SUBJECTS.some((s) => (e.subject || '').includes(s))
+}
+
+function computeDomainStats(list: DetailedErrorQuestion[], targetDomain: 'math' | 'cs_408') {
+  const scoped = list.filter((e) => isErrorInDomain(e, targetDomain))
+  const today = new Date().toISOString().slice(0, 10)
+  return {
+    active: scoped.filter((e) => e.status !== 'mastered').length,
+    mastered: scoped.filter((e) => e.status === 'mastered').length,
+    total: scoped.length,
+    dueToday: scoped.filter(
+      (e) =>
+        e.status !== 'mastered' &&
+        (!e.sm2?.nextReviewAt || e.sm2.nextReviewAt.slice(0, 10) <= today)
+    ).length,
+  }
 }
 
 const COMMON_SUBJECTS = [
@@ -95,9 +122,16 @@ export default function ErrorNotebookHubView({
   onAskAI,
   onGenerateVariants,
   generatingVariantId,
+  workspaceDomain = 'all',
 }: ErrorNotebookHubViewProps) {
   // 数据与加载态
   const [stats, setStats] = useState<ErrorNotebookStats | null>(null)
+  const [domainStats, setDomainStats] = useState<{
+    active: number
+    mastered: number
+    total: number
+    dueToday: number
+  } | null>(null)
   const [errors, setErrors] = useState<DetailedErrorQuestion[]>([])
   const [localGeneratingId, setLocalGeneratingId] = useState<string | null>(null)
   const [loading, setLoading] = useState(true)
@@ -109,7 +143,24 @@ export default function ErrorNotebookHubView({
   const [mathTypeFilter, setMathTypeFilter] = useState<string>('全部')
   const [activeCourseware, setActiveCourseware] = useState<InteractiveCoursewareItem | null>(null)
   const [subjectFilter, setSubjectFilter] = useState('全部')
+  const [scopeToWorkspace, setScopeToWorkspace] = useState<boolean>(() => workspaceDomain !== 'all')
   const [statusFilter, setStatusFilter] = useState<'all' | 'active' | 'mastered'>('active')
+
+  const modalSubjectOptions = useMemo(() => {
+    if (workspaceDomain === 'math') return ['高等数学', '线性代数', '概率统计']
+    if (workspaceDomain === 'cs_408') return ['数据结构', '计算机组成原理', '操作系统', '计算机网络']
+    return COMMON_SUBJECTS.filter((s) => s !== '全部')
+  }, [workspaceDomain])
+  const defaultModalSubject = modalSubjectOptions[0]
+
+  useEffect(() => {
+    setScopeToWorkspace(workspaceDomain !== 'all')
+    setSubjectFilter('全部')
+    setMathTypeFilter('全部')
+    setNewForm((prev) =>
+      modalSubjectOptions.includes(prev.subject) ? prev : { ...prev, subject: modalSubjectOptions[0] }
+    )
+  }, [workspaceDomain, modalSubjectOptions])
   const [errorTypeFilter, setErrorTypeFilter] = useState('全部')
   const [searchKw, setSearchKw] = useState('')
   const [sortBy, setSortBy] = useState<'date_desc' | 'date_asc' | 'reviews_asc'>('date_desc')
@@ -141,7 +192,7 @@ export default function ErrorNotebookHubView({
   const [aiParsing, setAiParsing] = useState(false)
   const [savingManual, setSavingManual] = useState(false)
   const [newForm, setNewForm] = useState({
-    subject: '高等数学',
+    subject: defaultModalSubject,
     chapter: '',
     question: '',
     optA: '',
@@ -160,17 +211,38 @@ export default function ErrorNotebookHubView({
     setTimeout(() => setToastMsg(null), 3500)
   }
 
+  // 刷新统计数据（域隔离时同步按域重算）
+  const refreshStats = useCallback(async () => {
+    const [statsRes, allRes] = await Promise.all([
+      api.getErrorNotebookStats().catch(() => null),
+      workspaceDomain !== 'all'
+        ? api.getErrorNotebookList({ status: 'all' }).catch(() => null)
+        : Promise.resolve(null),
+    ])
+    if (statsRes?.stats) {
+      setStats(statsRes.stats)
+    }
+    if (workspaceDomain === 'all') {
+      setDomainStats(null)
+    } else if (allRes?.errors) {
+      setDomainStats(computeDomainStats(allRes.errors, workspaceDomain))
+    }
+  }, [workspaceDomain])
+
   // 加载数据
   const loadData = useCallback(async () => {
     setLoading(true)
     try {
-      const [statsRes, listRes] = await Promise.all([
+      const [statsRes, listRes, allRes] = await Promise.all([
         api.getErrorNotebookStats().catch(() => null),
         api.getErrorNotebookList({
           subject: subjectFilter !== '全部' ? subjectFilter : undefined,
           status: statusFilter,
           errorType: errorTypeFilter !== '全部' ? errorTypeFilter : undefined,
         }).catch(() => null),
+        workspaceDomain !== 'all'
+          ? api.getErrorNotebookList({ status: 'all' }).catch(() => null)
+          : Promise.resolve(null),
       ])
 
       if (statsRes?.stats) {
@@ -179,12 +251,17 @@ export default function ErrorNotebookHubView({
       if (listRes?.errors) {
         setErrors(listRes.errors)
       }
+      if (workspaceDomain === 'all') {
+        setDomainStats(null)
+      } else if (allRes?.errors) {
+        setDomainStats(computeDomainStats(allRes.errors, workspaceDomain))
+      }
     } catch (err: any) {
       console.error('加载错题数据失败:', err)
     } finally {
       setLoading(false)
     }
-  }, [subjectFilter, statusFilter, errorTypeFilter])
+  }, [subjectFilter, statusFilter, errorTypeFilter, workspaceDomain])
 
   useEffect(() => {
     loadData()
@@ -215,7 +292,7 @@ export default function ErrorNotebookHubView({
         prev.map((e) => (e.id === item.id ? { ...e, status: newStatus } : e))
       )
       // 刷新数据概况
-      api.getErrorNotebookStats().then((res) => res?.stats && setStats(res.stats))
+      refreshStats()
       showToast(
         newStatus === 'mastered'
           ? '🎉 太棒了！本题已斩杀标记为【彻底掌握】！'
@@ -233,7 +310,7 @@ export default function ErrorNotebookHubView({
       setErrors((prev) =>
         prev.map((e) => (e.id === item.id ? { ...e, errorType: newType } : e))
       )
-      api.getErrorNotebookStats().then((res) => res?.stats && setStats(res.stats))
+      refreshStats()
       showToast(`已更新错因分类为「${newType}」`)
     } catch {
       showToast('❌ 修改错因失败')
@@ -265,7 +342,7 @@ export default function ErrorNotebookHubView({
         next.delete(id)
         return next
       })
-      api.getErrorNotebookStats().then((res) => res?.stats && setStats(res.stats))
+      refreshStats()
       showToast('已从错题本移除')
     } catch {
       showToast('❌ 删除失败')
@@ -302,7 +379,7 @@ export default function ErrorNotebookHubView({
         )
       }
       setSelectedIds(new Set())
-      api.getErrorNotebookStats().then((res) => res?.stats && setStats(res.stats))
+      refreshStats()
     } catch {
       showToast('❌ 批量操作失败')
     } finally {
@@ -342,9 +419,22 @@ export default function ErrorNotebookHubView({
     }
   }
 
+  const visibleSubjects = useMemo(() => {
+    if (scopeToWorkspace && workspaceDomain === 'math') {
+      return ['全部', '高等数学', '线性代数', '概率统计']
+    }
+    if (scopeToWorkspace && workspaceDomain === 'cs_408') {
+      return ['全部', '数据结构', '计算机组成原理', '操作系统', '计算机网络']
+    }
+    return COMMON_SUBJECTS
+  }, [scopeToWorkspace, workspaceDomain])
+
   // 过滤后的错题列表
   const filteredErrors = useMemo(() => {
     let list = [...errors]
+    if (scopeToWorkspace && (workspaceDomain === 'math' || workspaceDomain === 'cs_408')) {
+      list = list.filter((e) => isErrorInDomain(e, workspaceDomain))
+    }
     if (mathTypeFilter !== '全部') {
       list = list.filter(
         (e) => inferMathProblemType(`${e.chapter} ${e.question} ${e.explanation}`) === mathTypeFilter
@@ -370,7 +460,7 @@ export default function ErrorNotebookHubView({
       list.sort((a, b) => (a.sm2?.reviewCount || 0) - (b.sm2?.reviewCount || 0))
     }
     return list
-  }, [errors, searchKw, sortBy, mathTypeFilter])
+  }, [errors, searchKw, sortBy, mathTypeFilter, scopeToWorkspace, workspaceDomain])
 
   // 发起重测（全部当前筛选题目 或 选中的题目）
   const handleLaunchRetest = (targetQuestions: DetailedErrorQuestion[], title?: string) => {
@@ -408,7 +498,12 @@ export default function ErrorNotebookHubView({
     }
     setAiParsing(true)
     try {
-      const domain = ['高等数学', '线性代数', '概率统计'].includes(newForm.subject) ? 'math' : 'cs_408'
+      const domain =
+        workspaceDomain !== 'all'
+          ? workspaceDomain
+          : MATH_ERROR_SUBJECTS.includes(newForm.subject)
+            ? 'math'
+            : 'cs_408'
       const res = await api.parseQuizText({
         text: rawPasteText.trim(),
         domain,
@@ -421,7 +516,7 @@ export default function ErrorNotebookHubView({
       }
       setNewForm((prev) => ({
         ...prev,
-        subject: firstQ.subject || prev.subject,
+        subject: firstQ.subject && modalSubjectOptions.includes(firstQ.subject) ? firstQ.subject : prev.subject,
         chapter: firstQ.chapter || prev.chapter,
         question: firstQ.question || '',
         optA: firstQ.options?.A || '',
@@ -457,7 +552,12 @@ export default function ErrorNotebookHubView({
             D: newForm.optD.trim(),
           }
         : undefined
-      const domain = ['高等数学', '线性代数', '概率统计'].includes(newForm.subject) ? 'math' : 'cs_408'
+      const domain =
+        workspaceDomain !== 'all'
+          ? workspaceDomain
+          : MATH_ERROR_SUBJECTS.includes(newForm.subject)
+            ? 'math'
+            : 'cs_408'
       await api.saveErrorQuestion({
         question: {
           id: `manual-${Date.now()}`,
@@ -479,7 +579,7 @@ export default function ErrorNotebookHubView({
       setAddModalOpen(false)
       setRawPasteText('')
       setNewForm({
-        subject: '高等数学',
+        subject: defaultModalSubject,
         chapter: '',
         question: '',
         optA: '',
@@ -542,10 +642,15 @@ export default function ErrorNotebookHubView({
     showToast(`✅ 已导出 ${targetList.length} 道错题为 Markdown 清册`)
   }
 
-  const activeCount = stats?.active ?? errors.filter((e) => e.status !== 'mastered').length
-  const masteredCount = stats?.mastered ?? errors.filter((e) => e.status === 'mastered').length
-  const totalCount = stats?.total ?? errors.length
-  const dueCount = stats?.dueToday ?? 0
+  const isDomainIsolated = scopeToWorkspace && workspaceDomain !== 'all'
+  const activeCount = isDomainIsolated
+    ? (domainStats?.active ?? filteredErrors.filter((e) => e.status !== 'mastered').length)
+    : (stats?.active ?? errors.filter((e) => e.status !== 'mastered').length)
+  const masteredCount = isDomainIsolated
+    ? (domainStats?.mastered ?? filteredErrors.filter((e) => e.status === 'mastered').length)
+    : (stats?.mastered ?? errors.filter((e) => e.status === 'mastered').length)
+  const totalCount = isDomainIsolated ? (domainStats?.total ?? filteredErrors.length) : (stats?.total ?? errors.length)
+  const dueCount = isDomainIsolated ? (domainStats?.dueToday ?? 0) : (stats?.dueToday ?? 0)
   const masteryPercentage =
     totalCount > 0 ? Math.round((masteredCount / totalCount) * 100) : 0
 
@@ -564,7 +669,13 @@ export default function ErrorNotebookHubView({
             }`}
           >
             <Zap className="w-3.5 h-3.5" />
-            <span>习题册秒录 (660/880/1800/王道)</span>
+            <span>
+              {workspaceDomain === 'math'
+                ? '数学参考书秒录 (660/880/1000题)'
+                : workspaceDomain === 'cs_408'
+                  ? '408 参考书秒录 (王道/真题/天勤)'
+                  : '习题册秒录 (660/880/1000题/王道)'}
+            </span>
           </button>
           <button
             type="button"
@@ -582,7 +693,7 @@ export default function ErrorNotebookHubView({
       </div>
 
       {notebookMode === 'workbook' ? (
-        <BookMistakeListPanel />
+        <BookMistakeListPanel domain={workspaceDomain} />
       ) : (
         <>
       {/* 消息 Toast 浮动条 */}
@@ -828,7 +939,7 @@ export default function ErrorNotebookHubView({
           <span className="text-xs font-bold text-slate-400 shrink-0 flex items-center gap-1">
             <BookOpen className="w-3.5 h-3.5" /> 科目:
           </span>
-          {COMMON_SUBJECTS.map((subj) => {
+          {visibleSubjects.map((subj) => {
             const active = subjectFilter === subj
             return (
               <button
@@ -845,7 +956,29 @@ export default function ErrorNotebookHubView({
               </button>
             )
           })}
-          {['全部', '高等数学', '线性代数', '概率统计'].includes(subjectFilter) && (
+          {workspaceDomain !== 'all' && (
+            <button
+              type="button"
+              onClick={() => {
+                setScopeToWorkspace((v) => !v)
+                setSubjectFilter('全部')
+              }}
+              className={`px-2.5 py-1.5 rounded-xl text-xs font-semibold whitespace-nowrap border transition-all cursor-pointer shrink-0 ${
+                scopeToWorkspace
+                  ? 'bg-indigo-50 text-indigo-700 border-indigo-200/80 hover:bg-indigo-100'
+                  : 'bg-slate-100 text-slate-600 border-slate-200 hover:bg-slate-200/70'
+              }`}
+              title="切换仅看当前工作区学科错题或查看全部学科错题"
+            >
+              {scopeToWorkspace
+                ? workspaceDomain === 'cs_408'
+                  ? '仅看 408 · 点此看全部'
+                  : '仅看数学 · 点此看全部'
+                : '当前看全部错题 · 点此隔离'}
+            </button>
+          )}
+          {['全部', '高等数学', '线性代数', '概率统计'].includes(subjectFilter) &&
+            (!scopeToWorkspace || workspaceDomain !== 'cs_408') && (
             <select
               value={mathTypeFilter}
               onChange={(e) => setMathTypeFilter(e.target.value)}
@@ -1839,7 +1972,7 @@ export default function ErrorNotebookHubView({
                       onChange={(e) => setNewForm((f) => ({ ...f, subject: e.target.value }))}
                       className="bg-slate-50 border border-slate-200 rounded-xl px-3 py-1.5 text-slate-800 outline-none"
                     >
-                      {COMMON_SUBJECTS.filter((s) => s !== '全部').map((s) => (
+                      {modalSubjectOptions.map((s) => (
                         <option key={s} value={s}>
                           {s}
                         </option>
@@ -1850,7 +1983,11 @@ export default function ErrorNotebookHubView({
                     value={rawPasteText}
                     onChange={(e) => setRawPasteText(e.target.value)}
                     rows={8}
-                    placeholder="在此粘贴整段题目文本，例如：\n已知函数 f(x) 在 x=0 处连续，且 lim_{x->0} f(x)/x = 2，则...\nA. f(0)=0  B. f'(0)=2 ..."
+                    placeholder={
+                      workspaceDomain === 'cs_408'
+                        ? '在此粘贴 408 / 王道 / 天勤整段题目文本，例如：\n某计算机采用二级页表分页存储管理方式，按字节编址，页大小为 4KB...\nA. 1024  B. 2048 ...'
+                        : '在此粘贴整段数学题目文本（如 660 / 880 / 1000 题），例如：\n已知函数 f(x) 在 x=0 处连续，且 lim_{x->0} f(x)/x = 2，则...\nA. f(0)=0  B. f\'(0)=2 ...'
+                    }
                     className="w-full rounded-xl border border-slate-200 p-3 text-slate-800 outline-none focus:border-indigo-400 leading-relaxed"
                   />
                   <button
@@ -1873,7 +2010,7 @@ export default function ErrorNotebookHubView({
                         onChange={(e) => setNewForm((f) => ({ ...f, subject: e.target.value }))}
                         className="w-full bg-slate-50 border border-slate-200 rounded-xl px-2.5 py-2 text-slate-800 outline-none focus:border-indigo-400"
                       >
-                        {COMMON_SUBJECTS.filter((s) => s !== '全部').map((s) => (
+                        {modalSubjectOptions.map((s) => (
                           <option key={s} value={s}>
                             {s}
                           </option>
@@ -1886,7 +2023,13 @@ export default function ErrorNotebookHubView({
                         type="text"
                         value={newForm.chapter}
                         onChange={(e) => setNewForm((f) => ({ ...f, chapter: e.target.value }))}
-                        placeholder="如：中值定理 / 树与二叉树"
+                        placeholder={
+                          workspaceDomain === 'cs_408'
+                            ? '如：树与二叉树 / 流水线 / 页面置换'
+                            : workspaceDomain === 'math'
+                              ? '如：中值定理 / 特征值与特征向量'
+                              : '如：中值定理 / 树与二叉树'
+                        }
                         className="w-full bg-slate-50 border border-slate-200 rounded-xl px-2.5 py-2 text-slate-800 outline-none focus:border-indigo-400"
                       />
                     </div>

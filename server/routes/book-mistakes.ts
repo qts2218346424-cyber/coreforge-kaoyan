@@ -46,7 +46,7 @@ bookMistakesRouter.get('/book-mistakes', (req, res) => {
       questionType,
       dueOnly,
     })
-    const summary = database.getBookMistakeSummary(userId)
+    const summary = database.getBookMistakeSummary(userId, undefined, domain)
 
     res.json({
       items,
@@ -224,18 +224,35 @@ bookMistakesRouter.delete('/book-mistakes/:id', (req, res) => {
   }
 })
 
-// 导出兼容 Obsidian 的 Markdown 错题清单
+// 导出兼容 Obsidian 的 Markdown 错题清单（支持按学科域隔离导出）
 bookMistakesRouter.get('/book-mistakes/export-md', (req, res) => {
   try {
     const userId = req.user?.id || 'default'
-    const items = database.listBookMistakes(userId, { status: 'all' })
+    const domain = req.query.domain ? String(req.query.domain) : undefined
+    const items = database.listBookMistakes(userId, { status: 'all', domain })
+    const domainTitle =
+      domain === 'cs_408'
+        ? '408 计算机习题册错题清单'
+        : domain === 'math'
+          ? '考研数学习题册错题清单'
+          : domain === 'politics'
+            ? '考研政治习题册错题清单'
+            : '考研习题册错题清单'
+    const filePrefix =
+      domain === 'cs_408'
+        ? '408习题册错题清单'
+        : domain === 'math'
+          ? '考研数学习题册错题清单'
+          : domain === 'politics'
+            ? '考研政治习题册错题清单'
+            : '考研习题册错题清单'
     const lines: string[] = [
       '---',
       'tags: [考研错题本, 习题册秒录]',
       `exportedAt: ${new Date().toISOString()}`,
       '---',
       '',
-      '# 考研习题册错题清单',
+      `# ${domainTitle}`,
       '',
     ]
 
@@ -260,7 +277,7 @@ bookMistakesRouter.get('/book-mistakes/export-md', (req, res) => {
     }
 
     res.json({
-      filename: `考研习题册错题清单-${new Date().toISOString().slice(0, 10)}.md`,
+      filename: `${filePrefix}-${new Date().toISOString().slice(0, 10)}.md`,
       markdown: lines.join('\n'),
       count: items.length,
     })

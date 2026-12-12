@@ -3,8 +3,10 @@ import { Camera, Check, CheckCircle2, Sparkles, X, Zap } from 'lucide-react'
 import {
   BOOK_MISTAKE_REASONS,
   MATH_PROBLEM_TYPES,
-  WORKBOOK_CATALOG,
+  getWorkbooksByDomain,
+  getWorkbookDomainLabel,
   inferMathProblemType,
+  type WorkbookDomain,
 } from '../../data/workbookCatalog'
 import { findMatchingCoursewares } from '../../data/coursewareMapping'
 import { api, type BookMistakeItem } from '../../services/api'
@@ -18,6 +20,7 @@ interface QuickBookMistakeModalProps {
   onClose: () => void
   onSaved?: (item: BookMistakeItem | null, message: string) => void
   defaultBookId?: string
+  domain?: 'all' | WorkbookDomain
 }
 
 async function compressPhotoFile(file: File): Promise<string> {
@@ -60,21 +63,25 @@ export default function QuickBookMistakeModal({
   onClose,
   onSaved,
   defaultBookId,
+  domain = 'all',
 }: QuickBookMistakeModalProps) {
   useBodyScrollLock(open)
   const fileInputRef = useRef<HTMLInputElement | null>(null)
+  const availableBooks = useMemo(() => getWorkbooksByDomain(domain), [domain])
+  const domainMeta = useMemo(() => getWorkbookDomainLabel(domain), [domain])
+  const storageKey = domain === 'all' ? LAST_BOOK_STORAGE_KEY : `${LAST_BOOK_STORAGE_KEY}_${domain}`
 
   const [bookId, setBookId] = useState<string>(() => {
-    if (defaultBookId) return defaultBookId
+    if (defaultBookId && availableBooks.some((b) => b.id === defaultBookId)) return defaultBookId
     try {
-      return localStorage.getItem(LAST_BOOK_STORAGE_KEY) || WORKBOOK_CATALOG[0].id
-    } catch {
-      return WORKBOOK_CATALOG[0].id
-    }
+      const saved = localStorage.getItem(storageKey)
+      if (saved && availableBooks.some((b) => b.id === saved)) return saved
+    } catch {}
+    return availableBooks[0].id
   })
   const selectedBook = useMemo(
-    () => WORKBOOK_CATALOG.find((b) => b.id === bookId) || WORKBOOK_CATALOG[0],
-    [bookId]
+    () => availableBooks.find((b) => b.id === bookId) || availableBooks[0],
+    [availableBooks, bookId]
   )
 
   const [chapterId, setChapterId] = useState<string>(selectedBook.chapters[0].id)
@@ -93,13 +100,31 @@ export default function QuickBookMistakeModal({
   const [justSavedHint, setJustSavedHint] = useState<string | null>(null)
 
   useEffect(() => {
+    if (!open) return
+    if (defaultBookId && availableBooks.some((b) => b.id === defaultBookId)) {
+      if (bookId !== defaultBookId) setBookId(defaultBookId)
+      return
+    }
+    if (!availableBooks.some((b) => b.id === bookId)) {
+      try {
+        const saved = localStorage.getItem(storageKey)
+        if (saved && availableBooks.some((b) => b.id === saved)) {
+          setBookId(saved)
+          return
+        }
+      } catch {}
+      setBookId(availableBooks[0].id)
+    }
+  }, [open, defaultBookId, availableBooks, storageKey, bookId])
+
+  useEffect(() => {
     if (!selectedBook.chapters.some((c) => c.id === chapterId)) {
       setChapterId(selectedBook.chapters[0].id)
     }
     try {
-      localStorage.setItem(LAST_BOOK_STORAGE_KEY, selectedBook.id)
+      localStorage.setItem(storageKey, selectedBook.id)
     } catch {}
-  }, [selectedBook, chapterId])
+  }, [selectedBook, chapterId, storageKey])
 
   useEffect(() => {
     if (selectedBook.domain === 'math') {
@@ -208,7 +233,7 @@ export default function QuickBookMistakeModal({
             </span>
             <div className="min-w-0">
               <h3 className="text-sm sm:text-base font-extrabold text-slate-900 dark:text-zinc-100 truncate">
-                3 步秒录习题册错题
+                3 步秒录{domain === 'all' ? '习题册' : domainMeta.title}错题
               </h3>
               <p className="text-[11px] text-slate-500 dark:text-zinc-400 truncate">
                 不抄题干 · 选书 → 选章 → 题号+错因，自动排期 1/3/7/15 天重做
@@ -244,10 +269,10 @@ export default function QuickBookMistakeModal({
           <div className="space-y-2">
             <div className="text-xs font-bold text-slate-700 dark:text-zinc-200 flex items-center justify-between">
               <span>第 1 步 · 选习题册</span>
-              <span className="text-[11px] font-normal text-slate-400">660 / 880 / 1800 / 王道 / 肖 1000</span>
+              <span className="text-[11px] font-normal text-slate-400">{domainMeta.bookHint}</span>
             </div>
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-              {WORKBOOK_CATALOG.map((book) => {
+              {availableBooks.map((book) => {
                 const active = book.id === selectedBook.id
                 return (
                   <button
