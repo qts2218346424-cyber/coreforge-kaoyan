@@ -86,6 +86,7 @@ export const DS_LINEAR_LIST_CHAPTER: Chapter = {
       title: '线性表的定义与基本操作',
       minutes: 12,
       goal: '分清「逻辑结构」和「存储结构」，掌握线性表的基本操作与合法位置。',
+      syllabus: ['ds.2.1'],
       examLink: {
         domain: 'cs_408',
         subject: '数据结构',
@@ -217,6 +218,7 @@ Empty(L);  PrintList(L);  DestroyList(&L);`,
       title: '顺序表：随机存取与插删代价',
       minutes: 15,
       goal: '会用地址公式，能写出顺序表插入，并推出平均移动次数。',
+      syllabus: ['ds.2.2.1'],
       examLink: {
         domain: 'cs_408',
         subject: '数据结构',
@@ -334,6 +336,7 @@ $$\\mathrm{LOC}(a_i) = \\mathrm{LOC}(a_1) + (i-1)\\cdot d$$
       title: '单链表：头结点、插删与建表',
       minutes: 18,
       goal: '理解头结点的作用，写对插入/删除的指针顺序，会用双指针解题。',
+      syllabus: ['ds.2.2.2', 'ds.2.3'],
       examLink: {
         domain: 'cs_408',
         subject: '数据结构',
@@ -468,6 +471,7 @@ free(q);             // 释放空间
       title: '双链表、循环链表与选型',
       minutes: 16,
       goal: '写对双链表插删，记住各种链表的判空条件，会按操作需求选择存储结构。',
+      syllabus: ['ds.2.2.2', 'ds.2.3'],
       examLink: {
         domain: 'cs_408',
         subject: '数据结构',

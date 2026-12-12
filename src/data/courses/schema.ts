@@ -135,6 +135,11 @@ export interface Lesson {
   minutes: number
   /** 一句话说明本课学什么 */
   goal: string
+  /**
+   * 本课讲的大纲考点 id（见 syllabus.ts），至少一个。
+   * 课程只讲大纲内容：超纲内容不要写进课里，`npm run check:courses` 会报出来。
+   */
+  syllabus: string[]
   examLink?: ExamLink
   steps: LessonStep[]
 }

@@ -1,7 +1,7 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { ArrowLeft, ArrowRight, BookOpenCheck, Check, ChevronRight, Clock, FileText, Loader2, PlayCircle, Sparkles } from 'lucide-react'
-import { COURSES, findLesson, flattenLessons, type LessonRef } from '../data/courses'
+import { COURSES, findLesson, flattenLessons, getSyllabusPoint, syllabusCoverage, type LessonRef } from '../data/courses'
 import { lessonKey, useLearnProgress, useLessonProgress, type LearnProgressState } from '../features/learn/progress'
 import StepContent, { stepKindLabel, stepToPlainText } from '../features/learn/components/StepContent'
 import type { RelatedExamItem } from '../features/learn/relatedExam'
@@ -101,9 +101,13 @@ function CourseCatalog() {
                   <h2 id={`course-${course.id}`} className="text-lg font-semibold text-slate-900 dark:text-slate-50">{course.title}</h2>
                   <p className="text-sm text-slate-500 dark:text-slate-400">{course.description}</p>
                 </div>
-                {lessons.length > 0 && (
-                  <span className="text-xs text-slate-500 dark:text-slate-400 shrink-0 tabular-nums">{done}/{lessons.length} 课</span>
-                )}
+                <div className="flex flex-col items-end gap-0.5 shrink-0 text-xs text-slate-500 dark:text-slate-400 tabular-nums">
+                  {lessons.length > 0 && <span>{done}/{lessons.length} 课</span>}
+                  {(() => {
+                    const cov = syllabusCoverage(course)
+                    return cov.total > 0 ? <span title="已上线课时覆盖的考试大纲考点">大纲考点 {cov.covered}/{cov.total}</span> : null
+                  })()}
+                </div>
               </div>
 
               <div className="space-y-3">
@@ -307,6 +311,24 @@ function LessonPlayer({ lessonRef }: { lessonRef: LessonRef }) {
             {index + 1} / {total}
           </span>
         </div>
+        {lesson.syllabus.length > 0 && (
+          <div className="mt-2 flex flex-wrap gap-1.5" aria-label="本课对应的考试大纲考点">
+            {lesson.syllabus.map(id => {
+              const hit = getSyllabusPoint(id)
+              if (!hit) return null
+              return (
+                <span
+                  key={id}
+                  title={`考试大纲 · ${hit.section.title}`}
+                  className="text-2xs px-2 py-0.5 rounded-full border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300"
+                >
+                  大纲 · {hit.point.title}
+                  {hit.point.exams ? `（${hit.point.exams.join('/')}）` : ''}
+                </span>
+              )
+            })}
+          </div>
+        )}
         <div className="mt-3 flex gap-1" role="progressbar" aria-valuemin={1} aria-valuemax={total} aria-valuenow={index + 1} aria-label="本课进度">
           {lesson.steps.map((s, i) => (
             <button

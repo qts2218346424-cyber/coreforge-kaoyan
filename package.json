@@ -18,6 +18,7 @@
     "electron:dev": "concurrently -n VITE,API,ELECTRON -c blue,green,magenta \"vite\" \"tsx watch server/index.ts\" \"wait-on http://localhost:3001 && electron .\"",
     "pack": "npm run build:all && electron-builder --win",
     "preview": "vite preview",
+    "check:courses": "tsx scripts/check-course-syllabus.ts",
     "setup": "node scripts/setup.mjs",
     "doctor": "node scripts/doctor.mjs",
     "autoconfig": "tsx scripts/autoconfig.ts",

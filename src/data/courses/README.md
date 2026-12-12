@@ -5,6 +5,7 @@
 ```
 src/data/courses/
 ├── schema.ts          # 类型定义（唯一的结构来源）
+├── syllabus.ts        # 考试大纲考点表 + 超纲词（内容边界）
 ├── index.ts           # 课程注册表 COURSES + 工具函数
 ├── dsLinearList.ts    # 试点章节：数据结构 · 线性表（4 课时）
 └── README.md
@@ -30,6 +31,21 @@ Course（课程，如「数据结构」）
 所有文本字段都是 Markdown，支持 KaTeX（`$...$`、`$$...$$`）、GFM 表格和代码块，用的是全站同一个 `MarkdownRenderer`。
 在 TS 字符串里写 LaTeX 反斜杠要双写（`\\frac`）；模板字符串里的反引号写成 `` \` ``。
 
+### 只讲考纲内容 `syllabus`
+
+每节课必须用 `syllabus: ['ds.2.2.1', ...]` 标注它讲的大纲考点（id 见 `syllabus.ts`）。课程只讲考试大纲内的知识，大纲外的拓展一律不写。
+
+```bash
+npm run check:courses            # 检查 + 打印每个考点被哪些课覆盖
+npm run check:courses -- --quiet # 只打印问题
+```
+
+- 失败：已上线课时没标考点、考点 id 不存在或不属于本科目、课文里出现 `error` 级超纲词（如跳表、线段树、留数）。
+- 提示：`warn` 级超纲词（确认只是一句带过可保留）、尚无课程的考点。
+- 页面上，课时顶部显示对应考点，课程目录显示「大纲考点 已覆盖/总数」。
+- 数学考点用 `exams` 标出适用卷种（如曲率只考数一、数二）。
+- 每年新版大纲出来后，逐条核对 `syllabus.ts` 再跑一次检查。
+
 ### 相关真题 `examLink`
 
 ```ts
@@ -52,7 +68,7 @@ examLink: {
    - 每课 6–10 步，至少 2 道例题和 2 道小测，最后一步是小结。
    - 同一门课内 `lesson.id` 不能重复（URL 是 `/learn/<courseId>/<lessonId>`）；同一课内 `step.id` 不能重复（小测结果按它记录）。
    - 课程内容须为自行编写，不得照抄受版权保护的教材原文。
-4. 运行 `npx tsc -b` 检查类型，再打开 `/learn` 走一遍。
+4. 标注 `syllabus` 考点，运行 `npm run check:courses` 和 `npx tsc -b`，再打开 `/learn` 走一遍。
 
 ## 进度
 
