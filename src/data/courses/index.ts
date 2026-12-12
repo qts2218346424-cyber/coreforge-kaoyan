@@ -1,13 +1,22 @@
 import type { Chapter, Course, Lesson } from './schema'
 import { DS_LINEAR_LIST_CHAPTER } from './dsLinearList'
 import { DS_STACK_QUEUE_CHAPTER } from './dsStackQueue'
+import { DS_BASICS_CHAPTER } from './dsBasics'
+import { DS_TREE_CHAPTER } from './dsTree'
+import { DS_GRAPH_CHAPTER } from './dsGraph'
+import { DS_STRING_CHAPTER } from './dsString'
+import { DS_SEARCH_CHAPTER } from './dsSearch'
+import { DS_SORT_CHAPTER } from './dsSort'
+import { CALC_LIMIT_CHAPTER } from './calcLimit'
+import { CALC_DERIVATIVE_CHAPTER } from './calcDerivative'
+import { CALC_INTEGRAL_CHAPTER } from './calcIntegral'
 import { allPointIds } from './syllabus'
 
 export * from './schema'
 export * from './syllabus'
 
 /** 占位章节：只有标题，页面显示「即将上线」 */
-function soon(id: string, title: string): Chapter {
+export function soon(id: string, title: string): Chapter {
   return { id, title, status: 'soon', lessons: [] }
 }
 
@@ -19,14 +28,14 @@ export const COURSES: Course[] = [
     domain: 'cs_408',
     description: '408 第一科，从线性表开始，一节课一个知识点。',
     chapters: [
-      soon('basics', '绪论：基本概念与复杂度'),
+      DS_BASICS_CHAPTER,
       DS_LINEAR_LIST_CHAPTER,
       DS_STACK_QUEUE_CHAPTER,
-      soon('string', '串的模式匹配（KMP）'),
-      soon('tree', '树与二叉树'),
-      soon('graph', '图'),
-      soon('search', '查找'),
-      soon('sort', '排序'),
+      DS_STRING_CHAPTER,
+      DS_TREE_CHAPTER,
+      DS_GRAPH_CHAPTER,
+      DS_SEARCH_CHAPTER,
+      DS_SORT_CHAPTER,
     ],
   },
   {
@@ -36,9 +45,9 @@ export const COURSES: Course[] = [
     domain: 'math',
     description: '数一 / 数二 / 数三共同基础。',
     chapters: [
-      soon('limit', '函数、极限与连续'),
-      soon('derivative', '一元函数微分学'),
-      soon('integral', '一元函数积分学'),
+      CALC_LIMIT_CHAPTER,
+      CALC_DERIVATIVE_CHAPTER,
+      CALC_INTEGRAL_CHAPTER,
     ],
   },
 ]

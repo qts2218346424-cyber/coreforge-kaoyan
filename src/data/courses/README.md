@@ -9,6 +9,10 @@ src/data/courses/
 ├── index.ts           # 课程注册表 COURSES + 工具函数
 ├── dsLinearList.ts    # 数据结构 · 线性表（4 课时）
 ├── dsStackQueue.ts    # 数据结构 · 栈、队列和数组（4 课时）
+├── dsBasics.ts / dsString.ts / dsTree.ts / dsGraph.ts / dsSearch.ts / dsSort.ts
+│                      # 数据结构其余章节（覆盖 408 大纲 57/57 考点）
+├── calcLimit.ts / calcDerivative.ts / calcIntegral.ts
+│                      # 高等数学前三章（覆盖 ca.1–ca.3 共 20 个考点）
 └── README.md
 ```
 
