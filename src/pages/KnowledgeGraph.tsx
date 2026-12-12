@@ -1532,7 +1532,8 @@ export default function KnowledgeGraph({
 
           <div
             ref={containerRef}
-            className="relative flex-1 min-h-[280px] md:min-h-0 overflow-hidden sm:rounded-xl sm:border sm:border-slate-200/80 bg-slate-50/50 shadow-xs select-none"
+            data-touch-lock="true"
+            className="relative flex-1 min-h-[280px] md:min-h-0 overflow-hidden overscroll-none touch-none sm:rounded-xl sm:border sm:border-slate-200/80 bg-slate-50/50 shadow-xs select-none"
           >
             <svg ref={svgRef} width={dimensions.width} height={dimensions.height} className="block h-full w-full touch-none select-none" style={{ touchAction: 'none' }} />
 

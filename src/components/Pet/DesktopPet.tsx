@@ -115,6 +115,8 @@ export default function DesktopPet({ onOpenQuickPractice }: DesktopPetProps) {
 
   const handleHiddenPointerDown = (e: React.PointerEvent) => {
     if (e.pointerType === 'mouse' && e.button !== 0) return
+    e.stopPropagation()
+    document.body.style.userSelect = 'none'
     hiddenDragRef.current = {
       startX: e.clientX,
       startY: e.clientY,
@@ -142,6 +144,7 @@ export default function DesktopPet({ onOpenQuickPractice }: DesktopPetProps) {
   }
 
   const handleHiddenPointerUp = (e: React.PointerEvent) => {
+    document.body.style.userSelect = ''
     try {
       ;(e.currentTarget as HTMLElement).releasePointerCapture(e.pointerId)
     } catch {}
@@ -1121,6 +1124,8 @@ export default function DesktopPet({ onOpenQuickPractice }: DesktopPetProps) {
     if (target?.closest('button') || target?.closest('.pet-action-panel') || target?.closest('.pet-interactive')) {
       return
     }
+    e.stopPropagation()
+    document.body.style.userSelect = 'none'
 
     hasDraggedRef.current = false
     dragStartRef.current = {
@@ -1186,6 +1191,7 @@ export default function DesktopPet({ onOpenQuickPractice }: DesktopPetProps) {
   }
 
   const handlePointerUp = (e: React.PointerEvent) => {
+    document.body.style.userSelect = ''
     try {
       ;(e.currentTarget as HTMLElement).releasePointerCapture(e.pointerId)
     } catch {}
@@ -1239,6 +1245,7 @@ export default function DesktopPet({ onOpenQuickPractice }: DesktopPetProps) {
   }
 
   const handlePointerCancel = (e: React.PointerEvent) => {
+    document.body.style.userSelect = ''
     setIsDragging(false)
     setDragTilt(0)
     try {
@@ -1404,7 +1411,7 @@ export default function DesktopPet({ onOpenQuickPractice }: DesktopPetProps) {
           userSelect: 'none',
           WebkitUserSelect: 'none',
         }}
-        className="fixed top-0 left-0 z-50 select-none cursor-grab active:cursor-grabbing will-change-transform"
+        className="fixed top-0 left-0 z-50 select-none touch-none overscroll-none cursor-grab active:cursor-grabbing will-change-transform"
         onPointerDown={handlePointerDown}
         onPointerMove={handlePointerMove}
         onPointerUp={handlePointerUp}

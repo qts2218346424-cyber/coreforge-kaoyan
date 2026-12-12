@@ -37,6 +37,7 @@ import {
   type PoliticsSubject,
 } from '../../data/politicsQuestions'
 import PoliticsMistakesAndHistory from './PoliticsMistakesAndHistory'
+import { useBodyScrollLock } from '../../hooks/useBodyScrollLock'
 import {
   POLITICS_ERROR_REASONS,
   buildRealExamPapers,
@@ -458,14 +459,7 @@ export default function PoliticsQuizWorkspace({
     (viewMode === 'session' && Boolean(currentQ)) ||
     (viewMode === 'result' && Boolean(activeResult))
 
-  useEffect(() => {
-    if (!isFocusWorkspace) return
-    const prevOverflow = document.body.style.overflow
-    document.body.style.overflow = 'hidden'
-    return () => {
-      document.body.style.overflow = prevOverflow
-    }
-  }, [isFocusWorkspace])
+  useBodyScrollLock(isFocusWorkspace)
   useEffect(() => {
     if (!currentQ) return
     setNoteDraft(questionMeta[currentQ.id]?.note || '')

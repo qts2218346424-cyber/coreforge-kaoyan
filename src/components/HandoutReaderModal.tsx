@@ -16,6 +16,7 @@ import {
 import MarkdownRenderer from './MarkdownRenderer'
 import HandoutFloatingAiPanel from './HandoutFloatingAiPanel'
 import { applySmartClozeToContainer, clearSmartClozeFromContainer } from '../utils/handoutCloze'
+import { useBodyScrollLock } from '../hooks/useBodyScrollLock'
 import type { HandoutItem } from '../data/handoutsData'
 
 interface HandoutReaderModalProps {
@@ -98,6 +99,7 @@ export default function HandoutReaderModal({
   onPractice,
   onAskAI,
 }: HandoutReaderModalProps) {
+  useBodyScrollLock(isOpen)
   const [showToc, setShowToc] = useState(() => typeof window !== 'undefined' && window.innerWidth >= 1024)
   const [isMastered, setIsMastered] = useState(false)
   const [activeHeadingId, setActiveHeadingId] = useState<string>('')
@@ -502,7 +504,7 @@ export default function HandoutReaderModal({
   const displayTags = Array.from(new Set([...(handout.tags || []), ...metaTags])).slice(0, 6)
 
   const modalContent = (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-0 sm:p-4 bg-black/65 backdrop-blur-xs modal-backdrop-contain">
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-0 sm:p-4 bg-black/65 backdrop-blur-xs modal-backdrop-contain overscroll-none">
       {/* 定位高亮动效 + 核心词挖空背诵作用域毛玻璃样式 */}
       <style>{`
         @keyframes headingPulse {

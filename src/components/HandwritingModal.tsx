@@ -17,6 +17,7 @@ import {
   Loader2,
 } from 'lucide-react'
 import { api, type AttachmentResult } from '../services/api'
+import { useBodyScrollLock } from '../hooks/useBodyScrollLock'
 
 interface Point {
   x: number
@@ -64,6 +65,7 @@ export default function HandwritingModal({
 }: HandwritingModalProps) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null)
   const containerRef = useRef<HTMLDivElement | null>(null)
+  useBodyScrollLock(isOpen)
 
   // 笔刷状态
   const [currentTool, setCurrentTool] = useState<'pen' | 'highlighter' | 'eraser'>('pen')
@@ -256,9 +258,13 @@ export default function HandwritingModal({
 
   // 指针事件处理（兼容平板智能笔与触屏手指）
   const handlePointerDown = (e: React.PointerEvent<HTMLCanvasElement>) => {
+    e.preventDefault()
+    e.stopPropagation()
     const canvas = canvasRef.current
     if (!canvas) return
-    canvas.setPointerCapture(e.pointerId)
+    try {
+      canvas.setPointerCapture(e.pointerId)
+    } catch {}
 
     isDrawingRef.current = true
     const pos = getPointerPos(e)
@@ -431,7 +437,7 @@ export default function HandwritingModal({
   if (!isOpen) return null
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-2 sm:p-4 bg-black/60 backdrop-blur-xs select-none">
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-2 sm:p-4 bg-black/60 backdrop-blur-xs select-none modal-backdrop-contain overscroll-none">
       <div
         className={`bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl shadow-xl flex flex-col overflow-hidden transition-all duration-200 ${
           isFullscreen
@@ -634,10 +640,11 @@ export default function HandwritingModal({
           </div>
         </div>
 
-        {/* 手写主画布容器（启用 touch-action: none 确保平板压感笔顺滑防浏览器滚动） */}
+        {/* 手写主画布容器（启用 touch-action: none 与 data-touch-lock 确保平板压感笔顺滑防浏览器滚动） */}
         <div
           ref={containerRef}
-          className="relative flex-1 w-full h-full overflow-hidden bg-[#fbfbf7] cursor-crosshair"
+          data-touch-lock="true"
+          className="relative flex-1 w-full h-full overflow-hidden bg-[#fbfbf7] cursor-crosshair touch-none overscroll-none select-none"
           style={{ touchAction: 'none' }}
         >
           <canvas
@@ -646,7 +653,7 @@ export default function HandwritingModal({
             onPointerMove={handlePointerMove}
             onPointerUp={handlePointerUp}
             onPointerCancel={handlePointerUp}
-            className="w-full h-full block"
+            className="w-full h-full block touch-none"
           />
 
           {/* 提示浮层：没有笔画时显示轻量引导 */}

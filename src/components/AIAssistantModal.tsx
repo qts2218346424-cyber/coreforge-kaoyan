@@ -27,6 +27,7 @@ import {
 import MarkdownRenderer from './MarkdownRenderer'
 import ToolCallCard from './ToolCallCard'
 import { useChatBackdrop, resolveChatBackdropClass } from '../features/ai-chat/useChatBackdrop'
+import { useBodyScrollLock } from '../hooks/useBodyScrollLock'
 import { AI_SKILLS, getSkills } from '../data/ai-skills'
 import { STUDY_AGENTS } from '../data/studyAgents'
 import { formatUnifiedModelName, detectCrossSubjectProxy } from '../utils/modelDisplay'
@@ -111,6 +112,7 @@ export default function AIAssistantModal({ isOpen, onClose, pagePath, initialCon
   const [defaultBuiltinProvider, setDefaultBuiltinProvider] = useState<string>('antigravity')
   const inputRef = useRef<HTMLTextAreaElement>(null)
   const messagesEndRef = useRef<HTMLDivElement>(null)
+  useBodyScrollLock(isOpen)
   const messagesScrollRef = useRef<HTMLDivElement>(null)
   const isModalAtBottomRef = useRef(true)
   const abortRef = useRef<AbortController | null>(null)
@@ -218,6 +220,7 @@ export default function AIAssistantModal({ isOpen, onClose, pagePath, initialCon
     e.preventDefault()
     e.stopPropagation()
     if (isMaximized) return
+    document.body.style.userSelect = 'none'
     resizingRef.current = {
       direction,
       startX: e.clientX,
@@ -247,6 +250,7 @@ export default function AIAssistantModal({ isOpen, onClose, pagePath, initialCon
     }
 
     const handleMouseUp = () => {
+      document.body.style.userSelect = ''
       if (resizingRef.current) {
         resizingRef.current = null
         try {
@@ -258,6 +262,7 @@ export default function AIAssistantModal({ isOpen, onClose, pagePath, initialCon
     window.addEventListener('mousemove', handleMouseMove)
     window.addEventListener('mouseup', handleMouseUp)
     return () => {
+      document.body.style.userSelect = ''
       window.removeEventListener('mousemove', handleMouseMove)
       window.removeEventListener('mouseup', handleMouseUp)
     }
@@ -612,7 +617,7 @@ export default function AIAssistantModal({ isOpen, onClose, pagePath, initialCon
   }
 
   return (
-    <div className="fixed inset-0 z-[80] flex items-end justify-end bg-warm-900/20 p-2 backdrop-blur-[2px] sm:p-4" onMouseDown={onClose}>
+    <div className="modal-backdrop-contain overscroll-none fixed inset-0 z-[80] flex items-end justify-end bg-warm-900/20 p-2 backdrop-blur-[2px] sm:p-4" onMouseDown={onClose}>
       <section
         role="dialog"
         aria-modal="true"

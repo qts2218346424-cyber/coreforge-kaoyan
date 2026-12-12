@@ -21,6 +21,7 @@ import {
 import MarkdownRenderer from '../../../components/MarkdownRenderer'
 import { ALGORITHM_QUESTIONS_408, type AlgorithmQuestion } from '../../../data/algorithmQuestions'
 import { getAuthHeaders } from '../../../services/auth'
+import { useBodyScrollLock } from '../../../hooks/useBodyScrollLock'
 
 interface AlgorithmSandboxModalProps {
   isOpen: boolean
@@ -39,6 +40,7 @@ export default function AlgorithmSandboxModal({
   isExamMode = false,
   onApplyToAnswer,
 }: AlgorithmSandboxModalProps) {
+  useBodyScrollLock(isOpen)
   const mergedQuestions = useMemo(() => {
     if (!customQuestion) return ALGORITHM_QUESTIONS_408
     const exists = ALGORITHM_QUESTIONS_408.some((q) => q.id === customQuestion.id)
@@ -175,7 +177,7 @@ export default function AlgorithmSandboxModal({
   }
 
   const modalContent = (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-5 bg-black/60 backdrop-blur-md animate-fade-in font-sans">
+    <div className="modal-backdrop-contain overscroll-none fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-5 bg-black/60 backdrop-blur-md animate-fade-in font-sans">
       <div className="relative w-full max-w-6xl h-[92vh] flex flex-col rounded-3xl bg-white border border-slate-200/90 shadow-xl overflow-hidden">
         {/* ── 顶部 Header ── */}
         <div className="flex items-center justify-between px-6 py-4 border-b border-slate-100 bg-gradient-to-r from-slate-900 via-indigo-950 to-slate-900 text-white shrink-0">

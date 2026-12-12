@@ -13,6 +13,8 @@ import {
 } from 'lucide-react'
 import type { InteractiveCoursewareItem } from '../data/interactiveCourseware'
 import { useThemeStyle } from '../hooks/useThemeStyle'
+import { useBodyScrollLock } from '../hooks/useBodyScrollLock'
+import { enhanceCoursewareHtml, type CoursewareThemeVariant } from '../utils/coursewareThemePatch'
 
 interface CoursewareViewerModalProps {
   isOpen: boolean
@@ -21,158 +23,14 @@ interface CoursewareViewerModalProps {
   onPractice?: (item: InteractiveCoursewareItem) => void
 }
 
-/**
- * 为内嵌交互仿真课件注入全平台响应式布局与 Resize 自适应重绘补丁，
- * 彻底解决窄屏/移动端双栏挤压、画布高度塌陷、表格横向裁切与首帧空白问题。
- */
-function enhanceCoursewareHtml(rawHtml: string): string {
-  const hasViewport = /name=["']viewport["']/i.test(rawHtml)
-  const viewportMeta = hasViewport
-    ? ''
-    : '<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0">'
-
-  const patchCss = `
-<style id="coreforge-cw-responsive-patch">
-  html {
-    -webkit-text-size-adjust: 100%;
-    scroll-behavior: smooth;
-  }
-  ::-webkit-scrollbar { width: 6px; height: 6px; }
-  ::-webkit-scrollbar-track { background: rgba(15, 23, 42, 0.4); }
-  ::-webkit-scrollbar-thumb { background: rgba(100, 116, 139, 0.45); border-radius: 999px; }
-  ::-webkit-scrollbar-thumb:hover { background: rgba(56, 189, 248, 0.65); }
-
-  .canvas-panel canvas,
-  .sim-panel canvas,
-  .canvas-panel svg,
-  .sim-panel svg {
-    display: block;
-    width: 100%;
-    height: 100%;
-  }
-
-  /* 中等屏幕适度收窄左侧控制面板，释放更多画布视野 */
-  @media (max-width: 1060px) and (min-width: 781px) {
-    body { padding: 12px !important; }
-    .layout {
-      grid-template-columns: 256px minmax(0, 1fr) !important;
-      gap: 10px !important;
-    }
-  }
-
-  /* 手机与平板竖屏：上下流式排布，仿真画布置顶首屏呈现，控制栏紧随其下 */
-  @media (max-width: 780px) {
-    html, body {
-      height: auto !important;
-      min-height: 100dvh !important;
-      overflow-x: hidden !important;
-      overflow-y: auto !important;
-      padding: 10px !important;
-      -webkit-overflow-scrolling: touch;
-    }
-    header {
-      flex-wrap: wrap !important;
-      gap: 6px !important;
-      padding-bottom: 8px !important;
-      margin-bottom: 10px !important;
-    }
-    header h1 {
-      font-size: 14px !important;
-      line-height: 1.35 !important;
-    }
-    .layout {
-      display: flex !important;
-      flex-direction: column !important;
-      gap: 10px !important;
-      flex: none !important;
-      height: auto !important;
-      min-height: 0 !important;
-    }
-    .layout > .canvas-panel {
-      order: -1 !important;
-      width: 100% !important;
-      height: 310px !important;
-      min-height: 310px !important;
-      flex: none !important;
-    }
-    .layout > .sim-panel {
-      order: -1 !important;
-      width: 100% !important;
-      min-height: 290px !important;
-      max-height: none !important;
-      height: auto !important;
-      flex: none !important;
-      padding: 12px !important;
-      overflow-x: auto !important;
-    }
-    .layout > .sim-panel canvas {
-      height: 270px !important;
-      min-height: 270px !important;
-    }
-    .layout > .panel:first-child {
-      width: 100% !important;
-      max-height: none !important;
-      overflow: visible !important;
-      padding: 12px !important;
-    }
-    button {
-      min-height: 36px;
-      touch-action: manipulation;
-    }
-    input[type="text"],
-    input[type="number"],
-    select {
-      font-size: 14px !important;
-    }
-    table {
-      font-size: 11px !important;
-    }
-  }
-</style>`
-
-  const patchScript = `
-<script>
-(function() {
-  function fireResize() {
-    try { window.dispatchEvent(new Event('resize')); } catch (e) {}
-  }
-  window.addEventListener('load', function() {
-    setTimeout(fireResize, 40);
-    setTimeout(fireResize, 180);
-    setTimeout(fireResize, 450);
-  });
-  if (typeof ResizeObserver !== 'undefined') {
-    var ro = new ResizeObserver(function() { fireResize(); });
-    document.addEventListener('DOMContentLoaded', function() {
-      var targets = document.querySelectorAll('.canvas-panel, .sim-panel, .layout');
-      targets.forEach(function(el) { ro.observe(el); });
-    });
-  }
-})();
-</script>`
-
-  let out = rawHtml
-  if (out.includes('</head>')) {
-    out = out.replace('</head>', `${viewportMeta}\n${patchCss}\n</head>`)
-  } else {
-    out = `${viewportMeta}\n${patchCss}\n${out}`
-  }
-
-  if (out.includes('</body>')) {
-    out = out.replace('</body>', `${patchScript}\n</body>`)
-  } else {
-    out = `${out}\n${patchScript}`
-  }
-  return out
-}
-
 export default function CoursewareViewerModal({
   isOpen,
   onClose,
   item,
   onPractice,
 }: CoursewareViewerModalProps) {
-  const { isDark } = useThemeStyle()
+  const { isDark, isEyecare } = useThemeStyle()
+  useBodyScrollLock(isOpen)
   const [isFullscreen, setIsFullscreen] = useState(false)
   const [showGuide, setShowGuide] = useState(false)
   const [reloadKey, setReloadKey] = useState(0)
@@ -197,23 +55,31 @@ export default function CoursewareViewerModal({
     }
   }, [isOpen, item?.id])
 
+  const coursewareVariant: CoursewareThemeVariant = isDark
+    ? 'studio-dark'
+    : isEyecare
+      ? 'studio-eyecare'
+      : 'studio-light'
+
   const enhancedHtml = useMemo(() => {
     const raw = item?.embedHtml || asyncHtml
     if (!raw) return ''
-    return enhanceCoursewareHtml(raw)
-  }, [item?.embedHtml, asyncHtml])
+    return enhanceCoursewareHtml(raw, { variant: coursewareVariant })
+  }, [item?.embedHtml, asyncHtml, coursewareVariant])
 
   if (!isOpen || !item) return null
 
   const srcUrl = item.rawPath ? `/api/books/raw?path=${encodeURIComponent(item.rawPath)}` : undefined
 
   const modalContent = (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-0 sm:p-3 bg-black/70 backdrop-blur-md animate-in fade-in duration-200">
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-0 sm:p-3 bg-black/65 backdrop-blur-md animate-in fade-in duration-200 modal-backdrop-contain overscroll-none">
       <div
         className={`${
           isDark
-            ? 'dark bg-[#0a0e17] sm:border-white/10 ring-white/10 text-slate-100'
-            : 'bg-white sm:border-slate-200 ring-slate-200/80 text-slate-900'
+            ? 'dark bg-[#07080a] sm:border-white/[0.08] ring-white/[0.08] text-zinc-100'
+            : isEyecare
+              ? 'bg-[#f4f7f2] sm:border-[#d7e4d4] ring-[#d7e4d4]/80 text-[#243329]'
+              : 'bg-[#f8fafc] sm:border-slate-200 ring-slate-200/80 text-slate-900'
         } border-0 sm:border flex flex-col shadow-[0_24px_70px_rgba(0,0,0,0.45)] overflow-hidden transition-all duration-200 ${
           isFullscreen
             ? 'w-full h-dvh rounded-none'
@@ -221,7 +87,15 @@ export default function CoursewareViewerModal({
         }`}
       >
         {/* 顶部沉浸式工具栏 */}
-        <div className="px-3 sm:px-5 py-2.5 border-b border-slate-200/90 dark:border-white/10 flex items-center justify-between gap-2 bg-slate-50/95 dark:bg-[#121829]/95 shrink-0">
+        <div
+          className={`px-3 sm:px-5 py-2.5 border-b flex items-center justify-between gap-2 shrink-0 ${
+            isDark
+              ? 'border-white/[0.08] bg-[#111216]/95'
+              : isEyecare
+                ? 'border-[#dbe6d7] bg-[#fafbf8]/95'
+                : 'border-slate-200/90 bg-white/95'
+          }`}
+        >
           <div className="flex items-center gap-2.5 min-w-0">
             <div className="p-1.5 sm:p-2 rounded-xl bg-indigo-50 dark:bg-cyan-500/15 text-indigo-600 dark:text-cyan-400 border border-indigo-200/80 dark:border-cyan-500/25 shrink-0">
               <Code2 className="w-4 h-4 sm:w-5 sm:h-5" />
@@ -304,10 +178,14 @@ export default function CoursewareViewerModal({
 
         {/* 主体区：100% 释放仿真画布视野 + 按需呼出考点精讲面板 */}
         <div className="flex-1 flex overflow-hidden relative">
-          <div className="flex-1 h-full bg-slate-50 dark:bg-[#0b0f19] relative overflow-hidden">
+          <div
+            className={`flex-1 h-full relative overflow-hidden overscroll-contain ${
+              isDark ? 'bg-[#07080a]' : isEyecare ? 'bg-[#f4f7f2]' : 'bg-[#f8fafc]'
+            }`}
+          >
             {isLoadingHtml ? (
               <div className="flex flex-col items-center justify-center h-full text-slate-500 dark:text-slate-400 gap-3">
-                <CoursewareLoadingCard title={item.title} />
+                <CoursewareLoadingCard title={item.title} isDark={isDark} />
               </div>
             ) : srcUrl ? (
               <iframe
@@ -337,7 +215,7 @@ export default function CoursewareViewerModal({
                 onClick={() => setShowGuide(false)}
                 className="md:hidden fixed inset-0 bg-black/50 backdrop-blur-[2px] z-20"
               />
-              <div className="fixed md:static inset-x-0 bottom-0 max-h-[72dvh] md:max-h-none md:w-80 lg:w-88 z-30 md:z-auto rounded-t-2xl md:rounded-none border-t md:border-t-0 md:border-l border-slate-200 dark:border-white/15 bg-white/98 dark:bg-[#13192b]/98 backdrop-blur-xl p-5 overflow-y-auto space-y-4 shrink-0 shadow-xl animate-in slide-in-from-bottom md:slide-in-from-right duration-200">
+              <div className="fixed md:static inset-x-0 bottom-0 max-h-[72dvh] md:max-h-none md:w-80 lg:w-88 z-30 md:z-auto rounded-t-2xl md:rounded-none border-t md:border-t-0 md:border-l border-slate-200 dark:border-white/10 bg-white/98 dark:bg-[#111216]/98 backdrop-blur-xl p-5 overflow-y-auto modal-scroll-contain overscroll-contain space-y-4 shrink-0 shadow-xl animate-in slide-in-from-bottom md:slide-in-from-right duration-200">
                 <div className="flex items-center justify-between">
                   <div className="flex items-center gap-2 text-xs font-bold text-indigo-700 dark:text-cyan-400">
                     <Sparkles className="w-4 h-4" />
@@ -394,7 +272,7 @@ export default function CoursewareViewerModal({
   return typeof document !== 'undefined' ? createPortal(modalContent, document.body) : modalContent
 }
 
-function CoursewareLoadingCard({ title }: { title: string }) {
+function CoursewareLoadingCard({ title, isDark }: { title: string; isDark: boolean }) {
   const [elapsed, setElapsed] = useState(0)
   useEffect(() => {
     const t = setInterval(() => setElapsed(s => s + 1), 1000)
@@ -411,25 +289,43 @@ function CoursewareLoadingCard({ title }: { title: string }) {
 
   return (
     <div className="w-full flex flex-col items-center justify-center h-full px-6">
-      <div className="w-full max-w-sm rounded-2xl border border-white/10 bg-[#13192b]/95 p-6 shadow-xl space-y-4">
-        <div className="flex items-center justify-between gap-2 text-xs text-slate-200">
+      <div
+        className={`w-full max-w-sm rounded-2xl border p-6 shadow-xl space-y-4 ${
+          isDark
+            ? 'border-white/10 bg-[#111216]/95 text-slate-200'
+            : 'border-slate-200/80 bg-white/95 text-slate-800'
+        }`}
+      >
+        <div className="flex items-center justify-between gap-2 text-xs">
           <div className="flex items-center gap-2 min-w-0">
-            <div className="w-4 h-4 border-2 border-cyan-400 border-t-transparent rounded-full animate-spin shrink-0" />
+            <div
+              className={`w-4 h-4 border-2 border-t-transparent rounded-full animate-spin shrink-0 ${
+                isDark ? 'border-[#f27f24]' : 'border-indigo-600'
+              }`}
+            />
             <span className="font-semibold truncate">{title}</span>
           </div>
-          <span className="font-mono text-[11px] text-cyan-300 shrink-0">{Math.round(progress)}%</span>
+          <span className={`font-mono text-[11px] shrink-0 ${isDark ? 'text-[#f9ae65]' : 'text-indigo-600'}`}>
+            {Math.round(progress)}%
+          </span>
         </div>
-        <div className="w-full h-2 rounded-full bg-white/10 overflow-hidden">
+        <div className={`w-full h-2 rounded-full overflow-hidden ${isDark ? 'bg-white/10' : 'bg-slate-100'}`}>
           <div
-            className="h-full bg-gradient-to-r from-cyan-400 to-indigo-400 rounded-full transition-all duration-500"
+            className={`h-full rounded-full transition-all duration-500 ${
+              isDark ? 'bg-gradient-to-r from-[#f27f24] to-[#f9ae65]' : 'bg-gradient-to-r from-indigo-600 to-sky-500'
+            }`}
             style={{ width: `${progress}%` }}
           />
         </div>
-        <div className="text-[11px] text-cyan-300/90 font-medium">{stepText}</div>
-        <div className="flex items-center justify-between text-[10px] text-slate-400 pt-1 border-t border-white/10">
-          <span className={elapsed < 2 ? 'text-cyan-300 font-semibold' : 'text-emerald-400'}>① 下载课件</span>
-          <span className={elapsed >= 2 && elapsed < 5 ? 'text-cyan-300 font-semibold' : elapsed >= 5 ? 'text-emerald-400' : ''}>② 启动引擎</span>
-          <span className={elapsed >= 5 ? 'text-cyan-300 font-semibold' : ''}>③ 渲染画布</span>
+        <div className={`text-[11px] font-medium ${isDark ? 'text-[#fdba74]' : 'text-indigo-700'}`}>{stepText}</div>
+        <div
+          className={`flex items-center justify-between text-[10px] pt-1 border-t ${
+            isDark ? 'text-slate-400 border-white/10' : 'text-slate-500 border-slate-100'
+          }`}
+        >
+          <span className={elapsed < 2 ? (isDark ? 'text-[#f9ae65] font-semibold' : 'text-indigo-600 font-semibold') : 'text-emerald-600'}>① 下载课件</span>
+          <span className={elapsed >= 2 && elapsed < 5 ? (isDark ? 'text-[#f9ae65] font-semibold' : 'text-indigo-600 font-semibold') : elapsed >= 5 ? 'text-emerald-600' : ''}>② 启动引擎</span>
+          <span className={elapsed >= 5 ? (isDark ? 'text-[#f9ae65] font-semibold' : 'text-indigo-600 font-semibold') : ''}>③ 渲染画布</span>
         </div>
       </div>
     </div>

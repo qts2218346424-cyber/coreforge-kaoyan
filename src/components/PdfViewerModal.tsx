@@ -12,6 +12,7 @@ import {
   CheckCircle2
 } from 'lucide-react'
 import { api, type BookItem } from '../services/api'
+import { useBodyScrollLock } from '../hooks/useBodyScrollLock'
 import PdfCanvasViewer from './PdfCanvasViewer'
 
 interface PdfViewerModalProps {
@@ -27,6 +28,7 @@ export default function PdfViewerModal({
   book,
   onExtractAi,
 }: PdfViewerModalProps) {
+  useBodyScrollLock(isOpen)
   const [isFullscreen, setIsFullscreen] = useState(false)
 
   if (!isOpen || !book) return null
@@ -38,7 +40,7 @@ export default function PdfViewerModal({
   const sizeMb = (book.size / (1024 * 1024)).toFixed(2)
 
   const modalContent = (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-0 sm:p-3 bg-black/65 backdrop-blur-md animate-in fade-in duration-200">
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-0 sm:p-3 bg-black/65 backdrop-blur-md animate-in fade-in duration-200 modal-backdrop-contain overscroll-none">
       <div
         className={`bg-white dark:bg-[#181b24] border-0 sm:border sm:border-slate-200 dark:sm:border-white/10 flex flex-col shadow-xl overflow-hidden transition-all duration-200 ${
           isFullscreen ? 'w-full h-dvh rounded-none' : 'w-full h-dvh sm:w-[95vw] sm:h-[92vh] sm:max-w-7xl sm:rounded-2xl'

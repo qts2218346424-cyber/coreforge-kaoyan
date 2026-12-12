@@ -153,7 +153,15 @@ export default function InteractiveAnnotationOverlay({
   }, [isAnnotationActive, isCollapsed, showColorPalette])
 
   // 拖拽控制器
-  const startDrag = (clientX: number, clientY: number) => {
+  const startDrag = (clientX: number, clientY: number, pointerEvent?: React.PointerEvent<HTMLElement>) => {
+    pointerEvent?.preventDefault()
+    pointerEvent?.stopPropagation()
+    if (pointerEvent) {
+      try {
+        pointerEvent.currentTarget.setPointerCapture(pointerEvent.pointerId)
+      } catch {}
+    }
+    document.body.style.userSelect = 'none'
     dragStartRef.current = {
       startX: clientX,
       startY: clientY,
@@ -177,6 +185,7 @@ export default function InteractiveAnnotationOverlay({
     }
 
     const onPointerUp = () => {
+      document.body.style.userSelect = ''
       dragStartRef.current = null
       setIsDragging(false)
       window.removeEventListener('pointermove', onPointerMove)
@@ -224,7 +233,7 @@ export default function InteractiveAnnotationOverlay({
     if (target.closest('button, input, select, textarea, [role="button"]')) {
       return
     }
-    startDrag(e.clientX, e.clientY)
+    startDrag(e.clientX, e.clientY, e)
   }
 
   // 1. 同步画布尺寸与文档真实内容尺寸 (scrollHeight / scrollWidth)
@@ -490,6 +499,7 @@ export default function InteractiveAnnotationOverlay({
       {/* 随页透明手写画布 (定位覆盖于内容区上方) */}
       <canvas
         ref={canvasRef}
+        data-touch-lock={isAnnotationActive ? 'true' : undefined}
         onPointerDown={handlePointerDown}
         onPointerMove={handlePointerMove}
         onPointerUp={handlePointerUp}
@@ -502,7 +512,7 @@ export default function InteractiveAnnotationOverlay({
           pointerEvents: isAnnotationActive ? 'auto' : 'none',
           zIndex: 15,
         }}
-        className={`w-full h-full block ${isAnnotationActive ? 'cursor-crosshair' : 'cursor-auto'}`}
+        className={`w-full h-full block overscroll-none ${isAnnotationActive ? 'cursor-crosshair select-none touch-none' : 'cursor-auto'}`}
       />
 
       {/* 随心拖拽批注控制胶囊栏（仅在激活批注模式时呈现，避免常驻遮挡预览按钮或正文） */}
@@ -510,6 +520,7 @@ export default function InteractiveAnnotationOverlay({
         createPortal(
           <div
             ref={toolbarRef}
+            data-touch-lock="true"
             onPointerDown={handleToolbarPointerDown}
             style={{
               position: 'fixed',
@@ -518,18 +529,17 @@ export default function InteractiveAnnotationOverlay({
               zIndex: 9999,
               touchAction: 'none',
             }}
-            className={`w-fit max-w-[96vw] flex items-center gap-1.5 px-2 py-1.5 rounded-2xl bg-white/95 dark:bg-slate-900/95 backdrop-blur-lg border border-slate-200/80 dark:border-slate-800/80 shadow-[0_8px_30px_rgba(0,0,0,0.14)] text-xs select-none transition-all duration-200 ${
+            className={`w-fit max-w-[96vw] flex items-center gap-1.5 px-2 py-1.5 rounded-2xl bg-white/95 dark:bg-slate-900/95 backdrop-blur-lg border border-slate-200/80 dark:border-slate-800/80 shadow-[0_8px_30px_rgba(0,0,0,0.14)] text-xs select-none touch-none overscroll-none transition-all duration-200 ${
               isWriting ? 'opacity-0 pointer-events-none' : 'opacity-100'
             } ${isDragging ? 'shadow-xl ring-2 ring-accent-orange/50 cursor-grabbing' : 'hover:shadow-xl'}`}
           >
             {/* 拖动手柄 */}
             <div
               onPointerDown={(e) => {
-                e.stopPropagation()
-                startDrag(e.clientX, e.clientY)
+                startDrag(e.clientX, e.clientY, e)
               }}
               onDoubleClick={handleResetPosition}
-              className="flex items-center justify-center p-1 -ml-0.5 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 cursor-grab active:cursor-grabbing rounded hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors touch-manipulation"
+              className="flex items-center justify-center p-1 -ml-0.5 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 cursor-grab active:cursor-grabbing rounded hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors touch-none"
               title="按住拖动位置 (双击恢复默认位置)"
             >
               <GripVertical className="w-3.5 h-3.5" />

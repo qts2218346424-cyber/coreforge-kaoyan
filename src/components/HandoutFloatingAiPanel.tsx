@@ -117,12 +117,16 @@ export default function HandoutFloatingAiPanel({
     }
     const onPointerUp = () => {
       dragStateRef.current.dragging = false
+      document.body.style.userSelect = ''
     }
     window.addEventListener('pointermove', onPointerMove)
     window.addEventListener('pointerup', onPointerUp)
+    window.addEventListener('pointercancel', onPointerUp)
     return () => {
+      document.body.style.userSelect = ''
       window.removeEventListener('pointermove', onPointerMove)
       window.removeEventListener('pointerup', onPointerUp)
+      window.removeEventListener('pointercancel', onPointerUp)
     }
   }, [])
 
@@ -130,6 +134,12 @@ export default function HandoutFloatingAiPanel({
     if (mode !== 'floating' || minimized) return
     if (typeof window !== 'undefined' && window.innerWidth < 640) return
     if ((e.target as HTMLElement)?.closest('button')) return
+    e.preventDefault()
+    e.stopPropagation()
+    try {
+      e.currentTarget.setPointerCapture(e.pointerId)
+    } catch {}
+    document.body.style.userSelect = 'none'
     dragStateRef.current = {
       dragging: true,
       startX: e.clientX,
@@ -360,7 +370,7 @@ export default function HandoutFloatingAiPanel({
   return (
     <div
       style={floatingTransformStyle}
-      className={`flex flex-col backdrop-blur-md overflow-hidden transition-[width,height] duration-200 ${containerLayoutCls} ${panelSurface}`}
+      className={`flex flex-col overscroll-contain backdrop-blur-md overflow-hidden transition-[width,height] duration-200 ${containerLayoutCls} ${panelSurface}`}
       role="dialog"
       aria-label="讲义 AI 伴学问答舱"
     >
@@ -368,7 +378,7 @@ export default function HandoutFloatingAiPanel({
       <div
         onPointerDown={handleHeaderPointerDown}
         className={`px-3.5 py-2.5 border-b flex items-center justify-between gap-2 shrink-0 ${
-          !isDocked ? 'sm:cursor-grab sm:active:cursor-grabbing select-none' : ''
+          !isDocked ? 'sm:cursor-grab sm:active:cursor-grabbing select-none touch-none' : ''
         } ${headerSurface}`}
       >
         <div className="flex items-center gap-2 min-w-0">

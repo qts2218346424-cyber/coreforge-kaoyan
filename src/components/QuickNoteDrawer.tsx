@@ -6,6 +6,7 @@ import {
 } from 'lucide-react'
 import { useNavigate } from 'react-router-dom'
 import { api } from '../services/api'
+import { useBodyScrollLock } from '../hooks/useBodyScrollLock'
 
 interface QuickNoteDrawerProps {
   isOpen: boolean
@@ -23,6 +24,7 @@ const PRESET_TAGS = [
 ]
 
 export default function QuickNoteDrawer({ isOpen, onClose, onNoteCreated }: QuickNoteDrawerProps) {
+  useBodyScrollLock(isOpen)
   const navigate = useNavigate()
   const [title, setTitle] = useState('')
   const [content, setContent] = useState('')
@@ -144,7 +146,7 @@ export default function QuickNoteDrawer({ isOpen, onClose, onNoteCreated }: Quic
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex flex-col justify-end sm:justify-center items-center bg-slate-950/50 backdrop-blur-xs p-0 sm:p-4 modal-backdrop-contain">
+    <div className="fixed inset-0 z-50 flex flex-col justify-end sm:justify-center items-center bg-slate-950/50 backdrop-blur-xs p-0 sm:p-4 modal-backdrop-contain overscroll-none">
       {/* 遮罩背景点击关闭 */}
       <div className="absolute inset-0" onClick={onClose} />
 

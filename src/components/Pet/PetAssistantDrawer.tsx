@@ -26,6 +26,7 @@ import { useActivePetPersona, PetChibiHead, type PetId } from './LuluAvatar'
 import DangoAvatar from '../DangoAvatar'
 import { useAuth } from '../../contexts/AuthContext'
 import { getAuthHeaders } from '../../services/auth'
+import { useBodyScrollLock } from '../../hooks/useBodyScrollLock'
 
 interface Message {
   id: string
@@ -168,6 +169,7 @@ export default function PetAssistantDrawer({
   const [savedId, setSavedId] = useState<string | null>(null)
 
   const [isMobile, setIsMobile] = useState(() => typeof window !== 'undefined' && window.innerWidth < 768)
+  useBodyScrollLock(isOpen && isMobile)
 
   // ── 窗口自由拖动、八向缩放与一键最大化状态 ───────────────────────────────
   const [rect, setRect] = useState<WindowRect>(getInitialWindowRect)
@@ -831,13 +833,13 @@ export default function PetAssistantDrawer({
       {isMobile && (
         <div
           onClick={onClose}
-          className="fixed inset-0 z-40 bg-black/25 backdrop-blur-[2px] animate-in fade-in"
+          className="modal-backdrop-contain overscroll-none fixed inset-0 z-40 bg-black/25 backdrop-blur-[2px] animate-in fade-in"
         />
       )}
 
       <div
         style={desktopStyle}
-        className={`fixed z-50 bg-white/98 dark:bg-slate-900/98 backdrop-blur-xl border ${
+        className={`fixed z-50 overscroll-contain bg-white/98 dark:bg-slate-900/98 backdrop-blur-xl border ${
           isFeiyu
             ? 'border-sky-200/90 dark:border-slate-800'
             : 'border-amber-200/90 dark:border-slate-800'
