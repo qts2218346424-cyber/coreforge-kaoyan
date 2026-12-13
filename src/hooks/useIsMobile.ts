@@ -1,18 +1,24 @@
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useMemo } from 'react'
+import { resolveViewportMode } from '../components/layout/responsiveShell'
 
 /**
  * 考研研学全站统一移动端/平板/电脑端设备与视口自适应 Hook
- * - isMobile: 屏幕宽度 < 768px 或小屏移动设备
+ * - isPhone: 严格对应 < 768px 手机视口（与 Tailwind md 断点完全一致）
+ * - isMobile: 兼容字段，屏幕宽度 < 768px 或 (< 1024px 且移动端 UA)
  * - isTablet: 屏幕宽度在 768px ~ 1024px 之间，或 iPad/Android 平板设备
+ * - isCompactViewport: 宽度 < 1024px 的手机与平板视口
  * - isTouchPrimary: 手机与平板等以触控为主的终端（含 iPadOS 桌面模式检测与 pointer: coarse）
- * - isDesktop: 非触控大屏桌面端或 >= 1024px 宽屏工作台布局
+ * - isDesktop: >= 1024px 宽屏工作台布局
  */
 export function useIsMobile(breakpoint = 768): {
   isMobile: boolean
+  isPhone: boolean
   isTablet: boolean
   isDesktop: boolean
+  isCompactViewport: boolean
   isTouchPrimary: boolean
   width: number
+  viewportWidth: number
 } {
   const getWindowWidth = (): number => {
     if (typeof window === 'undefined') return 1200
@@ -37,19 +43,14 @@ export function useIsMobile(breakpoint = 768): {
   }
 
   const [width, setWidth] = useState<number>(getWindowWidth)
-  const [isMobile, setIsMobile] = useState<boolean>(() => {
-    if (typeof window === 'undefined') return false
-    return window.innerWidth < breakpoint || (window.innerWidth < 1024 && checkIsMobileUserAgent())
-  })
-  const [isTouchPrimary, setIsTouchPrimary] = useState<boolean>(checkIsTouchDevice)
+  const [mobileUa, setMobileUa] = useState<boolean>(checkIsMobileUserAgent)
+  const [isTouchDevice, setIsTouchDevice] = useState<boolean>(checkIsTouchDevice)
 
   useEffect(() => {
     const handleResize = () => {
-      const w = window.innerWidth
-      setWidth(w)
-      const mobileUa = checkIsMobileUserAgent()
-      setIsMobile(w < breakpoint || (w < 1024 && mobileUa))
-      setIsTouchPrimary(checkIsTouchDevice())
+      setWidth(window.innerWidth)
+      setMobileUa(checkIsMobileUserAgent())
+      setIsTouchDevice(checkIsTouchDevice())
     }
 
     window.addEventListener('resize', handleResize)
@@ -60,17 +61,24 @@ export function useIsMobile(breakpoint = 768): {
     }
   }, [breakpoint])
 
-  const isTabletDevice =
-    (width >= breakpoint && width < 1024) ||
-    (isTouchPrimary && width >= breakpoint)
-
-  return {
-    isMobile,
-    isTablet: isTabletDevice,
-    isDesktop: width >= 1024,
-    isTouchPrimary,
-    width,
-  }
+  return useMemo(() => {
+    const resolved = resolveViewportMode({
+      width,
+      breakpoint,
+      isMobileUserAgent: mobileUa,
+      isTouchDevice,
+    })
+    return {
+      isMobile: resolved.isMobile,
+      isPhone: resolved.isPhone,
+      isTablet: resolved.isTablet,
+      isDesktop: resolved.isDesktop,
+      isCompactViewport: resolved.isCompactViewport,
+      isTouchPrimary: resolved.isTouchPrimary,
+      width: resolved.width,
+      viewportWidth: resolved.width,
+    }
+  }, [width, breakpoint, mobileUa, isTouchDevice])
 }
 
 export default useIsMobile

@@ -37,6 +37,7 @@ import { isDomainEnabled } from '../utils/examProfile'
 import MobileDashboardView from '../components/mobile/MobileDashboardView'
 import StudyPlanSummaryCard from '../components/plan/StudyPlanSummaryCard'
 import TodayChecklistDashboard from '../components/dashboard/TodayChecklistDashboard'
+import ScoreGapCard from '../components/score/ScoreGapCard'
 import QuestPipelineBar from '../components/dashboard/QuestPipelineBar'
 import { getQuestionCounts } from '../data/questionCounts'
 import { getDailyPomodoroStats, onDailyPomodoroStatsUpdate } from '../utils/pomodoroSync'
@@ -452,7 +453,7 @@ export default function Dashboard() {
   const dashboardUserKey = user?.id ? String(user.id) : user?.username || (isLocalMode ? 'local' : 'default')
 
   return (
-    <div className="mx-auto max-w-[1560px] space-y-6 animate-fade-in-up">
+    <div className="mx-auto max-w-[1360px] space-y-6 animate-fade-in-up">
       {/* ── 每日主线流：横向发光五步提分闭环轨道 + 起手作战单 ── */}
       <QuestPipelineBar
         userKey={dashboardUserKey}
@@ -662,8 +663,8 @@ export default function Dashboard() {
         </section>
       )}
 
-      {/* ── Subframe Symmetric Bento Workspace Split (首屏核心任务与计划/笔记双栏等高齐平) ── */}
-      <div className="grid grid-cols-1 gap-4 lg:grid-cols-[1.2fr_0.8fr] lg:items-stretch">
+      {/* ── Subframe Symmetric Bento Workspace Split (首屏核心任务与分差/计划/笔记双栏等高齐平) ── */}
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1.28fr)_minmax(0,0.92fr)] lg:items-stretch">
         {/* Left Column: Resume Quiz Hub + Today Action */}
         <div className="flex flex-col gap-4 min-w-0">
           {/* 断点续练直通车 */}
@@ -732,8 +733,9 @@ export default function Dashboard() {
             </div>
           )}
 
-          {/* 网页端今日清单（已整合阶段切换、分差诊断、3 步秒录错题、个人计划打卡与番茄钟/急救/复试） */}
+          {/* 网页端今日清单（已整合阶段切换、3 步秒录错题、个人计划打卡与番茄钟/急救/复试，分差诊断移至右栏顶部均衡重心） */}
           <TodayChecklistDashboard
+            hideScoreGap
             customTasks={studyPlan?.plan?.dailyTasks || []}
             onToggleCustomTask={handleTogglePlanTask}
             togglingTaskIds={togglingTaskIds}
@@ -741,8 +743,9 @@ export default function Dashboard() {
 
         </div>
 
-        {/* Right Column: Study Plan Summary + Recent Notes (填补右侧留白并提升最近笔记首屏可见度) */}
+        {/* Right Column: Score Gap + Study Plan Summary + Recent Notes (填补右侧高度并平衡双栏重心) */}
         <div className="flex flex-col gap-4 min-w-0">
+          <ScoreGapCard variant="compact" />
           {/* 今日学习计划配比概览卡 */}
           <StudyPlanSummaryCard data={studyPlan} loading={studyPlanLoading} />
 
@@ -834,14 +837,8 @@ export default function Dashboard() {
         </div>
       </div>
 
-      {/* ── 四核学科专项研习室（紧接今日学习任务下方，受报考科目组合动态过滤） ── */}
-      <div className={`grid grid-cols-1 md:grid-cols-2 ${
-        [enable408, enableMath, enablePolitics, enableEnglish].filter(Boolean).length >= 4
-          ? 'xl:grid-cols-4'
-          : [enable408, enableMath, enablePolitics, enableEnglish].filter(Boolean).length === 3
-          ? 'xl:grid-cols-3'
-          : 'xl:grid-cols-2'
-      } gap-4 motion-stagger`}>
+      {/* ── 四核学科专项研习室（2x2 宽裕阵列，防止大宽屏 4 列套 4 列微柱挤成竖排） ── */}
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-4 motion-stagger">
         {/* 408 Computer Science Station Card */}
         {enable408 && (
         <div className={`bento-card bento-card-hover rounded-xl p-5 relative overflow-hidden group flex flex-col justify-between transition-all ${

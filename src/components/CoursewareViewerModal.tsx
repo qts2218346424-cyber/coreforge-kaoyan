@@ -31,16 +31,17 @@ export default function CoursewareViewerModal({
 }: CoursewareViewerModalProps) {
   const { isDark, isEyecare } = useThemeStyle()
   useBodyScrollLock(isOpen)
-  const [isFullscreen, setIsFullscreen] = useState(false)
+  const [windowSize, setWindowSize] = useState<'compact' | 'standard' | 'fullscreen'>('standard')
   const [showGuide, setShowGuide] = useState(false)
   const [reloadKey, setReloadKey] = useState(0)
   const [asyncHtml, setAsyncHtml] = useState<string>('')
   const [isLoadingHtml, setIsLoadingHtml] = useState<boolean>(false)
 
-  // 每次切换打开新课件时重置状态，默认将 100% 视野留给交互画布
+  // 每次切换打开新课件时重置状态，默认采用舒适的标准窗口尺寸
   useEffect(() => {
     if (isOpen && item) {
       setShowGuide(false)
+      setWindowSize('standard')
       setReloadKey(k => k + 1)
       setAsyncHtml('')
       if (item.embedHtml) {
@@ -54,6 +55,21 @@ export default function CoursewareViewerModal({
       }
     }
   }, [isOpen, item?.id])
+
+  // 支持 ESC 快捷退出全屏或关闭弹窗
+  useEffect(() => {
+    if (!isOpen) return
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return
+      if (windowSize === 'fullscreen') {
+        setWindowSize('standard')
+      } else {
+        onClose()
+      }
+    }
+    window.addEventListener('keydown', onKeyDown)
+    return () => window.removeEventListener('keydown', onKeyDown)
+  }, [isOpen, windowSize, onClose])
 
   const coursewareVariant: CoursewareThemeVariant = isDark
     ? 'studio-dark'
@@ -71,20 +87,31 @@ export default function CoursewareViewerModal({
 
   const srcUrl = item.rawPath ? `/api/books/raw?path=${encodeURIComponent(item.rawPath)}` : undefined
 
+  const sizeClasses =
+    windowSize === 'fullscreen'
+      ? 'w-full h-dvh rounded-none border-0'
+      : windowSize === 'compact'
+        ? 'w-[92vw] h-[72dvh] sm:w-[70vw] sm:max-w-[960px] sm:h-[68dvh] sm:max-h-[680px] rounded-2xl border ring-1'
+        : 'w-[94vw] h-[80dvh] sm:w-[82vw] sm:max-w-[1160px] sm:h-[78dvh] sm:max-h-[780px] rounded-2xl border ring-1'
+
   const modalContent = (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-0 sm:p-3 bg-black/65 backdrop-blur-md animate-in fade-in duration-200 modal-backdrop-contain overscroll-none">
+    <div
+      onClick={() => {
+        if (windowSize !== 'fullscreen') onClose()
+      }}
+      className={`fixed inset-0 z-50 flex items-center justify-center bg-black/65 backdrop-blur-md animate-in fade-in duration-200 modal-backdrop-contain overscroll-none ${
+        windowSize === 'fullscreen' ? 'p-0' : 'p-3 sm:p-6 md:p-8'
+      }`}
+    >
       <div
+        onClick={(e) => e.stopPropagation()}
         className={`${
           isDark
-            ? 'dark bg-[#07080a] sm:border-white/[0.08] ring-white/[0.08] text-zinc-100'
+            ? 'dark bg-[#07080a] border-white/[0.08] ring-white/[0.08] text-zinc-100'
             : isEyecare
-              ? 'bg-[#f4f7f2] sm:border-[#d7e4d4] ring-[#d7e4d4]/80 text-[#243329]'
-              : 'bg-[#f8fafc] sm:border-slate-200 ring-slate-200/80 text-slate-900'
-        } border-0 sm:border flex flex-col shadow-[0_24px_70px_rgba(0,0,0,0.45)] overflow-hidden transition-all duration-200 ${
-          isFullscreen
-            ? 'w-full h-dvh rounded-none'
-            : 'w-full h-dvh sm:w-[94vw] sm:h-[90vh] sm:max-w-[1720px] sm:rounded-2xl ring-1'
-        }`}
+              ? 'bg-[#f4f7f2] border-[#d7e4d4] ring-[#d7e4d4]/80 text-[#243329]'
+              : 'bg-[#f8fafc] border-slate-200 ring-slate-200/80 text-slate-900'
+        } flex flex-col shadow-[0_24px_70px_rgba(0,0,0,0.45)] overflow-hidden transition-all duration-200 ${sizeClasses}`}
       >
         {/* 顶部沉浸式工具栏 */}
         <div
@@ -154,15 +181,39 @@ export default function CoursewareViewerModal({
               </button>
             )}
 
-            {/* 桌面端全屏按钮 */}
-            <button
-              type="button"
-              onClick={() => setIsFullscreen(!isFullscreen)}
-              className="hidden sm:flex p-2 rounded-xl text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-white/10 border border-slate-200 dark:border-white/10 transition-colors cursor-pointer"
-              title={isFullscreen ? '退出全屏' : '全屏沉浸模式'}
+            {/* 视窗三档尺寸切换（小窗 / 标准 / 全屏） */}
+            <div
+              role="group"
+              aria-label="实验室窗口尺寸"
+              className="hidden sm:inline-flex items-center rounded-xl bg-slate-100 dark:bg-white/[0.06] p-0.5 border border-slate-200/80 dark:border-white/10"
             >
-              {isFullscreen ? <Minimize2 className="w-4 h-4" /> : <Maximize2 className="w-4 h-4" />}
-            </button>
+              {(
+                [
+                  { id: 'compact', label: '小窗' },
+                  { id: 'standard', label: '标准' },
+                  { id: 'fullscreen', label: '全屏' },
+                ] as const
+              ).map((opt) => {
+                const active = windowSize === opt.id
+                return (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    onClick={() => setWindowSize(opt.id)}
+                    className={`inline-flex items-center gap-1 px-2 py-1 rounded-lg text-[11px] font-semibold transition-all cursor-pointer ${
+                      active
+                        ? 'bg-white dark:bg-white/15 text-slate-900 dark:text-white shadow-2xs'
+                        : 'text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-white'
+                    }`}
+                    title={`切换为${opt.label}视图`}
+                  >
+                    {opt.id === 'fullscreen' && <Maximize2 className="w-3 h-3" />}
+                    {opt.id === 'compact' && <Minimize2 className="w-3 h-3" />}
+                    <span>{opt.label}</span>
+                  </button>
+                )
+              })}
+            </div>
 
             {/* 关闭按钮 */}
             <button

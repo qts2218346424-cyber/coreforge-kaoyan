@@ -1,5 +1,5 @@
 import { useAuth } from '../../contexts/AuthContext'
-import { memo, useState } from 'react'
+import { memo, useEffect, useState } from 'react'
 import {
   MessageSquare,
   PanelLeft,
@@ -119,6 +119,7 @@ interface ChatStudioHeaderProps {
   onToggleFocusMode: () => void
   onOpenMobileConfig: () => void
   onOpenAgentPicker: () => void
+  isFullscreen?: boolean
 }
 
 export const ChatStudioHeader = memo(function ChatStudioHeader({
@@ -172,17 +173,24 @@ export const ChatStudioHeader = memo(function ChatStudioHeader({
   onToggleFocusMode,
   onOpenMobileConfig,
   onOpenAgentPicker,
+  isFullscreen = false,
 }: ChatStudioHeaderProps) {
   const { points, canCheckinToday, isAdmin } = useAuth()
   const [hubPopoverOpen, setHubPopoverOpen] = useState(false)
   const [skillsDropdownOpen, setSkillsDropdownOpen] = useState(false)
   const [modelPopoverOpen, setModelPopoverOpen] = useState(false)
   const [agentDropdownOpen, setAgentDropdownOpen] = useState(false)
-  // 支持顶部设置栏收缩与折叠，默认收起以最大化聊天视野
+  // 支持顶部设置栏收缩与折叠，默认收起；进入全屏时自动折叠为微缩条最大化聊天视野
   const [isHeaderCollapsed, setIsHeaderCollapsed] = useState(() => {
     if (typeof window === 'undefined') return true
     return localStorage.getItem('coreforge_chat_header_collapsed_v2') !== 'false'
   })
+
+  useEffect(() => {
+    if (isFullscreen) {
+      setIsHeaderCollapsed(true)
+    }
+  }, [isFullscreen])
 
   const toggleHeaderCollapse = () => {
     setIsHeaderCollapsed(prev => {
@@ -1076,7 +1084,7 @@ export const ChatStudioHeader = memo(function ChatStudioHeader({
           </div>
 
           {/* 偏好、记忆与视图控制聚合按钮 */}
-          <div className={`relative shrink-0 ${hubPopoverOpen ? 'z-50' : ''}`}>
+          <div className={`relative shrink-0 ${(hubPopoverOpen || backdropPopoverOpen) ? 'z-50' : ''}`}>
             <button
               type="button"
               onClick={() => {
@@ -1085,7 +1093,7 @@ export const ChatStudioHeader = memo(function ChatStudioHeader({
                 setHubPopoverOpen(next)
               }}
               className={`h-9 w-9 inline-flex items-center justify-center rounded-xl border text-xs transition-all cursor-pointer ${
-                hubPopoverOpen
+                hubPopoverOpen || backdropPopoverOpen
                   ? 'bg-indigo-50 text-indigo-700 border-indigo-300'
                   : 'bg-white text-slate-600 border-slate-200/85 hover:bg-slate-50 hover:text-slate-900'
               }`}
@@ -1093,17 +1101,38 @@ export const ChatStudioHeader = memo(function ChatStudioHeader({
             >
               <SlidersHorizontal className="w-4 h-4" />
             </button>
+            <div className="lg:hidden">
+              {renderAppearancePopover('top-11')}
+            </div>
 
             {hubPopoverOpen && (
               <>
                 <div className="fixed inset-0 z-40" onClick={() => setHubPopoverOpen(false)} />
                 <div className="absolute right-0 top-full mt-1.5 w-80 bg-white border border-slate-200 rounded-xl shadow-xl p-3.5 z-50 space-y-3.5 animate-fade-in-up max-h-[calc(100vh-6rem)] overflow-y-auto">
-                  {/* 1. 认知记忆与本机技能中心 */}
+                  {/* 1. 认知记忆与快捷模式 */}
                   <div>
                     <div className="text-2xs font-bold text-slate-400 uppercase tracking-wider mb-1.5">
-                      认知记忆与扩展技能
+                      认知记忆与快捷模式
                     </div>
                     <div className="space-y-1.5">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setHubPopoverOpen(false)
+                          onToggleDualMode()
+                        }}
+                        className={`lg:hidden w-full flex items-center justify-between gap-1.5 p-2 rounded-xl text-xs font-semibold border cursor-pointer transition-colors ${
+                          isDualMode
+                            ? 'bg-orange-50 border-orange-300 text-orange-800'
+                            : 'bg-slate-50 hover:bg-slate-100 border-slate-200/80 text-slate-700'
+                        }`}
+                      >
+                        <span className="flex items-center gap-1.5">
+                          <Users className="w-3.5 h-3.5 text-orange-500 shrink-0" />
+                          <span>{isDualMode ? '双师同台对比已开启' : '开启双师同台对比'}</span>
+                        </span>
+                        {isDualMode && <Check className="w-3.5 h-3.5 text-orange-600" />}
+                      </button>
                       <button
                         type="button"
                         onClick={() => {
@@ -1240,13 +1269,35 @@ export const ChatStudioHeader = memo(function ChatStudioHeader({
                       </div>
                     </div>
                   </div>
+                  {/* 4.5 平板端快捷主题与背景切换（宽屏在主顶栏直出，平板收纳于此防折行） */}
+                  <div className="lg:hidden pt-2.5 border-t border-slate-100">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setHubPopoverOpen(false)
+                        setBackdropPopoverOpen(true)
+                      }}
+                      className="w-full flex items-center justify-between p-2 rounded-xl border border-slate-200/80 bg-slate-50 hover:bg-slate-100 text-xs font-semibold text-slate-700 cursor-pointer transition-colors"
+                    >
+                      <span className="flex items-center gap-2">
+                        <span
+                          className="w-3.5 h-3.5 rounded-full border border-black/15 shrink-0"
+                          style={{ background: currentBackdropMeta.swatchStyle }}
+                        />
+                        <span>界面风格与画布背景</span>
+                      </span>
+                      <span className="text-2xs text-slate-400">
+                        {currentThemeMeta.shortName} · {currentBackdropMeta.label}
+                      </span>
+                    </button>
+                  </div>
                 </div>
               </>
             )}
           </div>
 
-          {/* 全局风格与伴学聊天空间背景快切器 */}
-          <div className="relative hidden sm:block shrink-0">
+          {/* 全局风格与伴学聊天空间背景快切器（窄平板收纳进上方偏好弹层，宽屏直接展示） */}
+          <div className="relative hidden lg:block shrink-0">
             <button
               type="button"
               onClick={() => {
@@ -1261,8 +1312,7 @@ export const ChatStudioHeader = memo(function ChatStudioHeader({
                 className="w-3.5 h-3.5 rounded-full border border-black/15 shrink-0"
                 style={{ background: currentBackdropMeta.swatchStyle }}
               />
-              <Palette className="w-3.5 h-3.5 text-indigo-600 lg:hidden" />
-              <span className="hidden lg:inline">{currentThemeMeta.shortName} · {currentBackdropMeta.label}</span>
+              <span>{currentThemeMeta.shortName} · {currentBackdropMeta.label}</span>
             </button>
 
             {renderAppearancePopover('top-11')}

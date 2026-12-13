@@ -379,9 +379,9 @@ export default function MobileDashboardView({
   const progressPct = Math.min(100, Math.round((doneCount / dailyGoal) * 100))
 
   return (
-    <div className="space-y-3 pb-16 w-full min-w-0 font-sans">
-      {/* ── 1. 精简单行问候与主题切换顶栏（不再重复展示大号倒计时） ── */}
-      <section className={`rounded-2xl px-3.5 py-3 shadow-xs border transition-all duration-300 ${themePalette.countdownCard}`}>
+    <div className="space-y-2.5 sm:space-y-3 pb-6 w-full min-w-0 font-sans">
+      {/* ── 1. 精简单行问候与主题切换顶栏（紧凑呼吸感，不抢占首屏空间） ── */}
+      <section className={`rounded-2xl px-3.5 py-2.5 shadow-xs border transition-all duration-300 ${themePalette.countdownCard}`}>
         <div className="flex items-center justify-between gap-2">
           <div className="flex items-center gap-2.5 min-w-0">
             <DangoAvatar seed={user?.username || user?.displayName} size="md" className="shadow-sm" />
@@ -573,8 +573,8 @@ export default function MobileDashboardView({
           </span>
         </div>
 
-        <p className={`text-2xs leading-relaxed ${themePalette.quickDesc}`}>
-          红点呼吸闪烁代表高频失分薄弱点（做对率&lt;50%）。点击直通仿真课件单步推演与 5 题靶向急救特训。
+        <p className={`text-2xs leading-snug line-clamp-1 ${themePalette.quickDesc}`}>
+          红点直达高频薄弱考法，联动仿真课件演练与 5 题靶向急救。
         </p>
 
         <div className="flex items-center gap-2 pt-0.5">

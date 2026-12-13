@@ -48,6 +48,7 @@ import {
 import { useVaultStats, useApiHealth } from '../hooks/useVaultData'
 import { useThemeStyle } from '../hooks/useThemeStyle'
 import { useIsMobile } from '../hooks/useIsMobile'
+import { resolveImmersiveShellState } from './layout/responsiveShell'
 import { useBodyScrollLock } from '../hooks/useBodyScrollLock'
 import { useExamCountdown } from '../utils/examDate'
 import {
@@ -63,7 +64,7 @@ import { useAuth } from '../contexts/AuthContext'
 import { useAudioContext } from '../contexts/AudioContext'
 import DangoAvatar, { DangoColorPicker } from './DangoAvatar'
 import { Compass, KeyRound, History as HistoryIcon } from 'lucide-react'
-import { LogOut, Users as UsersIcon, ShieldAlert as ShieldAlertIcon } from 'lucide-react'
+import { LogOut, Users as UsersIcon, ShieldAlert as ShieldAlertIcon, ChevronLeft } from 'lucide-react'
 import { prefetchRoute } from '../app/routes'
 import {
   getLatestActiveQuizSession,
@@ -208,7 +209,7 @@ export default function Layout({ children }: LayoutProps) {
     themeConfigs,
     setThemeStyle,
   } = useThemeStyle()
-  const { isMobile } = useIsMobile()
+  const { isPhone, isCompactViewport } = useIsMobile()
   const countdown = useExamCountdown()
   const [dailyStudySec, setDailyStudySec] = useState<number>(() => getDailyStudySeconds())
 
@@ -376,15 +377,9 @@ export default function Layout({ children }: LayoutProps) {
   const [keyboardViewport, setKeyboardViewport] = useState<{ height: number; offsetTop: number } | null>(null)
   const [isSoftKeyboardLikelyOpen, setIsSoftKeyboardLikelyOpen] = useState(false)
 
-  // 全站浏览器沉浸全屏状态与友好引导横幅（类原生 App 专注体验）
+  // 全站浏览器沉浸全屏状态（手机/平板进入全屏后自动隐去冗余壳层，仅保留极简唤醒微胶囊）
   const [isBrowserFullscreen, setIsBrowserFullscreen] = useState(false)
-  const [fullscreenTipDismissed, setFullscreenTipDismissed] = useState<boolean>(() => {
-    try {
-      return localStorage.getItem('coreforge_fullscreen_tip_dismissed') === '1'
-    } catch {
-      return false
-    }
-  })
+  const [immersiveChromeRevealed, setImmersiveChromeRevealed] = useState(false)
 
   const isStandalonePwa =
     typeof window !== 'undefined' &&
@@ -410,6 +405,7 @@ export default function Layout({ children }: LayoutProps) {
         (document as any).mozFullScreenElement ||
         (document as any).msFullscreenElement
       setIsBrowserFullscreen(Boolean(fsEl))
+      setImmersiveChromeRevealed(false)
     }
     syncFullscreen()
     document.addEventListener('fullscreenchange', syncFullscreen)
@@ -449,12 +445,9 @@ export default function Layout({ children }: LayoutProps) {
     }
   }, [])
 
-  const dismissFullscreenTip = useCallback(() => {
-    setFullscreenTipDismissed(true)
-    try {
-      localStorage.setItem('coreforge_fullscreen_tip_dismissed', '1')
-    } catch {}
-  }, [])
+  useEffect(() => {
+    setImmersiveChromeRevealed(false)
+  }, [location.pathname])
 
   // 移动端/平板软键盘弹起时实时适配可视区高度，防止键盘遮挡输入舱与最新消息底端
   useEffect(() => {
@@ -1021,24 +1014,44 @@ export default function Layout({ children }: LayoutProps) {
   }
 
   const isKeyboardAdapted = isFullHeightPage && Boolean(keyboardViewport)
+  const immersiveShell = resolveImmersiveShellState({
+    isBrowserFullscreen,
+    isCompactViewport,
+    isPhone,
+    immersiveChromeRevealed,
+    isSoftKeyboardLikelyOpen,
+  })
+  const {
+    isImmersiveFullscreen,
+    hideGlobalHeader,
+    hideMobileBottomNav,
+    hideRailSidebar,
+    hideFloatingCompanion,
+    mobileBottomOffsetCss,
+  } = immersiveShell
 
   return (
     <div
+      data-immersive-fullscreen={isImmersiveFullscreen ? 'true' : 'false'}
       style={
-        isKeyboardAdapted && keyboardViewport
-          ? {
-              height: `${keyboardViewport.height}px`,
-              transform: keyboardViewport.offsetTop > 0 ? `translateY(${keyboardViewport.offsetTop}px)` : undefined,
-            }
-          : undefined
+        {
+          '--cf-mobile-bottom-offset': mobileBottomOffsetCss,
+          ...(isKeyboardAdapted && keyboardViewport
+            ? {
+                height: `${keyboardViewport.height}px`,
+                transform: keyboardViewport.offsetTop > 0 ? `translateY(${keyboardViewport.offsetTop}px)` : undefined,
+              }
+            : {}),
+        } as React.CSSProperties
       }
       className={`${
         isKeyboardAdapted ? 'flex flex-col overflow-hidden' : 'flex min-h-dvh'
       } aurora-mesh w-full max-w-full overflow-x-clip text-slate-900 selection:bg-accent-orange/20 selection:text-accent-orange font-sans antialiased relative`}
     >
-      {/* ── 桌面端第二层：可折叠窄轨侧边栏 (Rail Sidebar) ── */}
+      {/* ── 桌面/平板端第二层：可折叠窄轨侧边栏 (Rail Sidebar) ── */}
       {!isKeyboardAdapted && (
         <RailSidebar
+          hiddenInImmersive={hideRailSidebar}
           onOpenSearch={() => {
             setSearchOpen(true)
             openModal('search')
@@ -1052,18 +1065,53 @@ export default function Layout({ children }: LayoutProps) {
         />
       )}
 
+      {/* ── 沉浸全屏模式下极简右上角悬浮唤醒 / 退出微胶囊 ── */}
+      {isImmersiveFullscreen && !immersiveChromeRevealed && (
+        <div
+          className={`fixed top-[max(0.45rem,env(safe-area-inset-top,0px))] right-2.5 z-50 inline-flex items-center h-8 px-1.5 gap-1 rounded-full border backdrop-blur-xl shadow-md transition-all ${
+            isDark
+              ? 'bg-[#111318]/90 border-white/15 text-zinc-200'
+              : isEyecare
+              ? 'bg-[#f4f7f1]/92 border-emerald-300/80 text-[#1b4332]'
+              : 'bg-white/90 border-slate-200/90 text-slate-700'
+          }`}
+        >
+          <button
+            type="button"
+            onClick={() => setImmersiveChromeRevealed(true)}
+            title="暂时展开顶部导航与工具栏"
+            aria-label="展开导航栏"
+            className="inline-flex items-center gap-1 h-6 px-2 rounded-full text-[11px] font-semibold hover:bg-black/5 dark:hover:bg-white/10 active:scale-95 transition-all cursor-pointer"
+          >
+            <ChevronLeft className="w-3.5 h-3.5 -rotate-90" />
+            <span>菜单</span>
+          </button>
+          <div className="w-px h-3.5 bg-current opacity-15" />
+          <button
+            type="button"
+            onClick={toggleBrowserFullscreen}
+            title="退出沉浸全屏模式"
+            aria-label="退出沉浸全屏模式"
+            className="inline-flex items-center justify-center w-6 h-6 rounded-full hover:bg-black/5 dark:hover:bg-white/10 active:scale-95 transition-all cursor-pointer"
+          >
+            <Minimize2 className="w-3.5 h-3.5" />
+          </button>
+        </div>
+      )}
+
       <div className="flex-1 min-w-0 flex flex-col">
-      {/* Top Global Header */}
+      {/* Top Global Header（沉浸全屏未主动展开时隐藏，释放屏幕阅读视野） */}
+      {!hideGlobalHeader && (
       <header className={`${isKeyboardAdapted ? 'shrink-0' : 'sticky top-0'} z-40 bg-white/90 glass-header border-b border-slate-200/80 pt-[env(safe-area-inset-top,0px)]`}>
-        {/* ── 📱 移动端专属精炼 Header (精致轻盈防挤压) ── */}
-        <div className="flex md:hidden w-full h-11 items-center justify-between gap-1.5 px-2.5 max-w-full">
-          {/* 左侧：返回按钮(非首页) + Logo + 考研倒计时金牌 */}
-          <div className="flex items-center gap-1.5 select-none shrink-0 min-w-0">
+        {/* ── 📱 移动端专属精简 Header (最多 4-5 个核心控件，清爽零拥挤) ── */}
+        <div className="flex md:hidden w-full h-11 items-center justify-between gap-2 px-2.5 max-w-full">
+          {/* 左侧：返回/前进导航 + 品牌图标 + 简洁当前页标题 */}
+          <div className="flex items-center gap-1.5 select-none min-w-0">
             {canGoBack && (
               <button
                 type="button"
                 onClick={handleGoBack}
-                className={`inline-flex items-center justify-center w-7 h-7 rounded-lg border transition-all active:scale-95 shrink-0 cursor-pointer ${historyNavBtnThemeClass}`}
+                className={`inline-flex items-center justify-center w-7.5 h-7.5 rounded-lg border transition-all active:scale-95 shrink-0 cursor-pointer ${historyNavBtnThemeClass}`}
                 title="返回上一界面 (Alt + ←)"
                 aria-label="返回上一界面"
               >
@@ -1074,116 +1122,64 @@ export default function Layout({ children }: LayoutProps) {
               <button
                 type="button"
                 onClick={handleGoForward}
-                className={`inline-flex items-center justify-center w-7 h-7 rounded-lg border transition-all active:scale-95 shrink-0 cursor-pointer ${historyNavBtnThemeClass}`}
+                className={`inline-flex items-center justify-center w-7.5 h-7.5 rounded-lg border transition-all active:scale-95 shrink-0 cursor-pointer ${historyNavBtnThemeClass}`}
                 title="前进至下一界面 (Alt + →)"
                 aria-label="前进至下一界面"
               >
                 <ArrowRight className="w-3.5 h-3.5" />
               </button>
             )}
-            <Link to="/dashboard" className="flex items-center gap-1 shrink-0 active:scale-95 transition-transform">
+            <Link to="/dashboard" className="flex items-center gap-1.5 min-w-0 active:scale-95 transition-transform">
               <div className="flex h-6 w-6 items-center justify-center overflow-hidden rounded-md shadow-xs ring-1 ring-rose-200/70 shrink-0">
                 <img src="/icon-192.png?v=dango" alt="研核" className="h-full w-full object-cover" />
               </div>
-              <span className="text-[13px] font-extrabold tracking-tight text-slate-900">
-                研核
+              <span className="text-[13px] font-extrabold tracking-tight text-slate-900 truncate max-w-[120px]">
+                {currentPage && location.pathname !== '/dashboard' ? currentPage.label : '研核'}
               </span>
             </Link>
-            <div 
-              className={`inline-flex items-center gap-0.5 text-2xs font-mono font-bold px-1.5 py-0.2 rounded-full border shadow-xs shrink-0 transition-colors ${
-                isEyecare
-                  ? 'bg-emerald-100/80 text-emerald-900 border-emerald-300/80'
-                  : isMinimal
-                  ? 'bg-zinc-100 text-zinc-900 border-zinc-300'
-                  : isDark
-                  ? 'bg-sky-950/70 text-sky-200 border-sky-800/60'
-                  : 'bg-gradient-to-r from-amber-500/15 via-orange-500/15 to-amber-500/10 text-amber-900 border-amber-300/80'
-              }`}
-              title={`${countdown.targetLabel}：剩余 ${countdown.days} 天`}
-            >
-              <span className={`w-1.5 h-1.5 rounded-full animate-pulse shrink-0 ${
-                isEyecare ? 'bg-emerald-600' : isMinimal ? 'bg-zinc-700' : isDark ? 'bg-sky-400' : 'bg-amber-500'
-              }`} />
-              <span className={`font-sans text-2xs font-medium ${
-                isEyecare ? 'text-emerald-800' : isMinimal ? 'text-zinc-600' : isDark ? 'text-sky-300' : 'text-amber-800'
-              }`}>考研</span>
-              <span>{countdown.days}天</span>
-            </div>
           </div>
 
-          {/* 右侧：精炼高效工具组 (随手记 + 积分打卡 + 全局搜索) */}
-          <div className="flex items-center gap-1 shrink-0">
-            {/* 顶栏快速随手记笔记胶囊 */}
+          {/* 右侧：随手记图标 + 全屏切换 + 搜索 + 头像（网络异常时才浮现重连提示） */}
+          <div className="flex items-center gap-1.5 shrink-0">
+            {(networkState === 'offline' || networkState === 'reconnecting') && (
+              <button
+                type="button"
+                onClick={() => void probeNetworkHealth()}
+                aria-label={networkState === 'offline' ? '服务已离线，点击重试' : '服务重连中'}
+                title={networkState === 'offline' ? '网络连接已断开 · 点击重连探测' : '正在自动重连服务…'}
+                className={`w-7.5 h-7.5 inline-flex items-center justify-center rounded-lg border transition-colors shrink-0 cursor-pointer ${
+                  networkState === 'offline'
+                    ? 'border-rose-300 bg-rose-50 text-rose-600'
+                    : 'border-amber-300 bg-amber-50 text-amber-600'
+                }`}
+              >
+                {networkState === 'reconnecting' ? (
+                  <RefreshCw className="w-3.5 h-3.5 animate-spin" />
+                ) : (
+                  <WifiOff className="w-3.5 h-3.5" />
+                )}
+              </button>
+            )}
+
             <button
               type="button"
               onClick={() => {
                 setQuickNoteOpen(true)
                 openModal('quick-note')
               }}
-              className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-lg text-white text-2xs font-extrabold shadow-xs active:scale-95 transition-all shrink-0 cursor-pointer ${
+              aria-label="随手记"
+              title="随手记笔记 · 极速入库"
+              className={`w-7.5 h-7.5 inline-flex items-center justify-center rounded-lg shadow-xs active:scale-95 transition-all shrink-0 cursor-pointer ${
                 isEyecare
-                  ? 'bg-gradient-to-r from-emerald-600 to-teal-600 shadow-emerald-900/10'
+                  ? 'bg-emerald-700 text-white'
                   : isMinimal
-                  ? 'bg-zinc-900 hover:bg-black text-white'
+                  ? 'bg-zinc-900 text-white'
                   : isDark
-                  ? 'bg-gradient-to-r from-sky-600 to-indigo-600'
-                  : 'bg-gradient-to-r from-amber-500 to-orange-500'
-              }`}
-              title="随手记笔记 · 极速入库 (支持拍照、LaTeX公式与快捷标签)"
-            >
-              <PenLine className="w-3 h-3" />
-              <span>随手记</span>
-            </button>
-
-            {/* 手机端顶栏使用手册快捷按钮 */}
-            <button
-              type="button"
-              onClick={() => {
-                setGuideOptions({ tab: 'tour' })
-                setGuideOpen(true)
-                openModal('user-guide')
-              }}
-              className={`w-7 h-7 inline-flex items-center justify-center rounded-lg active:scale-95 transition-all shrink-0 cursor-pointer ${
-                isEyecare
-                  ? 'bg-emerald-100/70 text-emerald-800 hover:bg-emerald-200/70'
-                  : isMinimal
-                  ? 'bg-zinc-100 text-zinc-700 hover:bg-zinc-200'
-                  : isDark
-                  ? 'bg-slate-800 text-slate-300 hover:bg-slate-700'
-                  : 'bg-slate-100 hover:bg-slate-200/80 text-indigo-600'
-              }`}
-              title="使用手册与操作说明"
-              aria-label="使用手册"
-            >
-              <BookOpen className="w-3.5 h-3.5" />
-            </button>
-
-            <button
-              type="button"
-              onClick={() => void probeNetworkHealth()}
-              aria-label={networkState === 'offline' ? '服务已离线，点击重试' : networkState === 'reconnecting' ? '服务重连中' : '网络状态正常'}
-              title={
-                networkState === 'offline'
-                  ? '网络连接已断开 · 点击重连探测'
-                  : networkState === 'reconnecting'
-                  ? '正在自动重连服务…'
-                  : '服务连接正常'
-              }
-              className={`w-6 h-6 inline-flex items-center justify-center rounded-full border transition-colors shrink-0 cursor-pointer ${
-                networkState === 'offline'
-                  ? 'border-rose-300 bg-rose-50 text-rose-600'
-                  : networkState === 'reconnecting'
-                  ? 'border-amber-300 bg-amber-50 text-amber-600'
-                  : 'border-emerald-200/80 bg-emerald-50/70 text-emerald-600'
+                  ? 'bg-gradient-to-r from-sky-600 to-indigo-600 text-white'
+                  : 'bg-gradient-to-r from-amber-500 to-orange-500 text-white'
               }`}
             >
-              {networkState === 'reconnecting' ? (
-                <RefreshCw className="w-3 h-3 animate-spin" />
-              ) : networkState === 'offline' ? (
-                <WifiOff className="w-3 h-3" />
-              ) : (
-                <span className="w-2 h-2 rounded-full bg-emerald-500" />
-              )}
+              <PenLine className="w-3.5 h-3.5" />
             </button>
 
             <button
@@ -1195,10 +1191,42 @@ export default function Layout({ children }: LayoutProps) {
               }}
               aria-label="搜索"
               title="全站搜索"
-              className="w-7 h-7 inline-flex items-center justify-center rounded-lg bg-slate-100 text-slate-600 hover:text-slate-900 active:scale-95 cursor-pointer shrink-0"
+              className="w-7.5 h-7.5 inline-flex items-center justify-center rounded-lg bg-slate-100 text-slate-600 hover:text-slate-900 active:scale-95 cursor-pointer shrink-0"
             >
               <Search className="w-3.5 h-3.5" />
             </button>
+
+            {supportsFullscreen && !isStandalonePwa && (
+              <button
+                type="button"
+                onClick={toggleBrowserFullscreen}
+                aria-label={isBrowserFullscreen ? '退出全屏模式' : '开启全屏沉浸模式'}
+                title={isBrowserFullscreen ? '退出沉浸全屏' : '开启沉浸全屏'}
+                className={`w-7.5 h-7.5 inline-flex items-center justify-center rounded-lg border transition-colors active:scale-95 cursor-pointer shrink-0 ${
+                  isBrowserFullscreen
+                    ? 'bg-indigo-50 border-indigo-200 text-indigo-600'
+                    : 'bg-slate-100 border-transparent text-slate-600 hover:text-slate-900'
+                }`}
+              >
+                {isBrowserFullscreen ? (
+                  <Minimize2 className="w-3.5 h-3.5" />
+                ) : (
+                  <Maximize2 className="w-3.5 h-3.5" />
+                )}
+              </button>
+            )}
+
+            {isImmersiveFullscreen && immersiveChromeRevealed && (
+              <button
+                type="button"
+                onClick={() => setImmersiveChromeRevealed(false)}
+                aria-label="收起导航栏"
+                title="收起顶栏与底栏，回到全屏沉浸"
+                className="w-7.5 h-7.5 inline-flex items-center justify-center rounded-lg bg-slate-100 text-slate-600 active:scale-95 cursor-pointer shrink-0"
+              >
+                <ChevronUp className="w-3.5 h-3.5" />
+              </button>
+            )}
 
             {user && (
               <div className="relative shrink-0">
@@ -1206,8 +1234,8 @@ export default function Layout({ children }: LayoutProps) {
                   type="button"
                   onClick={() => setMobileUserMenuOpen(prev => !prev)}
                   aria-label="打开个人账号菜单"
-                  title={`${user.displayName || user.username} · 个人账号与退出登录`}
-                  className="flex h-7 w-7 items-center justify-center rounded-full shadow-xs active:scale-95 transition-transform cursor-pointer"
+                  title={`${user.displayName || user.username} · 个人账号与系统设置`}
+                  className="flex h-7.5 w-7.5 items-center justify-center rounded-full shadow-xs active:scale-95 transition-transform cursor-pointer"
                 >
                   <DangoAvatar seed={user.username || user.displayName} size="md" />
                 </button>
@@ -1224,8 +1252,8 @@ export default function Layout({ children }: LayoutProps) {
           </div>
         </div>
 
-        {/* ── 💻 平板与桌面端极简三段式 Header（左侧上下文 | 正中央真·灵动岛 | 右侧收敛工具组） ── */}
-        <div className="hidden md:grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] mx-auto h-13 sm:h-14 max-w-[1600px] items-center gap-3 px-4 sm:px-5 2xl:px-6">
+        {/* ── 💻 平板与桌面端极简三段式 Header（768px~1023px 紧凑收敛；宽屏按页面性质对齐宽度） ── */}
+        <div className={`hidden md:grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] mx-auto h-12 lg:h-14 ${isFullHeightPage ? 'max-w-[1680px]' : 'max-w-[1440px]'} items-center gap-2 lg:gap-3 px-3 lg:px-5 2xl:px-6`}>
           {/* 1. 左侧区：后退前进组合 + 当前模块标题 + 考研倒计时微标 */}
           <div className="flex items-center gap-2 min-w-0 justify-self-start">
             {(canGoBack || canGoForward) && (
@@ -1323,9 +1351,9 @@ export default function Layout({ children }: LayoutProps) {
             </Link>
           </div>
 
-          {/* 2. 正中央区：伴学灵动岛（置顶居中形态）或轻量本地库状态微胶囊 */}
+          {/* 2. 正中央区：伴学灵动岛（桌面宽屏置顶居中；窄平板仅网络异常时显示提示，避免挤压三栏） */}
           <div className="flex items-center justify-center min-w-0 px-1">
-            {petEnabled && enabledModules.pet !== false && !isMobile && pillPlacement === 'header' ? (
+            {petEnabled && enabledModules.pet !== false && !isPhone && pillPlacement === 'header' ? (
               <CompanionDynamicPill
                 placement="header"
                 vaultSummary={`${vaultName} · ${connected ? `${noteCount ?? 0} 篇在线` : '离线模式'}`}
@@ -1349,7 +1377,9 @@ export default function Layout({ children }: LayoutProps) {
                     ? '服务正在瞬时重连'
                     : `${vaultName} · ${connected ? `共 ${noteCount ?? 0} 篇笔记在线` : '离线模式'}`
                 }
-                className={`inline-flex items-center gap-1.5 h-7.5 px-3 rounded-full border text-[11px] font-medium transition-colors shrink-0 cursor-pointer ${
+                className={`${
+                  networkState === 'offline' || networkState === 'reconnecting' ? 'inline-flex' : 'hidden lg:inline-flex'
+                } items-center gap-1.5 h-7.5 px-3 rounded-full border text-[11px] font-medium transition-colors shrink-0 cursor-pointer ${
                   networkState === 'offline'
                     ? 'border-rose-300/80 bg-rose-50/90 text-rose-700'
                     : networkState === 'reconnecting'
@@ -1678,6 +1708,23 @@ export default function Layout({ children }: LayoutProps) {
             </div>
 
             {/* 4. 用户头像与个人账号菜单 (设置、改密、管理与退出) */}
+            {isImmersiveFullscreen && immersiveChromeRevealed && (
+              <button
+                type="button"
+                onClick={() => setImmersiveChromeRevealed(false)}
+                title="收起顶栏与侧栏，回到全屏沉浸视野"
+                aria-label="收起顶部导航栏"
+                className={`inline-flex items-center gap-1 h-8 px-2 rounded-xl border text-xs font-semibold transition-all cursor-pointer active:scale-95 shrink-0 ${
+                  isDark
+                    ? 'border-white/15 bg-white/[0.06] text-zinc-200 hover:bg-white/[0.12]'
+                    : 'border-slate-200/80 bg-slate-50/90 text-slate-700 hover:bg-white'
+                }`}
+              >
+                <ChevronUp className="h-3.5 w-3.5" />
+                <span className="hidden lg:inline">收起</span>
+              </button>
+            )}
+
             {user && (
               <div
                 ref={userMenuRef}
@@ -1714,6 +1761,7 @@ export default function Layout({ children }: LayoutProps) {
           </div>
         </div>
       </header>
+      )}
       <Suspense fallback={null}>
         {changePasswordOpen && (
           <ChangePasswordModal isOpen={changePasswordOpen} onClose={() => setChangePasswordOpen(false)} />
@@ -1995,64 +2043,42 @@ export default function Layout({ children }: LayoutProps) {
         </div>
       )}
 
-      {/* Main Content Area */}
-      <main className={`mx-auto max-w-[1600px] w-full min-w-0 max-w-full overflow-x-clip ${
+      {/* Main Content Area（全高专业工作台延展至 1680px，常规阅读页面收拢至 1440px 保持扫视舒适） */}
+      <main className={`mx-auto ${isFullHeightPage ? 'max-w-[1680px]' : 'max-w-[1440px]'} w-full min-w-0 max-w-full overflow-x-clip ${
         isKeyboardAdapted
           ? 'flex-1 min-h-0 overflow-hidden flex flex-col pb-0'
           : isFullHeightPage
-            ? `h-[calc(100dvh-2.75rem-env(safe-area-inset-top,0px))] sm:h-[calc(100dvh-3.5rem-env(safe-area-inset-top,0px))] overflow-hidden flex flex-col ${
-                isSoftKeyboardLikelyOpen ? 'pb-0' : 'pb-[calc(3.75rem+env(safe-area-inset-bottom,0px))] md:pb-0'
+            ? `${
+                hideGlobalHeader
+                  ? 'h-[100dvh]'
+                  : 'h-[calc(100dvh-2.75rem-env(safe-area-inset-top,0px))] md:h-[calc(100dvh-3.5rem-env(safe-area-inset-top,0px))]'
+              } overflow-hidden flex flex-col ${
+                hideMobileBottomNav ? 'pb-0' : 'pb-[calc(3.75rem+env(safe-area-inset-bottom,0px))] md:pb-0'
               }`
-            : 'min-h-[calc(100dvh-2.75rem)] pb-[calc(5.5rem+env(safe-area-inset-bottom,0px))] md:pb-14'
+            : `${hideGlobalHeader ? 'min-h-dvh' : 'min-h-[calc(100dvh-2.75rem)]'} ${
+                hideMobileBottomNav ? 'pb-4 md:pb-10' : 'pb-[calc(5.2rem+env(safe-area-inset-bottom,0px))] md:pb-14'
+              }`
       }`}>
         {syncNotice && (
-          <div className="fixed right-3 sm:right-5 top-[3.5rem] sm:top-[4rem] z-30 flex items-center gap-2 rounded-full border border-emerald-200 bg-white/95 px-3 py-1 sm:px-3.5 sm:py-1.5 text-2xs sm:text-xs font-medium text-emerald-700 shadow-xl backdrop-blur-xl animate-fade-in-up">
+          <div className={`fixed right-3 sm:right-5 ${hideGlobalHeader ? 'top-11' : 'top-[3.5rem] sm:top-[4rem]'} z-30 flex items-center gap-2 rounded-full border border-emerald-200 bg-white/95 px-3 py-1 sm:px-3.5 sm:py-1.5 text-2xs sm:text-xs font-medium text-emerald-700 shadow-xl backdrop-blur-xl animate-fade-in-up`}>
             <AlertCircle className="h-3.5 w-3.5 shrink-0" />
             <span className="truncate max-w-[200px] sm:max-w-[240px]">{syncNotice}</span>
           </div>
         )}
         <div className={`min-w-0 w-full max-w-full overflow-x-clip route-fade-enter ${
           isFullHeightPage
-            ? 'flex-1 h-full min-h-0 p-0 sm:px-4 sm:py-2.5 overflow-hidden flex flex-col'
-            : 'px-2.5 py-2.5 sm:px-6 sm:py-6 lg:px-8 lg:py-7'
+            ? 'flex-1 h-full min-h-0 p-0 sm:px-3 md:px-4 sm:py-2 overflow-hidden flex flex-col'
+            : 'px-2.5 py-2.5 sm:px-5 sm:py-5 lg:px-8 lg:py-7'
         }`}>
-          {supportsFullscreen && !isStandalonePwa && !isBrowserFullscreen && !fullscreenTipDismissed && !isFullHeightPage && (
-            <div className="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-indigo-200/75 bg-gradient-to-r from-indigo-50/95 via-white to-sky-50/90 dark:from-indigo-950/50 dark:via-slate-900 dark:to-slate-900 dark:border-indigo-800/70 px-3.5 py-2 text-xs shadow-2xs">
-              <div className="flex items-center gap-2 min-w-0">
-                <span className="inline-flex items-center justify-center w-6 h-6 rounded-lg bg-indigo-600 text-white shrink-0">
-                  <Maximize2 className="w-3.5 h-3.5" />
-                </span>
-                <span className="text-slate-700 dark:text-slate-200 font-medium leading-snug">
-                  建议开启<strong className="text-indigo-700 dark:text-indigo-300 font-bold">「沉浸全屏模式」</strong>隐藏浏览器地址栏，刷题、读刊与看图更专注（随时可退出）
-                </span>
-              </div>
-              <div className="flex items-center gap-1.5 shrink-0 ml-auto">
-                <button
-                  type="button"
-                  onClick={toggleBrowserFullscreen}
-                  className="px-2.5 py-1 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-[11px] font-bold shadow-xs transition-all cursor-pointer active:scale-95"
-                >
-                  开启全屏
-                </button>
-                <button
-                  type="button"
-                  onClick={dismissFullscreenTip}
-                  className="px-2 py-1 rounded-xl border border-slate-200/90 dark:border-slate-700 bg-white/90 dark:bg-slate-800 text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200 text-[11px] font-medium transition-colors cursor-pointer"
-                >
-                  关闭
-                </button>
-              </div>
-            </div>
-          )}
           {children}
         </div>
       </main>
 
       {/* ── 📱 移动端跨页返回刷题浮条 ── */}
-      {!isSoftKeyboardLikelyOpen &&
+      {!hideMobileBottomNav &&
         activeQuizSession &&
         location.pathname !== activeQuizSession.workspaceRoute && (
-          <div className="md:hidden fixed bottom-[calc(3.6rem+env(safe-area-inset-bottom))] left-3 right-3 z-40">
+          <div className="md:hidden fixed bottom-[var(--cf-mobile-bottom-offset,calc(3.6rem+env(safe-area-inset-bottom)))] left-3 right-3 z-40">
             <button
               type="button"
               onClick={() => navigate(`${activeQuizSession.workspaceRoute}?resume=1`)}
@@ -2074,8 +2100,8 @@ export default function Layout({ children }: LayoutProps) {
           </div>
         )}
 
-      {/* ── 📱 移动端专属吸底 TabBar 导航 (精致微缩，高审美与原生触感；软键盘弹起时临时让位) ── */}
-      {!isSoftKeyboardLikelyOpen && (
+      {/* ── 📱 移动端专属吸底 TabBar 导航 (精致微缩，软键盘弹起或全屏沉浸时自动隐去) ── */}
+      {!hideMobileBottomNav && (
         <nav
           aria-label="移动端底部导航"
           className="md:hidden fixed bottom-0 left-0 right-0 z-40 bg-white/95 border-t border-slate-200/90 px-1 pt-0.5 flex items-center justify-around shadow-[0_-4px_20px_rgba(15,23,42,0.05)] backdrop-blur-2xl pb-[max(0.35rem,env(safe-area-inset-bottom))]"
@@ -2374,8 +2400,8 @@ export default function Layout({ children }: LayoutProps) {
         document.body
       )}
 
-      {/* 第三层：伴学灵动岛（桌面端默认已集成至顶部正中央；移动端或切换为置底时悬浮展示） */}
-      {petEnabled && enabledModules.pet !== false && (isMobile || pillPlacement === 'floating') && (
+      {/* 第三层：伴学灵动岛（桌面端置顶；手机端及置底模式下悬浮，全屏沉浸下自动隐藏避免遮挡） */}
+      {petEnabled && enabledModules.pet !== false && !hideFloatingCompanion && (isPhone || pillPlacement === 'floating') && (
         <CompanionDynamicPill
           placement="floating"
           vaultSummary={`${vaultName} · ${connected ? `${noteCount ?? 0} 篇在线` : '离线模式'}`}
@@ -2388,8 +2414,8 @@ export default function Layout({ children }: LayoutProps) {
         />
       )}
 
-      {/* Floating Desktop Companion Pet（默认收纳进灵动岛，仅用户主动开启“桌面自由宠”时浮出） */}
-      {desktopPetFreeFloat && location.pathname !== '/chat' && petEnabled && enabledModules.pet !== false && <DesktopPet />}
+      {/* Floating Desktop Companion Pet（全屏沉浸态下自动隐藏，避免小屏遮挡） */}
+      {desktopPetFreeFloat && !hideFloatingCompanion && location.pathname !== '/chat' && petEnabled && enabledModules.pet !== false && <DesktopPet />}
 
       {/* 全局功能关闭提醒小弹窗（告知可去系统设置重新开启，支持一键撤销或直达设置） */}
       {featureClosedToast &&

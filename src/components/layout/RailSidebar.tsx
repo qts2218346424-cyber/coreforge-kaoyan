@@ -30,6 +30,7 @@ import { useThemeStyle } from '../../hooks/useThemeStyle'
 import { isDomainEnabled, type DomainKey } from '../../utils/examProfile'
 import { isRouteModuleEnabled, useWorkspaceCustomization } from '../../utils/workspaceCustomization'
 import { prefetchRoute } from '../../app/routes'
+import { shouldRailDefaultCollapse } from './responsiveShell'
 import {
   getLatestActiveQuizSession,
   QUIZ_SESSION_CHANGED_EVENT,
@@ -99,12 +100,14 @@ const RAIL_GROUPS: RailNavGroup[] = [
 ]
 
 interface RailSidebarProps {
+  hiddenInImmersive?: boolean
   onOpenSearch: () => void
   onOpenGuide: () => void
   onStartCalibration: () => void
 }
 
 export default function RailSidebar({
+  hiddenInImmersive = false,
   onOpenSearch,
   onOpenGuide,
   onStartCalibration,
@@ -133,11 +136,22 @@ export default function RailSidebar({
 
   const [collapsed, setCollapsed] = useState<boolean>(() => {
     try {
-      return localStorage.getItem(RAIL_STORAGE_KEY) === '1'
+      const width = typeof window !== 'undefined' ? window.innerWidth : 1280
+      return shouldRailDefaultCollapse(width, localStorage.getItem(RAIL_STORAGE_KEY))
     } catch {
-      return false
+      return typeof window !== 'undefined' ? window.innerWidth < 1280 : false
     }
   })
+
+  useEffect(() => {
+    const syncCompactCollapse = () => {
+      if (window.innerWidth < 1024) {
+        setCollapsed(true)
+      }
+    }
+    window.addEventListener('resize', syncCompactCollapse)
+    return () => window.removeEventListener('resize', syncCompactCollapse)
+  }, [])
 
   useEffect(() => {
     try {
@@ -201,6 +215,10 @@ export default function RailSidebar({
     : isEyecare
     ? 'text-[#314537] hover:bg-[#e5ede0]'
     : 'text-slate-600 hover:bg-slate-100/90 hover:text-slate-900'
+
+  if (hiddenInImmersive) {
+    return null
+  }
 
   return (
     <aside
@@ -322,7 +340,7 @@ export default function RailSidebar({
                         } ${idleItemClass}`}
                       >
                         <span className="flex items-center gap-2.5 min-w-0">
-                          <Icon className="w-4 h-4 shrink-0 opacity-80" />
+                          <Icon className="w-4 h-4 shrink-0 opacity-75 group-hover:opacity-100 transition-opacity" />
                           {!collapsed && <span className="text-xs font-medium truncate">{item.label}</span>}
                         </span>
                         {!collapsed && item.badge && (
@@ -349,24 +367,18 @@ export default function RailSidebar({
                     >
                       <span className="flex items-center gap-2.5 min-w-0">
                         <Icon
-                          className={`w-4 h-4 shrink-0 ${
-                            active
-                              ? ''
-                              : item.id === 'sub-408'
-                              ? 'text-blue-500'
-                              : item.id === 'sub-math'
-                              ? 'text-purple-500'
-                              : item.id === 'sub-english'
-                              ? 'text-emerald-500'
-                              : item.id === 'sub-politics'
-                              ? 'text-rose-500'
-                              : 'opacity-80'
+                          className={`w-4 h-4 shrink-0 transition-opacity ${
+                            active ? 'opacity-100' : 'opacity-75 group-hover:opacity-100'
                           }`}
                         />
                         {!collapsed && <span className="text-xs truncate">{item.label}</span>}
                       </span>
                       {!collapsed && item.id === 'chat' && (
-                        <Sparkles className={`w-3 h-3 shrink-0 ${active ? '' : 'text-amber-400'}`} />
+                        <Sparkles
+                          className={`w-3 h-3 shrink-0 transition-opacity ${
+                            active ? 'opacity-90' : 'opacity-55 group-hover:opacity-85'
+                          }`}
+                        />
                       )}
                     </Link>
                   )
@@ -383,11 +395,11 @@ export default function RailSidebar({
           type="button"
           onClick={onStartCalibration}
           title={collapsed ? '30 秒靶向定标舱' : '重新运行 30 秒靶向定标'}
-          className={`w-full flex items-center rounded-xl text-xs transition-colors cursor-pointer ${
+          className={`group w-full flex items-center rounded-xl text-xs transition-colors cursor-pointer ${
             collapsed ? 'justify-center h-9 px-0' : 'gap-2.5 px-2.5 py-2'
           } ${idleItemClass}`}
         >
-          <Target className="w-4 h-4 shrink-0 text-indigo-500" />
+          <Target className="w-4 h-4 shrink-0 opacity-75 group-hover:opacity-100 transition-opacity" />
           {!collapsed && <span className="truncate font-medium">30 秒靶向定标</span>}
         </button>
 
@@ -396,11 +408,11 @@ export default function RailSidebar({
           data-tour="btn-guide"
           onClick={onOpenGuide}
           title={collapsed ? '使用手册' : undefined}
-          className={`w-full flex items-center rounded-xl text-xs transition-colors cursor-pointer ${
+          className={`group w-full flex items-center rounded-xl text-xs transition-colors cursor-pointer ${
             collapsed ? 'justify-center h-9 px-0' : 'gap-2.5 px-2.5 py-2'
           } ${idleItemClass}`}
         >
-          <CircleHelp className="w-4 h-4 shrink-0 opacity-80" />
+          <CircleHelp className="w-4 h-4 shrink-0 opacity-75 group-hover:opacity-100 transition-opacity" />
           {!collapsed && <span className="truncate font-medium">使用手册与指引</span>}
         </button>
 
@@ -408,11 +420,15 @@ export default function RailSidebar({
           <Link
             to="/workflow"
             title={collapsed ? '知识整理工作流' : undefined}
-            className={`w-full flex items-center rounded-xl text-xs transition-colors ${
+            className={`group w-full flex items-center rounded-xl text-xs transition-colors ${
               collapsed ? 'justify-center h-9 px-0' : 'gap-2.5 px-2.5 py-2'
             } ${isPathMatch('/workflow') ? activeItemClass : idleItemClass}`}
           >
-            <Workflow className="w-4 h-4 shrink-0 opacity-80" />
+            <Workflow
+              className={`w-4 h-4 shrink-0 transition-opacity ${
+                isPathMatch('/workflow') ? 'opacity-100' : 'opacity-75 group-hover:opacity-100'
+              }`}
+            />
             {!collapsed && <span className="truncate font-medium">知识整理</span>}
           </Link>
         )}
@@ -420,11 +436,15 @@ export default function RailSidebar({
         <Link
           to="/settings"
           title={collapsed ? '系统设置' : undefined}
-          className={`w-full flex items-center rounded-xl text-xs transition-colors ${
+          className={`group w-full flex items-center rounded-xl text-xs transition-colors ${
             collapsed ? 'justify-center h-9 px-0' : 'gap-2.5 px-2.5 py-2'
           } ${isPathMatch('/settings') ? activeItemClass : idleItemClass}`}
         >
-          <Settings className="w-4 h-4 shrink-0 opacity-80" />
+          <Settings
+            className={`w-4 h-4 shrink-0 transition-opacity ${
+              isPathMatch('/settings') ? 'opacity-100' : 'opacity-75 group-hover:opacity-100'
+            }`}
+          />
           {!collapsed && <span className="truncate font-medium">系统与账号设置</span>}
         </Link>
       </div>

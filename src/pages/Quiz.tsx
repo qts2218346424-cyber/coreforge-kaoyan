@@ -2104,7 +2104,7 @@ export default function Quiz({ lockedDomain }: QuizProps = {}) {
     const effectiveCount = Math.min(questionCount, Math.max(1, maxQuestions))
 
     return (
-      <div className="mx-auto max-w-[1520px] w-full min-w-0 space-y-4 sm:space-y-6 pb-36 md:pb-24 animate-fade-in-up">
+      <div className="mx-auto max-w-[1360px] w-full min-w-0 space-y-4 sm:space-y-6 pb-36 md:pb-24 animate-fade-in-up">
         {/* ── 📌 上次刷题进度未完成 · 一键回溯看板 ── */}
         {savedProgress && (
           <div className="bento-card rounded-2xl border-2 border-indigo-200/90 bg-gradient-to-r from-indigo-50/80 via-white to-sky-50/70 p-4 sm:p-5 shadow-xs relative overflow-hidden transition-all">
@@ -3224,13 +3224,16 @@ export default function Quiz({ lockedDomain }: QuizProps = {}) {
           </div>
         )}
 
-        {/* 做题计费与免积分透明公示卡片 */}
-        <div className="rounded-xl border border-emerald-200/90 bg-emerald-50/70 p-3.5 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 text-emerald-950 text-xs animate-fade-in-up">
-          <div className="flex items-center gap-2.5">
+        {/* 做题计费与免积分透明公示卡片（桌面完整说明，移动端一行精简防冗余） */}
+        <div className="rounded-xl border border-emerald-200/90 bg-emerald-50/70 px-3 py-2 sm:p-3.5 flex items-center justify-between gap-2 sm:gap-3 text-emerald-950 text-xs animate-fade-in-up">
+          <div className="flex items-center gap-2 min-w-0">
             <CheckCircle2 className="h-4 w-4 text-emerald-600 shrink-0" />
-            <div className="leading-relaxed">
-              <span className="font-bold text-emerald-900">做题自测永久 100% 免费：</span>
-              <span className="text-emerald-800">所有统考科目刷题、组卷模考与参考解析均免费开放，不扣除任何积分！仅在主动调用 AI 导师深度答疑或 AI 变式题强化时按 0.1 积分/次扣除。</span>
+            <div className="min-w-0">
+              <span className="font-bold text-emerald-900 sm:hidden">刷题与模考全免费</span>
+              <div className="hidden sm:block leading-relaxed">
+                <span className="font-bold text-emerald-900">做题自测永久 100% 免费：</span>
+                <span className="text-emerald-800">所有统考科目刷题、组卷模考与参考解析均免费开放，不扣除任何积分！仅在主动调用 AI 导师深度答疑或 AI 变式题强化时按 0.1 积分/次扣除。</span>
+              </div>
             </div>
           </div>
           <button
@@ -3240,12 +3243,13 @@ export default function Quiz({ lockedDomain }: QuizProps = {}) {
             }}
             className="text-2xs font-bold text-emerald-700 underline hover:text-emerald-900 whitespace-nowrap shrink-0 cursor-pointer"
           >
-            查阅我的积分消费明细 →
+            <span className="sm:hidden">积分明细</span>
+            <span className="hidden sm:inline">查阅我的积分消费明细 →</span>
           </button>
         </div>
 
-        {/* 📱 移动端悬浮吸底开刷栏 (精致微缩自适应) */}
-        <div className="md:hidden fixed bottom-[calc(3.85rem+env(safe-area-inset-bottom,0px))] left-2.5 right-2.5 z-30 rounded-xl bg-slate-900/95 text-white px-3 py-2 shadow-xl backdrop-blur-xl flex items-center justify-between gap-2.5 border border-white/10">
+        {/* 📱 移动端悬浮吸底开刷栏（跟随 --cf-mobile-bottom-offset 自动贴底或避开 TabBar） */}
+        <div className="md:hidden fixed bottom-[var(--cf-mobile-bottom-offset,calc(3.85rem+env(safe-area-inset-bottom,0px)))] left-2.5 right-2.5 z-30 rounded-xl bg-slate-900/95 text-white px-3 py-2 shadow-xl backdrop-blur-xl flex items-center justify-between gap-2.5 border border-white/10 transition-[bottom] duration-200">
           <div className="min-w-0">
             <div className="text-[11.5px] font-bold truncate">
               {selectedSubjects.size === 0
@@ -3549,7 +3553,7 @@ export default function Quiz({ lockedDomain }: QuizProps = {}) {
     )
 
     return (
-      <div className="mx-auto max-w-[1560px] w-full min-w-0 space-y-3 sm:space-y-4 pb-28 lg:pb-24 animate-fade-in-up">
+      <div className="mx-auto max-w-[1360px] w-full min-w-0 space-y-3 sm:space-y-4 pb-28 lg:pb-24 animate-fade-in-up">
         {/* ── 📱 移动端专属微型刷题控制条 (专为手机单手设计) ── */}
         <div className="sm:hidden bento-card rounded-2xl bg-white px-3 py-2 flex items-center justify-between gap-1.5 shadow-xs border border-slate-200/90 relative min-w-0 max-w-full">
           <div className="flex items-center gap-1.5 min-w-0 flex-1">
@@ -4762,8 +4766,8 @@ export default function Quiz({ lockedDomain }: QuizProps = {}) {
           </div>
         </div>
 
-        {/* 📱 移动端固定拇指答题操作栏 (精致微缩自适应，防溢出) */}
-        <div className="lg:hidden fixed bottom-[calc(3.85rem+env(safe-area-inset-bottom,0px))] left-2 right-2 z-30 rounded-xl bg-white/95 border border-slate-200/90 px-2 py-1.5 shadow-xl backdrop-blur-xl flex items-center justify-between gap-1 max-w-full overflow-x-auto no-scrollbar">
+        {/* 📱 平板与移动端固定拇指答题操作栏（随全屏与 TabBar 状态零误差贴底，平板端贴底不再悬空） */}
+        <div className="lg:hidden fixed bottom-[var(--cf-mobile-bottom-offset,calc(3.85rem+env(safe-area-inset-bottom,0px)))] md:bottom-3 left-2 right-2 md:left-4 md:right-4 z-30 rounded-xl bg-white/95 border border-slate-200/90 px-2 md:px-3 py-1.5 shadow-xl backdrop-blur-xl flex items-center justify-between gap-1 max-w-full overflow-x-auto no-scrollbar transition-[bottom] duration-200">
           <button
             type="button"
             onClick={() => goToQuestion(currentIndex - 1)}

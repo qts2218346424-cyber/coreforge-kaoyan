@@ -153,8 +153,25 @@ export default function Chat() {
     } catch {}
   }, [])
 
-  // 沉浸全屏专注阅读模式
+  // 沉浸全屏专注阅读模式 & 浏览器全屏联动状态
   const [isFocusMode, setIsFocusMode] = useState(false)
+  const [isBrowserFullscreen, setIsBrowserFullscreen] = useState<boolean>(() => {
+    if (typeof document === 'undefined') return false
+    return Boolean(document.fullscreenElement || (document as any).webkitFullscreenElement)
+  })
+  useEffect(() => {
+    const syncFs = () => {
+      setIsBrowserFullscreen(
+        Boolean(document.fullscreenElement || (document as any).webkitFullscreenElement)
+      )
+    }
+    document.addEventListener('fullscreenchange', syncFs)
+    document.addEventListener('webkitfullscreenchange', syncFs)
+    return () => {
+      document.removeEventListener('fullscreenchange', syncFs)
+      document.removeEventListener('webkitfullscreenchange', syncFs)
+    }
+  }, [])
 
   // 会话侧边栏宽度拖拽（默认 248px，范围 180px ~ 380px）
   const [sidebarWidth, setSidebarWidth] = useState<number>(() => {
@@ -2917,6 +2934,7 @@ export default function Chat() {
         onToggleFocusMode={() => setIsFocusMode(prev => !prev)}
         onOpenMobileConfig={() => setMobileConfigOpen(true)}
         onOpenAgentPicker={() => setShowAgentPicker(true)}
+        isFullscreen={isBrowserFullscreen}
       />
 
       {/* 2. 主体三栏弹性工作区：左侧会话栏 + 中间主伴学流 + 右侧知识库伴读分栏 */}

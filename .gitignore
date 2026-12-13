@@ -58,6 +58,11 @@ desktop.ini
 # Package lock (optional, include if using npm)
 # package-lock.json
 
+# 本机自定义模型清单与 Python 脚本缓存（禁止提交个人运行环境产物）
+server/data/custom_models.json
+scripts/__pycache__/
+**/__pycache__/
+
 # Database files
 /data/
 *.sqlite

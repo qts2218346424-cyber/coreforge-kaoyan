@@ -40,6 +40,7 @@ import {
 
 interface TodayChecklistDashboardProps {
   compact?: boolean
+  hideScoreGap?: boolean
   customTasks?: StudyDailyTask[]
   onToggleCustomTask?: (taskId: string) => void
   togglingTaskIds?: Record<string, boolean>
@@ -53,6 +54,7 @@ const STAGE_PILLS = [
 
 export default function TodayChecklistDashboard({
   compact = false,
+  hideScoreGap = false,
   customTasks = [],
   onToggleCustomTask,
   togglingTaskIds = {},
@@ -249,7 +251,7 @@ export default function TodayChecklistDashboard({
   const currentStage = data?.stage || 'sprint'
 
   return (
-    <div className="space-y-4 min-w-0">
+    <div className={`space-y-4 min-w-0 ${hideScoreGap ? 'h-full flex flex-col' : ''}`}>
       {toast && (
         <div className={`rounded-xl px-3.5 py-2.5 text-xs font-bold shadow-sm ${theme.primaryBtn}`}>
           {toast}
@@ -257,10 +259,12 @@ export default function TodayChecklistDashboard({
       )}
 
       {/* 1. 离目标院校还差几分 */}
-      <ScoreGapCard initialData={data?.scoreGap || null} variant="compact" onUpdated={loadChecklist} />
+      {!hideScoreGap && (
+        <ScoreGapCard initialData={data?.scoreGap || null} variant="compact" onUpdated={loadChecklist} />
+      )}
 
       {/* 2. 核心「今日清单」（合并阶段切换、3 步秒录错题、核心任务与个人计划勾选） */}
-      <section className={`rounded-2xl border p-4 sm:p-5 space-y-3.5 shadow-xs transition-colors ${theme.card}`}>
+      <section className={`rounded-2xl border p-4 sm:p-5 space-y-3.5 shadow-xs transition-colors ${hideScoreGap ? 'flex-1 flex flex-col justify-between' : ''} ${theme.card}`}>
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
           <div className="min-w-0 space-y-1">
             <div className="flex items-center gap-2.5 flex-wrap">
