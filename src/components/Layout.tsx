@@ -14,16 +14,17 @@ import {
   ChevronDown,
   ChevronUp,
   ChevronRight,
-  FileEdit,
   GraduationCap,
   Home,
   Landmark,
+  Languages,
   LayoutGrid,
+  Library,
   Maximize2,
-  MessageCircle,
   Minimize2,
   Music,
   Network,
+  NotebookPen,
   PenLine,
   Search,
   Settings,
@@ -64,6 +65,11 @@ import DangoAvatar, { DangoColorPicker } from './DangoAvatar'
 import { Compass, KeyRound, History as HistoryIcon } from 'lucide-react'
 import { LogOut, Users as UsersIcon, ShieldAlert as ShieldAlertIcon } from 'lucide-react'
 import { prefetchRoute } from '../app/routes'
+import {
+  getLatestActiveQuizSession,
+  QUIZ_SESSION_CHANGED_EVENT,
+  type ActiveQuizSessionSummary,
+} from '../features/quiz/utils/quizSessionPersistence'
 import { useUIModalStore } from '../shared/store/useUIModalStore'
 import { isRouteModuleEnabled, useWorkspaceCustomization } from '../utils/workspaceCustomization'
 import { isDomainEnabled, type DomainKey } from '../utils/examProfile'
@@ -106,23 +112,23 @@ const subjectSpecialties: Array<{
   iconColor: string
   desc: string
 }> = [
-  { to: '/quiz?domain=cs_408', domain: 'cs_408', label: '408 计算机', badge: '统考四科', icon: Cpu, iconBg: 'bg-blue-50', iconColor: 'text-blue-600', desc: '数构 · 计组 · OS · 计网仿真' },
-  { to: '/quiz?domain=math', domain: 'math', label: '考研数学', badge: '数一/二/三', icon: Calculator, iconBg: 'bg-purple-50', iconColor: 'text-purple-600', desc: '近20年真题(2004–2026) · KaTeX分步推导' },
+  { to: '/cs408', domain: 'cs_408', label: '408 计算机', badge: '统考四科', icon: Cpu, iconBg: 'bg-blue-50', iconColor: 'text-blue-600', desc: '数构 · 计组 · OS · 计网仿真' },
+  { to: '/math', domain: 'math', label: '考研数学', badge: '数一/二/三', icon: Calculator, iconBg: 'bg-purple-50', iconColor: 'text-purple-600', desc: '近20年真题(2004–2026) · KaTeX分步推导' },
   { to: '/politics', domain: 'politics', label: '考研政治', badge: '1839–2026', icon: Landmark, iconBg: 'bg-rose-50', iconColor: 'text-rose-600', desc: '史纲中国地图 · 十五五时政 · 千题' },
-  { to: '/english', domain: 'english', label: '考研英语', badge: '20分制精批', icon: BookOpen, iconBg: 'bg-emerald-50', iconColor: 'text-emerald-600', desc: '整卷点词即查 · 四维批改 · 外刊' },
+  { to: '/english', domain: 'english', label: '考研英语', badge: '20分制精批', icon: Languages, iconBg: 'bg-emerald-50', iconColor: 'text-emerald-600', desc: '整卷点词即查 · 四维批改 · 外刊' },
   { to: '/vocabulary', domain: 'english', label: '考研背词', badge: 'NEW 默写巡航', icon: Headphones, iconBg: 'bg-sky-50', iconColor: 'text-sky-600', desc: '拼写默写 · 随身巡航 · 5阶词根色谱' },
 ]
 
 const primaryNavItems: NavItem[] = [
   { to: '/dashboard', label: '首页', shortLabel: '首页', icon: Home, iconBg: 'bg-slate-100', iconColor: 'text-slate-700', desc: '备考驾驶舱与每日计划' },
-  { to: '/editor', label: '笔记编辑', shortLabel: '笔记', icon: FileEdit, iconBg: 'bg-teal-50', iconColor: 'text-teal-600', badge: '双链核心', desc: '双模写作、Σ公式与Obsidian同步' },
+  { to: '/editor', label: '笔记编辑', shortLabel: '笔记', icon: NotebookPen, iconBg: 'bg-teal-50', iconColor: 'text-teal-600', badge: '双链核心', desc: '双模写作、Σ公式与Obsidian同步' },
   { to: '/quiz', label: '刷题中心', shortLabel: '刷题', icon: ClipboardList, iconBg: 'bg-indigo-50', iconColor: 'text-indigo-600', badge: '真题+错题', desc: '历年整卷、演草白板与错题本' },
-  { to: '/study', label: '研学中心', shortLabel: '研学', icon: GraduationCap, iconBg: 'bg-amber-50', iconColor: 'text-amber-600', desc: '讲义、PDF提取、闪卡与仿真课件' },
+  { to: '/study', label: '研学中心', shortLabel: '研学', icon: Library, iconBg: 'bg-amber-50', iconColor: 'text-amber-600', desc: '讲义、PDF提取、闪卡与仿真课件' },
   { to: '/vocabulary', label: '考研背词', shortLabel: '单词', icon: Headphones, iconBg: 'bg-sky-50', iconColor: 'text-sky-600', badge: '默写巡航', desc: '拼写默写、随身连播与词根色谱' },
-  { to: '/english', label: '考研英语', shortLabel: '英语', icon: BookOpen, iconBg: 'bg-emerald-50', iconColor: 'text-emerald-600', badge: '20分精批', desc: '整卷点词精读与四维智能批改' },
+  { to: '/english', label: '考研英语', shortLabel: '英语', icon: Languages, iconBg: 'bg-emerald-50', iconColor: 'text-emerald-600', badge: '20分精批', desc: '整卷点词精读与四维智能批改' },
   { to: '/politics', label: '考研政治', shortLabel: '政治', icon: Landmark, iconBg: 'bg-rose-50', iconColor: 'text-rose-600', badge: '1839–2026', desc: '史纲全景中国地图与千题精粹' },
   { to: '/graph', label: '知识图谱', shortLabel: '图谱', icon: Network, iconBg: 'bg-violet-50', iconColor: 'text-violet-600', desc: '红黄绿掌握热力图与急救舱' },
-  { to: '/chat', label: 'AI 伴学', shortLabel: '伴学', icon: MessageCircle, iconBg: 'bg-amber-50', iconColor: 'text-amber-600', desc: '思考流四师会诊与双宠伴学' },
+  { to: '/chat', label: 'AI 伴学', shortLabel: '伴学', icon: Bot, iconBg: 'bg-amber-50', iconColor: 'text-amber-600', desc: '思考流四师会诊与双宠伴学' },
 ]
 
 const moreNavItems: NavItem[] = [
@@ -237,6 +243,20 @@ export default function Layout({ children }: LayoutProps) {
   const pendingNavActionRef = useRef<'back' | 'forward' | null>(null)
   const canGoBack = location.pathname !== '/dashboard'
   const [canGoForward, setCanGoForward] = useState(false)
+  const [activeQuizSession, setActiveQuizSession] = useState<ActiveQuizSessionSummary | null>(() =>
+    getLatestActiveQuizSession()
+  )
+
+  useEffect(() => {
+    const refresh = () => setActiveQuizSession(getLatestActiveQuizSession())
+    refresh()
+    window.addEventListener(QUIZ_SESSION_CHANGED_EVENT, refresh)
+    window.addEventListener('storage', refresh)
+    return () => {
+      window.removeEventListener(QUIZ_SESSION_CHANGED_EVENT, refresh)
+      window.removeEventListener('storage', refresh)
+    }
+  }, [location.pathname])
 
   useEffect(() => {
     const fullPath = `${location.pathname}${location.search}`
@@ -729,7 +749,7 @@ export default function Layout({ children }: LayoutProps) {
       }
       if (!event.defaultPrevented && (event.ctrlKey || event.metaKey) && !event.shiftKey && event.key.toLowerCase() === 'j') {
         const isAssistantOpen = Boolean(currModals['ai-assistant'] || currAssistantOpen)
-        if (!isAssistantOpen && window.location.pathname === '/quiz') {
+        if (!isAssistantOpen && ['/quiz', '/cs408', '/math'].includes(window.location.pathname)) {
           return
         }
         event.preventDefault()
@@ -809,6 +829,8 @@ export default function Layout({ children }: LayoutProps) {
     const ROUTE_PAGE_TITLES: Record<string, string> = {
       '/dashboard': '备考驾驶舱 · 研核 CoreForge',
       '/quiz': '做题中心 · 研核 CoreForge',
+      '/cs408': '408 计算机特训 · 研核 CoreForge',
+      '/math': '考研数学特训 · 研核 CoreForge',
       '/politics': '考研政治 · 研核 CoreForge',
       '/history': '考研政治 · 研核 CoreForge',
       '/english': '考研英语 · 研核 CoreForge',
@@ -903,8 +925,8 @@ export default function Layout({ children }: LayoutProps) {
   const mobileBottomTabs = [
     { to: '/dashboard', label: '首页', icon: Home },
     enabledModules.study !== false
-      ? { to: '/study', label: '研学', icon: GraduationCap }
-      : { to: '/editor', label: '笔记', icon: FileEdit },
+      ? { to: '/study', label: '研学', icon: Library }
+      : { to: '/editor', label: '笔记', icon: NotebookPen },
     { to: '/chat', label: 'AI伴学', icon: Bot, isCenter: true },
     ...(visibleSubjectSpecialties.length > 0
       ? [{ to: '__subject__', label: '专项', icon: BookOpen, isSubject: true }]
@@ -2026,6 +2048,32 @@ export default function Layout({ children }: LayoutProps) {
         </div>
       </main>
 
+      {/* ── 📱 移动端跨页返回刷题浮条 ── */}
+      {!isSoftKeyboardLikelyOpen &&
+        activeQuizSession &&
+        location.pathname !== activeQuizSession.workspaceRoute && (
+          <div className="md:hidden fixed bottom-[calc(3.6rem+env(safe-area-inset-bottom))] left-3 right-3 z-40">
+            <button
+              type="button"
+              onClick={() => navigate(`${activeQuizSession.workspaceRoute}?resume=1`)}
+              className="w-full flex items-center justify-between gap-2 px-3.5 py-2 rounded-2xl bg-emerald-600/95 text-white shadow-lg shadow-emerald-950/20 border border-emerald-400/50 backdrop-blur-md active:scale-[0.98] transition-all cursor-pointer"
+            >
+              <span className="flex items-center gap-2 min-w-0">
+                <span className="w-2 h-2 rounded-full bg-white animate-pulse shrink-0" />
+                <span className="text-xs font-bold truncate">
+                  继续刷题 · {activeQuizSession.title}
+                </span>
+              </span>
+              <span className="inline-flex items-center gap-1 text-[11px] font-mono font-semibold shrink-0 bg-white/20 px-2 py-0.5 rounded-full">
+                <span>
+                  {activeQuizSession.currentIndex + 1}/{activeQuizSession.totalQuestions}
+                </span>
+                <ArrowRight className="w-3 h-3" />
+              </span>
+            </button>
+          </div>
+        )}
+
       {/* ── 📱 移动端专属吸底 TabBar 导航 (精致微缩，高审美与原生触感；软键盘弹起时临时让位) ── */}
       {!isSoftKeyboardLikelyOpen && (
         <nav
@@ -2259,6 +2307,8 @@ export default function Layout({ children }: LayoutProps) {
                   (sub.to === '/politics' && location.pathname === '/politics') ||
                   (sub.to === '/english' && location.pathname === '/english') ||
                   (sub.to === '/vocabulary' && location.pathname === '/vocabulary') ||
+                  (sub.to === '/cs408' && (location.pathname === '/cs408' || (location.pathname === '/quiz' && location.search.includes('domain=cs_408')))) ||
+                  (sub.to === '/math' && (location.pathname === '/math' || (location.pathname === '/quiz' && location.search.includes('domain=math')))) ||
                   (location.pathname === '/quiz' && sub.to.includes('?') && location.search.includes(sub.to.split('?')[1]))
                 const SubIcon = sub.icon
 

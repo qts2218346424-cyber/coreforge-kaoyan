@@ -1,26 +1,28 @@
 import { useEffect, useState } from 'react'
-import { Link, useLocation } from 'react-router-dom'
+import { Link, useLocation, useNavigate } from 'react-router-dom'
 import {
-  BookOpen,
-  Boxes,
+  ArrowRight,
+  BookText,
+  Bot,
   Calculator,
   CalendarCheck2,
-  ClipboardList,
-  Compass,
+  CircleHelp,
   Cpu,
-  FileEdit,
+  FlaskConical,
   GraduationCap,
   Home,
   Landmark,
+  Languages,
   Layers,
-  MessageCircle,
   Network,
+  NotebookPen,
   PanelLeftClose,
   PanelLeftOpen,
   RotateCcw,
   Search,
   Settings,
   Sparkles,
+  Target,
   Workflow,
 } from 'lucide-react'
 import { useAuth } from '../../contexts/AuthContext'
@@ -28,6 +30,11 @@ import { useThemeStyle } from '../../hooks/useThemeStyle'
 import { isDomainEnabled, type DomainKey } from '../../utils/examProfile'
 import { isRouteModuleEnabled, useWorkspaceCustomization } from '../../utils/workspaceCustomization'
 import { prefetchRoute } from '../../app/routes'
+import {
+  getLatestActiveQuizSession,
+  QUIZ_SESSION_CHANGED_EVENT,
+  type ActiveQuizSessionSummary,
+} from '../../features/quiz/utils/quizSessionPersistence'
 
 const RAIL_STORAGE_KEY = 'coreforge_rail_collapsed'
 
@@ -63,19 +70,19 @@ const RAIL_GROUPS: RailNavGroup[] = [
     id: 'build',
     title: '输入与建构',
     items: [
-      { id: 'editor', label: 'Obsidian 笔记', to: '/editor', icon: FileEdit, dataTour: 'nav-editor' },
-      { id: 'handouts', label: '核心讲义', to: '/study?tab=handouts', icon: BookOpen, dataTour: 'nav-handouts' },
+      { id: 'editor', label: 'Obsidian 笔记', to: '/editor', icon: NotebookPen, dataTour: 'nav-editor' },
+      { id: 'handouts', label: '核心讲义', to: '/study?tab=handouts', icon: BookText, dataTour: 'nav-handouts' },
       { id: 'graph', label: '3D 知识拓扑', to: '/study?tab=graph', icon: Network },
-      { id: 'coursewares', label: '交互式课件库', to: '/study?tab=coursewares', icon: Boxes, dataTour: 'nav-study' },
+      { id: 'coursewares', label: '交互式课件库', to: '/study?tab=coursewares', icon: FlaskConical, dataTour: 'nav-study' },
     ],
   },
   {
     id: 'subjects',
     title: '四科特训场',
     items: [
-      { id: 'sub-408', label: '408 统考', to: '/quiz?domain=cs_408', icon: Cpu, domain: 'cs_408' },
-      { id: 'sub-math', label: '考研数学', to: '/quiz?domain=math', icon: Calculator, domain: 'math' },
-      { id: 'sub-english', label: '考研英语', to: '/english', icon: BookOpen, domain: 'english' },
+      { id: 'sub-408', label: '408 统考', to: '/cs408', icon: Cpu, domain: 'cs_408' },
+      { id: 'sub-math', label: '考研数学', to: '/math', icon: Calculator, domain: 'math' },
+      { id: 'sub-english', label: '考研英语', to: '/english', icon: Languages, domain: 'english' },
       { id: 'sub-politics', label: '政治史纲', to: '/politics', icon: Landmark, domain: 'politics' },
     ],
   },
@@ -85,7 +92,7 @@ const RAIL_GROUPS: RailNavGroup[] = [
     items: [
       { id: 'flashcards', label: 'SM-2 闪卡', to: '/study?tab=flashcards', icon: Layers },
       { id: 'errors', label: '错题归因重测', to: '/quiz?tab=errors', icon: RotateCcw, dataTour: 'nav-quiz' },
-      { id: 'chat', label: 'AI 导师答疑', to: '/chat', icon: MessageCircle, dataTour: 'nav-chat' },
+      { id: 'chat', label: 'AI 导师答疑', to: '/chat', icon: Bot, dataTour: 'nav-chat' },
       { id: 'retest', label: '复试冲刺', to: '/retest', icon: GraduationCap },
     ],
   },
@@ -107,6 +114,22 @@ export default function RailSidebar({
   const activeProfile = examProfile || user?.examProfile
   const { isDark, isEyecare, isMinimal } = useThemeStyle()
   const location = useLocation()
+  const navigate = useNavigate()
+
+  const [activeQuizSession, setActiveQuizSession] = useState<ActiveQuizSessionSummary | null>(() =>
+    getLatestActiveQuizSession()
+  )
+
+  useEffect(() => {
+    const refresh = () => setActiveQuizSession(getLatestActiveQuizSession())
+    refresh()
+    window.addEventListener(QUIZ_SESSION_CHANGED_EVENT, refresh)
+    window.addEventListener('storage', refresh)
+    return () => {
+      window.removeEventListener(QUIZ_SESSION_CHANGED_EVENT, refresh)
+      window.removeEventListener('storage', refresh)
+    }
+  }, [location.pathname])
 
   const [collapsed, setCollapsed] = useState<boolean>(() => {
     try {
@@ -126,6 +149,14 @@ export default function RailSidebar({
 
   const isPathMatch = (to: string): boolean => {
     const [targetPath, targetQuery] = to.split('?')
+    if (targetPath === '/cs408') {
+      const params = new URLSearchParams(location.search)
+      return location.pathname === '/cs408' || (location.pathname === '/quiz' && params.get('domain') === 'cs_408')
+    }
+    if (targetPath === '/math') {
+      const params = new URLSearchParams(location.search)
+      return location.pathname === '/math' || (location.pathname === '/quiz' && params.get('domain') === 'math')
+    }
     if (location.pathname !== targetPath) return false
     if (!targetQuery) {
       if (targetPath === '/quiz') {
@@ -211,6 +242,49 @@ export default function RailSidebar({
 
       {/* 4 大分组导航流 */}
       <nav className="flex-1 overflow-y-auto overflow-x-hidden py-3 px-2 space-y-4 modal-scroll-contain">
+        {/* 正在刷题跨页快速返回入口 */}
+        {activeQuizSession && location.pathname !== activeQuizSession.workspaceRoute && (
+          collapsed ? (
+            <button
+              type="button"
+              onClick={() => navigate(`${activeQuizSession.workspaceRoute}?resume=1`)}
+              title={`返回正在进行的刷题：${activeQuizSession.title}（第 ${activeQuizSession.currentIndex + 1}/${activeQuizSession.totalQuestions} 题）`}
+              className={`w-full h-9 rounded-xl flex items-center justify-center relative transition-all duration-150 cursor-pointer ${
+                isDark
+                  ? 'bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 hover:bg-emerald-500/25'
+                  : 'bg-emerald-50 text-emerald-700 border border-emerald-200 hover:bg-emerald-100'
+              }`}
+            >
+              <RotateCcw className="w-4 h-4" />
+              <span className="absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
+            </button>
+          ) : (
+            <button
+              type="button"
+              onClick={() => navigate(`${activeQuizSession.workspaceRoute}?resume=1`)}
+              className={`w-full text-left rounded-xl p-2.5 border transition-all duration-150 active:scale-[0.98] cursor-pointer group ${
+                isDark
+                  ? 'bg-emerald-500/12 border-emerald-500/30 hover:bg-emerald-500/20 text-emerald-100'
+                  : 'bg-emerald-50/90 border-emerald-200/90 hover:bg-emerald-100/80 text-emerald-950 shadow-2xs'
+              }`}
+            >
+              <div className="flex items-center justify-between gap-1.5">
+                <span className="inline-flex items-center gap-1.5 text-[11px] font-bold">
+                  <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse shrink-0" />
+                  <span>继续刷题</span>
+                </span>
+                <span className="text-[10px] font-mono font-semibold opacity-75">
+                  {activeQuizSession.currentIndex + 1}/{activeQuizSession.totalQuestions}
+                </span>
+              </div>
+              <div className="mt-1 flex items-center justify-between gap-1">
+                <span className="text-[11px] opacity-85 truncate">{activeQuizSession.title}</span>
+                <ArrowRight className="w-3 h-3 shrink-0 opacity-70 group-hover:translate-x-0.5 transition-transform" />
+              </div>
+            </button>
+          )
+        )}
+
         {RAIL_GROUPS.map(group => {
           const visibleItems = group.items.filter(item => {
             if (item.domain && !isDomainEnabled(activeProfile, item.domain)) return false
@@ -274,7 +348,21 @@ export default function RailSidebar({
                       } ${active ? activeItemClass : idleItemClass}`}
                     >
                       <span className="flex items-center gap-2.5 min-w-0">
-                        <Icon className={`w-4 h-4 shrink-0 ${active ? '' : 'opacity-80'}`} />
+                        <Icon
+                          className={`w-4 h-4 shrink-0 ${
+                            active
+                              ? ''
+                              : item.id === 'sub-408'
+                              ? 'text-blue-500'
+                              : item.id === 'sub-math'
+                              ? 'text-purple-500'
+                              : item.id === 'sub-english'
+                              ? 'text-emerald-500'
+                              : item.id === 'sub-politics'
+                              ? 'text-rose-500'
+                              : 'opacity-80'
+                          }`}
+                        />
                         {!collapsed && <span className="text-xs truncate">{item.label}</span>}
                       </span>
                       {!collapsed && item.id === 'chat' && (
@@ -299,7 +387,7 @@ export default function RailSidebar({
             collapsed ? 'justify-center h-9 px-0' : 'gap-2.5 px-2.5 py-2'
           } ${idleItemClass}`}
         >
-          <Compass className="w-4 h-4 shrink-0 text-indigo-500" />
+          <Target className="w-4 h-4 shrink-0 text-indigo-500" />
           {!collapsed && <span className="truncate font-medium">30 秒靶向定标</span>}
         </button>
 
@@ -312,7 +400,7 @@ export default function RailSidebar({
             collapsed ? 'justify-center h-9 px-0' : 'gap-2.5 px-2.5 py-2'
           } ${idleItemClass}`}
         >
-          <ClipboardList className="w-4 h-4 shrink-0 opacity-80" />
+          <CircleHelp className="w-4 h-4 shrink-0 opacity-80" />
           {!collapsed && <span className="truncate font-medium">使用手册与指引</span>}
         </button>
 
