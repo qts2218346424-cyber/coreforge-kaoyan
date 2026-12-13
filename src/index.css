@@ -682,6 +682,18 @@ body {
   color: #f8fafc;
 }
 
+/* KaTeX 上/下划线兜底修复（防止版本差异或 Preflight 导致 \overline / \underline 横线缺失） */
+.katex .overline .overline-line,
+.katex .katex-overline .overline-line,
+.katex .underline .underline-line,
+.katex .katex-underline .underline-line {
+  border-bottom-style: solid;
+  border-bottom-color: currentColor;
+  width: 100%;
+  display: inline-block;
+  min-height: 1px;
+}
+
 /* 列表样式优化 */
 .prose-math ul {
   list-style-type: disc;

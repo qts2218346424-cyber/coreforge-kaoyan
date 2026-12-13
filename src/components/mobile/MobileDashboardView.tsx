@@ -445,7 +445,7 @@ export default function MobileDashboardView({
         <div className="grid grid-cols-2 gap-2.5">
           {/* 408 计算机专区 */}
           <Link
-            to="/quiz?domain=cs_408"
+            to="/cs408"
             className={`p-2.5 sm:p-3.5 rounded-xl sm:rounded-2xl border shadow-xs active:scale-[0.98] transition-all flex flex-col justify-between ${themePalette.csCard}`}
           >
             <div>
@@ -468,7 +468,7 @@ export default function MobileDashboardView({
 
           {/* 考研数学专区 */}
           <Link
-            to="/quiz?domain=math"
+            to="/math"
             className={`p-2.5 sm:p-3.5 rounded-xl sm:rounded-2xl border shadow-xs active:scale-[0.98] transition-all flex flex-col justify-between ${themePalette.mathCard}`}
           >
             <div>

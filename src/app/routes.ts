@@ -34,6 +34,8 @@ export function prefetchRoute(routePath: string) {
         routeLoaders.study()
         break
       case '/quiz':
+      case '/cs408':
+      case '/math':
         routeLoaders.quiz()
         break
       case '/editor':

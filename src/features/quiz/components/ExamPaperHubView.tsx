@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from 'react'
+import React, { useState, useMemo, useEffect } from 'react'
 import { Link } from 'react-router-dom'
 import {
   FileText,
@@ -25,28 +25,44 @@ import MarkdownRenderer from '../../../components/MarkdownRenderer'
 
 interface ExamPaperHubViewProps {
   onStartPaper: (paper: ExamPaper, section: PaperFilterSection) => void
+  workspaceDomain?: 'all' | 'cs_408' | 'math'
 }
 
-export default function ExamPaperHubView({ onStartPaper }: ExamPaperHubViewProps) {
+export default function ExamPaperHubView({
+  onStartPaper,
+  workspaceDomain = 'all',
+}: ExamPaperHubViewProps) {
   const [selectedCategory, setSelectedCategory] = useState<'all' | PaperCategory>('all')
   const [selectedPaperType, setSelectedPaperType] = useState<'all' | PaperType>('all')
   const [selectedYear, setSelectedYear] = useState<'all' | number>('all')
   const [searchKeyword, setSearchKeyword] = useState('')
 
+  // 按工作区隔离的基础试卷池
+  const scopedPapers = useMemo(() => {
+    if (workspaceDomain === 'cs_408') return ALL_EXAM_PAPERS.filter((p) => p.category === '408')
+    if (workspaceDomain === 'math') return ALL_EXAM_PAPERS.filter((p) => p.category !== '408')
+    return ALL_EXAM_PAPERS
+  }, [workspaceDomain])
+
+  useEffect(() => {
+    setSelectedCategory('all')
+    setSelectedYear('all')
+  }, [workspaceDomain])
+
   // 1. 按卷种过滤后的试卷池（用于联动统计真题 / 模拟数量）
   const categoryFilteredPapers = useMemo(() => {
-    if (selectedCategory === 'all') return ALL_EXAM_PAPERS
-    return ALL_EXAM_PAPERS.filter((paper) => paper.category === selectedCategory)
-  }, [selectedCategory])
+    if (selectedCategory === 'all') return scopedPapers
+    return scopedPapers.filter((paper) => paper.category === selectedCategory)
+  }, [scopedPapers, selectedCategory])
 
   // 2. 卷种统计与试卷性质（真题 / 模拟）联动统计（仅收纳 408 与 考研数学）
   const categoryStats = useMemo(() => {
-    const totalCount = ALL_EXAM_PAPERS.length
-    const math2Count = ALL_EXAM_PAPERS.filter((p) => p.category === '数二').length
-    const math1Count = ALL_EXAM_PAPERS.filter((p) => p.category === '数一').length
-    const cs408Count = ALL_EXAM_PAPERS.filter((p) => p.category === '408').length
+    const totalCount = scopedPapers.length
+    const math2Count = scopedPapers.filter((p) => p.category === '数二').length
+    const math1Count = scopedPapers.filter((p) => p.category === '数一').length
+    const cs408Count = scopedPapers.filter((p) => p.category === '408').length
     return { totalCount, math2Count, math1Count, cs408Count }
-  }, [])
+  }, [scopedPapers])
 
   const paperTypeStats = useMemo(() => {
     const allCount = categoryFilteredPapers.length
@@ -72,8 +88,8 @@ export default function ExamPaperHubView({ onStartPaper }: ExamPaperHubViewProps
     setSelectedCategory(category)
     const nextCatPapers =
       category === 'all'
-        ? ALL_EXAM_PAPERS
-        : ALL_EXAM_PAPERS.filter((p) => p.category === category)
+        ? scopedPapers
+        : scopedPapers.filter((p) => p.category === category)
     const nextTypedPapers =
       selectedPaperType === 'all'
         ? nextCatPapers
@@ -305,7 +321,8 @@ export default function ExamPaperHubView({ onStartPaper }: ExamPaperHubViewProps
 
   return (
     <div className="space-y-4 sm:space-y-6">
-      {/* 学科专精说明与其它科目直达通道 */}
+      {/* 学科专精说明与其它科目直达通道（仅在综合入口展示，单科隔离空间保持清爽纯粹） */}
+      {workspaceDomain === 'all' && (
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 px-4 py-3 rounded-2xl bg-gradient-to-r from-blue-50/70 via-indigo-50/50 to-pink-50/70 border border-slate-200/80 shadow-xs">
         <div className="flex items-center gap-2 text-xs text-slate-700">
           <span className="w-5 h-5 rounded-lg bg-slate-900 text-white flex items-center justify-center text-2xs font-bold shrink-0">
@@ -336,73 +353,85 @@ export default function ExamPaperHubView({ onStartPaper }: ExamPaperHubViewProps
           </Link>
         </div>
       </div>
+      )}
 
       {/* 卷种、性质（真题/模拟）与年份筛选控制台 */}
       <div className="bento-card rounded-2xl border border-slate-200/85 bg-white p-4 sm:p-5 shadow-xs space-y-3.5">
         {/* 第 1 行：考研卷种切换 + 搜索框 */}
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
-            <span className="text-xs font-semibold text-slate-500 mr-1 flex items-center gap-1">
-              <Layers className="w-3.5 h-3.5 text-accent-orange" />
-              <span>考研卷种：</span>
-            </span>
+            {workspaceDomain !== 'cs_408' ? (
+              <>
+                <span className="text-xs font-semibold text-slate-500 mr-1 flex items-center gap-1">
+                  <Layers className="w-3.5 h-3.5 text-accent-orange" />
+                  <span>{workspaceDomain === 'math' ? '数学卷种：' : '考研卷种：'}</span>
+                </span>
 
-            <button
-              type="button"
-              onClick={() => handleSelectCategory('all')}
-              className={`rounded-xl px-3.5 py-1.5 text-xs font-medium transition-all cursor-pointer ${
-                selectedCategory === 'all'
-                  ? 'bg-slate-900 text-white font-semibold shadow-xs'
-                  : 'bg-slate-100 text-slate-600 hover:bg-slate-200/70 hover:text-slate-900'
-              }`}
-            >
-              全部卷种 ({categoryStats.totalCount})
-            </button>
+                <button
+                  type="button"
+                  onClick={() => handleSelectCategory('all')}
+                  className={`rounded-xl px-3.5 py-1.5 text-xs font-medium transition-all cursor-pointer ${
+                    selectedCategory === 'all'
+                      ? 'bg-slate-900 text-white font-semibold shadow-xs'
+                      : 'bg-slate-100 text-slate-600 hover:bg-slate-200/70 hover:text-slate-900'
+                  }`}
+                >
+                  {workspaceDomain === 'math' ? `全部数学 (${categoryStats.totalCount})` : `全部卷种 (${categoryStats.totalCount})`}
+                </button>
 
-            <button
-              type="button"
-              onClick={() => handleSelectCategory('数二')}
-              className={`rounded-xl px-3.5 py-1.5 text-xs font-medium transition-all cursor-pointer flex items-center gap-1.5 ${
-                selectedCategory === '数二'
-                  ? 'bg-pink-600 text-white font-semibold shadow-xs'
-                  : 'bg-pink-50 text-pink-700 hover:bg-pink-100/80 border border-pink-200/60'
-              }`}
-            >
-              <span>📐 考研数学（二）</span>
-              <span className="text-2xs px-1.5 py-0.2 rounded-full bg-black/10">
-                {categoryStats.math2Count}
-              </span>
-            </button>
+                <button
+                  type="button"
+                  onClick={() => handleSelectCategory('数二')}
+                  className={`rounded-xl px-3.5 py-1.5 text-xs font-medium transition-all cursor-pointer flex items-center gap-1.5 ${
+                    selectedCategory === '数二'
+                      ? 'bg-pink-600 text-white font-semibold shadow-xs'
+                      : 'bg-pink-50 text-pink-700 hover:bg-pink-100/80 border border-pink-200/60'
+                  }`}
+                >
+                  <span>📐 考研数学（二）</span>
+                  <span className="text-2xs px-1.5 py-0.2 rounded-full bg-black/10">
+                    {categoryStats.math2Count}
+                  </span>
+                </button>
 
-            <button
-              type="button"
-              onClick={() => handleSelectCategory('数一')}
-              className={`rounded-xl px-3.5 py-1.5 text-xs font-medium transition-all cursor-pointer flex items-center gap-1.5 ${
-                selectedCategory === '数一'
-                  ? 'bg-indigo-600 text-white font-semibold shadow-xs'
-                  : 'bg-indigo-50 text-indigo-700 hover:bg-indigo-100/80 border border-indigo-200/60'
-              }`}
-            >
-              <span>📐 考研数学（一）</span>
-              <span className="text-2xs px-1.5 py-0.2 rounded-full bg-black/10">
-                {categoryStats.math1Count}
-              </span>
-            </button>
+                <button
+                  type="button"
+                  onClick={() => handleSelectCategory('数一')}
+                  className={`rounded-xl px-3.5 py-1.5 text-xs font-medium transition-all cursor-pointer flex items-center gap-1.5 ${
+                    selectedCategory === '数一'
+                      ? 'bg-indigo-600 text-white font-semibold shadow-xs'
+                      : 'bg-indigo-50 text-indigo-700 hover:bg-indigo-100/80 border border-indigo-200/60'
+                  }`}
+                >
+                  <span>📐 考研数学（一）</span>
+                  <span className="text-2xs px-1.5 py-0.2 rounded-full bg-black/10">
+                    {categoryStats.math1Count}
+                  </span>
+                </button>
 
-            <button
-              type="button"
-              onClick={() => handleSelectCategory('408')}
-              className={`rounded-xl px-3.5 py-1.5 text-xs font-medium transition-all cursor-pointer flex items-center gap-1.5 ${
-                selectedCategory === '408'
-                  ? 'bg-blue-600 text-white font-semibold shadow-xs'
-                  : 'bg-blue-50 text-blue-700 hover:bg-blue-100/80 border border-blue-200/60'
-              }`}
-            >
-              <span>🖥️ 408 计算机综合</span>
-              <span className="text-2xs px-1.5 py-0.2 rounded-full bg-black/10">
-                {categoryStats.cs408Count}
-              </span>
-            </button>
+                {workspaceDomain === 'all' && (
+                  <button
+                    type="button"
+                    onClick={() => handleSelectCategory('408')}
+                    className={`rounded-xl px-3.5 py-1.5 text-xs font-medium transition-all cursor-pointer flex items-center gap-1.5 ${
+                      selectedCategory === '408'
+                        ? 'bg-blue-600 text-white font-semibold shadow-xs'
+                        : 'bg-blue-50 text-blue-700 hover:bg-blue-100/80 border border-blue-200/60'
+                    }`}
+                  >
+                    <span>🖥️ 408 计算机综合</span>
+                    <span className="text-2xs px-1.5 py-0.2 rounded-full bg-black/10">
+                      {categoryStats.cs408Count}
+                    </span>
+                  </button>
+                )}
+              </>
+            ) : (
+              <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl bg-blue-50/90 border border-blue-200/80 text-xs font-semibold text-blue-800">
+                <Layers className="w-3.5 h-3.5 text-blue-600" />
+                <span>408 计算机专业基础综合 · 历年统考真题整卷（{categoryStats.cs408Count} 套）</span>
+              </div>
+            )}
           </div>
 
           {/* 关键字搜索框 */}

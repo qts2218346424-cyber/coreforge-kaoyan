@@ -705,28 +705,30 @@ export default function ErrorNotebookHubView({
       )}
 
       {/* ── 模块 1：全景数据看板 (Hero KPI Matrix) ── */}
-      <div className="grid grid-cols-1 md:grid-cols-4 gap-3.5">
+      <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3.5">
         {/* KPI 1: 待攻克错题 */}
-        <div className="bento-card rounded-2xl border border-rose-200/90 bg-gradient-to-br from-rose-50/70 via-white to-orange-50/40 p-4 sm:p-5 shadow-xs relative overflow-hidden">
-          <div className="flex items-center justify-between text-xs font-bold text-rose-600 mb-1">
-            <span className="flex items-center gap-1.5">
-              <Flame className="w-4 h-4 text-rose-500 animate-pulse" />
-              🔥 待攻克错题
-            </span>
-            <span className="text-[11px] font-mono px-2 py-0.5 rounded-full bg-rose-100 text-rose-700">
-              急需歼灭
-            </span>
+        <div className="bento-card rounded-2xl border border-rose-200/90 bg-gradient-to-br from-rose-50/70 via-white to-orange-50/40 p-4 sm:p-5 shadow-xs relative overflow-hidden flex flex-col justify-between">
+          <div>
+            <div className="flex items-center justify-between gap-2 text-xs font-bold text-rose-600">
+              <span className="inline-flex items-center gap-1.5 whitespace-nowrap leading-none">
+                <Flame className="w-4 h-4 text-rose-500 animate-pulse shrink-0" />
+                <span>待攻克错题</span>
+              </span>
+              <span className="h-5 px-2 rounded-full bg-rose-100 text-rose-700 text-[11px] font-semibold inline-flex items-center whitespace-nowrap leading-none shrink-0">
+                急需歼灭
+              </span>
+            </div>
+            <div className="flex items-baseline gap-2 mt-3">
+              <span className="text-3xl sm:text-4xl font-extrabold text-slate-900 font-mono tabular-nums leading-none">
+                {activeCount}
+              </span>
+              <span className="text-xs text-slate-500 whitespace-nowrap">道考点薄弱题</span>
+            </div>
           </div>
-          <div className="flex items-baseline gap-2 mt-2">
-            <span className="text-3xl sm:text-4xl font-extrabold text-slate-900 font-mono">
-              {activeCount}
-            </span>
-            <span className="text-xs text-slate-500">道考点薄弱题</span>
-          </div>
-          <div className="mt-3">
-            <div className="flex items-center justify-between text-[11px] text-slate-500 mb-1">
+          <div className="mt-4">
+            <div className="flex items-center justify-between text-[11px] text-slate-500 mb-1.5">
               <span>错题消灭进度</span>
-              <strong className="text-rose-600 font-mono">{masteryPercentage}%</strong>
+              <strong className="text-rose-600 font-mono tabular-nums">{masteryPercentage}%</strong>
             </div>
             <div className="h-2 w-full bg-rose-100/80 rounded-full overflow-hidden">
               <div
@@ -738,57 +740,61 @@ export default function ErrorNotebookHubView({
         </div>
 
         {/* KPI 2: 已斩杀掌握 */}
-        <div className="bento-card rounded-2xl border border-emerald-200/90 bg-gradient-to-br from-emerald-50/70 via-white to-teal-50/40 p-4 sm:p-5 shadow-xs">
-          <div className="flex items-center justify-between text-xs font-bold text-emerald-600 mb-1">
-            <span className="flex items-center gap-1.5">
-              <CheckCircle2 className="w-4 h-4 text-emerald-500" />
-              🏆 已斩杀彻底掌握
-            </span>
-            <span className="text-[11px] font-mono px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-700">
-              战绩硕果
-            </span>
+        <div className="bento-card rounded-2xl border border-emerald-200/90 bg-gradient-to-br from-emerald-50/70 via-white to-teal-50/40 p-4 sm:p-5 shadow-xs flex flex-col justify-between">
+          <div>
+            <div className="flex items-center justify-between gap-2 text-xs font-bold text-emerald-600">
+              <span className="inline-flex items-center gap-1.5 whitespace-nowrap leading-none">
+                <CheckCircle2 className="w-4 h-4 text-emerald-500 shrink-0" />
+                <span>已斩杀彻底掌握</span>
+              </span>
+              <span className="h-5 px-2 rounded-full bg-emerald-100 text-emerald-700 text-[11px] font-semibold inline-flex items-center whitespace-nowrap leading-none shrink-0">
+                战绩硕果
+              </span>
+            </div>
+            <div className="flex items-baseline gap-2 mt-3">
+              <span className="text-3xl sm:text-4xl font-extrabold text-slate-900 font-mono tabular-nums leading-none">
+                {masteredCount}
+              </span>
+              <span className="text-xs text-slate-500 whitespace-nowrap">道已彻底攻克</span>
+            </div>
           </div>
-          <div className="flex items-baseline gap-2 mt-2">
-            <span className="text-3xl sm:text-4xl font-extrabold text-slate-900 font-mono">
-              {masteredCount}
-            </span>
-            <span className="text-xs text-slate-500">道已彻底攻克</span>
-          </div>
-          <p className="mt-3 text-[11px] text-slate-500 leading-relaxed">
+          <p className="mt-4 text-[11px] text-slate-500 leading-relaxed">
             连续重练通过，知识漏洞已被补全。
           </p>
         </div>
 
         {/* KPI 3: 今日艾宾浩斯复盘 */}
-        <div className="bento-card rounded-2xl border border-indigo-200/90 bg-gradient-to-br from-indigo-50/70 via-white to-sky-50/40 p-4 sm:p-5 shadow-xs">
-          <div className="flex items-center justify-between text-xs font-bold text-indigo-600 mb-1">
-            <span className="flex items-center gap-1.5">
-              <Clock className="w-4 h-4 text-indigo-500" />
-              ⏰ 今日到期复盘
-            </span>
-            <span className="text-[11px] font-mono px-2 py-0.5 rounded-full bg-indigo-100 text-indigo-700">
-              艾宾浩斯
-            </span>
+        <div className="bento-card rounded-2xl border border-indigo-200/90 bg-gradient-to-br from-indigo-50/70 via-white to-sky-50/40 p-4 sm:p-5 shadow-xs flex flex-col justify-between">
+          <div>
+            <div className="flex items-center justify-between gap-2 text-xs font-bold text-indigo-600">
+              <span className="inline-flex items-center gap-1.5 whitespace-nowrap leading-none">
+                <Clock className="w-4 h-4 text-indigo-500 shrink-0" />
+                <span>今日到期复盘</span>
+              </span>
+              <span className="h-5 px-2 rounded-full bg-indigo-100 text-indigo-700 text-[11px] font-semibold inline-flex items-center whitespace-nowrap leading-none shrink-0">
+                艾宾浩斯
+              </span>
+            </div>
+            <div className="flex items-baseline gap-2 mt-3">
+              <span className="text-3xl sm:text-4xl font-extrabold text-slate-900 font-mono tabular-nums leading-none">
+                {dueCount}
+              </span>
+              <span className="text-xs text-slate-500 whitespace-nowrap">道题目临界巩固</span>
+            </div>
           </div>
-          <div className="flex items-baseline gap-2 mt-2">
-            <span className="text-3xl sm:text-4xl font-extrabold text-slate-900 font-mono">
-              {dueCount}
-            </span>
-            <span className="text-xs text-slate-500">道题目临界巩固</span>
-          </div>
-          <p className="mt-3 text-[11px] text-slate-500 leading-relaxed">
+          <p className="mt-4 text-[11px] text-slate-500 leading-relaxed">
             按科学记忆周期提示，今日强化效果翻倍。
           </p>
         </div>
 
         {/* KPI 4: 错因诊断分布 */}
         <div className="bento-card rounded-2xl border border-neutral-200/90 bg-white p-4 sm:p-5 shadow-xs flex flex-col justify-between">
-          <div className="flex items-center justify-between text-xs font-bold text-slate-700 mb-1">
-            <span className="flex items-center gap-1.5">
-              <TrendingUp className="w-4 h-4 text-amber-500" />
-              📊 错因病灶画像
+          <div className="flex items-center justify-between gap-2 text-xs font-bold text-slate-700 mb-2">
+            <span className="inline-flex items-center gap-1.5 whitespace-nowrap leading-none">
+              <TrendingUp className="w-4 h-4 text-amber-500 shrink-0" />
+              <span>错因病灶画像</span>
             </span>
-            <span className="text-[11px] text-slate-400 font-mono">
+            <span className="text-[11px] text-slate-400 font-mono tabular-nums whitespace-nowrap">
               总收录 {totalCount} 题
             </span>
           </div>
@@ -801,7 +807,7 @@ export default function ErrorNotebookHubView({
                     key={type}
                     type="button"
                     onClick={() => setErrorTypeFilter(errorTypeFilter === type ? '全部' : type)}
-                    className={`w-full flex items-center justify-between text-[11px] px-1.5 py-0.5 rounded-md transition-colors cursor-pointer ${
+                    className={`w-full flex items-center justify-between text-[11px] px-2 py-1 rounded-lg transition-colors cursor-pointer ${
                       errorTypeFilter === type
                         ? 'bg-rose-50 text-rose-700 font-bold'
                         : 'hover:bg-slate-50'
@@ -809,29 +815,29 @@ export default function ErrorNotebookHubView({
                     title={`点击筛选错因为「${type}」的错题`}
                   >
                     <span className="text-slate-600 truncate max-w-[120px]">{type}</span>
-                    <span className="font-mono font-bold text-slate-800">{count} 题</span>
+                    <span className="font-mono font-bold text-slate-800 tabular-nums shrink-0">{count} 题</span>
                   </button>
                 ))}
             {(!stats || Object.keys(stats.errorTypeBreakdown).length === 0) && (
               <div className="text-[11px] text-slate-400">暂无错因分类数据</div>
             )}
           </div>
-          <div className="pt-2 border-t border-slate-100 flex items-center justify-between text-[11px]">
+          <div className="pt-2.5 mt-2 border-t border-slate-100 flex items-center justify-between gap-2 text-[11px]">
             <button
               onClick={handleSyncVault}
               disabled={syncing}
-              className="inline-flex items-center gap-1 text-indigo-600 hover:text-indigo-700 font-medium cursor-pointer"
+              className="inline-flex items-center gap-1 text-indigo-600 hover:text-indigo-700 font-medium cursor-pointer whitespace-nowrap"
             >
-              <RefreshCw className={`w-3 h-3 ${syncing ? 'animate-spin' : ''}`} />
+              <RefreshCw className={`w-3 h-3 shrink-0 ${syncing ? 'animate-spin' : ''}`} />
               <span>{syncing ? '正在扫描...' : '扫描同步知识库'}</span>
             </button>
-            <span className="text-[10px] text-slate-400">点击错因可快筛</span>
+            <span className="text-[10px] text-slate-400 whitespace-nowrap">点击错因可快筛</span>
           </div>
         </div>
       </div>
 
       {/* ── 模块 2：核心攻克指挥台 (Action Command Bar) ── */}
-      <div className="bento-card rounded-2xl border border-neutral-200/85 bg-white p-3.5 sm:p-4 shadow-xs flex flex-wrap items-center justify-between gap-3">
+      <div className="bento-card rounded-2xl border border-neutral-200/85 bg-white p-3.5 sm:p-4 shadow-xs flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3">
         <div className="flex flex-wrap items-center gap-2">
           {/* 一键今日错题重测 */}
           <button
@@ -841,10 +847,10 @@ export default function ErrorNotebookHubView({
               handleLaunchRetest(dueOrActive.slice(0, 15), '⚡ 今日待攻克错题突击卷')
             }}
             disabled={activeCount === 0}
-            className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold bg-neutral-900 hover:bg-black text-white shadow-xs active:scale-95 transition-all cursor-pointer disabled:opacity-50"
+            className="h-9 px-3.5 rounded-xl text-xs font-bold bg-neutral-900 hover:bg-black text-white shadow-xs active:scale-95 transition-all cursor-pointer disabled:opacity-50 inline-flex items-center justify-center gap-1.5 whitespace-nowrap leading-none"
           >
-            <Play className="w-4 h-4 text-amber-400 fill-amber-400" />
-            <span>⚡ 今日错题重测 (前 15 题)</span>
+            <Play className="w-3.5 h-3.5 text-amber-400 fill-amber-400 shrink-0" />
+            <span className="tabular-nums">今日错题重测 (前 15 题)</span>
           </button>
 
           {/* 筛选组卷重做 */}
@@ -852,21 +858,21 @@ export default function ErrorNotebookHubView({
             type="button"
             onClick={() => handleLaunchRetest(filteredErrors, '🎯 专项筛选错题攻克卷')}
             disabled={filteredErrors.length === 0}
-            className="inline-flex items-center gap-2 px-3.5 py-2.5 rounded-xl text-xs sm:text-sm font-bold bg-indigo-50 text-indigo-700 border border-indigo-200 hover:bg-indigo-100 active:scale-95 transition-all cursor-pointer disabled:opacity-50"
+            className="h-9 px-3.5 rounded-xl text-xs font-bold bg-indigo-50 text-indigo-700 border border-indigo-200 hover:bg-indigo-100 active:scale-95 transition-all cursor-pointer disabled:opacity-50 inline-flex items-center justify-center gap-1.5 whitespace-nowrap leading-none"
           >
-            <RotateCcw className="w-4 h-4 text-indigo-600" />
-            <span>🎯 组装重测卷 ({filteredErrors.length} 题)</span>
+            <RotateCcw className="w-3.5 h-3.5 text-indigo-600 shrink-0" />
+            <span className="tabular-nums">组装重测卷 ({filteredErrors.length} 题)</span>
           </button>
 
           {/* 手动 / AI 快捷录入新错题 */}
           <button
             type="button"
             onClick={() => setAddModalOpen(true)}
-            className="inline-flex items-center gap-1.5 px-3 py-2.5 rounded-xl text-xs font-bold text-rose-700 bg-rose-50 border border-rose-200 hover:bg-rose-100 active:scale-95 transition-all cursor-pointer"
+            className="h-9 px-3.5 rounded-xl text-xs font-bold text-rose-700 bg-rose-50 border border-rose-200 hover:bg-rose-100 active:scale-95 transition-all cursor-pointer inline-flex items-center justify-center gap-1.5 whitespace-nowrap leading-none"
             title="录入纸质练习册或外部截取的错题，支持 AI 一键解析提炼"
           >
-            <Plus className="w-4 h-4 text-rose-600" />
-            <span>➕ 录入新错题</span>
+            <Plus className="w-3.5 h-3.5 text-rose-600 shrink-0" />
+            <span>录入新错题</span>
           </button>
 
           {/* 打印排版导出 */}
@@ -874,11 +880,11 @@ export default function ErrorNotebookHubView({
             type="button"
             onClick={() => setPrintModalOpen(true)}
             disabled={filteredErrors.length === 0}
-            className="inline-flex items-center gap-1.5 px-3 py-2.5 rounded-xl text-xs font-semibold text-slate-700 bg-slate-50 border border-slate-200 hover:bg-slate-100 active:scale-95 transition-all cursor-pointer disabled:opacity-50"
+            className="h-9 px-3.5 rounded-xl text-xs font-semibold text-slate-700 bg-slate-50 border border-slate-200 hover:bg-slate-100 active:scale-95 transition-all cursor-pointer disabled:opacity-50 inline-flex items-center justify-center gap-1.5 whitespace-nowrap leading-none"
             title="生成排版美观的高清试卷或精讲错题集，支持离线打印或存为 PDF"
           >
-            <Printer className="w-3.5 h-3.5 text-slate-600" />
-            <span>🖨️ 打印刷题纸</span>
+            <Printer className="w-3.5 h-3.5 text-slate-600 shrink-0" />
+            <span>打印刷题纸</span>
           </button>
 
           {/* 导出 Markdown 清册 */}
@@ -886,44 +892,46 @@ export default function ErrorNotebookHubView({
             type="button"
             onClick={handleExportMarkdown}
             disabled={filteredErrors.length === 0}
-            className="inline-flex items-center gap-1.5 px-3 py-2.5 rounded-xl text-xs font-semibold text-slate-700 bg-slate-50 border border-slate-200 hover:bg-slate-100 active:scale-95 transition-all cursor-pointer disabled:opacity-50"
+            className="h-9 px-3.5 rounded-xl text-xs font-semibold text-slate-700 bg-slate-50 border border-slate-200 hover:bg-slate-100 active:scale-95 transition-all cursor-pointer disabled:opacity-50 inline-flex items-center justify-center gap-1.5 whitespace-nowrap leading-none"
             title="导出精编 Markdown 错题清册，方便离线归档或打印分享"
           >
-            <Download className="w-3.5 h-3.5 text-slate-600" />
+            <Download className="w-3.5 h-3.5 text-slate-600 shrink-0" />
             <span>导出 MD</span>
           </button>
         </div>
 
         {/* 快速视图控制 */}
-        <div className="flex flex-wrap items-center gap-2 text-xs">
+        <div className="flex flex-wrap items-center gap-2 text-xs shrink-0">
           <button
             type="button"
             onClick={() => {
               setBlindMode((v) => !v)
               setRevealedIds(new Set())
             }}
-            className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border font-semibold transition-all cursor-pointer ${
+            className={`h-9 px-3 rounded-xl border text-xs font-semibold transition-all cursor-pointer inline-flex items-center justify-center gap-1.5 whitespace-nowrap leading-none ${
               blindMode
                 ? 'bg-amber-100 text-amber-800 border-amber-300 shadow-2xs'
-                : 'bg-white text-slate-600 border-slate-200 hover:text-slate-900'
+                : 'bg-white text-slate-600 border-slate-200 hover:text-slate-900 hover:bg-slate-50'
             }`}
             title="开启后默认遮挡正确答案与错选标识，适合背题速刷检验记忆"
           >
-            {blindMode ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
+            {blindMode ? <EyeOff className="w-3.5 h-3.5 shrink-0" /> : <Eye className="w-3.5 h-3.5 shrink-0" />}
             <span>{blindMode ? '遮挡速刷中' : '遮挡速刷模式'}</span>
           </button>
 
           <button
+            type="button"
             onClick={handleToggleExpandAll}
-            className="text-slate-500 hover:text-slate-800 px-2 py-1.5 rounded-lg border border-slate-200 bg-white cursor-pointer"
+            className="h-9 px-3 rounded-xl border border-slate-200 bg-white text-xs font-semibold text-slate-600 hover:text-slate-900 hover:bg-slate-50 transition-colors cursor-pointer inline-flex items-center justify-center whitespace-nowrap leading-none"
           >
             {expandedCardIds.size === filteredErrors.length && filteredErrors.length > 0
               ? '折叠全部解析'
               : '展开全部解析'}
           </button>
           <button
+            type="button"
             onClick={handleToggleSelectAll}
-            className="text-slate-500 hover:text-slate-800 px-2 py-1.5 rounded-lg border border-slate-200 bg-white cursor-pointer"
+            className="h-9 px-3 rounded-xl border border-slate-200 bg-white text-xs font-semibold text-slate-600 hover:text-slate-900 hover:bg-slate-50 transition-colors cursor-pointer inline-flex items-center justify-center whitespace-nowrap leading-none"
           >
             {selectedIds.size === filteredErrors.length && filteredErrors.length > 0
               ? '取消全选'
@@ -933,96 +941,107 @@ export default function ErrorNotebookHubView({
       </div>
 
       {/* ── 模块 3：专业多维检索与筛选过滤矩阵 ── */}
-      <div className="bento-card rounded-2xl border border-neutral-200/85 bg-white p-4 shadow-xs space-y-3.5">
-        {/* 学科筛选 Pills */}
-        <div className="flex items-center gap-2 overflow-x-auto no-scrollbar pb-1">
-          <span className="text-xs font-bold text-slate-400 shrink-0 flex items-center gap-1">
-            <BookOpen className="w-3.5 h-3.5" /> 科目:
-          </span>
-          {visibleSubjects.map((subj) => {
-            const active = subjectFilter === subj
-            return (
+      <div className="bento-card rounded-2xl border border-neutral-200/85 bg-white p-4 shadow-xs space-y-3">
+        {/* 学科筛选 Pills 与专场隔离控制 */}
+        <div className="flex flex-wrap items-center justify-between gap-2.5">
+          <div className="flex flex-wrap items-center gap-1.5">
+            <span className="h-8 px-1 text-xs font-bold text-slate-500 shrink-0 inline-flex items-center gap-1.5 whitespace-nowrap leading-none">
+              <BookOpen className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+              <span>科目</span>
+            </span>
+            {visibleSubjects.map((subj) => {
+              const active = subjectFilter === subj
+              return (
+                <button
+                  key={subj}
+                  type="button"
+                  onClick={() => setSubjectFilter(subj)}
+                  className={`h-8 px-3 rounded-lg text-xs whitespace-nowrap transition-all cursor-pointer inline-flex items-center justify-center leading-none ${
+                    active
+                      ? 'bg-neutral-900 text-white font-bold shadow-xs'
+                      : 'bg-slate-50 text-slate-600 font-medium border border-slate-200/70 hover:bg-slate-100'
+                  }`}
+                >
+                  {subj}
+                </button>
+              )
+            })}
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2 shrink-0">
+            {workspaceDomain !== 'all' && (
               <button
-                key={subj}
                 type="button"
-                onClick={() => setSubjectFilter(subj)}
-                className={`px-3 py-1.5 rounded-xl text-xs font-medium whitespace-nowrap transition-all cursor-pointer ${
-                  active
-                    ? 'bg-neutral-900 text-white font-bold shadow-xs'
-                    : 'bg-slate-50 text-slate-600 border border-slate-200/70 hover:bg-slate-100'
+                onClick={() => {
+                  setScopeToWorkspace((v) => !v)
+                  setSubjectFilter('全部')
+                }}
+                className={`h-8 px-3 rounded-lg text-xs font-semibold whitespace-nowrap border transition-all cursor-pointer inline-flex items-center justify-center leading-none ${
+                  scopeToWorkspace
+                    ? 'bg-indigo-50 text-indigo-700 border-indigo-200/80 hover:bg-indigo-100'
+                    : 'bg-slate-100 text-slate-600 border-slate-200 hover:bg-slate-200/70'
                 }`}
+                title="切换仅看当前工作区学科错题或查看全部学科错题"
               >
-                {subj}
+                {scopeToWorkspace
+                  ? workspaceDomain === 'cs_408'
+                    ? '仅看 408 · 点此看全部'
+                    : '仅看数学 · 点此看全部'
+                  : '当前看全部错题 · 点此隔离'}
               </button>
-            )
-          })}
-          {workspaceDomain !== 'all' && (
-            <button
-              type="button"
-              onClick={() => {
-                setScopeToWorkspace((v) => !v)
-                setSubjectFilter('全部')
-              }}
-              className={`px-2.5 py-1.5 rounded-xl text-xs font-semibold whitespace-nowrap border transition-all cursor-pointer shrink-0 ${
-                scopeToWorkspace
-                  ? 'bg-indigo-50 text-indigo-700 border-indigo-200/80 hover:bg-indigo-100'
-                  : 'bg-slate-100 text-slate-600 border-slate-200 hover:bg-slate-200/70'
-              }`}
-              title="切换仅看当前工作区学科错题或查看全部学科错题"
-            >
-              {scopeToWorkspace
-                ? workspaceDomain === 'cs_408'
-                  ? '仅看 408 · 点此看全部'
-                  : '仅看数学 · 点此看全部'
-                : '当前看全部错题 · 点此隔离'}
-            </button>
-          )}
-          {['全部', '高等数学', '线性代数', '概率统计'].includes(subjectFilter) &&
-            (!scopeToWorkspace || workspaceDomain !== 'cs_408') && (
-            <select
-              value={mathTypeFilter}
-              onChange={(e) => setMathTypeFilter(e.target.value)}
-              className="ml-auto px-2.5 py-1.5 rounded-xl text-xs font-semibold border border-sky-200 bg-sky-50/80 text-sky-800 shrink-0"
-              aria-label="按数学题型归类筛选"
-            >
-              <option value="全部">📐 数学按题型归类（全部）</option>
-              {MATH_PROBLEM_TYPES.map((tp) => (
-                <option key={tp} value={tp}>
-                  {tp}
-                </option>
-              ))}
-            </select>
-          )}
+            )}
+            {['全部', '高等数学', '线性代数', '概率统计'].includes(subjectFilter) &&
+              (!scopeToWorkspace || workspaceDomain !== 'cs_408') && (
+              <select
+                value={mathTypeFilter}
+                onChange={(e) => setMathTypeFilter(e.target.value)}
+                className="h-8 px-2.5 rounded-lg text-xs font-semibold border border-sky-200 bg-sky-50/80 text-sky-800 outline-none focus:border-sky-400 cursor-pointer"
+                aria-label="按数学题型归类筛选"
+              >
+                <option value="全部">数学题型（全部）</option>
+                {MATH_PROBLEM_TYPES.map((tp) => (
+                  <option key={tp} value={tp}>
+                    {tp}
+                  </option>
+                ))}
+              </select>
+            )}
+          </div>
         </div>
 
-        {/* 状态与错因混合筛选栏 */}
-        <div className="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-slate-100">
+        {/* 状态、错因、排序与搜索混合栏（严格统一 h-9 等高齐平） */}
+        <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-2.5 pt-3 border-t border-slate-100">
           <div className="flex flex-wrap items-center gap-2">
-            {/* 掌握度状态 */}
-            <div className="inline-flex rounded-xl p-1 bg-slate-100 border border-slate-200/80 text-xs">
+            {/* 掌握度状态分段器 */}
+            <div className="h-9 p-1 rounded-xl bg-slate-100 border border-slate-200/80 inline-flex items-center gap-0.5">
               <button
+                type="button"
                 onClick={() => setStatusFilter('active')}
-                className={`px-3 py-1 rounded-lg font-bold transition-all cursor-pointer ${
+                className={`h-7 px-3 rounded-lg text-xs font-bold transition-all cursor-pointer inline-flex items-center justify-center gap-1 whitespace-nowrap leading-none tabular-nums ${
                   statusFilter === 'active'
                     ? 'bg-white text-rose-600 shadow-xs'
                     : 'text-slate-600 hover:text-slate-900'
                 }`}
               >
-                🔥 待攻克 ({activeCount})
+                <Flame className="w-3 h-3 shrink-0" />
+                <span>待攻克 ({activeCount})</span>
               </button>
               <button
+                type="button"
                 onClick={() => setStatusFilter('mastered')}
-                className={`px-3 py-1 rounded-lg font-bold transition-all cursor-pointer ${
+                className={`h-7 px-3 rounded-lg text-xs font-bold transition-all cursor-pointer inline-flex items-center justify-center gap-1 whitespace-nowrap leading-none tabular-nums ${
                   statusFilter === 'mastered'
                     ? 'bg-white text-emerald-600 shadow-xs'
                     : 'text-slate-600 hover:text-slate-900'
                 }`}
               >
-                ✅ 已斩杀 ({masteredCount})
+                <CheckCircle2 className="w-3 h-3 shrink-0" />
+                <span>已斩杀 ({masteredCount})</span>
               </button>
               <button
+                type="button"
                 onClick={() => setStatusFilter('all')}
-                className={`px-3 py-1 rounded-lg font-bold transition-all cursor-pointer ${
+                className={`h-7 px-3 rounded-lg text-xs font-bold transition-all cursor-pointer inline-flex items-center justify-center whitespace-nowrap leading-none tabular-nums ${
                   statusFilter === 'all'
                     ? 'bg-white text-slate-900 shadow-xs'
                     : 'text-slate-600 hover:text-slate-900'
@@ -1032,13 +1051,14 @@ export default function ErrorNotebookHubView({
               </button>
             </div>
 
-            {/* 错因下拉筛选 */}
-            <div className="flex items-center gap-1.5 text-xs">
-              <Tag className="w-3.5 h-3.5 text-slate-400" />
+            {/* 错因下拉筛选（图标内嵌等高胶囊） */}
+            <div className="h-9 px-3 rounded-xl bg-slate-50 border border-slate-200 focus-within:border-indigo-400 focus-within:bg-white inline-flex items-center gap-1.5 transition-colors">
+              <Tag className="w-3.5 h-3.5 text-slate-400 shrink-0" />
               <select
                 value={errorTypeFilter}
                 onChange={(e) => setErrorTypeFilter(e.target.value)}
-                className="bg-slate-50 border border-slate-200 rounded-xl px-2.5 py-1.5 text-slate-700 outline-none focus:border-indigo-400 cursor-pointer"
+                className="h-full bg-transparent text-xs font-medium text-slate-700 outline-none cursor-pointer pr-1"
+                aria-label="按错因分类筛选"
               >
                 {ERROR_REASON_OPTIONS.map((opt) => (
                   <option key={opt} value={opt}>
@@ -1048,13 +1068,14 @@ export default function ErrorNotebookHubView({
               </select>
             </div>
 
-            {/* 排序方式 */}
-            <div className="flex items-center gap-1.5 text-xs">
-              <ArrowUpDown className="w-3.5 h-3.5 text-slate-400" />
+            {/* 排序方式（图标内嵌等高胶囊） */}
+            <div className="h-9 px-3 rounded-xl bg-slate-50 border border-slate-200 focus-within:border-indigo-400 focus-within:bg-white inline-flex items-center gap-1.5 transition-colors">
+              <ArrowUpDown className="w-3.5 h-3.5 text-slate-400 shrink-0" />
               <select
                 value={sortBy}
                 onChange={(e) => setSortBy(e.target.value as any)}
-                className="bg-slate-50 border border-slate-200 rounded-xl px-2.5 py-1.5 text-slate-700 outline-none focus:border-indigo-400 cursor-pointer"
+                className="h-full bg-transparent text-xs font-medium text-slate-700 outline-none cursor-pointer pr-1"
+                aria-label="错题排序方式"
               >
                 <option value="date_desc">最近错题优先</option>
                 <option value="date_asc">最早错题优先</option>
@@ -1063,20 +1084,22 @@ export default function ErrorNotebookHubView({
             </div>
           </div>
 
-          {/* 实时搜索 */}
-          <div className="relative w-full sm:w-64">
-            <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+          {/* 实时搜索（严格 h-9 等高） */}
+          <div className="relative w-full lg:w-64 shrink-0">
+            <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
             <input
               type="text"
               value={searchKw}
               onChange={(e) => setSearchKw(e.target.value)}
               placeholder="搜索题干、考点、反思心得..."
-              className="w-full text-xs bg-slate-50 border border-slate-200 rounded-xl pl-8 pr-3 py-1.5 text-slate-800 placeholder:text-slate-400 outline-none focus:border-indigo-400 transition-colors"
+              className="w-full h-9 text-xs bg-slate-50 border border-slate-200 rounded-xl pl-8 pr-7 text-slate-800 placeholder:text-slate-400 outline-none focus:border-indigo-400 focus:bg-white transition-colors"
             />
             {searchKw && (
               <button
+                type="button"
                 onClick={() => setSearchKw('')}
-                className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600"
+                className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 cursor-pointer"
+                aria-label="清空搜索"
               >
                 <X className="w-3 h-3" />
               </button>
@@ -1206,7 +1229,7 @@ export default function ErrorNotebookHubView({
               >
                 {/* 卡片头部 */}
                 <div className="p-4 sm:p-5 pb-3 border-b border-slate-100 flex flex-wrap items-center justify-between gap-2.5">
-                  <div className="flex items-center gap-2.5 flex-wrap">
+                  <div className="flex items-center gap-2 flex-wrap">
                     {/* 勾选框 */}
                     <input
                       type="checkbox"
@@ -1217,29 +1240,29 @@ export default function ErrorNotebookHubView({
                         else next.delete(item.id)
                         setSelectedIds(next)
                       }}
-                      className="w-4 h-4 rounded text-indigo-600 focus:ring-indigo-500 cursor-pointer"
+                      className="w-4 h-4 rounded text-indigo-600 focus:ring-indigo-500 cursor-pointer shrink-0"
                     />
 
                     {/* 序号与学科 */}
-                    <span className="text-xs font-mono font-bold text-slate-400">
+                    <span className="text-xs font-mono font-bold text-slate-400 tabular-nums leading-none">
                       #{idx + 1}
                     </span>
-                    <span className="text-xs font-bold px-2 py-0.5 rounded-lg bg-slate-100 text-slate-700 border border-slate-200/80">
+                    <span className="h-6 px-2 rounded-lg bg-slate-100 text-slate-700 border border-slate-200/80 text-xs font-bold inline-flex items-center whitespace-nowrap leading-none">
                       {item.subject}
                     </span>
                     {item.chapter && (
-                      <span className="text-[11px] text-slate-500 truncate max-w-[180px]">
+                      <span className="h-6 text-[11px] text-slate-500 truncate max-w-[180px] inline-flex items-center leading-none">
                         {item.chapter}
                       </span>
                     )}
 
                     {/* 错因分类可原地切换胶囊 */}
-                    <div className="inline-flex items-center gap-1 text-[11px] font-semibold px-2 py-0.5 rounded-lg bg-rose-50 text-rose-600 border border-rose-200">
+                    <div className="h-6 px-2 rounded-lg bg-rose-50 text-rose-600 border border-rose-200 text-[11px] font-semibold inline-flex items-center gap-1 leading-none">
                       <Tag className="w-3 h-3 shrink-0" />
                       <select
                         value={item.errorType || '概念不清'}
                         onChange={(e) => handleChangeErrorType(item, e.target.value)}
-                        className="bg-transparent outline-none cursor-pointer font-semibold text-rose-600"
+                        className="bg-transparent outline-none cursor-pointer font-semibold text-rose-600 leading-none"
                         title="点击即可重新归因本题错因"
                       >
                         {ERROR_REASON_OPTIONS.filter((r) => r !== '全部').map((r) => (
@@ -1252,22 +1275,25 @@ export default function ErrorNotebookHubView({
 
                     {/* 状态指示 */}
                     {isMastered ? (
-                      <span className="inline-flex items-center gap-1 text-[11px] font-bold px-2 py-0.5 rounded-lg bg-emerald-100 text-emerald-700">
-                        <CheckCircle2 className="w-3 h-3" /> 已斩杀掌握
+                      <span className="h-6 px-2 rounded-lg bg-emerald-100 text-emerald-700 text-[11px] font-bold inline-flex items-center gap-1 whitespace-nowrap leading-none">
+                        <CheckCircle2 className="w-3 h-3 shrink-0" />
+                        <span>已斩杀掌握</span>
                       </span>
                     ) : (
-                      <span className="inline-flex items-center gap-1 text-[11px] font-bold px-2 py-0.5 rounded-lg bg-amber-100 text-amber-700">
-                        <Flame className="w-3 h-3 text-amber-600" /> 待攻克
+                      <span className="h-6 px-2 rounded-lg bg-amber-100 text-amber-700 text-[11px] font-bold inline-flex items-center gap-1 whitespace-nowrap leading-none">
+                        <Flame className="w-3 h-3 text-amber-600 shrink-0" />
+                        <span>待攻克</span>
                       </span>
                     )}
                   </div>
 
-                  <div className="flex items-center gap-2 text-xs text-slate-400">
-                    <span className="flex items-center gap-1 text-[11px]">
-                      <Calendar className="w-3 h-3" /> {item.createdAt}
+                  <div className="flex items-center gap-2 text-xs text-slate-400 shrink-0">
+                    <span className="inline-flex items-center gap-1 text-[11px] font-mono tabular-nums whitespace-nowrap leading-none">
+                      <Calendar className="w-3 h-3 shrink-0" />
+                      <span>{item.createdAt}</span>
                     </span>
                     {item.sm2 && item.sm2.reviewCount > 0 && (
-                      <span className="text-[11px] font-mono px-1.5 py-0.5 rounded bg-slate-100 text-slate-600">
+                      <span className="h-5 px-1.5 rounded bg-slate-100 text-slate-600 text-[11px] font-mono tabular-nums inline-flex items-center whitespace-nowrap leading-none">
                         复盘 {item.sm2.reviewCount} 次
                       </span>
                     )}

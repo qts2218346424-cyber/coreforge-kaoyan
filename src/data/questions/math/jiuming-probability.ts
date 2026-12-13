@@ -159,7 +159,7 @@ export const jiumingProbabilityQuestions: UnifiedQuestion[] = [
     "explanation": "首先，由 $ABC \\subset AB$ 及概率的非负性与单调性，得 $0 \\le P(ABC) \\le P(AB) = 0$，故 $P(ABC) = 0$。\n（1）至少一个发生：\n$$P(A\\cup B\\cup C) = P(A)+P(B)+P(C)-P(AB)-P(AC)-P(BC)+P(ABC) = \\frac{3}{4} - 0 - \\frac{1}{12} - \\frac{1}{12} + 0 = \\frac{7}{12}$$\n（2）至少两个发生，即事件 $AB\\cup AC\\cup BC$：\n$$P(AB\\cup AC\\cup BC) = P(AB)+P(AC)+P(BC)-2P(ABC) = 0 + \\frac{1}{12} + \\frac{1}{12} - 0 = \\frac{1}{6}$$\n（3）恰好一个发生 $=$ 至少一个发生 $-$ 至少两个发生：\n$$\\frac{7}{12} - \\frac{1}{6} = \\frac{5}{12}$$\n（4）恰好两个发生 $=$ 至少两个发生 $-$ 三个都发生：\n$$\\frac{1}{6} - P(ABC) = \\frac{1}{6} - 0 = \\frac{1}{6}$$\n（5）全不发生 $=$ $1 -$ 至少一个发生：\n$$P(\\bar{A}\\bar{B}\\bar{C}) = 1 - P(A\\cup B\\cup C) = 1 - \\frac{7}{12} = \\frac{5}{12}$$\n（6）最多发生一个 $=$ $1 -$ 至少发生两个：\n$$1 - \\frac{1}{6} = \\frac{5}{6}$$",
     "steps": [
       "利用包含关系 $ABC \\subset AB$ 与 $P(AB)=0$ 推出 $P(ABC)=0$",
-      "应用三事件加法公式求至少一个发生的概率（$\frac{7}{12}$）与至少两个发生的概率（$\frac{1}{6}$）",
+      "应用三事件加法公式求至少一个发生的概率（$\\frac{7}{12}$）与至少两个发生的概率（$\\frac{1}{6}$）",
       "利用事件集合的互包含差关系依次求出恰好一个、恰好两个、全不发生及最多发生一个的概率"
     ],
     "keyPoints": [

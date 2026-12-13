@@ -6593,9 +6593,9 @@ export const MATURE_REAL_EXAM_QUESTIONS: UnifiedQuestion[] = [
       "数一"
     ],
     "type": "blank",
-    "question": "【2012 考研数学一真题 · 第 14 题】\n设 $A, B, C$ 是随机事件， $A$ 与 $C$ 互不相容， $P(AB) = \\frac{1}{2}, P(C) = \\frac{1}{3}$ ，则 $P(AB \\mid \\overline{C}) =$ ______.\n\n# 三、解答题（本题共9小题，共94分，解答应写出文字说明、证明过程或演算步骤）",
+    "question": "【2012 考研数学一真题 · 第 14 题】\n设 $A, B, C$ 是随机事件， $A$ 与 $C$ 互不相容， $P(AB) = \\frac{1}{2}, P(C) = \\frac{1}{3}$ ，则 $P(AB \\mid \\overline{C}) =$ ______.",
     "correctAnswer": "$\\frac{3}{4}$ ",
-    "explanation": "(14)【答案】 $\\frac{3}{4}$ .\n\n【解】 因为 $A, C$ 互不相容，所以\n\n$$\nP (A B \\mid \\bar {C}) = \\frac {P (A B \\bar {C})}{P (\\bar {C})} = \\frac {P (A B) - P (A B C)}{1 - P (C)} = \\frac {P (A B)}{1 - P (C)} = \\frac {3}{4}.\n$$\n\n# 三、解答题",
+    "explanation": "(14)【答案】 $\\frac{3}{4}$ .\n\n【解】 因为 $A, C$ 互不相容，所以\n\n$$\nP (A B \\mid \\bar {C}) = \\frac {P (A B \\bar {C})}{P (\\bar {C})} = \\frac {P (A B) - P (A B C)}{1 - P (C)} = \\frac {P (A B)}{1 - P (C)} = \\frac {3}{4}.\n$$",
     "difficulty": "中等",
     "keyPoints": [
       "概率论与数理统计真题",

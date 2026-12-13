@@ -363,7 +363,7 @@ export default function Dashboard() {
           <span>当前激活：<strong>408 统考舱</strong> — 已就绪 {qCounts.cs} 道真题演练与算法推演</span>
         </>
       ),
-      actionPrimary: '/quiz?domain=cs_408',
+      actionPrimary: '/cs408',
       actionPrimaryLabel: '开始 408 真题训练',
       actionSecondary: '/study',
       actionSecondaryLabel: '查阅专业课讲义',
@@ -377,7 +377,7 @@ export default function Dashboard() {
           <span>当前激活：<strong>考研数学舱</strong> — KaTeX 学术级公式排版与步骤推导（{qCounts.math} 题）</span>
         </>
       ),
-      actionPrimary: '/quiz?domain=math',
+      actionPrimary: '/math',
       actionPrimaryLabel: '开始数学高频冲刺',
       actionSecondary: '/chat',
       actionSecondaryLabel: 'AI 严谨公式分步推导',
@@ -918,7 +918,7 @@ export default function Dashboard() {
                 看讲义
               </Link>
               <Link
-                to="/quiz?domain=cs_408"
+                to="/cs408"
                 className={`h-8 flex-1 justify-center px-3 text-xs whitespace-nowrap font-semibold rounded-xl inline-flex items-center gap-1 transition-all active:scale-[0.98] ${
                   isVibrant
                     ? 'bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 text-white shadow-sm shadow-blue-500/25'
@@ -1003,7 +1003,7 @@ export default function Dashboard() {
                 公式答疑
               </Link>
               <Link
-                to="/quiz?domain=math"
+                to="/math"
                 className={`h-8 flex-1 justify-center px-3 text-xs whitespace-nowrap font-semibold rounded-xl inline-flex items-center gap-1 transition-all active:scale-[0.98] ${
                   isVibrant
                     ? 'bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-700 hover:to-indigo-700 text-white shadow-sm shadow-purple-500/25'

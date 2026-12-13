@@ -2308,4 +2308,56 @@ Li Ming
       }
     }
   })
+
+  it('mathSanitizer: 自动还原被误转义控制字符的 LaTeX 命令并保护 \\text/\\mathrm 文本块', async () => {
+    const sanitizer = await import('../../src/utils/mathSanitizer.js')
+
+    // 1. \f, \b, \t, \r 误转义控制字符自愈（注意 \f=0x0c, \b=0x08, \t=0x09, \r=0x0d）
+    const broken = '\x0crac{1}{2} + \x08eta_1 \x09imes \x09heta + \x0dho_0 \r\n换行'
+    const healed = sanitizer.healEscapedLatexControlChars(broken)
+    assert.ok(healed.includes('\\frac{1}{2}'))
+    assert.ok(healed.includes('\\beta_1'))
+    assert.ok(healed.includes('\\times \\theta'))
+    assert.ok(healed.includes('\\rho_0'))
+    const broken2 = '1 \x09o 2, \x09heta = \x0crac{\x08eta}{\x0dho}, \x0dight)'
+    const healed2 = sanitizer.healEscapedLatexControlChars(broken2)
+    assert.equal(healed2, '1 \\to 2, \\theta = \\frac{\\beta}{\\rho}, \\right)')
+    assert.ok(healed.endsWith('\r\n换行'))
+
+    // 2. 自动补全裸数学符号反斜杠，但绝不误改 \text{...} / \mathrm{...} 内部词
+    const rawMath = 'chi^2(n) + pi \\text{sum of times} + \\mathrm{div}'
+    const fixedMath = sanitizer.fixBareLatexCommands(rawMath)
+    assert.equal(fixedMath, '\\chi^2(n) + \\pi \\text{sum of times} + \\mathrm{div}')
+  })
+
+  it('非真题题库扩充与题源分级校验', async () => {
+    const csPrac = (await import('../../src/data/questions/cs408-practice-bank.js')).cs408PracticeQuestions
+    const mathPrac = (await import('../../src/data/questions/math/practice-training-bank.js')).mathPracticeTrainingQuestions
+    const topicsMod = await import('../../src/features/quiz/utils/questionTopics.js')
+
+    assert.equal(csPrac.length, 60)
+    const csIds = new Set<string>()
+    for (const q of csPrac) {
+      assert.ok(!csIds.has(q.id), `重复题目 ID: ${q.id}`)
+      csIds.add(q.id)
+      const blob = `${q.question}\n${q.explanation}\n${Object.values(q.options).join('\n')}`
+      assert.equal(/[\x08\x0c\r]/.test(blob), false, `408 非真题含未转义控制字符: ${q.id}`)
+      const converted = topicsMod.convertCsQuestion(q)
+      assert.notEqual(converted.sourceKind, 'real', `408 非真题被误分类为真题: ${q.id}`)
+    }
+
+    assert.equal(mathPrac.length, 48)
+    const mathIds = new Set<string>()
+    const typesSeen = new Set<string>()
+    for (const q of mathPrac) {
+      assert.ok(!mathIds.has(q.id), `重复题目 ID: ${q.id}`)
+      mathIds.add(q.id)
+      typesSeen.add(q.type)
+      const blob = `${q.question}\n${q.explanation}\n${(q.options || []).join('\n')}\n${(q.steps || []).join('\n')}`
+      assert.equal(/[\x08\x0c\r]/.test(blob), false, `数学非真题含未转义控制字符: ${q.id}`)
+      const converted = topicsMod.convertMathQuestion(q)
+      assert.notEqual(converted.sourceKind, 'real', `数学非真题被误分类为真题: ${q.id}`)
+    }
+    assert.ok(typesSeen.has('choice') && typesSeen.has('blank') && typesSeen.has('analysis'))
+  })
 })

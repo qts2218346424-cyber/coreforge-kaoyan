@@ -191,9 +191,9 @@ export const tcpCongestionCourseware: InteractiveCoursewareItem = {
 
     <div class="tip-card">
       <b>💡 408 考场真题秒杀规律：</b><br>
-      1. <b>慢开始翻倍</b>：$1 \to 2 \to 4 \to 8 \dots$ 直至达到 $ssthresh$；<br>
-      2. <b>超时重传是断崖</b>：$ssthresh = \lfloor cwnd/2 \rfloor$，$cwnd$ <b>重置为 1</b>，重新从慢开始起步；<br>
-      3. <b>3 个重复 ACK 是滑梯</b>：$ssthresh = \lfloor cwnd/2 \rfloor$，$cwnd = ssthresh$，直接进入<b>拥塞避免</b>（线性加法增大），不需要降为 1！
+      1. <b>慢开始翻倍</b>：<b>1 → 2 → 4 → 8 …</b> 直至达到 <i>ssthresh</i>；<br>
+      2. <b>超时重传是断崖</b>：<i>ssthresh</i> = ⌊<i>cwnd</i> / 2⌋，<i>cwnd</i> <b>重置为 1</b>，重新从慢开始起步；<br>
+      3. <b>3 个重复 ACK 是滑梯</b>：<i>ssthresh</i> = ⌊<i>cwnd</i> / 2⌋，<i>cwnd</i> = <i>ssthresh</i>，直接进入<b>拥塞避免</b>（线性加法增大），不需要降为 1！
     </div>
   </div>
 

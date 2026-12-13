@@ -5,20 +5,23 @@ export { computerOrganizationQuestions } from './computer-organization'
 export { operatingSystemQuestions } from './operating-systems'
 export { computerNetworkQuestions } from './computer-networks'
 export { cs408ClassicQuestions } from './cs408-classic'
+export { cs408PracticeQuestions } from './cs408-practice-bank'
 
 import { dataStructureQuestions } from './data-structures'
 import { computerOrganizationQuestions } from './computer-organization'
 import { operatingSystemQuestions } from './operating-systems'
 import { computerNetworkQuestions } from './computer-networks'
 import { cs408ClassicQuestions } from './cs408-classic'
+import { cs408PracticeQuestions } from './cs408-practice-bank'
 
-/** 408 考研全部题库，包含四门科目的所有题目 */
+/** 408 考研全部题库，包含四门科目的历年真题、精选夯基与分层模拟训练 */
 export const QUESTION_BANK = [
   ...dataStructureQuestions,
   ...computerOrganizationQuestions,
   ...operatingSystemQuestions,
   ...computerNetworkQuestions,
   ...cs408ClassicQuestions,
+  ...cs408PracticeQuestions,
 ] as const
 
 /** 按科目获取题目 */
@@ -39,6 +42,6 @@ export function getQuestionsByTag(tag: string) {
 /** 获取随机 N 道题目 */
 export function getRandomQuestions(count: number, subject?: '数据结构' | '计算机组成原理' | '操作系统' | '计算机网络') {
   const pool = subject ? getQuestionsBySubject(subject) : QUESTION_BANK
-  const shuffled = pool.toSorted(() => Math.random() - 0.5)
+  const shuffled = [...pool].sort(() => Math.random() - 0.5)
   return shuffled.slice(0, count)
 }

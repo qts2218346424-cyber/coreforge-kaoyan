@@ -961,7 +961,7 @@ export const cs408ClassicQuestions: QuizQuestion[] = [
       D: '512 B',
     },
     answer: 'B',
-    explanation: '单程传播时延 $\\tau = 1000 / (2 \\times 10^8) = 5\\text{ }\mu\\text{s}$，争用期 $2\\tau = 10\\text{ }\mu\\text{s}$。最小帧长 $= \\text{发送速率} \\times 2\\tau = 100\\text{ Mbps} \\times 10\\text{ }\mu\\text{s} = 1000\\text{ bit} = 125\\text{ B}$。A 是传统 10M 以太网 51.2us 的 64B 标准值；C、D 算错。',
+    explanation: '单程传播时延 $\\tau = 1000 / (2 \\times 10^8) = 5\\text{ }\\mu\\text{s}$，争用期 $2\\tau = 10\\text{ }\\mu\\text{s}$。最小帧长 $= \\text{发送速率} \\times 2\\tau = 100\\text{ Mbps} \\times 10\\text{ }\\mu\\text{s} = 1000\\text{ bit} = 125\\text{ B}$。A 是传统 10M 以太网 51.2us 的 64B 标准值；C、D 算错。',
     tags: ['CSMA/CD', '最小帧长'],
   },
   {

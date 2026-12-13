@@ -159,6 +159,10 @@ import {
   hasValidWikilinksLoaded,
   resolveValidWikilink,
 } from '../services/api'
+import {
+  fixBareLatexCommands,
+  healEscapedLatexControlChars,
+} from '../utils/mathSanitizer'
 
 const LATEX_CMD_DOUBLE_BS_RE = /\\\\(?=(?:frac|dfrac|tfrac|cfrac|int|iint|iiint|oint|lim|sum|prod|sqrt|sin|cos|tan|cot|sec|csc|arcsin|arccos|arctan|ln|log|exp|alpha|beta|gamma|delta|epsilon|varepsilon|zeta|eta|theta|vartheta|iota|kappa|lambda|mu|nu|xi|pi|rho|sigma|tau|upsilon|phi|varphi|chi|psi|omega|Gamma|Delta|Theta|Lambda|Xi|Pi|Sigma|Upsilon|Phi|Psi|Omega|infty|partial|nabla|cdot|cdots|ldots|vdots|ddots|times|div|pm|mp|le|ge|leq|geq|ne|neq|approx|equiv|sim|simeq|cong|propto|to|rightarrow|leftarrow|Rightarrow|Leftarrow|leftrightarrow|Leftrightarrow|mapsto|in|notin|subset|subseteq|cup|cap|setminus|emptyset|forall|exists|neg|land|lor|left|right|big|Big|bigg|Bigg|text|textrm|textbf|mathrm|mathbf|boldsymbol|mathit|mathcal|mathbb|vec|hat|bar|tilde|overline|underline|overbrace|underbrace|begin|end|binom|choose|det|dim|gcd|hom|ker|max|min|sup|inf|arg|deg|mod|pmod|operatorname|quad|qquad|,)\b)/g
 
@@ -274,13 +278,15 @@ function normalizeMathSegments(text: string): string {
           return body ? '$' + body + '$' : ''
         })
 
-      // 3) 修复跨行 $$...$$ 块级公式内部多余双反斜杠命令及前后独立成行
+      // 3) 修复跨行 $$...$$ 块级公式内部控制字符、多余双反斜杠命令及前后独立成行
       s = s.replace(/\$\$([\s\S]*?)\$\$/g, (_m, inner) => {
-        const cleaned = String(inner || '').replace(LATEX_CMD_DOUBLE_BS_RE, '\\').trim()
+        const cleaned = healEscapedLatexControlChars(String(inner || ''))
+          .replace(LATEX_CMD_DOUBLE_BS_RE, '\\')
+          .trim()
         return '\n$$\n' + cleaned + '\n$$\n'
       })
 
-      // 4) 逐行修复行内 $...$ 内侧多余空格与命令前多余双反斜杠
+      // 4) 逐行修复行内 $...$ 内侧多余空格、控制字符自愈与命令前多余双反斜杠
       s = s
         .split('\n')
         .map((line) => {
@@ -298,11 +304,8 @@ function normalizeMathSegments(text: string): string {
                 return full
               }
             }
-            // 自动修正常见丢失反斜杠的 LaTeX 统计/微积分符号（如 chi^2, dots, sum, sqrt 等）
-            let autoFixed = trimmed.replace(
-              /(?<!\\)\b(chi|sim|dots|sum|prod|sqrt|mu|sigma|alpha|beta|gamma|delta|lambda|theta|omega|pi|infty|partial|subset|cup|cap|times|div|pm|leq|geq|neq|approx|equiv)\b/g,
-              '\\$1'
-            )
+            // 自愈误转义控制字符，并在保护 \text/\mathrm/\operatorname 的前提下修正常见丢失反斜杠的符号
+            let autoFixed = fixBareLatexCommands(healEscapedLatexControlChars(trimmed))
             // 修复括弧不平衡（如 D(\chi^2(n)] -> D[\chi^2(n)]）
             if (autoFixed.includes('(') && autoFixed.includes(']') && !autoFixed.includes('[')) {
               autoFixed = autoFixed.replace(/\(/g, '[').replace(/\)/g, ']')
@@ -954,13 +957,13 @@ function ThinkingAccordion({
 
           <ReactMarkdown
 
-            remarkPlugins={[remarkGfm, remarkMath]}
+            remarkPlugins={REMARK_PLUGINS}
 
-            rehypePlugins={[rehypeHighlight, rehypeKatex]}
+            rehypePlugins={REHYPE_PLUGINS}
 
           >
 
-            {thinking}
+            {normalizeMathSegments(thinking)}
 
           </ReactMarkdown>
 

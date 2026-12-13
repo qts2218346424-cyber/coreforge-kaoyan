@@ -35,6 +35,9 @@ import {
   PenLine,
   Loader2,
   Link2,
+  Cpu,
+  Calculator,
+  ClipboardList,
 } from 'lucide-react'
 import WarmButton from '../components/ui/WarmButton'
 import MarkdownRenderer from '../components/MarkdownRenderer'
@@ -63,6 +66,15 @@ import {
   type AllSubject,
   type QuestionFormatFilter,
 } from '../features/quiz/utils/questionTopics'
+
+import { useWorkspaceCustomization } from '../utils/workspaceCustomization'
+import {
+  clearQuizProgressFromStorage,
+  getWorkspaceRoute,
+  loadSavedQuizProgress,
+  saveQuizProgressToStorage,
+  type QuizProgressRecord,
+} from '../features/quiz/utils/quizSessionPersistence'
 
 export type { ActiveQuizQuestion, AllSubject }
 
@@ -162,33 +174,6 @@ function isQuestionAnswerCorrect(q: ActiveQuizQuestion, rawAns?: string): boolea
   )
 }
 
-export interface QuizProgressRecord {
-  id: string
-  title: string
-  mode: QuizMode
-  categoryType: 'paper' | 'topic' | 'custom' | 'free'
-  questions: ActiveQuizQuestion[]
-  currentIndex: number
-  answers: Record<string, string>
-  timeElapsed: number
-  timerMode?: 'countdown' | 'elapsed'
-  timeLimitMinutes?: number
-  bookmarkedIds: string[]
-  errorReasons: Record<string, string>
-  scratchpads: Record<string, string>
-  activePaperContext: {
-    paperId: string
-    title: string
-    year: number
-    category: PaperCategory
-    section: PaperFilterSection
-    totalScore: number
-    durationMinutes: number
-  } | null
-  activeTopicLabel: string | null
-  updatedAt: number
-}
-
 function formatRelativeTime(ts: number): string {
   if (!ts) return ''
   const diff = Date.now() - ts
@@ -203,62 +188,33 @@ function formatRelativeTime(ts: number): string {
   return `${d.getMonth() + 1}月${d.getDate()}日 ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`
 }
 
-function getQuizProgressKey(): string {
-  try {
-    const user = getStoredUser()
-    return user?.id ? `coreforge_quiz_progress_${user.id}` : 'coreforge_quiz_progress_guest'
-  } catch {
-    return 'coreforge_quiz_progress_guest'
-  }
-}
-
-function loadSavedQuizProgress(): QuizProgressRecord | null {
-  try {
-    const key = getQuizProgressKey()
-    const raw = localStorage.getItem(key)
-    if (!raw) return null
-    const parsed = JSON.parse(raw) as QuizProgressRecord
-    if (parsed && Array.isArray(parsed.questions) && parsed.questions.length > 0) {
-      return parsed
-    }
-  } catch (e) {
-    console.error('Failed to load saved quiz progress', e)
-  }
-  return null
-}
-
-function saveQuizProgressToStorage(data: QuizProgressRecord): void {
-  try {
-    const key = getQuizProgressKey()
-    localStorage.setItem(key, JSON.stringify(data))
-  } catch (e) {
-    console.error('Failed to save quiz progress', e)
-  }
-}
-
-function clearQuizProgressFromStorage(): void {
-  try {
-    const key = getQuizProgressKey()
-    localStorage.removeItem(key)
-  } catch (e) {
-    console.error('Failed to clear quiz progress', e)
-  }
-}
-
 // ── Main Component ──────────────────────────────────────────────────────────
 
-export default function Quiz() {
+interface QuizProps {
+  lockedDomain?: 'cs_408' | 'math'
+}
+
+export default function Quiz({ lockedDomain }: QuizProps = {}) {
   const { user, examProfile: authExamProfile } = useAuth()
   const examProfile = authExamProfile || user?.examProfile
+  const { enabledModules } = useWorkspaceCustomization()
   const [searchParams] = useSearchParams()
   const navigate = useNavigate()
   const [view, setView] = useState<ViewMode>('start')
 
+  const urlDomain = searchParams.get('domain')
+  const activeWorkspace: 'all' | 'cs_408' | 'math' =
+    lockedDomain ??
+    (urlDomain === 'cs_408' ? 'cs_408' : urlDomain === 'math' ? 'math' : 'all')
+
   // Subject and category filters（组卷模式默认全不选，由用户自行勾选）
-  const [domainFilter, setDomainFilter] = useState<'all' | ResourceDomain>('all')
+  const [domainFilter, setDomainFilter] = useState<'all' | ResourceDomain>(() =>
+    activeWorkspace === 'all' ? 'all' : activeWorkspace
+  )
   const [mathCategory, setMathCategory] = useState<MathCategory | 'all'>(() => getPreferredMathCategory(examProfile))
   const [selectedSubjects, setSelectedSubjects] = useState<Set<AllSubject>>(() => new Set())
   const [quizQuestionFormat, setQuizQuestionFormat] = useState<QuestionFormatFilter>('all')
+  const [quizSourceFilter, setQuizSourceFilter] = useState<'all' | 'non_real' | 'real'>('all')
 
   // 当学情画像变动时同步数学卷种默认项与越权领域筛选
   useEffect(() => {
@@ -332,8 +288,12 @@ export default function Quiz() {
   }, [])
 
   // ── 刷题断点记忆与进度回溯状态 ───────────────────────────────────────────────
-  const [savedProgress, setSavedProgress] = useState<QuizProgressRecord | null>(() => loadSavedQuizProgress())
+  const [savedProgress, setSavedProgress] = useState<QuizProgressRecord | null>(() =>
+    loadSavedQuizProgress(activeWorkspace)
+  )
   const [confirmClearDraft, setConfirmClearDraft] = useState(false)
+  const viewRef = useRef<ViewMode>(view)
+  viewRef.current = view
   const sessionStateRef = useRef({
     questions,
     currentIndex,
@@ -493,10 +453,44 @@ export default function Quiz() {
       setHubTab(tabParam)
     }
     const domainParam = searchParams.get('domain')
-    if (domainParam === 'cs_408' || domainParam === 'math' || domainParam === 'english' || domainParam === 'politics' || domainParam === 'general') {
+    if (lockedDomain) {
+      setDomainFilter(lockedDomain)
+    } else if (
+      domainParam === 'cs_408' ||
+      domainParam === 'math' ||
+      domainParam === 'english' ||
+      domainParam === 'politics' ||
+      domainParam === 'general'
+    ) {
       setDomainFilter(domainParam)
+    } else {
+      setDomainFilter('all')
     }
-  }, [searchParams])
+  }, [searchParams, lockedDomain])
+
+  // 当工作区切换时清理另一科的残余选科状态，保持空间隔离干净
+  useEffect(() => {
+    if (activeWorkspace === 'cs_408') {
+      setDomainFilter('cs_408')
+      setSelectedSubjects((prev) =>
+        new Set(
+          Array.from(prev).filter((k) =>
+            ['数据结构', '计算机组成原理', '操作系统', '计算机网络'].includes(k as string)
+          )
+        )
+      )
+    } else if (activeWorkspace === 'math') {
+      setDomainFilter('math')
+      setSelectedSubjects((prev) =>
+        new Set(
+          Array.from(prev).filter((k) =>
+            ['高等数学', '线性代数', '概率统计', '概率论与数理统计'].includes(k as string)
+          )
+        )
+      )
+      setSelectedCsChapters(new Set())
+    }
+  }, [activeWorkspace])
 
   const handleSaveToErrorBook = async (currentQ: ActiveQuizQuestion) => {
     setSavingError(true)
@@ -733,6 +727,26 @@ export default function Quiz() {
     })
   }, [unifiedQuestionPool, mathCategory, examProfile])
 
+  const workspacePapersCount = useMemo(() => {
+    if (activeWorkspace === 'cs_408') {
+      return ALL_EXAM_PAPERS.filter(p => p.category === '408').length
+    }
+    if (activeWorkspace === 'math') {
+      return ALL_EXAM_PAPERS.filter(p => p.category !== '408').length
+    }
+    return ALL_EXAM_PAPERS.length
+  }, [activeWorkspace])
+
+  const workspaceTopicsCount = useMemo(() => {
+    if (activeWorkspace === 'cs_408') {
+      return populatedTopics.filter(t => t.domain === 'cs_408').length
+    }
+    if (activeWorkspace === 'math') {
+      return populatedTopics.filter(t => t.domain === 'math').length
+    }
+    return populatedTopics.length
+  }, [populatedTopics, activeWorkspace])
+
   const availableSubjectInfos = useMemo(() => {
     const knownKeys = new Set(ALL_SUBJECTS.map(s => s.key))
     const dynamicExtras: SubjectInfo[] = []
@@ -766,6 +780,8 @@ export default function Quiz() {
         if (q.scope && !q.scope.includes(mathCategory)) return false
       }
       if (!matchesQuestionFormat(q, quizQuestionFormat)) return false
+      if (quizSourceFilter === 'non_real' && q.sourceKind === 'real') return false
+      if (quizSourceFilter === 'real' && q.sourceKind !== 'real') return false
       // 408 章节知识点分模块过滤（线性表、图论、排序等）
       if ((q.domain === 'cs_408' || ['数据结构', '计算机组成原理', '操作系统', '计算机网络'].includes(q.subject)) && selectedCsChapters.size > 0) {
         const topicId = classifyQuestionTopicId(q)
@@ -773,7 +789,7 @@ export default function Quiz() {
       }
       return true
     })
-  }, [unifiedQuestionPool, selectedSubjects, domainFilter, mathCategory, quizQuestionFormat, selectedCsChapters, examProfile])
+  }, [unifiedQuestionPool, selectedSubjects, domainFilter, mathCategory, quizQuestionFormat, quizSourceFilter, selectedCsChapters, examProfile])
 
   const displayedSubjects = useMemo(() => {
     if (domainFilter === 'all') {
@@ -832,13 +848,13 @@ export default function Quiz() {
     }
   }, [view, isTimerPaused, timerMode, timeLimitMinutes, showExamToast])
 
-  // 每次进入 start 视图时自动刷新最新本地未完成进度
+  // 每次进入 start 视图或切换工作区时自动刷新最新本地未完成进度
   useEffect(() => {
     if (view === 'start') {
-      setSavedProgress(loadSavedQuizProgress())
+      setSavedProgress(loadSavedQuizProgress(activeWorkspace))
       setConfirmClearDraft(false)
     }
-  }, [view])
+  }, [view, activeWorkspace])
 
   // 同步最新的做题状态到 ref 中供事件回调与退出使用
   useEffect(() => {
@@ -882,7 +898,11 @@ export default function Quiz() {
   }, [activePaperContext, activeTopicLabel, questions])
 
   // 持久化保存当前做题进度
-  const persistCurrentProgress = useCallback((overrideIndex?: number, overrideAnswers?: Record<string, string>) => {
+  const persistCurrentProgress = useCallback((
+    overrideIndex?: number,
+    overrideAnswers?: Record<string, string>,
+    options?: { isActiveSession?: boolean }
+  ) => {
     if (view !== 'quiz' || questions.length === 0) return
     const curIdx = overrideIndex !== undefined ? overrideIndex : currentIndex
     const curAns = overrideAnswers !== undefined ? overrideAnswers : answers
@@ -891,6 +911,9 @@ export default function Quiz() {
       title: deriveQuizTitle(),
       mode,
       categoryType: activePaperContext ? 'paper' : activeTopicLabel ? 'topic' : 'free',
+      workspace: activeWorkspace,
+      workspaceRoute: getWorkspaceRoute(activeWorkspace),
+      isActiveSession: options?.isActiveSession !== undefined ? options.isActiveSession : true,
       questions,
       currentIndex: curIdx,
       answers: curAns,
@@ -904,9 +927,9 @@ export default function Quiz() {
       activeTopicLabel,
       updatedAt: Date.now(),
     }
-    saveQuizProgressToStorage(record)
+    saveQuizProgressToStorage(record, activeWorkspace)
     setSavedProgress(record)
-  }, [view, questions, currentIndex, answers, timeElapsed, timerMode, timeLimitMinutes, bookmarkedIds, errorReasons, scratchpads, mode, activePaperContext, activeTopicLabel, deriveQuizTitle])
+  }, [view, questions, currentIndex, answers, timeElapsed, timerMode, timeLimitMinutes, bookmarkedIds, errorReasons, scratchpads, mode, activePaperContext, activeTopicLabel, activeWorkspace, deriveQuizTitle])
 
   // 做题中关键状态变化时自动保存（防崩溃/防意外刷新）
   useEffect(() => {
@@ -915,10 +938,10 @@ export default function Quiz() {
     }
   }, [view, questions, currentIndex, answers, timerMode, timeLimitMinutes, bookmarkedIds, errorReasons, scratchpads, mode, activePaperContext, activeTopicLabel])
 
-  // 页面离开前自动保存一次最新状态
+  // 页面离开/组件卸载（如切走侧边栏）前强制保活当前做题进度与最新计时
   useEffect(() => {
-    const handleBeforeUnload = () => {
-      if (view === 'quiz' && sessionStateRef.current.questions.length > 0) {
+    const persistFromRef = () => {
+      if (viewRef.current === 'quiz' && sessionStateRef.current.questions.length > 0) {
         const s = sessionStateRef.current
         let title = '考研刷题练习'
         if (s.activePaperContext) {
@@ -941,6 +964,9 @@ export default function Quiz() {
           title,
           mode: s.mode,
           categoryType: s.activePaperContext ? 'paper' : s.activeTopicLabel ? 'topic' : 'free',
+          workspace: activeWorkspace,
+          workspaceRoute: getWorkspaceRoute(activeWorkspace),
+          isActiveSession: true,
           questions: s.questions,
           currentIndex: s.currentIndex,
           answers: s.answers,
@@ -954,12 +980,15 @@ export default function Quiz() {
           activeTopicLabel: s.activeTopicLabel,
           updatedAt: Date.now(),
         }
-        saveQuizProgressToStorage(record)
+        saveQuizProgressToStorage(record, activeWorkspace)
       }
     }
-    window.addEventListener('beforeunload', handleBeforeUnload)
-    return () => window.removeEventListener('beforeunload', handleBeforeUnload)
-  }, [view])
+    window.addEventListener('beforeunload', persistFromRef)
+    return () => {
+      window.removeEventListener('beforeunload', persistFromRef)
+      persistFromRef()
+    }
+  }, [activeWorkspace])
 
   // (键盘快捷键流已统一定义在下方，包含 A/B/C/D、1/2/3/4、方向键翻题与 Enter 展开解析)
 
@@ -1111,21 +1140,23 @@ export default function Quiz() {
 
   const startTopicsQuiz = useCallback((
     topicIds: string[],
-    options: { shuffle: boolean; onlyCustom?: boolean; onlyReal?: boolean; questionFormat?: QuestionFormatFilter }
+    options: { shuffle: boolean; onlyCustom?: boolean; onlyReal?: boolean; sourceFilter?: 'all' | 'non_real' | 'real'; questionFormat?: QuestionFormatFilter }
   ) => {
     const fmt: QuestionFormatFilter = options.questionFormat || 'all'
+    const srcFilter: 'all' | 'non_real' | 'real' = options.sourceFilter || (options.onlyReal ? 'real' : 'all')
     const pickedTopics = populatedTopics.filter(t => topicIds.includes(t.id))
     const mergedMap = new Map<string, ActiveQuizQuestion>()
     for (const topic of pickedTopics) {
       for (const q of topic.questions) {
         if (!matchesQuestionFormat(q, fmt)) continue
         if (options.onlyCustom && !(q.isCustom || q.sourceKind === 'custom')) continue
-        if (options.onlyReal && q.sourceKind !== 'real') continue
+        if (srcFilter === 'real' && q.sourceKind !== 'real') continue
+        if (srcFilter === 'non_real' && q.sourceKind === 'real') continue
         if (!mergedMap.has(q.id)) mergedMap.set(q.id, q)
       }
     }
     let list = Array.from(mergedMap.values())
-    if (list.length === 0 && options.onlyReal) {
+    if (list.length === 0 && srcFilter !== 'all') {
       for (const topic of pickedTopics) {
         for (const q of topic.questions) {
           if (!matchesQuestionFormat(q, fmt)) continue
@@ -1145,7 +1176,9 @@ export default function Quiz() {
         : `多专题联合专练 (${pickedTopics.length} 个专题)`
     const formatSuffix =
       fmt === 'choice' ? ' · 选择题' : fmt === 'blank' ? ' · 填空题' : fmt === 'analysis' ? ' · 大题' : ''
-    const label = `${baseLabel}${options.onlyReal ? ' · 历年真题' : ''}${formatSuffix}`
+    const sourceSuffix =
+      srcFilter === 'real' ? ' · 历年真题' : srcFilter === 'non_real' ? ' · 非真题特训' : ''
+    const label = `${baseLabel}${sourceSuffix}${formatSuffix}`
 
     setActivePaperContext(null)
     setActiveTopicLabel(label)
@@ -1532,10 +1565,10 @@ export default function Quiz() {
   const handleExitWithOption = useCallback((option: 'save' | 'clear') => {
     if (timerRef.current) clearInterval(timerRef.current)
     if (option === 'save') {
-      persistCurrentProgress()
-      setSavedProgress(loadSavedQuizProgress())
+      persistCurrentProgress(undefined, undefined, { isActiveSession: false })
+      setSavedProgress(loadSavedQuizProgress(activeWorkspace))
     } else {
-      clearQuizProgressFromStorage()
+      clearQuizProgressFromStorage(activeWorkspace)
       setSavedProgress(null)
     }
     setIsExitModalOpen(false)
@@ -1547,36 +1580,37 @@ export default function Quiz() {
     try {
       window.scrollTo({ top: 0, behavior: 'smooth' })
     } catch {}
-  }, [persistCurrentProgress])
+  }, [persistCurrentProgress, activeWorkspace])
 
-  const handleResumeSavedProgress = useCallback(() => {
-    if (!savedProgress || !savedProgress.questions || savedProgress.questions.length === 0) return
+  const restoreProgressIntoSession = useCallback((target: QuizProgressRecord) => {
+    if (!target || !target.questions || target.questions.length === 0) return
 
-    setQuestions(savedProgress.questions)
-    setCurrentIndex(savedProgress.currentIndex)
-    setAnswers(savedProgress.answers || {})
-    setTimeElapsed(savedProgress.timeElapsed || 0)
-    if (savedProgress.timerMode) setTimerMode(savedProgress.timerMode)
-    if (savedProgress.timeLimitMinutes) setTimeLimitMinutes(savedProgress.timeLimitMinutes)
+    const safeIdx = Math.min(Math.max(0, target.currentIndex || 0), target.questions.length - 1)
+    setQuestions(target.questions)
+    setCurrentIndex(safeIdx)
+    setAnswers(target.answers || {})
+    setTimeElapsed(target.timeElapsed || 0)
+    if (target.timerMode) setTimerMode(target.timerMode)
+    if (target.timeLimitMinutes) setTimeLimitMinutes(target.timeLimitMinutes)
     setIsTimerPaused(false)
     setIsTimeUpModalOpen(false)
     setHasOvertimeAcknowledged(false)
     setHasTriggered15MinAlert(false)
     setHasTriggered5MinAlert(false)
     setHasTriggeredTimeUpAlert(false)
-    setBookmarkedIds(new Set(savedProgress.bookmarkedIds || []))
-    setErrorReasons(savedProgress.errorReasons || {})
-    setScratchpads(savedProgress.scratchpads || {})
-    const resolvedMode: QuizMode = savedProgress.activePaperContext?.section === 'all'
+    setBookmarkedIds(new Set(target.bookmarkedIds || []))
+    setErrorReasons(target.errorReasons || {})
+    setScratchpads(target.scratchpads || {})
+    const resolvedMode: QuizMode = target.activePaperContext?.section === 'all'
       ? 'exam'
-      : (savedProgress.mode || 'practice')
+      : (target.mode || 'practice')
     setMode(resolvedMode)
-    setActivePaperContext(savedProgress.activePaperContext || null)
-    setActiveTopicLabel(savedProgress.activeTopicLabel || null)
+    setActivePaperContext(target.activePaperContext || null)
+    setActiveTopicLabel(target.activeTopicLabel || null)
 
-    const curQ = savedProgress.questions[savedProgress.currentIndex]
+    const curQ = target.questions[safeIdx]
     if (curQ) {
-      const curAns = savedProgress.answers?.[curQ.id]
+      const curAns = target.answers?.[curQ.id]
       setSelectedOption(curAns || null)
       if (isMultipleChoiceQuestion(curQ) && curAns) {
         setMultiDraft(normalizeChoiceLetters(curAns).split('').filter(Boolean))
@@ -1600,18 +1634,47 @@ export default function Quiz() {
     try {
       window.scrollTo({ top: 0, behavior: 'smooth' })
     } catch {}
-  }, [savedProgress])
+  }, [])
+
+  const handleResumeSavedProgress = useCallback(() => {
+    if (!savedProgress || !savedProgress.questions || savedProgress.questions.length === 0) return
+    restoreProgressIntoSession(savedProgress)
+  }, [savedProgress, restoreProgressIntoSession])
+
+  // 刷新页面或从侧边栏返回时，自动恢复未退出的活跃刷题现场
+  const autoRestoredRef = useRef<string | null>(null)
+  useEffect(() => {
+    const tabParam = searchParams.get('tab')
+    const resumeParam = searchParams.get('resume') === '1'
+    const hasRescueQuery = Boolean(searchParams.get('quick3') || searchParams.get('keyword'))
+    if (hasRescueQuery) return
+    if (!resumeParam && tabParam) return
+
+    const restoreSig = `${activeWorkspace}|${resumeParam ? '1' : '0'}`
+    if (autoRestoredRef.current === restoreSig && !resumeParam) return
+
+    const existing = loadSavedQuizProgress(activeWorkspace)
+    if (existing && (resumeParam || existing.isActiveSession)) {
+      autoRestoredRef.current = restoreSig
+      restoreProgressIntoSession(existing)
+      if (resumeParam) {
+        navigate(getWorkspaceRoute(activeWorkspace), { replace: true })
+      }
+    } else {
+      autoRestoredRef.current = restoreSig
+    }
+  }, [activeWorkspace, searchParams, restoreProgressIntoSession, navigate])
 
   const handleClearSavedProgress = useCallback(() => {
-    clearQuizProgressFromStorage()
+    clearQuizProgressFromStorage(activeWorkspace)
     setSavedProgress(null)
     setConfirmClearDraft(false)
-  }, [])
+  }, [activeWorkspace])
 
   const finishQuiz = useCallback(async (overrideAnswers?: Record<string, string>) => {
     if (timerRef.current) clearInterval(timerRef.current)
     // 正常交卷后清除临时做题草稿
-    clearQuizProgressFromStorage()
+    clearQuizProgressFromStorage(activeWorkspace)
     setSavedProgress(null)
     setIsSubmitModalOpen(false)
     setIsExitModalOpen(false)
@@ -2155,6 +2218,160 @@ export default function Quiz() {
           </div>
         )}
 
+        {/* 专属学科工作台头部（408 / 数学各自独立视觉与工具体系，互不混淆） */}
+        {activeWorkspace === 'cs_408' ? (
+          <div className="relative overflow-hidden rounded-2xl border border-blue-200/80 bg-gradient-to-br from-blue-50/85 via-white to-cyan-50/45 p-4 sm:p-5 shadow-xs">
+            <div className="absolute top-0 left-0 right-0 h-1 bg-gradient-to-r from-blue-600 via-cyan-500 to-indigo-500" />
+            <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+              <div className="flex items-start sm:items-center gap-3.5 min-w-0">
+                <div className="w-11 h-11 rounded-xl bg-blue-600 text-white shadow-sm shadow-blue-600/20 flex items-center justify-center shrink-0">
+                  <Cpu className="w-5 h-5" />
+                </div>
+                <div className="min-w-0">
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <h1 className="text-base sm:text-lg font-extrabold tracking-tight text-slate-900">
+                      408 计算机专业基础工作台
+                    </h1>
+                    <span className="text-[11px] px-2 py-0.5 rounded-full font-semibold bg-blue-100/80 text-blue-800 border border-blue-200/80">
+                      统考四科专项空间
+                    </span>
+                  </div>
+                  <p className="text-xs text-slate-600 mt-1 truncate">
+                    数据结构 · 计算机组成原理 · 操作系统 · 计算机网络
+                  </p>
+                </div>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2 shrink-0">
+                <Link
+                  to="/study?tab=coursewares"
+                  className="inline-flex items-center gap-1.5 min-h-[38px] px-3 py-1.5 rounded-xl bg-white hover:bg-blue-50 text-blue-700 border border-blue-200/80 text-xs font-semibold shadow-2xs transition-all duration-200 active:scale-[0.98]"
+                >
+                  <span>🧪 29 个仿真实验室</span>
+                </Link>
+                <Link
+                  to="/study?tab=handouts"
+                  className="inline-flex items-center gap-1.5 min-h-[38px] px-3 py-1.5 rounded-xl bg-white hover:bg-slate-50 text-slate-700 border border-slate-200/80 text-xs font-semibold shadow-2xs transition-all duration-200 active:scale-[0.98]"
+                >
+                  <span>📘 408 核心讲义</span>
+                </Link>
+                <Link
+                  to="/study?tab=flashcards"
+                  className="inline-flex items-center gap-1.5 min-h-[38px] px-3 py-1.5 rounded-xl bg-white hover:bg-slate-50 text-slate-700 border border-slate-200/80 text-xs font-semibold shadow-2xs transition-all duration-200 active:scale-[0.98]"
+                >
+                  <span>🗂️ 408 高频闪卡</span>
+                </Link>
+              </div>
+            </div>
+          </div>
+        ) : activeWorkspace === 'math' ? (
+          <div className="relative overflow-hidden rounded-2xl border border-purple-200/80 bg-gradient-to-br from-purple-50/85 via-white to-indigo-50/45 p-4 sm:p-5 shadow-xs">
+            <div className="absolute top-0 left-0 right-0 h-1 bg-gradient-to-r from-purple-600 via-violet-500 to-indigo-500" />
+            <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+              <div className="flex items-start sm:items-center gap-3.5 min-w-0">
+                <div className="w-11 h-11 rounded-xl bg-purple-600 text-white shadow-sm shadow-purple-600/20 flex items-center justify-center shrink-0">
+                  <Calculator className="w-5 h-5" />
+                </div>
+                <div className="min-w-0">
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <h1 className="text-base sm:text-lg font-extrabold tracking-tight text-slate-900">
+                      考研数学全真研习室
+                    </h1>
+                    <span className="text-[11px] px-2 py-0.5 rounded-full font-semibold bg-purple-100/80 text-purple-800 border border-purple-200/80">
+                      KaTeX 学术级推导
+                    </span>
+                  </div>
+                  <p className="text-xs text-slate-600 mt-1 truncate">
+                    高等数学 · 线性代数 · 概率论与数理统计 · 演草白板与考纲聚焦
+                  </p>
+                </div>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2 shrink-0">
+                <div className="inline-flex items-center rounded-xl border border-purple-200/80 bg-white/90 p-1 gap-0.5">
+                  {(['all', '数一', '数二', '数三'] as const)
+                    .filter(cat => {
+                      const pref = getPreferredMathCategory(examProfile)
+                      return pref === 'all' || cat === 'all' || cat === pref
+                    })
+                    .map((cat) => (
+                      <button
+                        key={cat}
+                        type="button"
+                        onClick={() => setMathCategory(cat)}
+                        className={`rounded-lg px-2.5 py-1 text-xs font-semibold transition-all duration-200 cursor-pointer ${
+                          mathCategory === cat
+                            ? 'bg-purple-600 text-white shadow-2xs'
+                            : 'text-slate-600 hover:text-purple-700 hover:bg-purple-50'
+                        }`}
+                      >
+                        {cat === 'all' ? '全卷种' : cat}
+                      </button>
+                    ))}
+                </div>
+                <Link
+                  to="/study?tab=handouts"
+                  className="inline-flex items-center gap-1.5 min-h-[38px] px-3 py-1.5 rounded-xl bg-white hover:bg-purple-50 text-purple-700 border border-purple-200/80 text-xs font-semibold shadow-2xs transition-all duration-200 active:scale-[0.98]"
+                >
+                  <span>📐 数学讲义</span>
+                </Link>
+                <Link
+                  to="/chat"
+                  className="inline-flex items-center gap-1.5 min-h-[38px] px-3 py-1.5 rounded-xl bg-white hover:bg-slate-50 text-slate-700 border border-slate-200/80 text-xs font-semibold shadow-2xs transition-all duration-200 active:scale-[0.98]"
+                >
+                  <span>🤖 AI 公式答疑</span>
+                </Link>
+              </div>
+            </div>
+          </div>
+        ) : (
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-2xl border border-slate-200/85 bg-white p-3.5 sm:p-4 shadow-xs">
+            <div className="flex items-center gap-3 min-w-0">
+              <div className="w-10 h-10 rounded-xl border bg-slate-900 border-slate-900 text-white flex items-center justify-center shrink-0">
+                <ClipboardList className="w-5 h-5" />
+              </div>
+              <div className="min-w-0">
+                <div className="flex items-center gap-2 flex-wrap">
+                  <h1 className="text-sm sm:text-base font-bold tracking-tight text-slate-900 truncate">
+                    综合刷题中心
+                  </h1>
+                  <span className="text-[11px] px-2 py-0.5 rounded-full font-semibold border bg-slate-100 text-slate-700 border-slate-200/80">
+                    全学科聚合
+                  </span>
+                </div>
+                <p className="text-xs text-slate-500 truncate mt-0.5">
+                  可直接进入 408 或考研数学独立工作台，互不干扰
+                </p>
+              </div>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2 shrink-0">
+              {isDomainEnabled(examProfile, 'cs_408') && enabledModules.cs408 !== false && (
+                <button
+                  type="button"
+                  onClick={() => navigate('/cs408')}
+                  className="inline-flex items-center gap-1.5 min-h-[38px] px-3.5 py-1.5 rounded-xl bg-blue-50 hover:bg-blue-100 text-blue-700 border border-blue-200/80 text-xs font-semibold transition-all duration-200 active:scale-[0.98] cursor-pointer"
+                >
+                  <Cpu className="w-3.5 h-3.5 shrink-0" />
+                  <span>前往 408 工作台</span>
+                  <ArrowRight className="w-3 h-3" />
+                </button>
+              )}
+              {isDomainEnabled(examProfile, 'math') && enabledModules.math !== false && (
+                <button
+                  type="button"
+                  onClick={() => navigate('/math')}
+                  className="inline-flex items-center gap-1.5 min-h-[38px] px-3.5 py-1.5 rounded-xl bg-purple-50 hover:bg-purple-100 text-purple-700 border border-purple-200/80 text-xs font-semibold transition-all duration-200 active:scale-[0.98] cursor-pointer"
+                >
+                  <Calculator className="w-3.5 h-3.5 shrink-0" />
+                  <span>前往数学研习室</span>
+                  <ArrowRight className="w-3 h-3" />
+                </button>
+              )}
+            </div>
+          </div>
+        )}
+
         {/* 五模式顶栏切换：真题整卷 / 题型专项 / 自由组卷 / 错题本 / 好题收藏 */}
         <div className="flex flex-wrap items-center justify-between gap-2.5 bg-white p-2 sm:p-3 rounded-2xl border border-slate-200/85 shadow-xs min-w-0 max-w-full">
           <div className="flex items-center gap-1.5 sm:gap-2 overflow-x-auto no-scrollbar max-w-full py-0.5">
@@ -2163,16 +2380,26 @@ export default function Quiz() {
               onClick={() => setHubTab('papers')}
               className={`shrink-0 flex items-center gap-1.5 px-3 py-2 sm:px-4 sm:py-2.5 rounded-xl text-xs sm:text-sm font-bold transition-all cursor-pointer whitespace-nowrap ${
                 hubTab === 'papers'
-                  ? 'bg-slate-900 text-white shadow-xs'
+                  ? activeWorkspace === 'cs_408'
+                    ? 'bg-blue-600 text-white shadow-xs'
+                    : activeWorkspace === 'math'
+                    ? 'bg-purple-600 text-white shadow-xs'
+                    : 'bg-slate-900 text-white shadow-xs'
                   : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
               }`}
             >
-              <BookOpen className="w-4 h-4 text-amber-400 shrink-0" />
-              <span>真题整卷</span>
+              <BookOpen className={`w-4 h-4 shrink-0 ${hubTab === 'papers' ? 'text-white' : 'text-amber-400'}`} />
+              <span>
+                {activeWorkspace === 'cs_408'
+                  ? '408 真题整卷'
+                  : activeWorkspace === 'math'
+                  ? '数学真题与模拟卷'
+                  : '真题整卷'}
+              </span>
               <span className={`text-2xs px-1.5 py-0.5 rounded-full font-mono ${
-                hubTab === 'papers' ? 'bg-amber-400/20 text-amber-300' : 'bg-slate-100 text-slate-500'
+                hubTab === 'papers' ? 'bg-white/20 text-white' : 'bg-slate-100 text-slate-500'
               }`}>
-                {ALL_EXAM_PAPERS.length}套
+                {workspacePapersCount}套
               </span>
             </button>
 
@@ -2181,16 +2408,26 @@ export default function Quiz() {
               onClick={() => setHubTab('categories')}
               className={`shrink-0 flex items-center gap-1.5 px-3 py-2 sm:px-4 sm:py-2.5 rounded-xl text-xs sm:text-sm font-bold transition-all cursor-pointer whitespace-nowrap ${
                 hubTab === 'categories'
-                  ? 'bg-neutral-900 text-white shadow-xs'
+                  ? activeWorkspace === 'cs_408'
+                    ? 'bg-blue-600 text-white shadow-xs'
+                    : activeWorkspace === 'math'
+                    ? 'bg-purple-600 text-white shadow-xs'
+                    : 'bg-neutral-900 text-white shadow-xs'
                   : 'text-neutral-600 hover:bg-neutral-100 hover:text-neutral-900'
               }`}
             >
-              <Layers className="w-4 h-4 text-indigo-400 shrink-0" />
-              <span>题型专项</span>
+              <Layers className={`w-4 h-4 shrink-0 ${hubTab === 'categories' ? 'text-white' : 'text-indigo-400'}`} />
+              <span>
+                {activeWorkspace === 'cs_408'
+                  ? '四科考纲专项'
+                  : activeWorkspace === 'math'
+                  ? '高频题型专项'
+                  : '题型专项'}
+              </span>
               <span className={`text-[10px] px-1.5 py-0.5 rounded-full font-mono ${
-                hubTab === 'categories' ? 'bg-indigo-400/25 text-indigo-200' : 'bg-indigo-50 text-indigo-600'
+                hubTab === 'categories' ? 'bg-white/20 text-white' : 'bg-indigo-50 text-indigo-600'
               }`}>
-                {populatedTopics.length}专项
+                {workspaceTopicsCount}专项
               </span>
             </button>
 
@@ -2199,14 +2436,18 @@ export default function Quiz() {
               onClick={() => setHubTab('topics')}
               className={`shrink-0 flex items-center gap-1.5 px-3 py-2 sm:px-4 sm:py-2.5 rounded-xl text-xs sm:text-sm font-bold transition-all cursor-pointer whitespace-nowrap ${
                 hubTab === 'topics'
-                  ? 'bg-slate-900 text-white shadow-xs'
+                  ? activeWorkspace === 'cs_408'
+                    ? 'bg-blue-600 text-white shadow-xs'
+                    : activeWorkspace === 'math'
+                    ? 'bg-purple-600 text-white shadow-xs'
+                    : 'bg-slate-900 text-white shadow-xs'
                   : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
               }`}
             >
-              <Sparkles className="w-4 h-4 text-accent-orange shrink-0" />
+              <Sparkles className={`w-4 h-4 shrink-0 ${hubTab === 'topics' ? 'text-white' : 'text-accent-orange'}`} />
               <span>自由组卷</span>
               <span className={`text-2xs px-1.5 py-0.5 rounded-full font-mono ${
-                hubTab === 'topics' ? 'bg-orange-500/20 text-orange-300' : 'bg-slate-100 text-slate-500'
+                hubTab === 'topics' ? 'bg-white/20 text-white' : 'bg-slate-100 text-slate-500'
               }`}>
                 {availableCount}题
               </span>
@@ -2221,8 +2462,14 @@ export default function Quiz() {
                   : 'text-neutral-600 hover:bg-neutral-100 hover:text-neutral-900'
               }`}
             >
-              <Flame className="w-4 h-4 text-rose-400 shrink-0" />
-              <span>错题本</span>
+              <Flame className={`w-4 h-4 shrink-0 ${hubTab === 'errors' ? 'text-white' : 'text-rose-400'}`} />
+              <span>
+                {activeWorkspace === 'cs_408'
+                  ? '408 错题本'
+                  : activeWorkspace === 'math'
+                  ? '数学错题本'
+                  : '错题本'}
+              </span>
               {errorStats && errorStats.active > 0 && (
                 <span className={`text-[10px] px-1.5 py-0.5 rounded-full font-mono font-bold ${
                   hubTab === 'errors' ? 'bg-white text-rose-700' : 'bg-rose-100 text-rose-700'
@@ -2242,7 +2489,13 @@ export default function Quiz() {
               }`}
             >
               <Star className={`w-4 h-4 shrink-0 ${hubTab === 'bookmarks' ? 'text-white fill-white' : 'text-amber-500 fill-amber-400'}`} />
-              <span>好题收藏</span>
+              <span>
+                {activeWorkspace === 'cs_408'
+                  ? '408 收藏夹'
+                  : activeWorkspace === 'math'
+                  ? '数学收藏夹'
+                  : '好题收藏'}
+              </span>
               {savedBookmarks.length > 0 && (
                 <span className={`text-[10px] px-1.5 py-0.5 rounded-full font-mono font-bold ${
                   hubTab === 'bookmarks' ? 'bg-white text-amber-700' : 'bg-amber-100 text-amber-800'
@@ -2288,7 +2541,7 @@ export default function Quiz() {
         {hubTab === 'papers' ? (
           /* 真题与模拟整卷库视图（带卷种/性质/年份筛选与三大练习入口） */
           <Suspense fallback={<div className="p-12 text-center text-xs text-slate-400">正在装载整卷试卷库...</div>}>
-            <ExamPaperHubView onStartPaper={startPaperQuiz} />
+            <ExamPaperHubView onStartPaper={startPaperQuiz} workspaceDomain={activeWorkspace} />
           </Suspense>
         ) : hubTab === 'categories' ? (
           /* 题型归纳专项突破视图（线面积分/极限/重积分/线代/概率/408/个人导入专题） */
@@ -2304,6 +2557,7 @@ export default function Quiz() {
                 setDefaultModalTab(tab)
                 setImportModalOpen(true)
               }}
+              workspaceDomain={activeWorkspace}
             />
           </Suspense>
         ) : hubTab === 'errors' ? (
@@ -2314,6 +2568,7 @@ export default function Quiz() {
               onAskAI={(err) => handleAskAI(convertErrorToActiveQuestion(err))}
               onGenerateVariants={(err) => handleGenerateVariants(convertErrorToActiveQuestion(err))}
               generatingVariantId={generatingVariants ? (variantSourceQ?.id || null) : null}
+              workspaceDomain={activeWorkspace}
             />
           </Suspense>
         ) : hubTab === 'bookmarks' ? (
@@ -2327,6 +2582,7 @@ export default function Quiz() {
               onClearAll={handleClearAllBookmarks}
               onAskAI={handleAskAI}
               onGoPapers={() => setHubTab('papers')}
+              workspaceDomain={activeWorkspace}
             />
           </Suspense>
         ) : (
@@ -2341,10 +2597,18 @@ export default function Quiz() {
                 <span className="truncate">全真题库 · 分步推导 · 错题闭环</span>
               </div>
               <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-slate-900">
-                研考做题中心（408 专业课 + 考研数学）
+                {activeWorkspace === 'cs_408'
+                  ? '408 计算机自由组卷'
+                  : activeWorkspace === 'math'
+                  ? '考研数学自由组卷'
+                  : '研考做题中心（408 专业课 + 考研数学）'}
               </h1>
               <p className="mt-1.5 text-xs sm:text-sm text-slate-500 max-w-2xl leading-relaxed">
-                支持 408 四门统考科目与数一/二/三专项演练，全量 KaTeX 公式推导与错题自动归因。
+                {activeWorkspace === 'cs_408'
+                  ? '聚焦数据结构、组成原理、操作系统与计算机网络自由抽题与大纲知识点专项演练。'
+                  : activeWorkspace === 'math'
+                  ? '聚焦高等数学、线性代数与概率统计，支持数一/二/三考纲筛选与 KaTeX 分步推导。'
+                  : '支持 408 四门统考科目与数一/二/三专项演练，全量 KaTeX 公式推导与错题自动归因。'}
               </p>
             </div>
 
@@ -2376,65 +2640,79 @@ export default function Quiz() {
         {/* Filter Controls Bar (Subframe Segmented Control) */}
         <div className="bento-card rounded-xl p-3.5 flex flex-wrap items-center gap-3 justify-between">
           <div className="flex flex-wrap items-center gap-2">
-            <span className="text-xs font-medium text-slate-500 mr-1">学科领域:</span>
-            <div className="flex flex-wrap rounded-lg border border-slate-200/80 bg-slate-100/90 p-1 gap-0.5">
-              <button
-                onClick={() => handleDomainFilterChange('all')}
-                className={`rounded-md px-3 py-1.5 text-xs font-medium transition-all cursor-pointer ${
-                  domainFilter === 'all' ? 'bg-white text-slate-900 shadow-xs font-semibold' : 'text-slate-600 hover:text-slate-900'
+            {activeWorkspace === 'all' ? (
+              <>
+                <span className="text-xs font-medium text-slate-500 mr-1">学科领域:</span>
+                <div className="flex flex-wrap rounded-lg border border-slate-200/80 bg-slate-100/90 p-1 gap-0.5">
+                  <button
+                    onClick={() => handleDomainFilterChange('all')}
+                    className={`rounded-md px-3 py-1.5 text-xs font-medium transition-all cursor-pointer ${
+                      domainFilter === 'all' ? 'bg-white text-slate-900 shadow-xs font-semibold' : 'text-slate-600 hover:text-slate-900'
+                    }`}
+                  >
+                    全部学科
+                  </button>
+                  {isDomainEnabled(examProfile, 'math') && (
+                  <button
+                    onClick={() => handleDomainFilterChange('math')}
+                    className={`rounded-md px-3 py-1.5 text-xs font-medium transition-all cursor-pointer ${
+                      domainFilter === 'math' ? 'bg-white text-slate-900 shadow-xs font-semibold' : 'text-slate-600 hover:text-slate-900'
+                    }`}
+                  >
+                    📐 考研数学
+                  </button>
+                  )}
+                  {isDomainEnabled(examProfile, 'cs_408') && (
+                  <button
+                    onClick={() => handleDomainFilterChange('cs_408')}
+                    className={`rounded-md px-3 py-1.5 text-xs font-medium transition-all cursor-pointer ${
+                      domainFilter === 'cs_408' ? 'bg-white text-slate-900 shadow-xs font-semibold' : 'text-slate-600 hover:text-slate-900'
+                    }`}
+                  >
+                    🖥️ 408 计算机
+                  </button>
+                  )}
+                  {isDomainEnabled(examProfile, 'english') && (
+                  <button
+                    onClick={() => handleDomainFilterChange('english')}
+                    className={`rounded-md px-3 py-1.5 text-xs font-medium transition-all cursor-pointer ${
+                      domainFilter === 'english' ? 'bg-white text-sky-700 shadow-xs font-semibold' : 'text-slate-600 hover:text-slate-900'
+                    }`}
+                  >
+                    📘 考研英语
+                  </button>
+                  )}
+                  {isDomainEnabled(examProfile, 'politics') && (
+                  <button
+                    onClick={() => handleDomainFilterChange('politics')}
+                    className={`rounded-md px-3 py-1.5 text-xs font-medium transition-all cursor-pointer ${
+                      domainFilter === 'politics' ? 'bg-white text-rose-700 shadow-xs font-semibold' : 'text-slate-600 hover:text-slate-900'
+                    }`}
+                  >
+                    📕 考研政治
+                  </button>
+                  )}
+                  <button
+                    onClick={() => handleDomainFilterChange('general')}
+                    className={`rounded-md px-3 py-1.5 text-xs font-medium transition-all cursor-pointer ${
+                      domainFilter === 'general' ? 'bg-white text-neutral-900 shadow-xs font-semibold' : 'text-neutral-600 hover:text-neutral-900'
+                    }`}
+                  >
+                    📚 其他专业课
+                  </button>
+                </div>
+              </>
+            ) : (
+              <span
+                className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold border ${
+                  activeWorkspace === 'cs_408'
+                    ? 'bg-blue-50 text-blue-700 border-blue-200/80'
+                    : 'bg-purple-50 text-purple-700 border-purple-200/80'
                 }`}
               >
-                全部学科
-              </button>
-              {isDomainEnabled(examProfile, 'math') && (
-              <button
-                onClick={() => handleDomainFilterChange('math')}
-                className={`rounded-md px-3 py-1.5 text-xs font-medium transition-all cursor-pointer ${
-                  domainFilter === 'math' ? 'bg-white text-slate-900 shadow-xs font-semibold' : 'text-slate-600 hover:text-slate-900'
-                }`}
-              >
-                📐 考研数学
-              </button>
-              )}
-              {isDomainEnabled(examProfile, 'cs_408') && (
-              <button
-                onClick={() => handleDomainFilterChange('cs_408')}
-                className={`rounded-md px-3 py-1.5 text-xs font-medium transition-all cursor-pointer ${
-                  domainFilter === 'cs_408' ? 'bg-white text-slate-900 shadow-xs font-semibold' : 'text-slate-600 hover:text-slate-900'
-                }`}
-              >
-                🖥️ 408 计算机
-              </button>
-              )}
-              {isDomainEnabled(examProfile, 'english') && (
-              <button
-                onClick={() => handleDomainFilterChange('english')}
-                className={`rounded-md px-3 py-1.5 text-xs font-medium transition-all cursor-pointer ${
-                  domainFilter === 'english' ? 'bg-white text-sky-700 shadow-xs font-semibold' : 'text-slate-600 hover:text-slate-900'
-                }`}
-              >
-                📘 考研英语
-              </button>
-              )}
-              {isDomainEnabled(examProfile, 'politics') && (
-              <button
-                onClick={() => handleDomainFilterChange('politics')}
-                className={`rounded-md px-3 py-1.5 text-xs font-medium transition-all cursor-pointer ${
-                  domainFilter === 'politics' ? 'bg-white text-rose-700 shadow-xs font-semibold' : 'text-slate-600 hover:text-slate-900'
-                }`}
-              >
-                📕 考研政治
-              </button>
-              )}
-              <button
-                onClick={() => handleDomainFilterChange('general')}
-                className={`rounded-md px-3 py-1.5 text-xs font-medium transition-all cursor-pointer ${
-                  domainFilter === 'general' ? 'bg-white text-neutral-900 shadow-xs font-semibold' : 'text-neutral-600 hover:text-neutral-900'
-                }`}
-              >
-                📚 其他专业课
-              </button>
-            </div>
+                {activeWorkspace === 'cs_408' ? '🖥️ 已隔离至 408 计算机统考题池' : '📐 已隔离至考研数学题池'}
+              </span>
+            )}
 
             {isDomainEnabled(examProfile, 'math') && (domainFilter === 'math' || domainFilter === 'all') && (
               <div className="flex items-center gap-1 ml-2 rounded-lg border border-slate-200/80 bg-slate-100/90 p-1 text-xs">
@@ -2500,40 +2778,70 @@ export default function Quiz() {
           </div>
         </div>
 
-        {/* 答题题型过滤条（自由组卷支持只刷选择题 / 填空题 / 大题） */}
-        <div className="bento-card rounded-xl p-3 flex flex-wrap items-center justify-between gap-2.5">
-          <div className="flex flex-wrap items-center gap-1.5">
-            <span className="text-xs font-medium text-slate-500 mr-1">题目类型:</span>
+        {/* 答题题型与题源过滤条（自由组卷支持按题型及非真题/真题切分） */}
+        <div className="bento-card rounded-xl p-3 flex flex-col gap-2.5">
+          <div className="flex flex-wrap items-center justify-between gap-2.5">
+            <div className="flex flex-wrap items-center gap-1.5">
+              <span className="text-xs font-medium text-slate-500 mr-1">题目类型:</span>
+              {(
+                [
+                  { id: 'all', label: '全部题型' },
+                  { id: 'choice', label: '☑️ 只刷选择题' },
+                  { id: 'blank', label: '✏️ 只刷填空题' },
+                  { id: 'analysis', label: '📝 只刷大题 / 解答题' },
+                ] as const
+              ).map((fmt) => (
+                <button
+                  key={fmt.id}
+                  type="button"
+                  onClick={() => setQuizQuestionFormat(fmt.id)}
+                  className={`rounded-lg px-3 py-1 text-xs font-semibold border transition-all cursor-pointer ${
+                    quizQuestionFormat === fmt.id
+                      ? 'bg-slate-900 text-white border-slate-900 shadow-xs'
+                      : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50 hover:text-slate-900'
+                  }`}
+                >
+                  {fmt.label}
+                </button>
+              ))}
+            </div>
+            <div className="text-xs text-slate-500">
+              {selectedSubjects.size === 0 ? (
+                <span className="text-amber-700 font-medium">尚未勾选科目，请在下方点击需要练习的科目卡片</span>
+              ) : (
+                <span>
+                  已勾选 <strong className="text-slate-800">{selectedSubjects.size}</strong> 门科目 · 当前可用 <strong className="text-indigo-600">{availableCount}</strong> 题
+                </span>
+              )}
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-1.5 pt-2 border-t border-slate-100">
+            <span className="text-xs font-medium text-slate-500 mr-1">题目来源:</span>
             {(
               [
-                { id: 'all', label: '全部题型' },
-                { id: 'choice', label: '☑️ 只刷选择题' },
-                { id: 'blank', label: '✏️ 只刷填空题' },
-                { id: 'analysis', label: '📝 只刷大题 / 解答题' },
+                { id: 'all', label: '全部题源（真题 + 夯基模拟）' },
+                { id: 'non_real', label: '🌱 非真题特训（夯基母题 / 模拟 / 个人导入）' },
+                { id: 'real', label: '📜 仅刷历年真题' },
               ] as const
-            ).map((fmt) => (
+            ).map((src) => (
               <button
-                key={fmt.id}
+                key={src.id}
                 type="button"
-                onClick={() => setQuizQuestionFormat(fmt.id)}
+                onClick={() => setQuizSourceFilter(src.id)}
                 className={`rounded-lg px-3 py-1 text-xs font-semibold border transition-all cursor-pointer ${
-                  quizQuestionFormat === fmt.id
-                    ? 'bg-slate-900 text-white border-slate-900 shadow-xs'
+                  quizSourceFilter === src.id
+                    ? src.id === 'non_real'
+                      ? 'bg-emerald-600 text-white border-emerald-600 shadow-xs'
+                      : src.id === 'real'
+                        ? 'bg-amber-600 text-white border-amber-600 shadow-xs'
+                        : 'bg-indigo-600 text-white border-indigo-600 shadow-xs'
                     : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50 hover:text-slate-900'
                 }`}
               >
-                {fmt.label}
+                {src.label}
               </button>
             ))}
-          </div>
-          <div className="text-xs text-slate-500">
-            {selectedSubjects.size === 0 ? (
-              <span className="text-amber-700 font-medium">尚未勾选科目，请在下方点击需要练习的科目卡片</span>
-            ) : (
-              <span>
-                已勾选 <strong className="text-slate-800">{selectedSubjects.size}</strong> 门科目 · 当前可用 <strong className="text-indigo-600">{availableCount}</strong> 题
-              </span>
-            )}
           </div>
         </div>
 
@@ -2546,6 +2854,8 @@ export default function Quiz() {
                 if (q.scope && !q.scope.includes(mathCategory)) return false
               }
               if (!matchesQuestionFormat(q, quizQuestionFormat)) return false
+              if (quizSourceFilter === 'non_real' && q.sourceKind === 'real') return false
+              if (quizSourceFilter === 'real' && q.sourceKind !== 'real') return false
               return true
             }).length
             const isSelected = selectedSubjects.has(s.key)

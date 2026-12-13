@@ -129,9 +129,11 @@ export function isRouteModuleEnabled(
   if (raw === '/dashboard' || raw === '/editor' || raw === '/chat' || raw === '/settings' || raw === '/plan') {
     return true
   }
-  if (raw.startsWith('/quiz?domain=cs_408')) return enabledModules.cs408 !== false
-  if (raw.startsWith('/quiz?domain=math')) return enabledModules.math !== false
-  if (raw === '/quiz') return enabledModules.cs408 !== false || enabledModules.math !== false
+  if (raw === '/cs408' || raw.startsWith('/cs408?') || raw.startsWith('/quiz?domain=cs_408')) return enabledModules.cs408 !== false
+  if (raw === '/math' || raw.startsWith('/math?') || raw.startsWith('/quiz?domain=math')) return enabledModules.math !== false
+  if (raw === '/quiz' || raw.startsWith('/quiz?tab=errors')) {
+    return enabledModules.cs408 !== false || enabledModules.math !== false
+  }
   if (raw === '/english') return enabledModules.english !== false
   if (raw.startsWith('/english?tab=vocab') || raw === '/vocabulary') return enabledModules.vocabulary !== false
   if (raw === '/politics') return enabledModules.politics !== false

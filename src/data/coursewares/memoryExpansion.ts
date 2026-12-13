@@ -236,9 +236,9 @@ export const memoryExpansionCourseware: InteractiveCoursewareItem = {
 
     <div class="tip-card">
       <b>💡 408 考场连线大题口诀：</b><br>
-      1. <b>片内寻址线</b>：单片 $8K = 2^{13}$，故低 13 位 $A_{12} \sim A_0$ 并联直通每片芯片；<br>
-      2. <b>片选译码线</b>：高位 $A_{14}, A_{13}$（加接 $A_{15}=0$）接入 74LS138 译码器输入端 C, B, A；<br>
-      3. <b>数据线</b>：位扩展必须将两片的数据引脚分别接 CPU 数据总线 $D_7 \sim D_4$ 与 $D_3 \sim D_0$！
+      1. <b>片内寻址线</b>：单片 <b>8K = 2<sup>13</sup></b>，故低 13 位 <b>A<sub>12</sub> ~ A<sub>0</sub></b> 并联直通每片芯片；<br>
+      2. <b>片选译码线</b>：高位 <b>A<sub>14</sub>, A<sub>13</sub></b>（加接 <b>A<sub>15</sub> = 0</b>）接入 74LS138 译码器输入端 C, B, A；<br>
+      3. <b>数据线</b>：位扩展必须将两片的数据引脚分别接 CPU 数据总线 <b>D<sub>7</sub> ~ D<sub>4</sub></b> 与 <b>D<sub>3</sub> ~ D<sub>0</sub></b>！
     </div>
   </div>
 

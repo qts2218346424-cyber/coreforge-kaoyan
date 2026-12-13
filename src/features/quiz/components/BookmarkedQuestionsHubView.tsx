@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from 'react'
+import React, { useState, useMemo, useEffect } from 'react'
 import {
   Star,
   Play,
@@ -29,6 +29,7 @@ export interface BookmarkedQuestionsHubViewProps {
   onClearAll: () => void
   onAskAI?: (question: ActiveQuizQuestion) => void
   onGoPapers?: () => void
+  workspaceDomain?: 'all' | 'cs_408' | 'math'
 }
 
 const DOMAIN_LABELS: { key: 'all' | ResourceDomain; label: string }[] = [
@@ -61,8 +62,15 @@ export default function BookmarkedQuestionsHubView({
   onClearAll,
   onAskAI,
   onGoPapers,
+  workspaceDomain = 'all',
 }: BookmarkedQuestionsHubViewProps) {
-  const [domainFilter, setDomainFilter] = useState<'all' | ResourceDomain>('all')
+  const [domainFilter, setDomainFilter] = useState<'all' | ResourceDomain>(() =>
+    workspaceDomain === 'all' ? 'all' : workspaceDomain
+  )
+
+  useEffect(() => {
+    setDomainFilter(workspaceDomain === 'all' ? 'all' : workspaceDomain)
+  }, [workspaceDomain])
   const [typeFilter, setTypeFilter] = useState<'all' | 'choice' | 'blank' | 'analysis'>('all')
   const [searchQuery, setSearchQuery] = useState('')
   const [expandedIds, setExpandedIds] = useState<Set<string>>(new Set())

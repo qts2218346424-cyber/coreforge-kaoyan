@@ -113,6 +113,18 @@ function isUsefulTopicKeyPoint(kp: string, subjectGroup: string): boolean {
 }
 
 export function convertCsQuestion(q: QuizQuestion): ActiveQuizQuestion {
+  const tags = q.tags || []
+  const isPractice =
+    q.id.includes('prac') ||
+    tags.some(t => ['夯基母题', '非真题', '概念辨析', '阶梯训练', '强化变式'].includes(t))
+  const isMock = !isPractice && tags.some(t => t.includes('模拟') || t.includes('押题'))
+  const isReal =
+    !isPractice &&
+    !isMock &&
+    (/(?:^|[-_])(20[0-2]\d)(?:[-_]|$)/.test(q.id) ||
+      /真题/.test(q.question || '') ||
+      tags.some(t => t !== '非真题' && t.includes('真题')))
+
   return {
     id: q.id,
     domain: 'cs_408',
@@ -124,8 +136,8 @@ export function convertCsQuestion(q: QuizQuestion): ActiveQuizQuestion {
     options: q.options,
     answer: q.answer,
     explanation: q.explanation,
-    tags: q.tags || [],
-    sourceKind: 'real',
+    tags,
+    sourceKind: isPractice ? 'builtin' : isMock ? 'mock' : isReal ? 'real' : 'builtin',
   }
 }
 
@@ -143,8 +155,15 @@ export function convertMathQuestion(q: UnifiedQuestion): ActiveQuizQuestion {
     }
   }
 
-  const isMock = q.id.includes('lilin') || (q.tags || []).some(t => t.includes('模拟') || t.includes('六套卷'))
-  const isReal = q.id.includes('93') || (q.tags || []).some(t => t.includes('真题'))
+  const tags = q.tags || []
+  const isPractice =
+    q.id.includes('prac') ||
+    tags.some(t => ['夯基母题', '非真题', '概念辨析', '阶梯训练', '强化变式'].includes(t))
+  const isMock = !isPractice && (q.id.includes('lilin') || tags.some(t => t.includes('模拟') || t.includes('六套卷')))
+  const isReal =
+    !isPractice &&
+    !isMock &&
+    (q.id.includes('93') || tags.some(t => t !== '非真题' && t.includes('真题')))
 
   const ansStr = (q.correctAnswer || 'A').trim()
   const isMultiAns = Boolean(
@@ -169,8 +188,8 @@ export function convertMathQuestion(q: UnifiedQuestion): ActiveQuizQuestion {
     ownSolution: q.ownSolution,
     steps: q.steps,
     keyPoints: q.keyPoints,
-    tags: q.tags || [],
-    sourceKind: isMock ? 'mock' : isReal ? 'real' : 'builtin',
+    tags,
+    sourceKind: isPractice ? 'builtin' : isMock ? 'mock' : isReal ? 'real' : 'builtin',
   }
 }
 
@@ -1699,7 +1718,7 @@ export function buildPopulatedTopicCategories(
     })
   }
 
-  const sorted = result.toSorted((a, b) => a.order - b.order || b.totalCount - a.totalCount)
+  const sorted = [...result].sort((a, b) => a.order - b.order || b.totalCount - a.totalCount)
   if (isPureStaticPool) {
     cachedStaticTopicsByMathScope.set(mathCategory, sorted)
   }

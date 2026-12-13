@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import {
   Search,
   Sparkles,
@@ -15,6 +15,8 @@ import type { ResourceDomain } from '../../../services/api'
 import type { MathCategory } from '../../../types/subject'
 import type { PopulatedTopicCategory, QuestionFormatFilter } from '../utils/questionTopics'
 
+export type TopicSourceFilter = 'all' | 'non_real' | 'real'
+
 interface TopicCategoryHubViewProps {
   categories: PopulatedTopicCategory[]
   mathCategory: MathCategory | 'all'
@@ -27,10 +29,12 @@ interface TopicCategoryHubViewProps {
       shuffle: boolean
       onlyCustom?: boolean
       onlyReal?: boolean
+      sourceFilter?: TopicSourceFilter
       questionFormat?: QuestionFormatFilter
     }
   ) => void
   onOpenImport: (tab?: 'books' | 'import_quiz' | 'analytics') => void
+  workspaceDomain?: 'all' | 'cs_408' | 'math'
 }
 
 type GroupFilter =
@@ -52,38 +56,59 @@ export default function TopicCategoryHubView({
   onModeChange,
   onStartTopics,
   onOpenImport,
+  workspaceDomain = 'all',
 }: TopicCategoryHubViewProps) {
-  const [groupFilter, setGroupFilter] = useState<GroupFilter>('all')
+  const [groupFilter, setGroupFilter] = useState<GroupFilter>(() =>
+    workspaceDomain === 'cs_408' ? 'cs_408' : 'all'
+  )
   const [csSubjectFilter, setCsSubjectFilter] = useState<'all' | '数据结构' | '计算机组成原理' | '操作系统' | '计算机网络'>('all')
   const [searchKw, setSearchKw] = useState('')
   const [shuffleMode, setShuffleMode] = useState(true)
-  const [onlyRealMode, setOnlyRealMode] = useState(false)
+  const [sourceFilter, setSourceFilter] = useState<TopicSourceFilter>('all')
   const [questionFormat, setQuestionFormat] = useState<QuestionFormatFilter>('all')
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set())
+
+  useEffect(() => {
+    setGroupFilter(workspaceDomain === 'cs_408' ? 'cs_408' : 'all')
+    setCsSubjectFilter('all')
+    setSelectedIds(new Set())
+  }, [workspaceDomain])
+
+  // 按工作区隔离后的专题池
+  const scopedCategories = useMemo(() => {
+    if (workspaceDomain === 'cs_408') return categories.filter((c) => c.domain === 'cs_408')
+    if (workspaceDomain === 'math') return categories.filter((c) => c.domain === 'math')
+    return categories
+  }, [categories, workspaceDomain])
+
+  const getTopicNonRealCount = (cat: PopulatedTopicCategory): number =>
+    Math.max(0, cat.totalCount - cat.realCount)
 
   const getTopicFormatCount = (cat: PopulatedTopicCategory): number => {
     if (questionFormat === 'choice') return cat.choiceCount
     if (questionFormat === 'blank') return cat.blankCount
     if (questionFormat === 'analysis') return cat.analysisCount
+    if (sourceFilter === 'non_real') return getTopicNonRealCount(cat)
+    if (sourceFilter === 'real') return cat.realCount
     return cat.totalCount
   }
 
   const totalQuestionsCount = useMemo(
-    () => categories.reduce((acc, c) => acc + c.totalCount, 0),
-    [categories]
+    () => scopedCategories.reduce((acc, c) => acc + c.totalCount, 0),
+    [scopedCategories]
   )
   const totalCustomCount = useMemo(
-    () => categories.reduce((acc, c) => acc + c.customCount, 0),
-    [categories]
+    () => scopedCategories.reduce((acc, c) => acc + c.customCount, 0),
+    [scopedCategories]
   )
 
   const hasOtherDomains = useMemo(
-    () => categories.some((c) => c.domain === 'general'),
-    [categories]
+    () => scopedCategories.some((c) => c.domain === 'general'),
+    [scopedCategories]
   )
 
   const featuredTopics = useMemo(() => {
-    const byFormat = categories.filter((c) => getTopicFormatCount(c) > 0)
+    const byFormat = scopedCategories.filter((c) => getTopicFormatCount(c) > 0)
     if (groupFilter === 'cs_408') {
       return byFormat.filter((c) => c.domain === 'cs_408' && c.isHot).slice(0, 8)
     }
@@ -94,11 +119,11 @@ export default function TopicCategoryHubView({
       return byFormat.filter((c) => c.subjectGroup === groupFilter && c.isHot).slice(0, 6)
     }
     return byFormat.filter((c) => c.isHot).slice(0, 10)
-  }, [categories, groupFilter, questionFormat])
+  }, [scopedCategories, groupFilter, questionFormat, sourceFilter])
 
   const filteredCategories = useMemo(() => {
     const kw = searchKw.trim().toLowerCase()
-    return categories.filter((cat) => {
+    return scopedCategories.filter((cat) => {
       if (getTopicFormatCount(cat) === 0) return false
       if (groupFilter === '高等数学' && cat.subjectGroup !== '高等数学') return false
       if (groupFilter === '线性代数' && cat.subjectGroup !== '线性代数') return false
@@ -123,7 +148,7 @@ export default function TopicCategoryHubView({
       }
       return true
     })
-  }, [categories, groupFilter, csSubjectFilter, searchKw, questionFormat])
+  }, [scopedCategories, groupFilter, csSubjectFilter, searchKw, questionFormat, sourceFilter])
 
   const toggleSelect = (id: string) => {
     setSelectedIds((prev) => {
@@ -138,7 +163,7 @@ export default function TopicCategoryHubView({
     return categories
       .filter((c) => selectedIds.has(c.id))
       .reduce((sum, c) => sum + getTopicFormatCount(c), 0)
-  }, [categories, selectedIds, questionFormat])
+  }, [categories, selectedIds, questionFormat, sourceFilter])
 
   const getDomainBadgeStyle = (domain: ResourceDomain, subjectGroup: string) => {
     if (subjectGroup === '高等数学') return 'bg-pink-50 text-pink-700 border-pink-200/80'
@@ -164,7 +189,7 @@ export default function TopicCategoryHubView({
               高频题型专题专项突破
             </h2>
             <p className="text-xs text-neutral-500 mt-1 leading-relaxed">
-              已按考研大纲考法自动归纳 <strong className="text-neutral-800">{categories.length} 个题型专项</strong>（共 <strong className="text-neutral-800">{totalQuestionsCount} 题</strong>
+              已按考研大纲考法自动归纳 <strong className="text-neutral-800">{scopedCategories.length} 个题型专项</strong>（共 <strong className="text-neutral-800">{totalQuestionsCount} 题</strong>
               {totalCustomCount > 0 ? `，含你导入的 ${totalCustomCount} 道题` : ''}），支持单专题一键开刷与多专题组合专练。
             </p>
           </div>
@@ -196,7 +221,8 @@ export default function TopicCategoryHubView({
                   onClick={() =>
                     onStartTopics([topic.id], {
                       shuffle: shuffleMode,
-                      onlyReal: onlyRealMode,
+                      sourceFilter,
+                      onlyReal: sourceFilter === 'real',
                       questionFormat,
                     })
                   }
@@ -220,19 +246,36 @@ export default function TopicCategoryHubView({
           {/* 学科/专题分组切换 */}
           <div className="flex flex-wrap items-center gap-1.5">
             {(
-              [
-                { id: 'all', label: '全部专题' },
-                { id: '高等数学', label: '📐 高等数学' },
-                { id: '线性代数', label: '🔢 线性代数' },
-                { id: '概率论与数理统计', label: '🎲 概率统计' },
-                { id: 'cs_408', label: '🖥️ 408计算机' },
-                { id: 'english', label: '📘 考研英语' },
-                { id: 'politics', label: '📕 考研政治' },
-                ...(totalCustomCount > 0
-                  ? [{ id: 'custom' as const, label: `📥 含导入 (${totalCustomCount})` }]
-                  : []),
-                ...(hasOtherDomains ? [{ id: 'other' as const, label: '📚 其他导入' }] : []),
-              ] as Array<{ id: GroupFilter; label: string }>
+              workspaceDomain === 'cs_408'
+                ? ([
+                    { id: 'cs_408', label: '🖥️ 408 全部专题' },
+                    ...(totalCustomCount > 0
+                      ? [{ id: 'custom' as const, label: `📥 含导入 (${totalCustomCount})` }]
+                      : []),
+                  ] as Array<{ id: GroupFilter; label: string }>)
+                : workspaceDomain === 'math'
+                ? ([
+                    { id: 'all', label: '全部数学专题' },
+                    { id: '高等数学', label: '📐 高等数学' },
+                    { id: '线性代数', label: '🔢 线性代数' },
+                    { id: '概率论与数理统计', label: '🎲 概率统计' },
+                    ...(totalCustomCount > 0
+                      ? [{ id: 'custom' as const, label: `📥 含导入 (${totalCustomCount})` }]
+                      : []),
+                  ] as Array<{ id: GroupFilter; label: string }>)
+                : ([
+                    { id: 'all', label: '全部专题' },
+                    { id: '高等数学', label: '📐 高等数学' },
+                    { id: '线性代数', label: '🔢 线性代数' },
+                    { id: '概率论与数理统计', label: '🎲 概率统计' },
+                    { id: 'cs_408', label: '🖥️ 408计算机' },
+                    { id: 'english', label: '📘 考研英语' },
+                    { id: 'politics', label: '📕 考研政治' },
+                    ...(totalCustomCount > 0
+                      ? [{ id: 'custom' as const, label: `📥 含导入 (${totalCustomCount})` }]
+                      : []),
+                    ...(hasOtherDomains ? [{ id: 'other' as const, label: '📚 其他导入' }] : []),
+                  ] as Array<{ id: GroupFilter; label: string }>)
             ).map((tab) => (
               <button
                 key={tab.id}
@@ -279,11 +322,12 @@ export default function TopicCategoryHubView({
           )}
 
           {/* 数学卷种筛选 */}
-          {(groupFilter === 'all' ||
-            groupFilter === '高等数学' ||
-            groupFilter === '线性代数' ||
-            groupFilter === '概率论与数理统计' ||
-            groupFilter === 'custom') && (
+          {workspaceDomain !== 'cs_408' &&
+            (groupFilter === 'all' ||
+              groupFilter === '高等数学' ||
+              groupFilter === '线性代数' ||
+              groupFilter === '概率论与数理统计' ||
+              groupFilter === 'custom') && (
             <div className="flex items-center gap-1 rounded-xl border border-neutral-200/80 bg-neutral-100/90 p-1 text-xs">
               <span className="text-neutral-400 pl-1.5 pr-1 text-[11px]">卷种:</span>
               {(['all', '数一', '数二', '数三'] as const).map((cat) => (
@@ -410,19 +454,33 @@ export default function TopicCategoryHubView({
                 )}
               </button>
 
-              {/* 仅刷历年真题开关 */}
-              <button
-                type="button"
-                onClick={() => setOnlyRealMode((prev) => !prev)}
-                className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl border text-[11px] font-semibold transition-all cursor-pointer ${
-                  onlyRealMode
-                    ? 'bg-amber-50 border-amber-300 text-amber-800 shadow-2xs'
-                    : 'bg-white border-slate-200 text-slate-600 hover:bg-slate-50'
-                }`}
-                title="开启后开刷专题时仅抽取近 20 年统考真题（无真题的专项自动回退全题）"
-              >
-                <span>📜 仅刷历年真题</span>
-              </button>
+              {/* 三档题源切换：全部题源 / 非真题特训 / 历年真题 */}
+              <div className="inline-flex rounded-xl border border-slate-200 bg-slate-100/80 p-0.5 text-[11px]">
+                {(
+                  [
+                    { id: 'all', label: '全部题源' },
+                    { id: 'non_real', label: '🌱 非真题特训' },
+                    { id: 'real', label: '📜 历年真题' },
+                  ] as const
+                ).map((src) => (
+                  <button
+                    key={src.id}
+                    type="button"
+                    onClick={() => setSourceFilter(src.id)}
+                    className={`px-2.5 py-1 rounded-lg font-semibold transition-all cursor-pointer ${
+                      sourceFilter === src.id
+                        ? src.id === 'non_real'
+                          ? 'bg-emerald-600 text-white shadow-2xs'
+                          : src.id === 'real'
+                            ? 'bg-amber-600 text-white shadow-2xs'
+                            : 'bg-white text-slate-900 shadow-2xs'
+                        : 'text-slate-600 hover:text-slate-900'
+                    }`}
+                  >
+                    {src.label}
+                  </button>
+                ))}
+              </div>
             </div>
           </div>
         </div>
@@ -537,7 +595,8 @@ export default function TopicCategoryHubView({
                         onClick={() =>
                           onStartTopics([cat.id], {
                             shuffle: shuffleMode,
-                            onlyReal: onlyRealMode,
+                            sourceFilter,
+                            onlyReal: sourceFilter === 'real',
                             questionFormat: 'choice',
                           })
                         }
@@ -553,7 +612,8 @@ export default function TopicCategoryHubView({
                         onClick={() =>
                           onStartTopics([cat.id], {
                             shuffle: shuffleMode,
-                            onlyReal: onlyRealMode,
+                            sourceFilter,
+                            onlyReal: sourceFilter === 'real',
                             questionFormat: 'blank',
                           })
                         }
@@ -569,7 +629,8 @@ export default function TopicCategoryHubView({
                         onClick={() =>
                           onStartTopics([cat.id], {
                             shuffle: shuffleMode,
-                            onlyReal: onlyRealMode,
+                            sourceFilter,
+                            onlyReal: sourceFilter === 'real',
                             questionFormat: 'analysis',
                           })
                         }
@@ -578,6 +639,11 @@ export default function TopicCategoryHubView({
                       >
                         大题 {cat.analysisCount}
                       </button>
+                    )}
+                    {getTopicNonRealCount(cat) > 0 && (
+                      <span className="text-[10px] text-emerald-700 bg-emerald-50 px-1.5 py-0.2 rounded">
+                        非真题 {getTopicNonRealCount(cat)}
+                      </span>
                     )}
                     {cat.realCount > 0 && (
                       <span className="text-[10px] text-amber-700 bg-amber-50 px-1.5 py-0.2 rounded">
@@ -617,7 +683,8 @@ export default function TopicCategoryHubView({
                       onClick={() =>
                         onStartTopics([cat.id], {
                           shuffle: shuffleMode,
-                          onlyReal: onlyRealMode,
+                          sourceFilter,
+                          onlyReal: sourceFilter === 'real',
                           questionFormat,
                         })
                       }
@@ -630,9 +697,11 @@ export default function TopicCategoryHubView({
                             ? '刷填空题'
                             : questionFormat === 'analysis'
                               ? '刷大题'
-                              : onlyRealMode && cat.realCount > 0
-                                ? '开刷真题'
-                                : '开刷专项'}
+                              : sourceFilter === 'non_real' && getTopicNonRealCount(cat) > 0
+                                ? '刷非真题'
+                                : sourceFilter === 'real' && cat.realCount > 0
+                                  ? '开刷真题'
+                                  : '开刷专项'}
                       </span>
                       <ArrowRight className="w-3.5 h-3.5" />
                     </button>
@@ -668,7 +737,8 @@ export default function TopicCategoryHubView({
               onClick={() =>
                 onStartTopics(Array.from(selectedIds), {
                   shuffle: shuffleMode,
-                  onlyReal: onlyRealMode,
+                  sourceFilter,
+                  onlyReal: sourceFilter === 'real',
                   questionFormat,
                 })
               }

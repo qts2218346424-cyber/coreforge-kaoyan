@@ -10,6 +10,7 @@ import { recentRealExamQuestions } from './recent-real-exams'
 import { MATURE_REAL_EXAM_QUESTIONS } from './mature-real-exams'
 import { meizaleLinearAlgebraQuestions } from './meizale-linear-algebra'
 import { jiumingProbabilityQuestions } from './jiuming-probability'
+import { mathPracticeTrainingQuestions } from './practice-training-bank'
 import type { MathCategory, MathSubject, UnifiedQuestion } from '../../../types/subject'
 
 export { calculusQuestions } from './calculus'
@@ -24,9 +25,10 @@ export { recentRealExamQuestions } from './recent-real-exams'
 export { MATURE_REAL_EXAM_QUESTIONS } from './mature-real-exams'
 export { meizaleLinearAlgebraQuestions } from './meizale-linear-algebra'
 export { jiumingProbabilityQuestions } from './jiuming-probability'
+export { mathPracticeTrainingQuestions } from './practice-training-bank'
 
 /**
- * 考研数学全题库（高等数学 + 线性代数 + 概率论与数理统计，含 2004-2024 完整统考真题、26李林六套卷、1993真题及救命课专项题库）
+ * 考研数学全题库（高等数学 + 线性代数 + 概率论与数理统计，含 2004-2024 完整统考真题、26李林六套卷、1993真题、救命课及非真题分层特训库）
  */
 export const MATH_QUESTION_BANK: UnifiedQuestion[] = [
   ...calculusQuestions,
@@ -41,6 +43,7 @@ export const MATH_QUESTION_BANK: UnifiedQuestion[] = [
   ...classic1993Questions,
   ...recentRealExamQuestions,
   ...MATURE_REAL_EXAM_QUESTIONS,
+  ...mathPracticeTrainingQuestions,
 ]
 
 /**

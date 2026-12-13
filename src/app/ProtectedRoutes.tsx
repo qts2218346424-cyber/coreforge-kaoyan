@@ -56,7 +56,9 @@ export default function ProtectedRoutes() {
               <Route path="/editor" element={<Editor />} />
               <Route path="/study" element={<Study />} />
               <Route path="/learn" element={<Navigate to="/study" replace />} />
-              <Route path="/quiz" element={<Quiz />} />
+              <Route path="/quiz" element={<Quiz key="quiz" />} />
+              <Route path="/cs408" element={<Quiz key="cs408" lockedDomain="cs_408" />} />
+              <Route path="/math" element={<Quiz key="math" lockedDomain="math" />} />
               <Route path="/vocabulary" element={<Vocabulary />} />
               <Route path="/english" element={<English />} />
               <Route path="/politics" element={<Politics />} />

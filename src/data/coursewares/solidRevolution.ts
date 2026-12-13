@@ -189,7 +189,7 @@ export const solidRevolutionCourseware: InteractiveCoursewareItem = {
     <div class="tip-card">
       <b>💡 考场秒杀选法法则：</b><br>
       1. <b>切片垂直于轴用圆盘</b>：绕 x 轴积分选 dx，微元是圆盘薄片；<br>
-      2. <b>切片平行于轴用柱壳</b>：绕 y 轴积分仍对 x 积分选 dx，微元展开是矩形薄片（长 $2\pi x$、宽 $y$、厚 $dx$）；<br>
+      2. <b>切片平行于轴用柱壳</b>：绕 y 轴积分仍对 x 积分选 dx，微元展开是矩形薄片（长 <b>2πx</b>、宽 <b>y</b>、厚 <b>dx</b>）；<br>
       3. 柱壳法极大化解了反函数难求的积分绝境！
     </div>
   </div>
