@@ -74,7 +74,7 @@ export default function MasteryRescueModal({
   const modalContent = (
     <div
       onClick={onClose}
-      className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-slate-950/60 backdrop-blur-sm animate-in fade-in duration-200 modal-backdrop-contain"
+      className="fixed inset-0 z-[85] overscroll-none flex items-center justify-center p-3 sm:p-4 bg-slate-950/60 backdrop-blur-sm animate-in fade-in duration-200 modal-backdrop-contain"
     >
       <div
         onClick={(e) => e.stopPropagation()}
