@@ -20,7 +20,8 @@
 [![Cloud Live](https://img.shields.io/badge/Cloud_SaaS-claudexxb.online-0071E3?style=flat-square)](https://claudexxb.online)
 
 <p>
-  <a href="#-实机全貌与视频演示">🎬 实机演示</a> ·
+  <a href="#-官方产品宣传片与实机演示">🎬 宣传视频</a> ·
+  <a href="#-硬核内容弹药库--真实数据基线">📊 内容规模</a> ·
   <a href="#-核心画面矩阵">🖼️ 界面矩阵</a> ·
   <a href="#%EF%B8%8F-开发者与独立用户自定义中心">🛠️ 开发者自定义</a> ·
   <a href="#-核心架构设计">🧠 技术架构</a> ·
@@ -30,9 +31,13 @@
 
 <br />
 
-<a href="#-实机全貌与视频演示">
+<a href="#-官方产品宣传片与实机演示">
   <img src="docs/screenshots/hero_bento_banner.png" width="100%" alt="CoreForge 研核本地开源版实机概览：指挥驾驶舱、开发者自定义中心、408/高数仿真实验室、Obsidian 3D 热力图谱" />
 </a>
+
+<sub>
+  <strong>「刷题软件只卖题目，笔记软件只存文本，大模型聊完即忘；CoreForge 把『系统学透 → 交互仿真 → 实弹模考 → 错因闭环 → 双链复利』真正拧成同一条飞轮。」</strong>
+</sub>
 
 </div>
 
@@ -42,24 +47,86 @@
 
 ---
 
+## 🎬 官方产品宣传片与实机演示
+
+> 点击下方视觉封面，即可直接观看/下载高清 H.264 完整发布会大片（已针对 Web 播放开启 `faststart` 流式优化）。
+
+<div align="center">
+  <a href="docs/media/coreforge_flagship_demo.mp4">
+    <img src="docs/media/cover_flagship_16x9.png" width="92%" alt="CoreForge 研核完整旗舰发布会大片封面（点击观看 16:9 完整演示）" />
+  </a>
+  <p>
+    <sub>
+      📺 <b><a href="docs/media/coreforge_flagship_demo.mp4">点击播放 / 下载完整旗舰发布会大片（16:9 · 5 分 02 秒 · 720p H.264）</a></b><br />
+      完整呈现 <b>四科系统课堂、光学实验台、真题演练、双链笔记串联知识库、AI 追问伴学、萌宠灵动岛</b> 等核心飞轮（部分云端托管能力详见 <a href="https://github.com/qts2218346424-cyber/coreforge-web">coreforge-web</a>）。
+    </sub>
+  </p>
+</div>
+
+<details>
+<summary>🎞️ <strong>展开本地开源版实机录屏动图与高清演示视频（<code>127.0.0.1:3001</code> · 八大核心场景）</strong></summary>
+
+<br />
+
+<div align="center">
+  <img src="docs/demo.gif" width="92%" alt="CoreForge 研核本地开源版八大核心实机场景演示" />
+  <p>
+    <sub>📺 <b><a href="docs/demo.mp4">点击下载 / 播放 1280×720 本地开源版实机演示视频 (docs/demo.mp4)</a></b> · 极简驾驶舱 → 开发者自定义 → 双向笔记 → 真题中心 → AVL 实验室 → 3D 热力图谱 → AI 伴学 → 外刊精读</sub>
+  </p>
+</div>
+
+</details>
+
+---
+
 ## 🆕 最新版本亮点（v1.8.0 · 2026-12-14）
 
 - **全端沉浸与电脑大宽屏排版重构**：手机/平板全屏自动隐藏冗余壳层、修复平板答题栏悬空错位；电脑大宽屏首页双栏等高齐平，学科卡片改用 2×2 宽裕布局消除文字挤压；仿真实验支持「小窗 / 标准 / 全屏」三档舒适视窗与 `Esc`/遮罩关闭。
-- **分层非真题题库 & 公式乱码自愈**：内置 `mathSanitizer` 自动修复 LaTeX 乱码符号，新增 408 / 数学非真题专项精炼与「全部 / 历年真题 / 非真题专项」筛选，408（王道/天勤）与数学（660/880/1000 题）错题本严格隔离。
+- **分层非真题题库 & 公式乱码自愈**：内置 `mathSanitizer` 自动修复 LaTeX 乱码符号，新增 408 / 数学非真题专项精炼与「全部 / 历年真题 / 非真题专项」筛选，408 章节专项与数学分层精练错题本严格隔离。
 - **无界演草纸 & 多用户导师自进化**：演草纸支持原题区批注与掌压/穿透锁死，英语作文 OCR 清洗精准批改，自定义模型与按用户隔离的导师自进化引擎就绪（完整历史见 [更新日志](CHANGELOG.md)）。
 
 ---
 
-## 🎬 实机全貌与视频演示
+## 📊 硬核内容弹药库 · 真实数据基线
 
-以下演示视频与动图均由本仓库最新版本（`http://127.0.0.1:3001`）1440×900 实机运行录屏合成，完整覆盖「极简驾驶舱 → 开发者自定义 → 双向笔记 → 真题中心 → AVL 实验室 → 3D 热力图谱 → AI 伴学 → 外刊精读」八大核心场景：
+> 所有数量均统计自前端构建与核心题库源码基线，**拒绝虚标**：
 
-<div align="center">
-  <img src="docs/demo.gif" width="94%" alt="CoreForge 研核本地开源版八大核心实机场景演示" />
-  <p>
-    <sub>📺 <b><a href="docs/demo.mp4">点击下载 / 播放 1280×720 高清 MP4 实机演示视频 (docs/demo.mp4)</a></b> · 全流程无账号门槛、100% 本地响应</sub>
-  </p>
-</div>
+<table>
+  <thead>
+    <tr>
+      <th width="22%">核心维度</th>
+      <th width="18%" align="center">真实规模</th>
+      <th width="60%">覆盖范围与闭环能力</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td><strong>🎓 系统图文交互课堂</strong></td>
+      <td align="center"><strong>7 大科目<br />192 节完整课时</strong></td>
+      <td>数据结构 <code>33</code> 节 · 计组 <code>26</code> 节 · 操作系统 <code>20</code> 节 · 计网 <code>22</code> 节 · 考研数学 22 章 <code>84</code> 节 · 英语与政治专题；<strong>100% 映射 <code>242</code> 条官方考纲知识点</strong>（含考纲守卫与 SVG 原理解析图）</td>
+    </tr>
+    <tr>
+      <td><strong>🔬 光学实验台仿真实验室</strong></td>
+      <td align="center"><strong>29 个动态仿真<br />4 套质感主题</strong></td>
+      <td>AVL 树四旋 / KMP 状态机 / Dijkstra / PV 信号量 / 两级页表 / Cache 映射 / TCP 拥塞控制 / IEEE 754 / 泰勒逐阶逼近 / 施密特正交化 / 旋转体体积等；支持 <strong>小窗 / 标准 / 全屏</strong> 三档舒适视窗与指针防穿透</td>
+    </tr>
+    <tr>
+      <td><strong>🎯 全科真题整卷与专项</strong></td>
+      <td align="center"><strong>84 套真题整卷<br />2,328 道整卷真题</strong></td>
+      <td>涵盖 1987–2026 数一 / 数二 / 408 历年整卷与全真模拟冲刺卷，另含 <strong><code>37</code> 套英语一/二真题</strong>、408 章节分层精练题池 <code>288</code> 题 &amp; 第 42 题 C/C++ 算法沙盒 <code>18</code> 题、考研数学 <code>1,022</code> 题、政治 <code>570</code> 选择 + <code>50</code> 主观真题精解</td>
+    </tr>
+    <tr>
+      <td><strong>📚 精选核心讲义与外刊</strong></td>
+      <td align="center"><strong>66 篇深度讲义<br />10 篇精读外刊</strong></td>
+      <td>支持按科归档与双向链接沉淀；外刊支持长难句切分探针、即点即查词汇本与流式 AI 伴读</td>
+    </tr>
+    <tr>
+      <td><strong>🧭 史纲时空地图与导师</strong></td>
+      <td align="center"><strong>237 条史纲事件<br />81 枚地理坐标</strong></td>
+      <td>1839–2026 近现代史纲要互动地理拓扑 + <strong>9 位分科 AI 导师</strong>，直连本地 Obsidian 笔记、错题本与薄弱考点画像</td>
+    </tr>
+  </tbody>
+</table>
 
 ---
 
