@@ -16,7 +16,7 @@
 
 <p>
   <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-10B981?style=for-the-badge" alt="MIT License" /></a>
-  <img src="https://img.shields.io/badge/Version-v1.8.0-1D1D1F?style=for-the-badge" alt="版本 v1.8.0" />
+  <img src="https://img.shields.io/badge/Version-v1.8.1-1D1D1F?style=for-the-badge" alt="版本 v1.8.1" />
   <a href="#-本地开源版四大核心王牌"><img src="https://img.shields.io/badge/Local--First-免登录零收费-6366F1?style=for-the-badge" alt="Local-First 免登录零收费" /></a>
   <a href="#-三种方式-1-分钟启动"><img src="https://img.shields.io/badge/Docker_%26_Electron-一键部署-2496ED?style=for-the-badge&logo=docker&logoColor=white" alt="Docker & Electron" /></a>
   <a href="https://claudexxb.online"><img src="https://img.shields.io/badge/云端免安装-1秒免注册体验-0071E3?style=for-the-badge&logo=googlechrome&logoColor=white" alt="云端 1 秒免注册体验" /></a>
@@ -353,17 +353,16 @@ npm run pack              # 打包 Windows 桌面安装包 (release/*.exe)
 
 ## 📜 版本演进日志
 
-### `v1.8.0`（最新正式版 · 2026-12-14）
-- **全端沉浸与大宽屏黄金重构**：手机/平板进入全屏后自动收起冗余壳层，仅保留右上角极简微胶囊；电脑大宽屏首页双栏等高齐平，学科研习室采用 2×2 宽裕布局消除文字挤压；统一左侧纯净单色 `RailSidebar` 导轨。
-- **光学实验台四变体与三档视窗**：仿真实验支持 `studio-light / landing / eyecare / dark` 四套主题、「小窗 / 标准 / 全屏」三档舒适尺寸、遮罩点击与 `Esc` 快捷关闭，彻底修复跨层拖动与滚动穿透。
-- **无界矢量演草纸与手写作文阅卷**：草稿本支持原题区直接批注、缩放与掌压防误触保护，彻底拦截穿透滚动；重构英语手写作文 OCR 清洗与考纲级 AI 批改校准。
-- **公式自愈、分层题池与好题收藏**：新增 `mathSanitizer.ts` 自动修复误转义 LaTeX 乱码；扩充 408 / 数学分层精练题池并支持三档题源筛选与按域隔离错题本；打通好题永久收藏夹与一键专刷。
-- **AI 流式识图与导师自进化**：修复多模态图片请求流式协议并启用原生流式识图；上线主动宿主机 Agent 探测、自定义模型持久化修复与按用户物理隔离的导师自进化引擎。
+### `v1.8.1`（最新正式版 · 2026-12-24）
+- **稳定性与核心体验修复**：修复笔记重命名丢稿、切换笔记竞态、主观题与多选判分偏差、错因标签覆盖、数学重测域隔离以及 AI 流式响应超时问题。
+- **旗舰开源文档与官方宣传片升级**：全面重构 Local-First 旗舰版 `README.md` 排版与四大核心王牌矩阵，接入 `16:9` 完整发布会大片及高清封面，替换为最新「光学实验台」实机截图并清理全部第三方教辅与非开源表述。
 
 <details>
-<summary>🕰️ <strong>展开查看历史里程碑（<code>v1.7.x</code> · <code>v1.6.0</code>）</strong></summary>
+<summary>🕰️ <strong>展开查看历史里程碑（<code>v1.8.0</code> · <code>v1.7.x</code> · <code>v1.6.0</code>）</strong></summary>
 
 <br />
+
+- **`v1.8.0`**：全端沉浸与大宽屏黄金重构（手机/平板全屏极简微胶囊、双栏等高齐平）、光学实验台四变体与三档舒适视窗、无界矢量演草纸与英语手写作文 OCR 阅卷、`mathSanitizer` 公式乱码自愈与分层精练题池、好题永久收藏夹、原生流式识图及按用户隔离的导师自进化。
 
 - **`v1.7.1`**：全站响应速度与 60fps 渲染优化（15s SWR 内存缓存 + 错峰路由预热）、置顶伴学灵动岛与 6 种 0ms 本地合成白噪音、报考学情画像 (`ExamProfile`) 全站联动。
 - **`v1.7.0`**：上线独立「开发者与自定义」中心、Docker 与 GitHub Actions CI 流水线、CommonMark 词内下划线无损往返保护与双语文档升级。
