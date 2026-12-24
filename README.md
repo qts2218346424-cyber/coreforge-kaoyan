@@ -1,49 +1,55 @@
 <div align="center">
 
 <a href="https://github.com/qts2218346424-cyber/coreforge-kaoyan">
-  <img src="public/icon-192.png" width="88" height="88" alt="CoreForge 研核 Logo" />
+  <img src="public/icon-192.png" width="96" height="96" alt="CoreForge 研核 Logo" />
 </a>
 
-# CoreForge 研核（本地开源版 · `coreforge-kaoyan`）
+# CoreForge 研核 · `coreforge-kaoyan`
 
-**Local-First AI 研学操作系统与 Obsidian 原生双链知识大脑 — 面向 CS 开发者与硬核备考者，100% 本地闭环 · 免登录 · 深度可编程定制**
+**知识互联，一切刚好。**
+
+*100% 本地闭环 · 彻底免登录零收费 · Obsidian 原生双链大脑 · 四级零费 AI 降级 · 29 个光学实验台 · 深度可编程定制*
 
 <p>
   <strong>简体中文</strong> · <a href="README.en.md">English</a>
 </p>
 
-[![MIT License](https://img.shields.io/badge/License-MIT-10B981?style=flat-square)](LICENSE)
-[![CI Check](https://github.com/qts2218346424-cyber/coreforge-kaoyan/actions/workflows/ci.yml/badge.svg)](https://github.com/qts2218346424-cyber/coreforge-kaoyan/actions/workflows/ci.yml)
-[![Release](https://img.shields.io/github/v/release/qts2218346424-cyber/coreforge-kaoyan?style=flat-square&color=248A3D)](https://github.com/qts2218346424-cyber/coreforge-kaoyan/releases/latest)
-[![Docker Ready](https://img.shields.io/badge/Docker-Self--Hosted-2496ED?style=flat-square&logo=docker&logoColor=white)](#方式二docker-一键挂载本地-obsidian-vault-部署)
-[![Local-First](https://img.shields.io/badge/Local--First-Zero_Login-6366F1?style=flat-square)](#-开发者与独立用户自定义中心)
-[![Cloud Live](https://img.shields.io/badge/Cloud_SaaS-claudexxb.online-0071E3?style=flat-square)](https://claudexxb.online)
+<p>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-10B981?style=for-the-badge" alt="MIT License" /></a>
+  <img src="https://img.shields.io/badge/Version-v1.8.0-1D1D1F?style=for-the-badge" alt="版本 v1.8.0" />
+  <a href="#-本地开源版四大核心王牌"><img src="https://img.shields.io/badge/Local--First-免登录零收费-6366F1?style=for-the-badge" alt="Local-First 免登录零收费" /></a>
+  <a href="#-三种方式-1-分钟启动"><img src="https://img.shields.io/badge/Docker_%26_Electron-一键部署-2496ED?style=for-the-badge&logo=docker&logoColor=white" alt="Docker & Electron" /></a>
+  <a href="https://claudexxb.online"><img src="https://img.shields.io/badge/云端免安装-1秒免注册体验-0071E3?style=for-the-badge&logo=googlechrome&logoColor=white" alt="云端 1 秒免注册体验" /></a>
+</p>
+
+<p>
+  <a href="https://github.com/qts2218346424-cyber/coreforge-kaoyan/actions/workflows/ci.yml"><img src="https://github.com/qts2218346424-cyber/coreforge-kaoyan/actions/workflows/ci.yml/badge.svg" alt="CI Check" /></a>
+  <a href="https://github.com/qts2218346424-cyber/coreforge-kaoyan/releases/latest"><img src="https://img.shields.io/github/v/release/qts2218346424-cyber/coreforge-kaoyan?style=flat-square&color=248A3D" alt="Latest Release" /></a>
+</p>
 
 <p>
   <a href="#-官方产品宣传片与实机演示">🎬 宣传视频</a> ·
+  <a href="#-本地开源版四大核心王牌">🏆 核心王牌</a> ·
   <a href="#-硬核内容弹药库--真实数据基线">📊 内容规模</a> ·
-  <a href="#-核心画面矩阵">🖼️ 界面矩阵</a> ·
+  <a href="#-核心技术架构与四级-ai-引擎">🧠 技术架构</a> ·
+  <a href="#-本地实机界面矩阵">🖼️ 界面矩阵</a> ·
   <a href="#%EF%B8%8F-开发者与独立用户自定义中心">🛠️ 开发者自定义</a> ·
-  <a href="#-核心架构设计">🧠 技术架构</a> ·
-  <a href="#-快速开始">🚀 快速开始</a> ·
+  <a href="#-三种方式-1-分钟启动">🚀 快速启动</a> ·
+  <a href="#-版本演进日志">📜 更新日志</a> ·
   <a href="#-百校自命题与真题勘误共建">🤝 勘误共建</a>
 </p>
 
 <br />
 
 <a href="#-官方产品宣传片与实机演示">
-  <img src="docs/screenshots/hero_bento_banner.png" width="100%" alt="CoreForge 研核本地开源版实机概览：指挥驾驶舱、开发者自定义中心、408/高数仿真实验室、Obsidian 3D 热力图谱" />
+  <img src="docs/screenshots/hero_bento_banner.png" width="100%" alt="CoreForge 研核本地开源版实机概览：指挥驾驶舱、开发者自定义中心、光学实验台仿真、Obsidian 3D 热力图谱" />
 </a>
 
 <sub>
-  <strong>「刷题软件只卖题目，笔记软件只存文本，大模型聊完即忘；CoreForge 把『系统学透 → 交互仿真 → 实弹模考 → 错因闭环 → 双链复利』真正拧成同一条飞轮。」</strong>
+  <strong>「拒绝把学习笔记、做题轨迹与复盘记忆锁死在第三方云端 App 中；CoreForge 开源版把『系统学透 → 交互仿真 → 实弹模考 → 错因闭环 → 双链复利』100% 装进你的本地磁盘。」</strong>
 </sub>
 
 </div>
-
-> **💡 一句话定位**：拒绝把学习笔记、做题轨迹与复盘记忆锁死在第三方云端 App 中。CoreForge 开源版将你的 **本地 Obsidian `.md` 知识库**、**29 个 408/高数交互式单步仿真实验室**、**历年真题与 1/3/7/15 天 SM-2 错题闭环**，以及 **免付费四级本地 AI 导师引擎** 统一收口于本地磁盘，支持源码、Docker 与桌面端一键跑通，且开放完整的「🛠️ 开发者与独立用户自定义中心」。
->
-> 如果你暂不想在本地安装环境，想立即体验完整产品形态，可直接访问官方托管云端版 [**claudexxb.online**](https://claudexxb.online) 点击 **「⚡ 1 秒免注册体验」**（对应云端仓库：[qts2218346424-cyber/coreforge-web](https://github.com/qts2218346424-cyber/coreforge-web)）。
 
 ---
 
@@ -58,7 +64,7 @@
   <p>
     <sub>
       📺 <b><a href="docs/media/coreforge_flagship_demo.mp4">点击播放 / 下载完整旗舰发布会大片（16:9 · 5 分 02 秒 · 720p H.264）</a></b><br />
-      完整呈现 <b>四科系统课堂、光学实验台、真题演练、双链笔记串联知识库、AI 追问伴学、萌宠灵动岛</b> 等核心飞轮（部分云端托管能力详见 <a href="https://github.com/qts2218346424-cyber/coreforge-web">coreforge-web</a>）。
+      完整呈现 <b>四科系统课堂、光学实验台、真题演练、双链笔记串联知识库、AI 追问伴学、萌宠灵动岛</b> 等核心飞轮（部分云端在线托管能力详见 <a href="https://github.com/qts2218346424-cyber/coreforge-web">coreforge-web</a>）。
     </sub>
   </p>
 </div>
@@ -79,11 +85,62 @@
 
 ---
 
-## 🆕 最新版本亮点（v1.8.0 · 2026-12-14）
+## 🏆 本地开源版四大核心王牌
 
-- **全端沉浸与电脑大宽屏排版重构**：手机/平板全屏自动隐藏冗余壳层、修复平板答题栏悬空错位；电脑大宽屏首页双栏等高齐平，学科卡片改用 2×2 宽裕布局消除文字挤压；仿真实验支持「小窗 / 标准 / 全屏」三档舒适视窗与 `Esc`/遮罩关闭。
-- **分层非真题题库 & 公式乱码自愈**：内置 `mathSanitizer` 自动修复 LaTeX 乱码符号，新增 408 / 数学非真题专项精炼与「全部 / 历年真题 / 非真题专项」筛选，408 章节专项与数学分层精练错题本严格隔离。
-- **无界演草纸 & 多用户导师自进化**：演草纸支持原题区批注与掌压/穿透锁死，英语作文 OCR 清洗精准批改，自定义模型与按用户隔离的导师自进化引擎就绪（完整历史见 [更新日志](CHANGELOG.md)）。
+专为 **CS 开发者、极客备考者与数据主权党** 打造的 Local-First AI 研学操作系统：
+
+<table>
+  <tr>
+    <td width="50%" valign="top">
+      <h3>🔐 100% 数据资产主权 · 彻底免登录零收费</h3>
+      <ul>
+        <li><b>零账号门禁 · 零商业付费墙</b>：下载即用，全部题库、课堂、实验室、笔记与复习队列永久开放。</li>
+        <li><b>原生兼容本地 Obsidian Vault</b>：直接读写磁盘 <code>.md</code> 文件与 SQLite 数据库，<code>chokidar</code> 毫秒级双向同步。</li>
+        <li><b>无损 Markdown 往返护栏</b>：严格保护 CommonMark 词内下划线（如 <code>max_size_t</code>）、YAML Frontmatter 与 <code>[[WikiLink]]</code>。</li>
+      </ul>
+    </td>
+    <td width="50%" valign="top">
+      <h3>🤖 四级零费用 AI 降级 · 原生流式识图</h3>
+      <ul>
+        <li><b>Tier 1 直连本机 CLI 零 API 费</b>：自动桥接 Claude Code / Codex / Antigravity，原生读写本地知识库。</li>
+        <li><b>Tier 2 完全离线隐私推理</b>：直连本机 Ollama / LM Studio，数据不出域，支持主动宿主机 Agent 探测。</li>
+        <li><b>流式识图与导师自进化</b>：支持原生流式多模态图片答疑、英语手写作文 OCR 精准阅卷校准，以及按用户隔离的导师提示词自进化引擎。</li>
+      </ul>
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top">
+      <h3>🔬 光学实验台 × 无界矢量演草纸 × 提分闭环</h3>
+      <ul>
+        <li><b>29 个交互仿真四变体焕新</b>：支持 <code>studio-light / landing / eyecare / dark</code> 四套光学主题与「小窗 / 标准 / 全屏」三档舒适视窗，阻断跨层拖动穿透。</li>
+        <li><b>无界矢量手写演草纸</b>：支持原题区直接手写批注、相对/绝对画面缩放与掌压/双指/滚轮防穿透锁死。</li>
+        <li><b>学练复盘全闭环</b>：打通好题永久收藏夹、3D 热力图谱联动 3 步概念急救舱、公式乱码自动自愈（<code>mathSanitizer</code>）与 <code>1/3/7/15</code> 天 SM-2 重测。</li>
+      </ul>
+    </td>
+    <td width="50%" valign="top">
+      <h3>🛠️ 开发者深度自定义 · 全端自由部署</h3>
+      <ul>
+        <li><b>全参数免重启热生效</b>：独立「开发者与自定义中心」支持自定义推理引擎、12 个模块按需显隐、Vault 目录规则、<code>AGENTS.md</code> 注入、SM-2 参数与自定义 CSS。</li>
+        <li><b>四套质感主题 + 桌面伴学体验</b>：内置默认 / 护眼草木绿 / 暗夜余烬 / 极简四套视觉风格，配灵动岛正计时番茄钟与 6 种 0ms 本地合成白噪音。</li>
+        <li><b>全形态自由运行</b>：支持 Windows Electron 42 桌面端、Docker 一键挂载 Vault、源码热联调及手机/平板沉浸式全屏跨端访问。</li>
+      </ul>
+    </td>
+  </tr>
+</table>
+
+---
+
+## ✨ 为什么选择 CoreForge 开源版
+
+| 能力维度 | 传统商业刷题 App | Anki / 孤立卡片工具 | 纯 Obsidian + 手动插件 | **CoreForge 研核（本地开源版）** |
+| :--- | :---: | :---: | :---: | :--- |
+| **数据与资产主权** | 锁定云端私有库 | 封闭 SQLite 数据库 | 本地 `.md` 文件夹 | **100% 本地 `.md` + SQLite，彻底免登录零收费** |
+| **AI 引擎与调用成本** | 按月会员限额提问 | 无原生上下文引擎 | 需折腾插件配 API Key | **四级零费降级（本机 CLI / Ollama / 自备 API / 零 AI 核心）** |
+| **CS 408 / 高数抽象原理** | 静态文字或录播视频 | 仅记忆静态卡片 | 需外跳第三方网站 | **内置 29 个光学实验台交互仿真（四套主题 / 三档视窗）** |
+| **笔记、刷题与抗遗忘联动** | 笔记与题库割裂 | 制卡成本极高 | 缺乏标准化刷题与排期 | **无界演草纸 + 3 步秒录错题 + SM-2 调度 + 3D 热力图谱** |
+| **可编程自定义深度** | 固定 UI 不可定制 | 仅可改卡片模板 | 需多插件拼接易冲突 | **内置「开发者与自定义中心」，全参数热生效与配置迁移** |
+
+> 💡 **暂不想在本地安装环境？** 可直接访问官方托管云端体验站 [**https://claudexxb.online**](https://claudexxb.online) 点击 **「⚡ 1 秒免注册体验」**（对应云端仓库：[`qts2218346424-cyber/coreforge-web`](https://github.com/qts2218346424-cyber/coreforge-web)）。
 
 ---
 
@@ -108,12 +165,12 @@
     <tr>
       <td><strong>🔬 光学实验台仿真实验室</strong></td>
       <td align="center"><strong>29 个动态仿真<br />4 套质感主题</strong></td>
-      <td>AVL 树四旋 / KMP 状态机 / Dijkstra / PV 信号量 / 两级页表 / Cache 映射 / TCP 拥塞控制 / IEEE 754 / 泰勒逐阶逼近 / 施密特正交化 / 旋转体体积等；支持 <strong>小窗 / 标准 / 全屏</strong> 三档舒适视窗与指针防穿透</td>
+      <td>AVL 树四旋 / KMP 状态机 / Dijkstra / PV 信号量 / 两级页表 / Cache 映射 / TCP 拥塞控制 / IEEE 754 / 泰勒逐阶逼近 / 施密特正交化 / 旋转体体积等；支持 <code>studio-light / landing / eyecare / dark</code> 变体与 <strong>小窗 / 标准 / 全屏</strong> 三档舒适视窗</td>
     </tr>
     <tr>
       <td><strong>🎯 全科真题整卷与专项</strong></td>
       <td align="center"><strong>84 套真题整卷<br />2,328 道整卷真题</strong></td>
-      <td>涵盖 1987–2026 数一 / 数二 / 408 历年整卷与全真模拟冲刺卷，另含 <strong><code>37</code> 套英语一/二真题</strong>、408 章节分层精练题池 <code>288</code> 题 &amp; 第 42 题 C/C++ 算法沙盒 <code>18</code> 题、考研数学 <code>1,022</code> 题、政治 <code>570</code> 选择 + <code>50</code> 主观真题精解</td>
+      <td>涵盖 1987–2026 数一 / 数二 / 408 历年整卷与全真模拟冲刺卷，另含 <strong><code>37</code> 套英语一/二真题</strong>、408 章节分层精练题池 <code>288</code> 题 &amp; 第 42 题 C/C++ 算法沙盒 <code>18</code> 题、考研数学 <code>1,022</code> 题、政治 <code>570</code> 选择 + <code>50</code> 主观真题精解；支持 <strong>题源分层筛选与好题永久收藏夹</strong></td>
     </tr>
     <tr>
       <td><strong>📚 精选核心讲义与外刊</strong></td>
@@ -130,92 +187,7 @@
 
 ---
 
-## ✨ 为什么选择 CoreForge 开源版
-
-| 能力维度 | 传统商业刷题 App | Anki / 孤立卡片工具 | 纯 Obsidian + 手动插件 | **CoreForge 研核（Local-First 开源版）** |
-| :--- | :---: | :---: | :---: | :--- |
-| **数据与资产主权** | 锁定云端私有库 | 封闭 SQLite 数据库 | 本地 `.md` 文件夹 | **100% 本地 `.md` + SQLite，无登录门禁与商业付费墙** |
-| **AI 引擎与调用成本** | 按月会员限额提问 | 无原生上下文引擎 | 需折腾插件配 API Key | **四级零费用 AI 降级（本地 CLI / Ollama / 外部 API / 零 AI 核心）** |
-| **CS 408 / 高数抽象原理** | 静态文字或录播视频 | 仅记忆静态卡片 | 需外跳第三方网站 | **内置 29 个暗夜单步仿真实验室（AVL 旋转 / 页表 / Cache / 泰勒）** |
-| **笔记、刷题与抗遗忘联动** | 笔记与题库割裂 | 制卡成本极高 | 缺乏标准化刷题与排期 | **3 步秒录纸质错题 + SM-2 可编程间隔 + 3D 红黄绿热力图谱** |
-| **可编程自定义深度** | 固定 UI 不可定制 | 仅可改卡片模板 | 需多插件拼接易冲突 | **内置「开发者与自定义中心」，引擎/目录/Prompt/SM-2/CSS 全参数热生效** |
-
----
-
-## 🖼️ 核心画面矩阵
-
-<table>
-  <tr>
-    <td width="50%" valign="top">
-      <img src="docs/screenshots/oss_02_dev_settings.png" width="100%" alt="开发者与独立用户深度自定义中心实机截图" />
-      <p><strong>1. 🛠️ 开发者与独立用户自定义中心</strong><br /><sub>独立配置页支持自由指定默认推理引擎、12 个工作区模块按需显隐、Obsidian 路径约定、Vault 规则文件注入、SM-2 参数与实时生效自定义 CSS。</sub></p>
-    </td>
-    <td width="50%" valign="top">
-      <img src="docs/screenshots/oss_05_study_lab.png" width="100%" alt="408 AVL 平衡二叉树四种旋转暗夜交互仿真实验室" />
-      <p><strong>2. 🔬 29 个 408 / 高数暗夜交互仿真实验室</strong><br /><sub>覆盖 AVL 树 <b>LL / RR / LR / RL 失衡琥珀光环高亮与单步回放</b>、KMP 自动机、Cache 映射、两级页表、PV 信号量及高等数学泰勒/特征值可视化。</sub></p>
-    </td>
-  </tr>
-  <tr>
-    <td width="50%" valign="top">
-      <img src="docs/screenshots/oss_03_editor.png" width="100%" alt="Obsidian 双向无损编辑器与 KaTeX 渲染" />
-      <p><strong>3. 📝 无损双向 Obsidian 笔记工作台</strong><br /><sub>直连本机 Vault <code>.md</code> 文件，严格遵循 CommonMark 词内下划线边界保护（<code>max_size_t</code> 不误转斜体），原生支持 <code>[[WikiLink]]</code> 与 KaTeX 数学公式。</sub></p>
-    </td>
-    <td width="50%" valign="top">
-      <img src="docs/screenshots/oss_06_knowledge_graph.png" width="100%" alt="3D 掌握度红黄绿热力图谱实机截图" />
-      <p><strong>4. 🕸️ 3D 掌握度红黄绿热力图谱</strong><br /><sub>实时聚合知识库双链与做题正确率，按「红（高危 <50%）/ 黄（进阶）/ 绿（稳固）」着色，一键进入提分急救舱或联动对应仿真实验室。</sub></p>
-    </td>
-  </tr>
-</table>
-
-<details>
-<summary>📸 <strong>点击展开全部其余 4 大实机界面（极简驾驶舱 · 全科真题中心 · AI 伴学工作台 · 考研英语外刊精读）</strong></summary>
-
-<br />
-
-<table>
-  <tr>
-    <td width="50%" valign="top">
-      <img src="docs/screenshots/oss_01_dashboard.png" width="100%" alt="极简左侧导轨与今日五步提分闭环" />
-      <p><strong>5. 🧭 极简驾驶舱 × 今日五步提分闭环</strong><br /><sub>左侧 <code>RailSidebar</code> 导轨 + 顶部「锚定配比 → Obsidian 沉淀 → 真题诊断 → 错题清零 → SM-2 抗遗忘」五步推进条，一屏洞察当天进度。</sub></p>
-    </td>
-    <td width="50%" valign="top">
-      <img src="docs/screenshots/oss_04_quiz_center.png" width="100%" alt="历年真题整卷与专项刷题中心" />
-      <p><strong>6. 🎯 真题整卷与 3 步错题归因中心</strong><br /><sub>收录 408、数学、英语、政治真题与模拟卷，支持正计时专项演练、大面积手写草稿白板与纸质习题册错题秒录。</sub></p>
-    </td>
-  </tr>
-  <tr>
-    <td width="50%" valign="top">
-      <img src="docs/screenshots/oss_07_ai_chat.png" width="100%" alt="AI 伴学工作台与分科导师矩阵" />
-      <p><strong>7. 🤖 9 位分科 AI 导师 × 上下文伴学</strong><br /><sub>随时通过 <code>Ctrl+J</code> 唤起，自动挂载个人 <code>.md</code> 笔记、薄弱考点档案与错题历史，支持划选解答内容一键沉淀为知识卡片。</sub></p>
-    </td>
-    <td width="50%" valign="top">
-      <img src="docs/screenshots/oss_08_english_reading.png" width="100%" alt="考研英语外刊精读与 AI 伴读导师" />
-      <p><strong>8. 📖 考研英语外刊深度精读与 AI 伴读</strong><br /><sub>支持句段对照、点击生词即查并同步进入艾宾浩斯生词库，长难句题眼探针联动伴读导师即时拆解。</sub></p>
-    </td>
-  </tr>
-</table>
-
-</details>
-
----
-
-## 🛠️ 开发者与独立用户自定义中心
-
-开源版专为开发者、折腾党与高度自律的独立用户打造了独立的「**🛠️ 开发者与自定义**」配置工作台（位于系统设置中，免重启实时生效），彻底解耦所有固定产品假定：
-
-| 自定义维度 | 可配置项目 | 典型使用场景 |
-| :--- | :--- | :--- |
-| **🤖 默认推理引擎与参数** | 引擎通道、自定义模型标识、Hydrogen 思考强度、请求超时（15–600s） | 极客用户默认切到本机 `Ollama` / 自部署网关或延长深度思考超时 |
-| **🧩 工作区 12 模块按需显隐** | 408 / 数学 / 英语 / 政治 / 知识图谱 / 闪卡 / 番茄专注 / 桌面伴学桌宠等 | 二战专攻 408+高数或纯科研笔记党隐藏无关科目，侧栏零噪音 |
-| **🗂️ Obsidian 仓库路径与同步规则** | 闪卡目录、AI 沉淀目录、附件目录、`chokidar` 忽略规则、Frontmatter 写入与 `wiki/log.md` 开关 | 无缝接入既有的成熟 Obsidian Vault，绝不污染原有目录命名规范 |
-| **📜 全局规则文件与 Prompt 注入** | 指定 Vault 内 `.md` / `.txt` 规则文件（如 `AGENTS.md`）+ 额外全局 System Prompt | 让所有 9 位 AI 导师统一遵守你的答题格式、笔记模板或推导风格 |
-| **⏱️ SM-2 记忆曲线与错题排期** | 每日闪卡上限、初始难度系数 (EF)、错题重测间隔序列（默认 `1,3,7,15`） | 按自身备考冲刺节奏缩短或拉长遗忘回访间隔 |
-| **🌐 网络监听、CORS 与界面样式** | `127.0.0.1` 本机 / `0.0.0.0` 局域网绑定、服务端口、CORS 白名单、实时注入自定义 CSS | 极客在局域网平板联调或深度魔改界面配色与字体排版 |
-| **📦 配置迁移导出与本地快照** | 一键导出脱敏分享配置 / 完整迁移包、导入复原（保留本地敏感 Key）、学习数据快照备份 | 换电脑、重装系统或与同学分享整套备考工作流配置 |
-
----
-
-## 🧠 核心架构设计
+## 🧠 核心技术架构与四级 AI 引擎
 
 ### 1. 四级零费用 AI 降级引擎
 
@@ -223,7 +195,7 @@
 
 ```mermaid
 flowchart TB
-    REQ["用户发起 AI 伴学 / 笔记沉淀 / 错题归因 (Ctrl+J)"] --> T1
+    REQ["用户发起 AI 伴学 / 流式识图 / 笔记沉淀 / 错题归因 (Ctrl+J)"] --> T1
     subgraph AI_TIERS["CoreForge 研核 四级优雅降级引擎"]
         direction LR
         T1["Tier 1 · 本地 CLI 代理桥接<br/>Claude Code / Codex / Antigravity<br/><b>0 额外 API 费用 · 原生读写 Vault</b>"]
@@ -240,19 +212,107 @@ flowchart TB
 
 ```mermaid
 flowchart LR
-    RAW["原始输入<br/>纸质错题拍照 · 真题卷 · 外部长文章"] --> WIKI["Obsidian Vault<br/>wiki/ 考点条目 + index.md + log.md"]
+    RAW["原始输入<br/>手写演草拍照 · 真题卷 · 外部长文章"] --> WIKI["Obsidian Vault<br/>wiki/ 考点条目 + index.md + log.md"]
     WIKI <-->|chokidar 毫秒级双向同步| APP["CoreForge 本地工作台<br/>实时渲染 · 无损编辑 · KaTeX & WikiLink"]
-    APP --> GRAPH["3D 掌握度热力图谱<br/>红/黄/绿实时追踪薄弱链条"]
-    APP --> SM2["SM-2 间隔记忆 & 29 仿真实验室<br/>可编程错题回访 · 直观原理内化"]
+    APP --> GRAPH["3D 掌握度热力图谱<br/>红/黄/绿定位 · 3 步急救舱"]
+    APP --> SM2["SM-2 间隔记忆 & 29 光学实验台<br/>可编程错题回访 · 直观原理内化"]
 ```
+
+<div align="center">
+  <img src="docs/screenshots/02_lab_408_avl.png" width="90%" alt="CoreForge 最新光学实验台版 AVL 平衡二叉树自平衡旋转仿真界面" />
+  <p><sub>🔬 「光学实验台」主题下的 408 AVL 平衡二叉树自平衡实验室（最小不平衡子树琥珀高亮、BF 平衡因子动态追踪与 C/C++ 代码同步定位）</sub></p>
+</div>
 
 ---
 
-## 🚀 快速开始
+## 🖼️ 本地实机界面矩阵
 
-### 方式一：下载桌面端安装包（最省心）
+<table>
+  <tr>
+    <td width="50%" valign="top">
+      <img src="docs/screenshots/oss_02_dev_settings.png" width="100%" alt="开发者与独立用户深度自定义中心实机截图" />
+      <p><strong>1. 🛠️ 开发者与独立用户自定义中心</strong><br /><sub>支持自由指定默认推理引擎、12 个工作区模块按需显隐、Obsidian 路径约定、Vault 规则文件注入、SM-2 参数与实时生效自定义 CSS。</sub></p>
+    </td>
+    <td width="50%" valign="top">
+      <img src="docs/screenshots/02_lab_408_avl.png" width="100%" alt="最新光学实验台 408 AVL 平衡二叉树仿真实验室" />
+      <p><strong>2. 🔬 29 个「光学实验台」交互仿真实验室</strong><br /><sub>支持 4 套光学质感主题与「小窗 / 标准 / 全屏」三档舒适视窗，覆盖 AVL <b>LL / RR / LR / RL 失衡高亮与单步回放</b>、KMP、Cache、两级页表与高数泰勒可视化。</sub></p>
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top">
+      <img src="docs/screenshots/oss_03_editor.png" width="100%" alt="Obsidian 双向无损编辑器与 KaTeX 渲染" />
+      <p><strong>3. 📝 无损双向 Obsidian 笔记工作台</strong><br /><sub>直连本机 Vault <code>.md</code> 文件，内置 <code>mathSanitizer</code> 公式乱码自愈与词内下划线无损往返保护，原生支持 <code>[[WikiLink]]</code> 与 KaTeX。</sub></p>
+    </td>
+    <td width="50%" valign="top">
+      <img src="docs/screenshots/oss_06_knowledge_graph.png" width="100%" alt="3D 掌握度红黄绿热力图谱实机截图" />
+      <p><strong>4. 🕸️ 3D 掌握度红黄绿热力图谱 × 3 步急救舱</strong><br /><sub>实时聚合知识库双链与做题正确率，按红（高危）/ 黄（进阶）/ 绿（稳固）着色，一键唤起 3 步概念急救舱或直达仿真实验室。</sub></p>
+    </td>
+  </tr>
+</table>
 
-前往 [**GitHub Releases**](https://github.com/qts2218346424-cyber/coreforge-kaoyan/releases/latest) 直接下载打包好的 Windows 桌面端安装包，开箱即用，数据纯本地存储。
+<details>
+<summary>📸 <strong>展开查看其余 6 大实机画面（极简驾驶舱 · 真题演草纸 · AI 伴学 · 外刊 OCR · 史纲地图 · 暗夜主题）</strong></summary>
+
+<br />
+
+<table>
+  <tr>
+    <td width="50%" valign="top">
+      <img src="docs/screenshots/oss_01_dashboard.png" width="100%" alt="极简左侧导轨与今日五步提分闭环" />
+      <p><strong>5. 🧭 极简导轨驾驶舱 × 大宽屏双栏重构</strong><br /><sub>纯净单色 <code>RailSidebar</code> 导轨 + 顶部「今日五步提分闭环」+ 置顶伴学灵动岛正计时番茄钟，大宽屏双栏等高齐平。</sub></p>
+    </td>
+    <td width="50%" valign="top">
+      <img src="docs/screenshots/oss_04_quiz_center.png" width="100%" alt="历年真题整卷与专项刷题中心" />
+      <p><strong>6. 🎯 真题整卷 · 无界矢量演草纸 · 好题收藏夹</strong><br /><sub>支持「全部 / 历年真题 / 非真题专项」分层筛选、按域隔离错题本、原题区手写批注（防触摸穿透）与好题永久收藏专刷。</sub></p>
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top">
+      <img src="docs/screenshots/oss_07_ai_chat.png" width="100%" alt="AI 伴学工作台与分科导师矩阵" />
+      <p><strong>7. 🤖 9 位分科 AI 导师 × 流式识图与自进化</strong><br /><sub><code>Ctrl+J</code> 随叫随到，自动挂载本地 <code>.md</code> 笔记与错题历史，支持原生流式识图、自适应底栏与按用户隔离的导师提示词自进化。</sub></p>
+    </td>
+    <td width="50%" valign="top">
+      <img src="docs/screenshots/oss_08_english_reading.png" width="100%" alt="考研英语外刊精读与手写作文 OCR 阅卷" />
+      <p><strong>8. 📖 考研英语外刊精读 × 手写作文 OCR 阅卷</strong><br /><sub>支持句段对照、长难句题眼探针、生词同步入库，满模考持久化交卷以及重构校准后的手写作文 OCR 考纲级批改。</sub></p>
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top">
+      <img src="docs/screenshots/app_07_politics_map.png" width="100%" alt="近现代史纲要时空地理拓扑地图" />
+      <p><strong>9. 🧭 史纲时空地理拓扑地图</strong><br /><sub>串联 1839–2026 共 237 条近现代史纲要核心事件与 81 枚地理坐标，按时间轴直观梳理考点脉络。</sub></p>
+    </td>
+    <td width="50%" valign="top">
+      <img src="docs/screenshots/app_10_dark_dashboard.png" width="100%" alt="四套视觉主题与暗夜余烬玻璃风格" />
+      <p><strong>10. 🎨 四套质感视觉主题 · 暗夜余烬玻璃</strong><br /><sub>支持默认 / 护眼草木绿 / 暗夜余烬 / 极简四套主题一键切换，全面适配暗黑模式高对比度排印与沉浸阅读。</sub></p>
+    </td>
+  </tr>
+</table>
+
+</details>
+
+---
+
+## 🛠️ 开发者与独立用户自定义中心
+
+开源版在系统设置中内置独立的「**🛠️ 开发者与自定义**」配置工作台（**免重启热生效**），彻底解耦所有固定产品假定：
+
+| 自定义维度 | 可配置项目 | 典型使用场景 |
+| :--- | :--- | :--- |
+| **🤖 默认推理引擎与参数** | 引擎通道、自定义模型标识、思考强度、请求超时（15–600s） | 极客用户默认切到本机 `Ollama` / 自部署网关或延长深度思考超时 |
+| **🧩 工作区 12 模块按需显隐** | 408 / 数学 / 英语 / 政治 / 知识图谱 / 闪卡 / 番茄专注 / 伴学桌宠等 | 二战专攻 408 + 高数或纯科研笔记党隐藏无关科目，侧栏零噪音 |
+| **🗂️ Obsidian 仓库路径与同步规则** | 闪卡目录、AI 沉淀目录、附件目录、`chokidar` 忽略规则、Frontmatter 与 `wiki/log.md` 开关 | 无缝接入既有成熟 Obsidian Vault，绝不污染原有目录命名规范 |
+| **📜 全局规则文件与 Prompt 注入** | 指定 Vault 内 `.md` / `.txt` 规则文件（如 `AGENTS.md`）+ 额外全局 System Prompt | 让 9 位 AI 导师统一遵守你的答题格式、笔记模板或推导风格 |
+| **⏱️ SM-2 记忆曲线与错题排期** | 每日闪卡上限、初始难度系数 (EF)、错题重测间隔序列（默认 `1,3,7,15`） | 按自身备考冲刺节奏缩短或拉长遗忘回访间隔 |
+| **🌐 网络监听、CORS 与界面样式** | `127.0.0.1` 本机 / `0.0.0.0` 局域网绑定、端口、CORS 白名单、实时注入自定义 CSS | 局域网平板联调或深度定制界面配色与字体排版 |
+| **📦 配置迁移导出与本地快照** | 一键导出脱敏分享配置 / 完整迁移包、导入复原（保留本地 Key）、学习数据快照备份 | 换电脑、重装系统或与同学分享整套备考工作流配置 |
+
+---
+
+## 🚀 三种方式 1 分钟启动
+
+### 方式一：下载 Windows 桌面端安装包（最省心）
+
+前往 [**GitHub Releases**](https://github.com/qts2218346424-cyber/coreforge-kaoyan/releases/latest) 直接下载打包好的 Electron 桌面端安装包，开箱即用，数据 100% 本地存储。
 
 ### 方式二：Docker 一键挂载本地 Obsidian Vault 部署
 
@@ -268,16 +328,49 @@ docker compose up -d --build
 
 启动后访问 `http://localhost:3001`，内置 `/api/health` 健康检查与 `/data` SQLite 持久化挂载卷。
 
-### 方式三：源码本地开发与启动（Node.js >= 24）
+### 方式三：源码本地启动与验证（Node.js >= 24）
 
 ```bash
 git clone https://github.com/qts2218346424-cyber/coreforge-kaoyan.git
 cd coreforge-kaoyan
+
+# 1. 安装依赖并自动探测本机环境
 npm install && npm run autoconfig
+
+# 2. 启动全栈开发服务（Vite 5173 + Express API 3001）
 npm run dev:all
+
+# 3. 常用质检与打包命令
+npm run typecheck:server  # 服务端 TypeScript 严格检查
+npm run test:server       # 核心安全与 Markdown 无损往返单元测试
+npm run build:all         # 全量构建前端与服务端产物
+npm run pack              # 打包 Windows 桌面安装包 (release/*.exe)
 ```
 
-浏览器打开 `http://localhost:5173` 即可使用（Windows 快捷启停与桌面打包辅助脚本统一收敛于 [`scripts/windows/`](scripts/windows/)）。
+> Windows 快捷启停与桌面打包辅助脚本统一收敛于 [`scripts/windows/`](scripts/windows/)。
+
+---
+
+## 📜 版本演进日志
+
+### `v1.8.0`（最新正式版 · 2026-12-14）
+- **全端沉浸与大宽屏黄金重构**：手机/平板进入全屏后自动收起冗余壳层，仅保留右上角极简微胶囊；电脑大宽屏首页双栏等高齐平，学科研习室采用 2×2 宽裕布局消除文字挤压；统一左侧纯净单色 `RailSidebar` 导轨。
+- **光学实验台四变体与三档视窗**：仿真实验支持 `studio-light / landing / eyecare / dark` 四套主题、「小窗 / 标准 / 全屏」三档舒适尺寸、遮罩点击与 `Esc` 快捷关闭，彻底修复跨层拖动与滚动穿透。
+- **无界矢量演草纸与手写作文阅卷**：草稿本支持原题区直接批注、缩放与掌压防误触保护，彻底拦截穿透滚动；重构英语手写作文 OCR 清洗与考纲级 AI 批改校准。
+- **公式自愈、分层题池与好题收藏**：新增 `mathSanitizer.ts` 自动修复误转义 LaTeX 乱码；扩充 408 / 数学分层精练题池并支持三档题源筛选与按域隔离错题本；打通好题永久收藏夹与一键专刷。
+- **AI 流式识图与导师自进化**：修复多模态图片请求流式协议并启用原生流式识图；上线主动宿主机 Agent 探测、自定义模型持久化修复与按用户物理隔离的导师自进化引擎。
+
+<details>
+<summary>🕰️ <strong>展开查看历史里程碑（<code>v1.7.x</code> · <code>v1.6.0</code>）</strong></summary>
+
+<br />
+
+- **`v1.7.1`**：全站响应速度与 60fps 渲染优化（15s SWR 内存缓存 + 错峰路由预热）、置顶伴学灵动岛与 6 种 0ms 本地合成白噪音、报考学情画像 (`ExamProfile`) 全站联动。
+- **`v1.7.0`**：上线独立「开发者与自定义」中心、Docker 与 GitHub Actions CI 流水线、CommonMark 词内下划线无损往返保护与双语文档升级。
+- **`v1.6.0`**：围绕「考研错题本 + 定制化 AI 伴学 + Obsidian 知识库」全面升级，支持 3 步秒录错题、`1/3/7/15` 天重测、分差诊断、PWA 离线与复试冲刺模块。
+- 完整变更历史请参阅 [**CHANGELOG.md**](CHANGELOG.md)。
+
+</details>
 
 ---
 
@@ -309,7 +402,10 @@ npm run dev:all
 
 <div align="center">
 
-如果这个项目对你的 CS 核心课自学、考研备考或 Local-First 知识库实践有帮助，欢迎点亮右上角 **⭐ Star**！  
-基于 [**MIT License**](LICENSE) 开源 · 欢迎通过 [Issues](https://github.com/qts2218346424-cyber/coreforge-kaoyan/issues) 与 PR 参与共建。
+### 🌟 如果 CoreForge 研核帮到了你的 CS 核心课自学、考研备考或 Local-First 知识库实践，欢迎点亮右上角 Star！
+
+💻 [**GitHub 开源主仓**](https://github.com/qts2218346424-cyber/coreforge-kaoyan) · 🌐 [**云端免安装体验 claudexxb.online**](https://claudexxb.online) · 🐛 [**提交真题勘误与功能建议**](https://github.com/qts2218346424-cyber/coreforge-kaoyan/issues)
+
+<sub>Licensed under the <a href="LICENSE">MIT License</a> · Built for local-first ownership, visual intuition, and lifelong knowledge compounding.</sub>
 
 </div>
