@@ -11,7 +11,7 @@ CoreForge 采用 **前后端同构 + 本地优先（Local-First）+ 多级智能
 ```mermaid
 flowchart TD
     subgraph UI ["前端研学工作台 (React 19 + Vite 8 + KaTeX + D3)"]
-        P1["交互实验室 (22+ 纯前端仿真)"]
+        P1["交互实验室 (29 个纯前端仿真)"]
         P2["真题库 / 错题归因 / SM-2 闪卡"]
         P3["Obsidian 双链编辑器与拓扑图谱"]
     end

@@ -1,69 +1,103 @@
 <div align="center">
 
-<a href="https://github.com/qts2218346424-cyber/coreforge-kaoyan">
-  <img src="public/icon-192.png" width="88" height="88" alt="CoreForge Logo" />
+<a href="https://claudexxb.online">
+  <img src="public/icon-192.png" width="84" height="84" alt="CoreForge Logo" />
 </a>
 
 # CoreForge (`coreforge-kaoyan` · Local-First Edition)
 
-**Local-First AI Study OS & Obsidian-Native Knowledge Brain — Zero Login, Deep Developer Customization & 29 Interactive CS/Math Labs**
+### Open-Source Local-First AI Study OS & Obsidian-Native Knowledge Brain
+
+**Turn systematic lessons, 29 interactive Optical Bench labs, past exam papers, SM-2 recall, and Obsidian WikiLinks into one private workflow on your own disk.**
+Zero login · Free forever (MIT) · Native Obsidian `.md` · Works offline without API keys
 
 <p>
-  <a href="README.md">简体中文</a> · <strong>English</strong>
+  <a href="https://claudexxb.online"><img src="https://img.shields.io/badge/⚡_Try_Online-claudexxb.online-0071E3?style=for-the-badge" alt="Try Online" /></a>
+  <a href="https://github.com/qts2218346424-cyber/coreforge-kaoyan/releases/latest"><img src="https://img.shields.io/badge/⬇_Download_Windows-Releases-10B981?style=for-the-badge" alt="Download Windows Desktop" /></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-6366F1?style=for-the-badge" alt="MIT License" /></a>
+  <a href="https://github.com/qts2218346424-cyber/coreforge-kaoyan/releases/latest"><img src="https://img.shields.io/github/v/release/qts2218346424-cyber/coreforge-kaoyan?style=for-the-badge&color=1D1D1F" alt="Latest Release" /></a>
 </p>
 
-[![MIT License](https://img.shields.io/badge/License-MIT-10B981?style=flat-square)](LICENSE)
-[![CI Check](https://github.com/qts2218346424-cyber/coreforge-kaoyan/actions/workflows/ci.yml/badge.svg)](https://github.com/qts2218346424-cyber/coreforge-kaoyan/actions/workflows/ci.yml)
-[![Release](https://img.shields.io/github/v/release/qts2218346424-cyber/coreforge-kaoyan?style=flat-square&color=248A3D)](https://github.com/qts2218346424-cyber/coreforge-kaoyan/releases/latest)
-[![Docker Ready](https://img.shields.io/badge/Docker-Self--Hosted-2496ED?style=flat-square&logo=docker&logoColor=white)](#option-2-docker-self-hosted-mount-your-obsidian-vault)
-[![Local-First](https://img.shields.io/badge/Local--First-Zero_Login-6366F1?style=flat-square)](#-developer--power-user-customization)
-[![Cloud Live](https://img.shields.io/badge/Cloud_SaaS-claudexxb.online-0071E3?style=flat-square)](https://claudexxb.online)
+<p>
+  <a href="https://github.com/qts2218346424-cyber/coreforge-kaoyan/actions/workflows/ci.yml"><img src="https://github.com/qts2218346424-cyber/coreforge-kaoyan/actions/workflows/ci.yml/badge.svg" alt="CI Check" /></a>
+  <a href="#option-3-run-from-source-nodejs--24"><img src="https://img.shields.io/badge/Node.js-%3E%3D24-339933?style=flat-square&logo=nodedotjs&logoColor=white" alt="Node.js >= 24" /></a>
+  <a href="#option-2-docker-self-hosted-mount-your-obsidian-vault"><img src="https://img.shields.io/badge/Docker-Self--Hosted-2496ED?style=flat-square&logo=docker&logoColor=white" alt="Docker Self-Hosted" /></a>
+</p>
 
 <p>
-  <a href="#-live-walkthrough--demo">🎬 Live Demo</a> ·
-  <a href="#-visual-highlights-matrix">🖼️ Screenshots</a> ·
-  <a href="#-developer--power-user-customization">🛠️ Customization</a> ·
-  <a href="#-architecture">🧠 Architecture</a> ·
-  <a href="#-quick-start">🚀 Quick Start</a> ·
-  <a href="#-contributing--question-errata">🤝 Contributing</a>
+  <a href="README.md">简体中文</a> · <strong>English</strong> ·
+  <a href="#-which-edition-fits-you">Edition Picker</a> ·
+  <a href="#-verified-content-baseline">Content Baseline</a> ·
+  <a href="#-visual-highlights-matrix">Screenshots</a> ·
+  <a href="#-architecture">Architecture</a> ·
+  <a href="#-quick-start">Quick Start</a> ·
+  <a href="#-faq">FAQ</a>
 </p>
 
 <br />
 
-<a href="#-live-walkthrough--demo">
-  <img src="docs/screenshots/hero_bento_banner.png" width="100%" alt="CoreForge Local-First Bento Overview: Cockpit, Developer Customization, Interactive Labs, Obsidian 3D Mastery Graph" />
+<a href="docs/media/coreforge_flagship_demo.mp4">
+  <img src="docs/media/cover_flagship_16x9.png" width="100%" alt="CoreForge Flagship Demo Cover (16:9 Product Walkthrough)" />
 </a>
+
+<sub>
+  📺 <b><a href="docs/media/coreforge_flagship_demo.mp4">Watch / Download Full Flagship Walkthrough MP4 (16:9 · 5:02 · 720p H.264)</a></b><br />
+  Want to try CoreForge immediately with zero local setup? Open the official hosted online edition at <a href="https://claudexxb.online">claudexxb.online</a> (hosted service source code is privately maintained; this repository is the MIT-licensed local-first edition).
+</sub>
 
 </div>
 
-> **💡 Core Philosophy**: Keep your learning notes, problem-solving traces, and review memory under your own control. CoreForge unifies your **local Obsidian `.md` Vault**, **29 step-by-step interactive CS408 & Calculus visual labs**, **past exam papers with SM-2 spaced repetition**, and a **4-tier zero-extra-cost AI fallback engine** — all running locally with **no login wall** and a dedicated **Developer & Power-User Customization Hub**.
->
-> Want an instant cloud preview without local installation? Visit [**claudexxb.online**](https://claudexxb.online) and click **"⚡ 1 秒免注册体验"** (hosted cloud repo: [qts2218346424-cyber/coreforge-web](https://github.com/qts2218346424-cyber/coreforge-web)).
+<br />
 
----
+<details>
+<summary>🎞️ <strong>Expand local open-source walkthrough GIF & MP4 (<code>127.0.0.1:3001</code> · 8 live scenes)</strong></summary>
 
-## 🎬 Live Walkthrough & Demo
-
-Recorded directly from a live `1440×900` local instance (`http://127.0.0.1:3001`) showcasing the Command Cockpit, Developer Customization, Lossless Editor, Quiz Engine, AVL Rotation Lab, 3D Mastery Graph, AI Tutors, and Intensive English Reading:
+<br />
 
 <div align="center">
-  <img src="docs/demo.gif" width="94%" alt="CoreForge Local-First Real-Device Walkthrough" />
+  <img src="docs/demo.gif" width="92%" alt="CoreForge Local-First Real-Device Walkthrough" />
   <p>
-    <sub>📺 <b><a href="docs/demo.mp4">Download / Watch 1280×720 HD MP4 Walkthrough (docs/demo.mp4)</a></b> · Zero accounts, 100% local execution</sub>
+    <sub>📺 <b><a href="docs/demo.mp4">Download / Watch 1280×720 Local Walkthrough MP4 (docs/demo.mp4)</a></b> · Cockpit → Developer Customization → Lossless Editor → Exam Center → AVL Lab → 3D Graph → AI Tutors → Intensive Reading</sub>
   </p>
 </div>
 
+</details>
+
 ---
 
-## ✨ Why CoreForge Local-First
+## 🎯 Which Edition Fits You?
+
+| Your Goal | Recommended Entry | Notes |
+| :--- | :--- | :--- |
+| **Instant preview / mobile & tablet study** | [**Hosted Edition `claudexxb.online`**](https://claudexxb.online) | Opens right in the browser with no local setup (**official hosted service; code is privately maintained**) |
+| **100% local data / zero login / Obsidian Vault** | [**Windows Desktop Installer (Releases)**](https://github.com/qts2218346424-cyber/coreforge-kaoyan/releases/latest) | MIT open-source, reads/writes local `.md` and SQLite directly |
+| **NAS / Linux / macOS / self-hosted server** | [Docker Self-Hosted](#option-2-docker-self-hosted-mount-your-obsidian-vault) or [Run from Source](#option-3-run-from-source-nodejs--24) | Mount your own Vault with LAN / PWA access |
+
+---
+
+## ✨ Why CoreForge Local-First (`v1.8.1`)
 
 | Dimension | Commercial Study Apps | Anki / Standalone Flashcards | Vanilla Obsidian + Plugins | **CoreForge (Local-First OSS)** |
 | :--- | :---: | :---: | :---: | :--- |
 | **Data Ownership** | Locked in cloud silos | Closed SQLite DB | Local `.md` files | **100% local `.md` + SQLite, zero login gates** |
 | **AI Cost & Privacy** | Monthly quota paywalls | No native AI loop | Fragmented plugin setup | **4-tier AI fallback (Local CLI / Ollama / BYO Key / Zero-AI core)** |
-| **CS / Math Intuition** | Static text / video | Text cards only | External tools needed | **29 built-in dark-mode interactive labs (AVL, Cache, Paging, Taylor)** |
-| **Exam + Review Loop** | Disconnected notes | High card-authoring friction | No native exam scheduler | **3-step paper mistake capture + programmable SM-2 + 3D heatmap** |
+| **CS408 / Math Intuition** | Static text / video | Text cards only | External tools needed | **29 Optical Bench interactive labs (4 themes & 3 viewport sizes)** |
+| **Exam + Review Loop** | Disconnected notes | High card-authoring friction | No native exam scheduler | **Unbounded vector scratchpad + 3-step error logging + SM-2 + 3D heatmap** |
 | **Power-User Control** | Fixed UI | Card templates only | Fragile plugin conflicts | **Built-in Developer Customization Hub (engines, modules, CSS, CORS, SM-2)** |
+
+---
+
+## 📊 Verified Content Baseline
+
+> Counted directly from the repository source and frontend build baseline:
+
+| Pillar | Verified Scale | Coverage & Capabilities |
+| :--- | :---: | :--- |
+| **🎓 Systematic Visual Lessons** | **7 Subjects · 192 Lessons** | Data Structures (`33`), Computer Organization (`26`), OS (`20`), Computer Networks (`22`), Calculus/Linear Algebra/Probability (`84`), plus English & Politics topics mapped to **`242` syllabus checkpoints** with SVG diagrams |
+| **🔬 Optical Bench Interactive Labs** | **29 Labs · 4 Themes** | AVL four-rotation, KMP automata, Dijkstra, PV semaphores, two-level paging, Cache mapping, TCP congestion control, IEEE 754, Taylor approximation, Gram-Schmidt, etc. Supports `studio-light / landing / eyecare / dark` variants and Compact / Standard / Fullscreen viewports |
+| **🎯 Past Exam Papers & Drills** | **84 Full Papers · 2,328 Questions** | Covers 1987–2026 Math I/II & CS408 papers plus **`37` English I/II past papers**, `288` tiered CS408 chapter drills, `18` C/C++ coding sandbox tasks, `1,022` Math problems, and `570` MCQ + `50` essay Politics analyses; includes source filtering and permanent favorites |
+| **📚 Study Notes & Readings** | **66 Guides · 10 Articles** | Deep-dive handouts linked via WikiLinks; intensive reading articles with sentence parsing probes and click-to-lookup vocabulary queues |
+| **🧭 History Map & AI Tutors** | **237 Events · 81 Coordinates** | Interactive 1839–2026 Modern Chinese History map plus **9 subject-specific AI tutors** grounded in your local Obsidian Vault and error profiles |
 
 ---
 
@@ -76,24 +110,24 @@ Recorded directly from a live `1440×900` local instance (`http://127.0.0.1:3001
       <p><strong>1. 🛠️ Developer & Power-User Customization</strong><br /><sub>Configure default AI engines/timeouts, toggle 12 workspace modules on demand, customize Vault subpaths & ignore globs, inject global rule files, tune SM-2 intervals, and apply live CSS overrides.</sub></p>
     </td>
     <td width="50%" valign="top">
-      <img src="docs/screenshots/oss_05_study_lab.png" width="100%" alt="AVL Tree Four-Rotation Dark Interactive Lab" />
-      <p><strong>2. 🔬 29 Dark-Mode CS408 & Calculus Labs</strong><br /><sub>Interactive visualizations with <b>amber imbalance-root highlighting & step replay</b> for AVL LL/RR/LR/RL rotations, KMP automata, Cache mapping, two-level paging, PV semaphores, and Taylor approximations.</sub></p>
+      <img src="docs/screenshots/02_lab_408_avl.png" width="100%" alt="Optical Bench AVL Tree Four-Rotation Interactive Lab" />
+      <p><strong>2. 🔬 29 Optical Bench Interactive Labs</strong><br /><sub>Four optical themes (<code>studio-light / landing / eyecare / dark</code>) and three viewport presets with <b>amber imbalance-root highlighting, BF tracking & step replay</b> for AVL rotations, KMP, Cache, paging, PV semaphores, and Taylor series.</sub></p>
     </td>
   </tr>
   <tr>
     <td width="50%" valign="top">
       <img src="docs/screenshots/oss_03_editor.png" width="100%" alt="Lossless Obsidian Markdown Editor with KaTeX" />
-      <p><strong>3. 📝 Lossless Obsidian Bi-Directional Editor</strong><br /><sub>Direct two-way sync with local <code>.md</code> files, CommonMark intraword-underscore protection (<code>max_size_t</code> never turns italic), native <code>[[WikiLink]]</code> resolution, and full KaTeX rendering.</sub></p>
+      <p><strong>3. 📝 Lossless Obsidian Bi-Directional Editor</strong><br /><sub>Direct two-way sync with local <code>.md</code> files, <code>mathSanitizer</code> formula auto-healing, CommonMark intraword-underscore protection (<code>max_size_t</code>), native <code>[[WikiLink]]</code> resolution, and KaTeX rendering.</sub></p>
     </td>
     <td width="50%" valign="top">
       <img src="docs/screenshots/oss_06_knowledge_graph.png" width="100%" alt="3D Mastery Heatmap Knowledge Graph" />
-      <p><strong>4. 🕸️ 3D Mastery Heatmap Graph</strong><br /><sub>Aggregates WikiLinks and quiz accuracy into Red / Yellow / Green mastery nodes so you can jump straight from weak concepts to targeted drills and visual labs.</sub></p>
+      <p><strong>4. 🕸️ 3D Mastery Heatmap Graph & First-Aid Cabin</strong><br /><sub>Aggregates WikiLinks and quiz accuracy into Red / Yellow / Green mastery nodes so you can jump straight from weak concepts to targeted drills and interactive labs.</sub></p>
     </td>
   </tr>
 </table>
 
 <details>
-<summary>📸 <strong>Expand the remaining 4 live screens (Cockpit, Exam Engine, AI Tutors, Intensive Reading)</strong></summary>
+<summary>📸 <strong>Expand the remaining 6 live screens (Cockpit, Scratchpad Quiz, AI Tutors, OCR Essay Grading, History Map, Dark Theme)</strong></summary>
 
 <br />
 
@@ -101,21 +135,31 @@ Recorded directly from a live `1440×900` local instance (`http://127.0.0.1:3001
   <tr>
     <td width="50%" valign="top">
       <img src="docs/screenshots/oss_01_dashboard.png" width="100%" alt="Command Hub Cockpit and 5-Step Daily Loop" />
-      <p><strong>5. 🧭 Command Cockpit × 5-Step Daily Loop</strong><br /><sub>Slim <code>RailSidebar</code> navigation paired with the top 5-step progression bar (Goal Quota → Obsidian Notes → Past Exams → Weak-Spot Drills → SM-2 Recall).</sub></p>
+      <p><strong>5. 🧭 Command Cockpit × Widescreen Layout</strong><br /><sub>Slim <code>RailSidebar</code> navigation paired with the 5-step daily loop and floating Pomodoro focus pill with 6 locally synthesized ambient noises.</sub></p>
     </td>
     <td width="50%" valign="top">
-      <img src="docs/screenshots/oss_04_quiz_center.png" width="100%" alt="Past Exam Engine & Error Attribution" />
-      <p><strong>6. 🎯 Past Exam Center & Mistake Attribution</strong><br /><sub>Full exam papers, topic drills, scratchpad canvas, and 3-step paper-workbook error logging tied into spaced-repetition schedules.</sub></p>
+      <img src="docs/screenshots/oss_04_quiz_center.png" width="100%" alt="Past Exam Engine & Unbounded Vector Scratchpad" />
+      <p><strong>6. 🎯 Exam Center, Vector Scratchpad & Favorites</strong><br /><sub>Source-tiered filtering (All / Past Papers / Targeted Drills), isolated error domains, unbounded vector handwriting overlay with touch-bleed lock, and permanent favorites deck.</sub></p>
     </td>
   </tr>
   <tr>
     <td width="50%" valign="top">
-      <img src="docs/screenshots/oss_07_ai_chat.png" width="100%" alt="AI Tutors Workbench" />
-      <p><strong>7. 🤖 9 Subject AI Tutors (<code>Ctrl+J</code>)</strong><br /><sub>Grounded directly in your local <code>.md</code> notes and error profiles; select any explanation to distill it back into notes or flashcards.</sub></p>
+      <img src="docs/screenshots/oss_07_ai_chat.png" width="100%" alt="AI Tutors Workbench with Streaming Vision" />
+      <p><strong>7. 🤖 9 Subject AI Tutors × Streaming Vision</strong><br /><sub>Press <code>Ctrl+J</code> anywhere; mounts local <code>.md</code> notes and error history with native streaming multimodal image Q&A and per-user isolated tutor prompt evolution.</sub></p>
     </td>
     <td width="50%" valign="top">
-      <img src="docs/screenshots/oss_08_english_reading.png" width="100%" alt="Intensive English Reading with AI Companion" />
-      <p><strong>8. 📖 Intensive Reading & Vocabulary Companion</strong><br /><sub>Bilingual alignment, click-to-lookup vocabulary syncing into Ebbinghaus review queues, and sentence-structure analysis.</sub></p>
+      <img src="docs/screenshots/oss_08_english_reading.png" width="100%" alt="Intensive English Reading & Handwritten Essay OCR Grading" />
+      <p><strong>8. 📖 Intensive Reading & Essay OCR Grading</strong><br /><sub>Bilingual alignment, click-to-lookup vocabulary syncing into Ebbinghaus review queues, persistent mock submissions, and calibrated handwritten essay OCR grading.</sub></p>
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top">
+      <img src="docs/screenshots/app_07_politics_map.png" width="100%" alt="Modern Chinese History Interactive Map" />
+      <p><strong>9. 🧭 Interactive History Geo-Timeline Map</strong><br /><sub>Connects 237 historical events (1839–2026) and 81 geographic coordinates along an interactive timeline.</sub></p>
+    </td>
+    <td width="50%" valign="top">
+      <img src="docs/screenshots/app_10_dark_dashboard.png" width="100%" alt="Four Visual Themes including Dark Ember" />
+      <p><strong>10. 🎨 Four Visual Themes (Default / Eyecare / Dark Ember / Minimal)</strong><br /><sub>Switch effortlessly between high-contrast dark mode, eye-care green, minimal light, and classic bento styles.</sub></p>
     </td>
   </tr>
 </table>
@@ -142,7 +186,7 @@ Available inside System Settings (**Developer & Customization** tab) and applied
 
 ```mermaid
 flowchart TB
-    REQ["User triggers AI Tutoring / Synthesis / Diagnosis (Ctrl+J)"] --> T1
+    REQ["User triggers AI Tutoring / Streaming Vision / Synthesis (Ctrl+J)"] --> T1
     subgraph AI_TIERS["CoreForge 4-Tier Graceful Degradation Engine (server/local-agent-bridge.ts)"]
         direction LR
         T1["Tier 1 · Local CLI Bridge<br/>Claude Code / Codex / Antigravity<br/><b>$0 Extra API Cost · Native Vault Tools</b>"]
@@ -161,6 +205,8 @@ flowchart TB
 
 ### Option 1: Windows Desktop Installer
 Download the ready-to-run installer from [**GitHub Releases**](https://github.com/qts2218346424-cyber/coreforge-kaoyan/releases/latest).
+
+> **Windows SmartScreen Note**: Because open-source builds are currently unsigned, click **"More info" → "Run anyway"** on first launch if Windows SmartScreen prompts you.
 
 ### Option 2: Docker Self-Hosted (Mount Your Obsidian Vault)
 
@@ -186,10 +232,29 @@ Open `http://localhost:5173`. Windows helper scripts are grouped under [`scripts
 
 ---
 
-## 🤝 Contributing & Question Errata
+## ❓ FAQ
 
-Found a typo or want to contribute new CS/Math problem sets?  
-👉 [**Submit an Issue / Question Errata**](https://github.com/qts2218346424-cyber/coreforge-kaoyan/issues/new?template=question_errata.md)
+<details>
+<summary><strong>Is CoreForge really free forever with no login wall?</strong></summary>
+Yes. This MIT-licensed repository (<code>coreforge-kaoyan</code>) provides all local features — systematic lessons, 29 interactive labs, exam bank, SM-2 flashcards, and Obsidian sync — free with zero accounts or paywalls.
+</details>
+
+<details>
+<summary><strong>Can I use it without any cloud API keys?</strong></summary>
+Yes. The core app works 100% offline with zero AI keys. For AI tutoring, you can bridge local CLIs (Claude Code / Codex / Antigravity) or local runtimes (Ollama / LM Studio).
+</details>
+
+<details>
+<summary><strong>What about data privacy and copyright boundaries?</strong></summary>
+In the local-first edition, your notes, mistakes, and study history stay strictly on your local disk and SQLite database; data is only sent to an external AI endpoint when you explicitly invoke one. Third-party workbook tracking stores only book/chapter/question index metadata (no copyrighted workbook text). Built-in study content is intended for personal learning and open-source discussion; please report any errata or rights concerns via Issues.
+</details>
+
+---
+
+## 🗺️ Roadmap & Contributing
+
+- **Roadmap**: Rebrand desktop installer & shortcut to `CoreForge`, eliminate duplicate draft releases, expand macOS/Linux build docs, shrink repository media size, and keep community errata & exam sets growing.
+- **Get Involved**: [💬 Discussions](https://github.com/qts2218346424-cyber/coreforge-kaoyan/discussions) · [🐛 Report Issues / Ideas](https://github.com/qts2218346424-cyber/coreforge-kaoyan/issues) · [✍️ Question Errata Template](https://github.com/qts2218346424-cyber/coreforge-kaoyan/issues/new?template=question_errata.md) · [🌐 Try Hosted Edition](https://claudexxb.online)
 
 ## 📚 Documentation & License
 
