@@ -5,7 +5,7 @@ import matter from 'gray-matter'
 import { config, anthropic, getAiClientForModel, markSelfWrite, invalidateCache } from '../context.js'
 import { getRequestVaultPath } from '../services/user-sandbox.js'
 import { createFile, updateFile } from '../vault-parser.js'
-import { generateQuizSummary } from '../quiz-summary.js'
+import { generateQuizSummary, isPendingSelfEvaluation, isQuizAnswerCorrect } from '../quiz-summary.js'
 import { database } from '../db/database.js'
 import { matchSyllabusNode } from '../data/syllabus.js'
 import {
@@ -857,11 +857,12 @@ ${syllabusGuard}
 
 quizRouter.post('/quiz/submit', (req, res) => {
   try {
-    const { mode, answers, questions, timeTaken } = req.body as {
+    const { mode, answers, questions, timeTaken, errorReasons } = req.body as {
       mode: 'practice' | 'exam'
       answers: Record<string, string>
-      questions: Array<{ id: string; subject: string; question: string; answer: string; explanation: string; tags: string[] }>
+      questions: Array<{ id: string; subject: string; type?: string; options?: Record<string, string>; question: string; answer: string; explanation: string; tags: string[] }>
       timeTaken: number
+      errorReasons?: Record<string, string>
     }
 
     if (!questions || !Array.isArray(questions) || questions.length === 0) {
@@ -886,14 +887,11 @@ quizRouter.post('/quiz/submit', (req, res) => {
         subjectBreakdown[q.subject] = { total: 0, correct: 0 }
       }
       subjectBreakdown[q.subject].total++
-      const userAns = (answers[q.id] || '').trim()
-      const isCorrect =
-        userAns === 'mastered' ||
-        (userAns !== 'unmastered' &&
-          userAns !== '' &&
-          (userAns.toUpperCase() === (q.answer || '').trim().toUpperCase() ||
-            userAns === (q.answer || '').replace(/[\$\s]/g, '')))
-      if (isCorrect) {
+      const userAns = String(answers[q.id] || '').trim()
+      if (isPendingSelfEvaluation(q, userAns)) {
+        continue
+      }
+      if (isQuizAnswerCorrect(q, userAns)) {
         subjectBreakdown[q.subject].correct++
       }
     }
@@ -919,13 +917,25 @@ quizRouter.post('/quiz/submit', (req, res) => {
         createdAt: now.toISOString(),
         detailsJson: JSON.stringify({
           answers,
-          questions: questions.map(q => ({ id: q.id, subject: q.subject, answer: q.answer, isCorrect: answers[q.id] === q.answer }))
-        })
+          questions: questions.map(q => {
+            const rawAns = String(answers[q.id] || '').trim()
+            const pendingSelfEval = isPendingSelfEvaluation(q, rawAns)
+            return {
+              id: q.id,
+              subject: q.subject,
+              answer: q.answer,
+              pendingSelfEval,
+              isCorrect: pendingSelfEval ? null : isQuizAnswerCorrect(q, rawAns),
+            }
+          }),
+        }),
       })
 
-      // 2. 考点掌握度热力引擎实时更新
+      // 2. 考点掌握度热力引擎实时更新（待自评主观题不计入扣分与热力更新）
       for (const q of questions) {
-        const isCorrect = answers[q.id] === q.answer
+        const userAns = String(answers[q.id] || '').trim()
+        if (!userAns || isPendingSelfEvaluation(q, userAns)) continue
+        const isCorrect = isQuizAnswerCorrect(q, userAns)
         const node = matchSyllabusNode(q.question, q.subject)
         if (node) {
           MasteryEngine.recordAttempt(node.id, isCorrect)
@@ -975,21 +985,19 @@ quizRouter.post('/quiz/submit', (req, res) => {
     try {
       const userId = req.user?.id || 'default'
       for (const q of questions) {
-        const userAns = (answers[q.id] || '').trim()
-        const isCorrect =
-          userAns === 'mastered' ||
-          (userAns !== 'unmastered' &&
-            userAns !== '' &&
-            (userAns.toUpperCase() === (q.answer || '').trim().toUpperCase() ||
-              userAns === (q.answer || '').replace(/[\$\s]/g, '')))
+        const userAns = String(answers[q.id] || '').trim()
+        if (!userAns || isPendingSelfEvaluation(q, userAns)) continue
+        const isCorrect = isQuizAnswerCorrect(q, userAns)
 
-        if (!isCorrect && userAns !== '') {
+        if (!isCorrect) {
           const rawId = String(q.id || Date.now())
           const errorId = rawId.startsWith('err-') ? rawId : `err-${rawId}`
           const qDomain = (q as any).domain || (q.subject?.includes('数学') ? 'math' : 'cs_408')
           const syllabusNode = matchSyllabusNode(q.question, q.subject)
+          const explicitReason = typeof errorReasons?.[q.id] === 'string' ? errorReasons[q.id].trim() : ''
+          const displayReason = explicitReason || '概念模糊'
 
-          // 4.1 SQLite 数据库写入
+          // 4.1 SQLite 数据库写入（仅传入显式错因，空字符串由 DB 层新建默认/冲突保留原值）
           database.upsertErrorQuestion({
             id: errorId,
             userId,
@@ -1002,7 +1010,7 @@ quizRouter.post('/quiz/submit', (req, res) => {
             userAnswer: userAns,
             correctAnswer: q.answer || '',
             explanation: q.explanation || '',
-            errorType: '概念模糊',
+            errorType: explicitReason,
             difficulty: (q as any).difficulty || '中等',
             sourceNote: `做题记录/${dateStr}-${hmStr}.md`,
             status: 'active',
@@ -1042,7 +1050,7 @@ ${optsText ? `### 选项：\n${optsText}\n` : ''}
 
 ## 2. 错因深度诊断
 > [!CAUTION]
-> **诊断类型**：\`概念模糊\`
+> **诊断类型**：\`${displayReason}\`
 
 * **思维障碍/误区复现**：
 在做题过程中未准确切中考点或推导出现偏差，需强化巩固。
@@ -1059,7 +1067,7 @@ ${q.explanation || '暂无详细解析'}
               domain: qDomain,
               subject: q.subject,
               chapter: (q as any).chapter || '',
-              error_type: '概念模糊',
+              error_type: displayReason,
               status: 'active',
               tags: ['错题', qDomain, q.subject, '自动入库'],
               created: dateStr,

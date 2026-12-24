@@ -428,6 +428,7 @@ export default function Editor() {
       setImportResult(null)
       setShowNewDialog(false)
     } catch {
+      if (requestId !== loadRequestIdRef.current) return
       // 主题尚未在知识库收录：不再强行注入无意义的占位空模板，改为清晰展示待编写/AI深度生成引导态
       const cleanName = decodeURIComponent(filePath).split(/[\\/]/).pop()?.replace(/\.md$/i, '') || filePath
       const normPath = filePath.replace(/\\/g, '/')
@@ -665,6 +666,23 @@ export default function Editor() {
   const handleRename = async () => {
     if (!currentFile || !renamePath) return
     try {
+      // 重命名前先落盘尚未保存的正文，避免重命名后 loadFile 用磁盘旧内容覆盖未保存修改
+      if (dirty || richEditedRef.current) {
+        let latestBody = content
+        if (!showPreview && editorMode === 'write' && richEditorRef.current && richEditedRef.current) {
+          const extracted = htmlToMarkdown(richEditorRef.current)
+          const { frontmatter: rawFm } = splitFrontmatter(content)
+          latestBody = rawFm ? `${rawFm}${extracted}` : extracted
+        }
+        try {
+          await api.updateFile(currentFile.path, latestBody, buildFrontmatter())
+          setOriginalContent(latestBody)
+          richEditedRef.current = false
+        } catch (saveErr: any) {
+          setSaveMsg(`重命名已取消：前置保存正文失败（${saveErr?.message || '未知错误'}）`)
+          return
+        }
+      }
       const result = await api.renameFile(currentFile.path, renamePath)
       setSaveMsg(`已重命名${result.linksUpdated > 0 ? `，同步更新 ${result.linksUpdated} 条链接` : ''}`)
       await loadFile(result.newPath)

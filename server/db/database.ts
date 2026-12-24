@@ -663,10 +663,14 @@ class CoreForgeDatabase {
         id, user_id, domain, subject, chapter, syllabus_id, question, options_json,
         user_answer, correct_answer, explanation, error_type, difficulty,
         source_note, status, notes, created_at, updated_at
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, COALESCE(NULLIF(?, ''), '概念模糊'), ?, ?, ?, ?, ?, ?)
       ON CONFLICT(id) DO UPDATE SET
         user_answer = excluded.user_answer,
-        error_type = excluded.error_type,
+        error_type = CASE
+          WHEN excluded.error_type IS NOT NULL AND excluded.error_type != '' AND excluded.error_type NOT IN ('概念模糊', '做题失误') THEN excluded.error_type
+          WHEN error_questions.error_type IS NULL OR error_questions.error_type = '' THEN COALESCE(NULLIF(excluded.error_type, ''), '概念模糊')
+          ELSE error_questions.error_type
+        END,
         status = excluded.status,
         notes = CASE WHEN excluded.notes IS NOT NULL AND excluded.notes != '' THEN excluded.notes ELSE error_questions.notes END,
         updated_at = excluded.updated_at

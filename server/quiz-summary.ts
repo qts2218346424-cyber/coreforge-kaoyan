@@ -9,6 +9,8 @@ interface QuizSummaryParams {
   questions: Array<{
     id: string
     subject: string
+    type?: string
+    options?: Record<string, string>
     question: string
     answer: string
     explanation: string
@@ -22,6 +24,61 @@ interface QuizSummaryResult {
   content: string
   wrongCount: number
   correctCount: number
+}
+
+/** 归一化多选/单选字母答案（去重并升序排列，如 "C, A" -> "AC"） */
+export function normalizeChoiceLetters(raw?: string): string {
+  const s = (raw || '').trim()
+  if (!s) return ''
+  if (!/^[A-Fa-f](?:[\s,，、/]*[A-Fa-f])*$/.test(s)) return ''
+  const uniqueSorted = Array.from(new Set(s.toUpperCase().match(/[A-F]/g) || [])).sort()
+  return uniqueSorted.join('')
+}
+
+/** 判定是否为多选题（type === 'multiple' 或存在非空选项且标准答案包含 >=2 个选项字母） */
+export function isMultipleChoiceQuestion(q: {
+  type?: string
+  options?: Record<string, string>
+  answer?: string
+}): boolean {
+  if (q.type === 'multiple') return true
+  const hasOpts = Boolean(q.options && Object.values(q.options).some(Boolean))
+  if (hasOpts) {
+    const stdLetters = normalizeChoiceLetters(q.answer)
+    if (stdLetters.length >= 2) return true
+  }
+  return false
+}
+
+/** 判定主观题是否处于「已作答、待对照评分细则自评」状态 */
+export function isPendingSelfEvaluation(q: { type?: string }, rawAns?: string): boolean {
+  const trimmed = (rawAns || '').trim()
+  if (trimmed !== 'completed') return false
+  return !q.type || q.type === 'analysis' || q.type === 'subjective'
+}
+
+/** 统一校验客观题（单选/多选/填空）与自评掌握度的作答正误 */
+export function isQuizAnswerCorrect(
+  q: { type?: string; options?: Record<string, string>; answer?: string },
+  rawAns?: string
+): boolean {
+  const trimmed = typeof rawAns === 'string' ? rawAns.trim() : ''
+  if (!trimmed) return false
+  if (trimmed === 'mastered') return true
+  if (trimmed === 'unmastered' || trimmed === 'partial' || trimmed === 'completed') return false
+  const std = (q.answer || '').trim()
+  if (!std) return false
+  if (isMultipleChoiceQuestion(q)) {
+    const uLetters = normalizeChoiceLetters(trimmed)
+    const sLetters = normalizeChoiceLetters(std)
+    if (uLetters && sLetters) {
+      return uLetters === sLetters
+    }
+  }
+  return (
+    trimmed.toUpperCase() === std.toUpperCase() ||
+    trimmed === std.replace(/[\$\s]/g, '')
+  )
 }
 
 function formatTime(seconds: number): string {
@@ -48,15 +105,6 @@ export function generateQuizSummary(params: QuizSummaryParams): QuizSummaryResul
   let answeredCount = 0
   let unansweredCount = 0
 
-  const isAnswerCorrect = (q: QuizSummaryParams['questions'][0], rawAns?: string) => {
-    const trimmed = (rawAns || '').trim()
-    if (!trimmed) return false
-    if (trimmed === 'mastered') return true
-    if (trimmed === 'unmastered') return false
-    return trimmed.toUpperCase() === (q.answer || '').trim().toUpperCase() ||
-      trimmed === (q.answer || '').replace(/[\$\s]/g, '')
-  }
-
   for (const q of questions) {
     const rawAns = answers[q.id]
     if (!rawAns || !String(rawAns).trim()) {
@@ -64,7 +112,10 @@ export function generateQuizSummary(params: QuizSummaryParams): QuizSummaryResul
       continue
     }
     answeredCount++
-    const isCorrect = isAnswerCorrect(q, rawAns)
+    if (isPendingSelfEvaluation(q, rawAns)) {
+      continue
+    }
+    const isCorrect = isQuizAnswerCorrect(q, rawAns)
     if (isCorrect) {
       correctCount++
     } else {
@@ -83,7 +134,7 @@ export function generateQuizSummary(params: QuizSummaryParams): QuizSummaryResul
       subjectBreakdown[q.subject] = { total: 0, correct: 0 }
     }
     subjectBreakdown[q.subject].total++
-    if (isAnswerCorrect(q, answers[q.id])) {
+    if (isQuizAnswerCorrect(q, answers[q.id])) {
       subjectBreakdown[q.subject].correct++
     }
   }

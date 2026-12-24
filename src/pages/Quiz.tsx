@@ -1791,6 +1791,7 @@ export default function Quiz({ lockedDomain }: QuizProps = {}) {
             tags: q.tags,
           })),
           timeTaken: timeElapsed,
+          errorReasons,
         }),
       })
       if (resp.ok) {

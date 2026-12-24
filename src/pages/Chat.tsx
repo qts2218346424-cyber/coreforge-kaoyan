@@ -1740,7 +1740,22 @@ export default function Chat() {
             attempt++
             const attemptController = new AbortController()
             let firstEventTimedOut = false
+            let streamIdleTimedOut = false
             let receivedAnyModelEvent = false
+            let idleTimer: number | null = null
+            const clearIdleTimer = () => {
+              if (idleTimer !== null) {
+                window.clearTimeout(idleTimer)
+                idleTimer = null
+              }
+            }
+            const resetIdleTimer = () => {
+              clearIdleTimer()
+              idleTimer = window.setTimeout(() => {
+                streamIdleTimedOut = true
+                attemptController.abort()
+              }, 90_000)
+            }
             const syncAbort = () => attemptController.abort()
             if (convController.signal.aborted) {
               attemptController.abort()
@@ -1785,7 +1800,13 @@ export default function Chat() {
 
               while (true) {
                 const { done, value } = await reader.read()
-                if (done) break
+                if (done) {
+                  clearIdleTimer()
+                  break
+                }
+                if (receivedAnyModelEvent) {
+                  resetIdleTimer()
+                }
 
                 buffer += decoder.decode(value, { stream: true })
                 const lines = buffer.split('\n\n')
@@ -1806,6 +1827,7 @@ export default function Chat() {
                     ) {
                       receivedAnyModelEvent = true
                       window.clearTimeout(firstEventTimer)
+                      resetIdleTimer()
                     }
                     if (event.type === 'points_updated' && typeof event.points === 'number') {
                       window.dispatchEvent(new CustomEvent('points-updated', { detail: { points: event.points } }))
@@ -1829,9 +1851,11 @@ export default function Chat() {
                     } else if (event.type === 'tool_result') {
                       onStatus?.(`⚡ 工具「${event.tool}」执行完毕，正在组织回答...`)
                     } else if (event.type === 'done') {
+                      clearIdleTimer()
                       flushNow()
                       onDone?.()
                     } else if (event.type === 'error') {
+                      clearIdleTimer()
                       flushNow()
                       hasReportedStreamError = true
                       onErrorMsg?.(event.content || '智能体执行异常')
@@ -1841,9 +1865,13 @@ export default function Chat() {
               }
               break
             } catch (retryErr: any) {
-              if (firstEventTimedOut) {
+              if (firstEventTimedOut || streamIdleTimedOut) {
                 hasReportedStreamError = true
-                onErrorMsg?.('响应超时')
+                onErrorMsg?.(
+                  streamIdleTimedOut
+                    ? 'AI 响应中断或长时间无后续输出，已自动停止等待，请重试'
+                    : '响应超时'
+                )
                 break
               }
               const isNetworkErr =
@@ -1862,6 +1890,7 @@ export default function Chat() {
               throw retryErr
             } finally {
               window.clearTimeout(firstEventTimer)
+              clearIdleTimer()
               convController.signal.removeEventListener('abort', syncAbort)
             }
           }

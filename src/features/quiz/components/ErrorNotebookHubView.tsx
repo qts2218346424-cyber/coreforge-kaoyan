@@ -462,6 +462,19 @@ export default function ErrorNotebookHubView({
     return list
   }, [errors, searchKw, sortBy, mathTypeFilter, scopeToWorkspace, workspaceDomain])
 
+  const scopedActiveErrors = useMemo(() => {
+    const today = new Date().toISOString().slice(0, 10)
+    let list = errors.filter((e) => e.status !== 'mastered')
+    if (scopeToWorkspace && (workspaceDomain === 'math' || workspaceDomain === 'cs_408')) {
+      list = list.filter((e) => isErrorInDomain(e, workspaceDomain))
+    }
+    return [...list].sort((a, b) => {
+      const aDue = !a.sm2?.nextReviewAt || a.sm2.nextReviewAt.slice(0, 10) <= today ? 0 : 1
+      const bDue = !b.sm2?.nextReviewAt || b.sm2.nextReviewAt.slice(0, 10) <= today ? 0 : 1
+      return aDue - bDue
+    })
+  }, [errors, scopeToWorkspace, workspaceDomain])
+
   // 发起重测（全部当前筛选题目 或 选中的题目）
   const handleLaunchRetest = (targetQuestions: DetailedErrorQuestion[], title?: string) => {
     if (targetQuestions.length === 0) {
@@ -843,10 +856,9 @@ export default function ErrorNotebookHubView({
           <button
             type="button"
             onClick={() => {
-              const dueOrActive = errors.filter((e) => e.status !== 'mastered')
-              handleLaunchRetest(dueOrActive.slice(0, 15), '⚡ 今日待攻克错题突击卷')
+              handleLaunchRetest(scopedActiveErrors.slice(0, 15), '⚡ 今日待攻克错题突击卷')
             }}
-            disabled={activeCount === 0}
+            disabled={scopedActiveErrors.length === 0}
             className="h-9 px-3.5 rounded-xl text-xs font-bold bg-neutral-900 hover:bg-black text-white shadow-xs active:scale-95 transition-all cursor-pointer disabled:opacity-50 inline-flex items-center justify-center gap-1.5 whitespace-nowrap leading-none"
           >
             <Play className="w-3.5 h-3.5 text-amber-400 fill-amber-400 shrink-0" />
