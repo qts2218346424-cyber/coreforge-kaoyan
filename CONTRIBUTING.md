@@ -6,7 +6,7 @@
 
 ## 🛠️ 本地开发环境要求
 
-- **Node.js**: 20.x 或更高版本
+- **Node.js**: 24.x 或更高版本（与 CI `ci.yml` 及 `Dockerfile` 基线一致）
 - **包管理器**: npm (随 Node.js 自带)
 - **操作系统**: Windows 10/11, macOS, 或 Linux
 - **可选增强**:

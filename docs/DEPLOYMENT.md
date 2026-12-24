@@ -6,7 +6,7 @@
 
 ## 一、环境要求与本地安装
 
-- **Node.js**：`v20.0.0` 及以上版本
+- **Node.js**：`v24.0.0` 及以上版本（与 CI `ci.yml` 及 `Dockerfile` 运行基线保持一致）
 - **操作系统**：Windows 10/11、macOS 或 Linux
 
 ```bash
@@ -28,7 +28,7 @@ npm run dev:all
 1. **本地 CLI 智能体（适合已安装开发者工具的用户）**：自动探测本机 `Claude Code CLI`、`Google Antigravity` 或 `Codex CLI`，在沙箱中桥接联动本地 Obsidian Vault。
 2. **本地离线大模型（零 API 费用）**：自动扫描运行中的 **Ollama**（默认 `:11434`）或 **LM Studio**（默认 `:1234`），纯离线答疑与制卡。
 3. **云端 OpenAI / Anthropic 兼容 API**：在 `.env`（参考 `.env.example`）或软件设置页填写 DeepSeek、硅基流动、OpenAI、Anthropic 等 API Key。
-4. **纯离线无 AI 模式**：不配置任何模型或 Key 时，1,900+ 题库、25 个交互仿真实验室、SM-2 闪卡复习、知识图谱与 Obsidian 笔记读写仍可 100% 本地使用。
+4. **纯离线无 AI 模式**：不配置任何模型或 Key 时，84 套真题整卷（2,328 题）与全科专项题库、29 个交互仿真实验室、SM-2 闪卡复习、知识图谱与 Obsidian 笔记读写仍可 100% 本地使用。
 
 ### `server/config.json` 配置示例
 

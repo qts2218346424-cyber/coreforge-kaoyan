@@ -1,73 +1,53 @@
 <div align="center">
 
-<a href="https://github.com/qts2218346424-cyber/coreforge-kaoyan">
-  <img src="public/icon-192.png" width="96" height="96" alt="CoreForge 研核 Logo" />
+<a href="https://claudexxb.online">
+  <img src="public/icon-192.png" width="88" height="88" alt="CoreForge 研核 Logo" />
 </a>
 
 # CoreForge 研核 · `coreforge-kaoyan`
 
-**知识互联，一切刚好。**
+### 开源免费的本地优先 AI 考研工作台 & Obsidian 双链大脑
 
-*100% 本地闭环 · 彻底免登录零收费 · Obsidian 原生双链大脑 · 四级零费 AI 降级 · 29 个光学实验台 · 深度可编程定制*
-
-<p>
-  <strong>简体中文</strong> · <a href="README.en.md">English</a>
-</p>
+**把「系统学透 → 交互仿真 → 真题演练 → 错因重测 → 双链复利」装进你自己的硬盘。**
+免登录 · 零收费 · 原生兼容 Obsidian `.md` · 无 API Key 也能离线运行
 
 <p>
-  <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-10B981?style=for-the-badge" alt="MIT License" /></a>
-  <img src="https://img.shields.io/badge/Version-v1.8.1-1D1D1F?style=for-the-badge" alt="版本 v1.8.1" />
-  <a href="#-本地开源版四大核心王牌"><img src="https://img.shields.io/badge/Local--First-免登录零收费-6366F1?style=for-the-badge" alt="Local-First 免登录零收费" /></a>
-  <a href="#-三种方式-1-分钟启动"><img src="https://img.shields.io/badge/Docker_%26_Electron-一键部署-2496ED?style=for-the-badge&logo=docker&logoColor=white" alt="Docker & Electron" /></a>
-  <a href="https://claudexxb.online"><img src="https://img.shields.io/badge/云端免安装-1秒免注册体验-0071E3?style=for-the-badge&logo=googlechrome&logoColor=white" alt="云端 1 秒免注册体验" /></a>
+  <a href="https://claudexxb.online"><img src="https://img.shields.io/badge/⚡_1秒免注册在线体验-claudexxb.online-0071E3?style=for-the-badge" alt="1秒免注册在线体验" /></a>
+  <a href="https://github.com/qts2218346424-cyber/coreforge-kaoyan/releases/latest"><img src="https://img.shields.io/badge/⬇_下载_Windows_桌面版-Releases-10B981?style=for-the-badge" alt="下载 Windows 桌面版" /></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-6366F1?style=for-the-badge" alt="MIT License" /></a>
+  <a href="https://github.com/qts2218346424-cyber/coreforge-kaoyan/releases/latest"><img src="https://img.shields.io/github/v/release/qts2218346424-cyber/coreforge-kaoyan?style=for-the-badge&color=1D1D1F" alt="Latest Release" /></a>
 </p>
 
 <p>
   <a href="https://github.com/qts2218346424-cyber/coreforge-kaoyan/actions/workflows/ci.yml"><img src="https://github.com/qts2218346424-cyber/coreforge-kaoyan/actions/workflows/ci.yml/badge.svg" alt="CI Check" /></a>
-  <a href="https://github.com/qts2218346424-cyber/coreforge-kaoyan/releases/latest"><img src="https://img.shields.io/github/v/release/qts2218346424-cyber/coreforge-kaoyan?style=flat-square&color=248A3D" alt="Latest Release" /></a>
+  <a href="#-1-分钟快速上手"><img src="https://img.shields.io/badge/Node.js-%3E%3D24-339933?style=flat-square&logo=nodedotjs&logoColor=white" alt="Node.js >= 24" /></a>
+  <a href="#方式二docker-一键挂载本地-obsidian-vault-部署"><img src="https://img.shields.io/badge/Docker-Self--Hosted-2496ED?style=flat-square&logo=docker&logoColor=white" alt="Docker Self-Hosted" /></a>
 </p>
 
 <p>
-  <a href="#-官方产品宣传片与实机演示">🎬 宣传视频</a> ·
-  <a href="#-本地开源版四大核心王牌">🏆 核心王牌</a> ·
-  <a href="#-硬核内容弹药库--真实数据基线">📊 内容规模</a> ·
-  <a href="#-核心技术架构与四级-ai-引擎">🧠 技术架构</a> ·
-  <a href="#-本地实机界面矩阵">🖼️ 界面矩阵</a> ·
-  <a href="#%EF%B8%8F-开发者与独立用户自定义中心">🛠️ 开发者自定义</a> ·
-  <a href="#-三种方式-1-分钟启动">🚀 快速启动</a> ·
-  <a href="#-版本演进日志">📜 更新日志</a> ·
-  <a href="#-百校自命题与真题勘误共建">🤝 勘误共建</a>
+  <strong>简体中文</strong> · <a href="README.en.md">English</a> ·
+  <a href="#-你适合用哪个版本">版本选择</a> ·
+  <a href="#-30-秒看懂能帮你解决什么痛点">核心痛点</a> ·
+  <a href="#-1-分钟快速上手">快速上手</a> ·
+  <a href="#-常见问题-faq">FAQ</a> ·
+  <a href="#-路线图与反馈共建">路线图</a> ·
+  <a href="#-核心技术架构与四级-ai-引擎">开发者文档</a>
 </p>
 
 <br />
 
-<a href="#-官方产品宣传片与实机演示">
-  <img src="docs/screenshots/hero_bento_banner.png" width="100%" alt="CoreForge 研核本地开源版实机概览：指挥驾驶舱、开发者自定义中心、光学实验台仿真、Obsidian 3D 热力图谱" />
+<a href="docs/media/coreforge_flagship_demo.mp4">
+  <img src="docs/media/cover_flagship_16x9.png" width="100%" alt="CoreForge 研核完整旗舰发布会大片封面（点击观看 16:9 完整演示）" />
 </a>
 
 <sub>
-  <strong>「拒绝把学习笔记、做题轨迹与复盘记忆锁死在第三方云端 App 中；CoreForge 开源版把『系统学透 → 交互仿真 → 实弹模考 → 错因闭环 → 双链复利』100% 装进你的本地磁盘。」</strong>
+  📺 <b><a href="docs/media/coreforge_flagship_demo.mp4">点击播放 / 下载完整旗舰发布会大片（16:9 · 5 分 02 秒 · 720p H.264）</a></b><br />
+  完整呈现四科系统课堂、光学实验台、真题演练、双链笔记串联知识库、AI 追问伴学与萌宠灵动岛等核心飞轮（部分云端在线托管能力可直接在官方托管在线体验版 <a href="https://claudexxb.online">claudexxb.online</a> 体验，在线平台代码为私有托管）。
 </sub>
 
 </div>
 
----
-
-## 🎬 官方产品宣传片与实机演示
-
-> 点击下方视觉封面，即可直接观看/下载高清 H.264 完整发布会大片（已针对 Web 播放开启 `faststart` 流式优化）。
-
-<div align="center">
-  <a href="docs/media/coreforge_flagship_demo.mp4">
-    <img src="docs/media/cover_flagship_16x9.png" width="92%" alt="CoreForge 研核完整旗舰发布会大片封面（点击观看 16:9 完整演示）" />
-  </a>
-  <p>
-    <sub>
-      📺 <b><a href="docs/media/coreforge_flagship_demo.mp4">点击播放 / 下载完整旗舰发布会大片（16:9 · 5 分 02 秒 · 720p H.264）</a></b><br />
-      完整呈现 <b>四科系统课堂、光学实验台、真题演练、双链笔记串联知识库、AI 追问伴学、萌宠灵动岛</b> 等核心飞轮（部分云端在线托管能力详见 <a href="https://github.com/qts2218346424-cyber/coreforge-web">coreforge-web</a>）。
-    </sub>
-  </p>
-</div>
+<br />
 
 <details>
 <summary>🎞️ <strong>展开本地开源版实机录屏动图与高清演示视频（<code>127.0.0.1:3001</code> · 八大核心场景）</strong></summary>
@@ -82,6 +62,119 @@
 </div>
 
 </details>
+
+---
+
+## 🎯 你适合用哪个版本？
+
+| 你的需求 | 推荐入口 | 说明与特点 |
+| :--- | :--- | :--- |
+| **只想立刻试用 / 手机平板随时刷题** | [**在线体验版 `claudexxb.online`**](https://claudexxb.online) | 浏览器打开即用，免安装免配环境（**官方托管在线体验版，代码私有托管**） |
+| **数据 100% 留本地 / 免登录 / 接 Obsidian** | [**Windows 桌面安装包（Releases）**](https://github.com/qts2218346424-cyber/coreforge-kaoyan/releases/latest) | MIT 开源免费，直连本地 `.md` 与 SQLite，无任何账号门禁 |
+| **NAS / 服务器 / Linux / macOS 玩家** | [Docker 一键部署](#方式二docker-一键挂载本地-obsidian-vault-部署) 或 [源码运行](#方式三源码本地启动与验证nodejs--24) | 自主挂载 Vault，支持局域网与 PWA 跨端访问 |
+
+---
+
+## ✨ 30 秒看懂能帮你解决什么痛点
+
+- **抽象原理死记硬背？** → 内置 **29 个「光学实验台」交互仿真**（AVL 四旋 / KMP / Cache / 两级页表 / PV 信号量 / 泰勒逼近等），支持 4 套光学主题与「小窗 / 标准 / 全屏」三档舒适视窗单步回放。
+- **错题本抄完就吃灰？** → 打通 **84 套真题整卷（2,328 题）**、无界矢量演草纸与错因归因，按 **1 / 3 / 7 / 15 天与 SM-2 间隔重复**自动提醒重做。
+- **笔记、刷题、AI 聊天各自割裂？** → 直连本地 **Obsidian Vault**，`chokidar` 毫秒级双向同步；9 位分科 AI 导师直接挂载你的笔记与薄弱考点。
+- **不想花钱买月费 AI？** → 内置 **四级零费降级引擎**：优先桥接本机 Claude Code / Codex / Antigravity 或 Ollama 离线模型；断网无 Key 也能正常刷题、看课、玩仿真。
+
+---
+
+## 🚀 1 分钟快速上手
+
+### 方式一：Windows 桌面版（最省心）
+
+前往 [**GitHub Releases**](https://github.com/qts2218346424-cyber/coreforge-kaoyan/releases/latest) 下载打包好的 Windows 安装包即可开箱使用（无账号门禁，数据 100% 本地存储）。
+
+> **Windows SmartScreen 提示说明**：开源版本暂未购买商业代码签名证书，首次运行若弹出「Windows 已保护你的电脑」，请点击 **「更多信息」→「仍要运行」**。
+
+### 方式二：Docker 一键挂载本地 Obsidian Vault 部署
+
+仓库已内置多阶段 [`Dockerfile`](Dockerfile) 与 [`docker-compose.yml`](docker-compose.yml)：
+
+```bash
+git clone https://github.com/qts2218346424-cyber/coreforge-kaoyan.git
+cd coreforge-kaoyan
+
+# 可选：修改 docker-compose.yml 将宿主机 Obsidian Vault 目录挂载到容器 /app/vault
+docker compose up -d --build
+```
+
+启动后访问 `http://localhost:3001`，内置 `/api/health` 健康检查与 `/data` SQLite 持久化挂载卷。
+
+### 方式三：源码本地启动与验证（Node.js >= 24）
+
+```bash
+git clone https://github.com/qts2218346424-cyber/coreforge-kaoyan.git
+cd coreforge-kaoyan
+
+# 1. 安装依赖并自动探测本机环境
+npm install && npm run autoconfig
+
+# 2. 启动全栈开发服务（Vite 5173 + Express API 3001）
+npm run dev:all
+
+# 3. 常用质检与打包命令
+npm run typecheck:server  # 服务端 TypeScript 严格检查
+npm run test:server       # 核心安全与 Markdown 无损往返单元测试
+npm run build:all         # 全量构建前端与服务端产物
+npm run pack              # 打包 Windows 桌面安装包 (release/*.exe)
+```
+
+> Windows 快捷启停与桌面打包辅助脚本统一收敛于 [`scripts/windows/`](scripts/windows/)。
+
+---
+
+## ❓ 常见问题 (FAQ)
+
+<details>
+<summary><strong>1. 真的一直免费吗？有没有付费墙或次数限制？</strong></summary>
+本仓库（<code>coreforge-kaoyan</code>）采用 MIT 协议开源，全部本地功能（系统课堂、29 个仿真实验室、真题与专项题库、错题本、SM-2 闪卡、Obsidian 双向同步）永久免费、免登录、无功能阉割。
+</details>
+
+<details>
+<summary><strong>2. 我没有 OpenAI / DeepSeek API Key 能用吗？</strong></summary>
+完全可以。默认支持纯离线零 AI 模式，课堂、仿真实验、刷题、错题排期与笔记读写 100% 可用；如需 AI 伴学，也可直接桥接本机已安装的 CLI（Claude Code / Codex / Antigravity）或本地 Ollama / LM Studio 离线大模型。
+</details>
+
+<details>
+<summary><strong>3. 接入我已有的 Obsidian 仓库会不会弄乱文件？</strong></summary>
+不会。内置 CommonMark 词内下划线（如 <code>max_size_t</code>）与 YAML Frontmatter 无损往返保护，并在「开发者与自定义中心」支持自定义子目录与 <code>chokidar</code> 忽略规则。建议首次挂接前仍对重要 Vault 做常规备份。
+</details>
+
+<details>
+<summary><strong>4. 支持 macOS、Linux 或手机平板使用吗？</strong></summary>
+桌面预编译安装包目前优先提供 Windows x64；macOS 与 Linux 用户可通过 Docker 或 Node.js 24 源码直接运行；手机与平板既可访问官方托管在线体验版 <a href="https://claudexxb.online">claudexxb.online</a>，也可通过局域网 / Cloudflare Tunnel（<code>npm run remote</code>）直连你的电脑并添加到主屏幕（PWA）。
+</details>
+
+<details>
+<summary><strong>5. Windows 安装包提示「未知发布者 / 已保护你的电脑」怎么办？</strong></summary>
+个人开源项目未配置商业 EV 代码签名证书，会触发 Windows SmartScreen 默认提醒。请确认下载来源为本仓库官方 Releases 页面后，点击「更多信息 → 仍要运行」即可。
+</details>
+
+<details>
+<summary><strong>6. 数据隐私与版权边界是什么？</strong></summary>
+<strong>数据隐私</strong>：开源单机版所有笔记、错题、闪卡与学习记录默认仅保存在你的本机磁盘与 SQLite 中；仅当你主动发起外部云端 AI 调用时，相关上下文才会发送至你自选的模型接口。<br />
+<strong>版权与合规边界</strong>：对于第三方出版习题册（如 660 / 880 / 1800 / 王道 / 肖 1000），错题本默认采用「只记书名 + 章节 + 题号 + 错因」的索引模式，不录教材原文；仓库内内置的课程笔记、解析与历史题库资料仅供个人学习与开源交流使用，如发现题干、解析瑕疵或涉版权疑义，请通过 Issue / 勘误模板反馈，维护者会及时核查处理。
+</details>
+
+---
+
+## 🗺️ 路线图与反馈共建
+
+- **近期规划**：
+  - 统一桌面安装包与快捷方式品牌为 `CoreForge`（`CoreForge-Setup-*.exe`），修复 Release 重复草稿问题；
+  - 完善双语文档与 `v1.8.x` 稳定性优化，持续评估并同步通用跨学科能力；
+  - 推进百校自命题与历年真题勘误共建，补充 macOS / Linux 构建指南与轻量化演示素材。
+- **反馈与交流入口**：
+  - 💬 [GitHub Discussions 交流区](https://github.com/qts2218346424-cyber/coreforge-kaoyan/discussions) — 使用问答、学习流分享、功能许愿
+  - 🐛 [提交 Bug / 功能建议](https://github.com/qts2218346424-cyber/coreforge-kaoyan/issues) — 问题复现与改进建议
+  - ✍️ [提交真题勘误 / 自命题共建](https://github.com/qts2218346424-cyber/coreforge-kaoyan/issues/new?template=question_errata.md) — 共同打磨高质量题库
+  - 🌐 无 GitHub 账号也可直接体验官方托管站 [**claudexxb.online**](https://claudexxb.online)（代码私有托管）并按站内入口反馈。
 
 ---
 
@@ -140,7 +233,7 @@
 | **笔记、刷题与抗遗忘联动** | 笔记与题库割裂 | 制卡成本极高 | 缺乏标准化刷题与排期 | **无界演草纸 + 3 步秒录错题 + SM-2 调度 + 3D 热力图谱** |
 | **可编程自定义深度** | 固定 UI 不可定制 | 仅可改卡片模板 | 需多插件拼接易冲突 | **内置「开发者与自定义中心」，全参数热生效与配置迁移** |
 
-> 💡 **暂不想在本地安装环境？** 可直接访问官方托管云端体验站 [**https://claudexxb.online**](https://claudexxb.online) 点击 **「⚡ 1 秒免注册体验」**（对应云端仓库：[`qts2218346424-cyber/coreforge-web`](https://github.com/qts2218346424-cyber/coreforge-web)）。
+> 💡 **暂不想在本地安装环境？** 可直接访问官方托管在线体验版 [**https://claudexxb.online**](https://claudexxb.online) 点击 **「⚡ 1 秒免注册体验」**（云端在线平台代码私有托管，与本 MIT 开源本地单机版独立维护）。
 
 ---
 
@@ -308,49 +401,6 @@ flowchart LR
 
 ---
 
-## 🚀 三种方式 1 分钟启动
-
-### 方式一：下载 Windows 桌面端安装包（最省心）
-
-前往 [**GitHub Releases**](https://github.com/qts2218346424-cyber/coreforge-kaoyan/releases/latest) 直接下载打包好的 Electron 桌面端安装包，开箱即用，数据 100% 本地存储。
-
-### 方式二：Docker 一键挂载本地 Obsidian Vault 部署
-
-仓库已内置多阶段 [`Dockerfile`](Dockerfile) 与 [`docker-compose.yml`](docker-compose.yml)：
-
-```bash
-git clone https://github.com/qts2218346424-cyber/coreforge-kaoyan.git
-cd coreforge-kaoyan
-
-# 可选：修改 docker-compose.yml 将宿主机 Obsidian Vault 目录挂载到容器 /app/vault
-docker compose up -d --build
-```
-
-启动后访问 `http://localhost:3001`，内置 `/api/health` 健康检查与 `/data` SQLite 持久化挂载卷。
-
-### 方式三：源码本地启动与验证（Node.js >= 24）
-
-```bash
-git clone https://github.com/qts2218346424-cyber/coreforge-kaoyan.git
-cd coreforge-kaoyan
-
-# 1. 安装依赖并自动探测本机环境
-npm install && npm run autoconfig
-
-# 2. 启动全栈开发服务（Vite 5173 + Express API 3001）
-npm run dev:all
-
-# 3. 常用质检与打包命令
-npm run typecheck:server  # 服务端 TypeScript 严格检查
-npm run test:server       # 核心安全与 Markdown 无损往返单元测试
-npm run build:all         # 全量构建前端与服务端产物
-npm run pack              # 打包 Windows 桌面安装包 (release/*.exe)
-```
-
-> Windows 快捷启停与桌面打包辅助脚本统一收敛于 [`scripts/windows/`](scripts/windows/)。
-
----
-
 ## 📜 版本演进日志
 
 ### `v1.8.1`（最新正式版 · 2026-12-24）
@@ -363,7 +413,6 @@ npm run pack              # 打包 Windows 桌面安装包 (release/*.exe)
 <br />
 
 - **`v1.8.0`**：全端沉浸与大宽屏黄金重构（手机/平板全屏极简微胶囊、双栏等高齐平）、光学实验台四变体与三档舒适视窗、无界矢量演草纸与英语手写作文 OCR 阅卷、`mathSanitizer` 公式乱码自愈与分层精练题池、好题永久收藏夹、原生流式识图及按用户隔离的导师自进化。
-
 - **`v1.7.1`**：全站响应速度与 60fps 渲染优化（15s SWR 内存缓存 + 错峰路由预热）、置顶伴学灵动岛与 6 种 0ms 本地合成白噪音、报考学情画像 (`ExamProfile`) 全站联动。
 - **`v1.7.0`**：上线独立「开发者与自定义」中心、Docker 与 GitHub Actions CI 流水线、CommonMark 词内下划线无损往返保护与双语文档升级。
 - **`v1.6.0`**：围绕「考研错题本 + 定制化 AI 伴学 + Obsidian 知识库」全面升级，支持 3 步秒录错题、`1/3/7/15` 天重测、分差诊断、PWA 离线与复试冲刺模块。

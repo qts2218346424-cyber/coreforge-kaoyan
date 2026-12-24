@@ -59,7 +59,7 @@
         }
       ],
       "icon": "build/icon.ico",
-      "artifactName": "Knowledge-Viz-Setup-${version}.${ext}"
+      "artifactName": "CoreForge-Setup-${version}.${ext}"
     },
     "nsis": {
       "oneClick": true,
@@ -67,7 +67,7 @@
       "allowToChangeInstallationDirectory": false,
       "createDesktopShortcut": true,
       "createStartMenuShortcut": true,
-      "shortcutName": "Knowledge Viz",
+      "shortcutName": "CoreForge",
       "installerIcon": "build/icon.ico",
       "uninstallerIcon": "build/icon.ico"
     },
