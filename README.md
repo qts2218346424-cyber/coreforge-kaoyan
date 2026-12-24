@@ -286,7 +286,7 @@ npm run dev:all
 我们正在打造由考研人、CS 开发者共同维护的开放高质量题库与仿真实验平台：
 - **发现真题答案 / 公式 / 解析瑕疵，或希望补充目标院校自命题专业课？**
   👉 [**点击提交真题勘误 / 自命题共建 Issue**](https://github.com/qts2218346424-cyber/coreforge-kaoyan/issues/new?template=question_errata.md)
-- 提交有效勘误或 PR 合并后，若你在云端体验站（[claudexxb.online](https://claudexxb.online)）拥有账号，可在 Issue 中附上用户名获取 **研核 Pro 算力积分** 致谢。
+- 提交有效勘误或 PR 合并后，将列入项目贡献者致谢名单，共同沉淀高质量开源备考题库。
 
 ---
 
