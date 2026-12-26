@@ -27,7 +27,7 @@
 | --- | --- | --- |
 | **1. 双时序学习认知记忆协议（L1–L5）** | 普通 AI 聊完就忘，也分不清“以前不会”和“现在已经攻克”。我们把学习记忆拆成工作 / 会话 / 情景 / 双时序语义 / 长期画像五层，并在复测答对时自动完成 `weak_point → mastered` 状态继任关闭旧弱点。 | [memory.ts](server/agent-core/memory.ts) · [memory-consolidation.ts](server/memory-consolidation.ts) |
 | **2. 结果归因、可无损回滚的贝叶斯进化闭环** | 大多数“AI 教练”只靠提示词人设玄学调参。这里每次教学策略介入都会在后续真实交卷 / SM-2 复习中结算为 Beta 平滑评分，自动生成**四科总时长守恒**的待确认计划提案，支持原子快照一键采纳与随时无损回滚（HITL）。 | [evolution.ts](server/agent-core/evolution.ts) · [cognitive.ts](server/routes/cognitive.ts) |
-| **3. 零云端锁定的四级混合 Agent 运行时** | 学习隐私不能绑死在单一云 API 上。内置 `本机 CLI 桥接（Claude Code / Codex / Antigravity）→ 本地模型（Ollama / LM Studio）→ 远程 API → 纯规则离线基线` 四级降级，配合独立异步 SQLite Worker、AbortSignal 真取消与工具预算护栏。 | [runtime.ts](server/agent-core/runtime.ts) · [center-worker.ts](server/db/center-worker.ts) |
+| **3. 零云端锁定的四级混合 Agent 运行时** | 学习隐私不能绑死在单一云 API 上。内置 `本机 CLI 桥接（Claude Code / Codex / Antigravity）→ 本地模型（LM Studio）→ 远程 API → 纯规则离线基线` 四级降级，配合独立异步 SQLite Worker、AbortSignal 真取消与工具预算护栏。 | [runtime.ts](server/agent-core/runtime.ts) · [center-worker.ts](server/db/center-worker.ts) |
 | **4. 真题排雷导向的零依赖单文件实验台规范** | 告别“只能看不能练”的装饰动画。我们将高数 / 线代 / 408 抽象考点封装为零 CDN 单文件交互实验台，内置首项抵消红灯预警、漏乘因子 $r$ 误差量化对比、向量拖拽磁吸命中与即场自测。 | [coursewares/](src/data/coursewares/) · [coursewareThemePatch.ts](src/utils/coursewareThemePatch.ts) |
 | **5. 开放文件主权与学术级无损往返** | 拒绝私有云库锁死学习资产。全部笔记直读直写本地 `.md`（兼容 Obsidian），内置词内下划线无损编解码、LaTeX 乱码自愈与**公式边界安全截断**（绝不在 `$...$` 内部暴力腰斩）。 | [markdownRichCodec.ts](src/utils/markdownRichCodec.ts) · [mathSanitizer.ts](src/utils/mathSanitizer.ts) |
 
@@ -59,7 +59,7 @@
 
 发起伴学对话、知识库助手或笔记问答，再打开 **任务记录**，可以看到当前阶段、耗时、工具调用次数和最近 24 条结果。点击 **停止** 会通知执行器取消任务，已完成的文件写入或模型计费不会回滚。
 
-运行时沿用原有模型接入方式，包括 Codex、Antigravity、Claude Code、Ollama、LM Studio 和已配置的 API。没有模型时仍可使用题库、错题复习、笔记和提醒。**本地运行客户端不等于模型离线运行**：第三方 CLI、远程 API 可能发送问题和相关笔记，并按提供方规则计费。仅需离线练习时可不配置它们。
+运行时沿用原有模型接入方式，包括 Codex、Antigravity、Claude Code、LM Studio 和已配置的 API。没有模型时仍可使用题库、错题复习、笔记和提醒。**本地运行客户端不等于模型离线运行**：第三方 CLI、远程 API 可能发送问题和相关笔记，并按提供方规则计费。仅需离线练习时可不配置它们。
 
 ## 从源码运行
 

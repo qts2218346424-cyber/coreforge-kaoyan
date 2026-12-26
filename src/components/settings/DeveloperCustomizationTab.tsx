@@ -35,7 +35,7 @@ export default function DeveloperCustomizationTab({ settings, onSaved }: Develop
   const fileInputRef = useRef<HTMLInputElement | null>(null)
 
   // 1. 默认 AI 精读引擎与超时
-  const [defaultProvider, setDefaultProvider] = useState<'antigravity' | 'claude-code' | 'codex' | 'ollama' | 'lm-studio' | 'web'>('antigravity')
+  const [defaultProvider, setDefaultProvider] = useState<'antigravity' | 'claude-code' | 'codex' | 'lm-studio' | 'web'>('antigravity')
   const [defaultModel, setDefaultModel] = useState('gemini-4-hydrogen-medium')
   const [defaultThinkingEffort, setDefaultThinkingEffort] = useState<'medium' | 'high'>('medium')
   const [requestTimeoutSec, setRequestTimeoutSec] = useState(120)
@@ -82,7 +82,9 @@ export default function DeveloperCustomizationTab({ settings, onSaved }: Develop
     if (!settings) return
     const la = settings.localAgents
     const builtin = settings.defaultBuiltinAi
-    setDefaultProvider(la?.defaultProvider || builtin?.provider || 'antigravity')
+    const validProviders = new Set(['antigravity', 'claude-code', 'codex', 'lm-studio', 'web'])
+    const rawProvider = la?.defaultProvider || builtin?.provider || 'antigravity'
+    setDefaultProvider((validProviders.has(rawProvider) ? rawProvider : 'antigravity') as 'antigravity' | 'claude-code' | 'codex' | 'lm-studio' | 'web')
     setDefaultModel(la?.defaultModel || builtin?.model || 'gemini-4-hydrogen-medium')
     setDefaultThinkingEffort(la?.defaultThinkingEffort || builtin?.thinkingEffort || 'medium')
 
@@ -324,7 +326,6 @@ export default function DeveloperCustomizationTab({ settings, onSaved }: Develop
             >
               <option value="antigravity">Antigravity (内置 / 桥接)</option>
               <option value="web">已配置云端 / DeepSeek API</option>
-              <option value="ollama">Ollama 本地大模型</option>
               <option value="lm-studio">LM Studio 本地服务</option>
               <option value="claude-code">Claude Code CLI</option>
               <option value="codex">OpenAI Codex CLI</option>
@@ -373,7 +374,7 @@ export default function DeveloperCustomizationTab({ settings, onSaved }: Develop
             { label: 'Hydrogen 中思考', model: 'gemini-4-hydrogen-medium', prov: 'antigravity', effort: 'medium' },
             { label: 'Hydrogen 高思考', model: 'gemini-4-hydrogen-high', prov: 'antigravity', effort: 'high' },
             { label: 'DeepSeek Chat', model: 'deepseek-chat', prov: 'web', effort: 'medium' },
-            { label: 'Ollama R1', model: 'deepseek-r1:latest', prov: 'ollama', effort: 'high' },
+            { label: 'DeepSeek Reasoner', model: 'deepseek-reasoner', prov: 'web', effort: 'high' },
           ].map((preset) => (
             <button
               key={preset.label}

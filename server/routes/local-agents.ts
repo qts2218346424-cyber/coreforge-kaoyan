@@ -529,7 +529,7 @@ localAgentsRouter.post('/local-agents/add-model', async (req, res) => {
       return
     }
     const { provider, model } = req.body || {}
-    const validProviders = new Set(['claude-code', 'codex', 'antigravity', 'ollama', 'lm-studio'])
+    const validProviders = new Set(['claude-code', 'codex', 'antigravity', 'lm-studio'])
     if (!provider || typeof provider !== 'string' || !validProviders.has(provider)) {
       res.status(400).json({ error: '无效的引擎类型 provider' })
       return
@@ -733,7 +733,6 @@ localAgentsRouter.post('/local-agents/chat', withAgent('tutor', async (req, res,
       resolvedProvider !== 'claude-code' &&
       resolvedProvider !== 'codex' &&
       resolvedProvider !== 'web' &&
-      resolvedProvider !== 'ollama' &&
       resolvedProvider !== 'lm-studio'
     ) {
       res.status(400).json({ error: 'Unsupported local agent provider' })
@@ -1180,13 +1179,13 @@ localAgentsRouter.post('/local-agents/chat', withAgent('tutor', async (req, res,
     content: latestUserContent,
   })
 
-  if (body.provider === 'ollama' || body.provider === 'lm-studio') {
-    const defaultURL = body.provider === 'ollama' ? 'http://127.0.0.1:11434' : 'http://127.0.0.1:1234'
-    const configuredURL = body.provider === 'ollama' ? config.localAgents?.ollamaBaseURL : config.localAgents?.lmStudioBaseURL
+  if (body.provider === 'lm-studio') {
+    const defaultURL = 'http://127.0.0.1:1234'
+    const configuredURL = config.localAgents?.lmStudioBaseURL
     const baseURL = (configuredURL || defaultURL).replace(/\/+$/, '') + '/v1'
-    const apiKey = body.provider
+    const apiKey = 'lm-studio'
     const client = new OpenAICompatibleClient(apiKey, baseURL)
-    const model = body.model || (body.provider === 'ollama' ? 'deepseek-r1:latest' : 'local-model')
+    const model = body.model || 'local-model'
 
     const localAgentPrompt = [
       '【语言与回答习惯铁律】：必须全程使用规范、严谨、通顺的简体中文展开深度解答与解析推导，严格符合中文母语考生的思维与阅读习惯，除专业代码/英文缩写外严禁输出整句英文。',

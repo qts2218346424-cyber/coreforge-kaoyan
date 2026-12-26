@@ -64,16 +64,16 @@ describe('security utils', () => {
     assert.throws(() => assertSafeExternalUrl('file:///etc/passwd'), /协议/)
     assert.throws(() => assertSafeExternalUrl('javascript:alert(1)'), /协议/)
     assert.throws(() => assertSafeExternalUrl('http://127.0.0.1:3001/api/health'), /安全拦截/)
-    assert.throws(() => assertSafeExternalUrl('http://localhost:11434'), /安全拦截/)
+    assert.throws(() => assertSafeExternalUrl('http://localhost:1234'), /安全拦截/)
     assert.throws(() => assertSafeExternalUrl('http://169.254.169.254/latest/meta-data'), /安全拦截/)
     assert.throws(() => assertSafeExternalUrl('http://10.0.0.1/internal'), /安全拦截/)
     assert.throws(() => assertSafeExternalUrl('http://192.168.1.10/admin'), /安全拦截/)
     assert.throws(() => assertSafeExternalUrl('http://[::1]:8080/'), /安全拦截/)
 
-    // allowLocal=true 允许本地 Ollama / LM Studio
+    // allowLocal=true 允许本地 LM Studio 等环回服务
     assert.equal(
-      assertSafeExternalUrl('http://localhost:11434/v1', { allowLocal: true }).port,
-      '11434'
+      assertSafeExternalUrl('http://localhost:1234/v1', { allowLocal: true }).port,
+      '1234'
     )
   })
 
@@ -1198,8 +1198,8 @@ describe('开源本地版开发者自定义配置与备份导入导出', () => {
           host: '127.0.0.1',
           allowedOrigins: ['https://custom-obsidian.local'],
           localAgents: {
-            defaultProvider: 'ollama',
-            defaultModel: 'deepseek-r1:latest',
+            defaultProvider: 'lm-studio',
+            defaultModel: 'local-model',
             defaultThinkingEffort: 'high',
           },
           customization: {
@@ -1222,7 +1222,7 @@ describe('开源本地版开发者自定义配置与备份导入导出', () => {
       const putData: any = await putRes.json()
       assert.equal(putData.customization.vault.flashcardsDir, 'custom/cards')
       assert.equal(putData.customization.ai.requestTimeoutSec, 240)
-      assert.equal(putData.defaultBuiltinAi.provider, 'ollama')
+      assert.equal(putData.defaultBuiltinAi.provider, 'lm-studio')
 
       // 2. 验证 autoUpdateWikiLog: false 跳过写入 wiki/log.md
       appendWikiLog(tmpVault, { op: 'note_save', title: '测试日志', detail: '不应写入磁盘' })

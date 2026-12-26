@@ -40,7 +40,7 @@ export interface AISession {
   createdAt: string
   updatedAt: string
   skillIds: string[]
-  provider?: 'web' | 'antigravity' | 'claude-code' | 'codex' | 'ollama' | 'lm-studio'
+  provider?: 'web' | 'antigravity' | 'claude-code' | 'codex' | 'lm-studio'
   model?: string
   agentSessionId?: string
   messages: AIWorkspaceMessage[]

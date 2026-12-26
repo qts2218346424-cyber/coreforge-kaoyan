@@ -10,7 +10,7 @@ import {
   mergeProviderModels,
 } from './local-model-scanner.js'
 
-export type LocalAgentProvider = 'antigravity' | 'claude-code' | 'codex' | 'ollama' | 'lm-studio' | 'web'
+export type LocalAgentProvider = 'antigravity' | 'claude-code' | 'codex' | 'lm-studio' | 'web'
 
 export interface LocalAgentConfig {
   defaultProvider?: LocalAgentProvider
@@ -22,7 +22,6 @@ export interface LocalAgentConfig {
   claudeCommand?: string
   codexCommand?: string
   defaultCwd?: string
-  ollamaBaseURL?: string
   lmStudioBaseURL?: string
 }
 
@@ -349,39 +348,6 @@ export async function detectAllLocalAgents(
   const cliAgents = detectLocalAgents(config, { forceRefresh })
   const checkedAt = new Date().toISOString()
 
-  const ollamaURL = config?.ollamaBaseURL || 'http://127.0.0.1:11434'
-  let ollamaStatus: LocalAgentStatus = {
-    provider: 'ollama',
-    available: false,
-    command: ollamaURL,
-    detail: '未检测到 Ollama 服务运行 (端口 11434)',
-    models: mergeProviderModels('ollama', []),
-    source: 'cloud-fallback',
-    lastCheckedAt: checkedAt,
-  }
-  try {
-    const t0 = Date.now()
-    const res = await fetch(`${ollamaURL}/api/tags`, { signal: AbortSignal.timeout(1500) })
-    if (res.ok) {
-      const data: any = await res.json()
-      const models = mergeProviderModels('ollama', (data.models || []).map((m: any) => m.name))
-      ollamaStatus = {
-        provider: 'ollama',
-        available: true,
-        command: ollamaURL,
-        version: models.length > 0 ? `Ollama (${models.length} 个本地模型)` : 'Ollama 已连接 (暂无模型)',
-        detail: '本地离线运行 · 0 Token 费用',
-        models,
-        defaultModel: models[0] || 'deepseek-r1:latest',
-        source: 'local-host',
-        latencyMs: Date.now() - t0,
-        lastCheckedAt: checkedAt,
-      }
-    }
-  } catch {
-    // offline
-  }
-
   const lmStudioURL = config?.lmStudioBaseURL || 'http://127.0.0.1:1234'
   let lmStudioStatus: LocalAgentStatus = {
     provider: 'lm-studio',
@@ -415,7 +381,7 @@ export async function detectAllLocalAgents(
     // offline
   }
 
-  const all: LocalAgentStatus[] = [ollamaStatus, lmStudioStatus, ...cliAgents]
+  const all: LocalAgentStatus[] = [lmStudioStatus, ...cliAgents]
 
   // 主动探测管理员个人电脑加密隧道上的本地智能体状态并融合
   const bridgeProbe = await probeBridgeHostAgents(config, forceRefresh)

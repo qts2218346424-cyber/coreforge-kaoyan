@@ -73,7 +73,7 @@ export default function SystemDoctorCard() {
       </div>
 
       <p className="text-xs text-slate-500 mb-4 leading-relaxed">
-        自动探测当前电脑的 Node.js 运行时、Obsidian 本地知识库、云端 API 兜底以及 Claude Code / Antigravity / Codex / Ollama 等本地智能体。缺失项均附带一键复制指引，未配置 AI 时离线刷题与图谱仍可 100% 正常运行。
+        自动探测当前电脑的 Node.js 运行时、Obsidian 本地知识库、云端 API 兜底以及 Claude Code / Antigravity / Codex / LM Studio 等本地智能体。缺失项均附带一键复制指引，未配置 AI 时离线刷题与图谱仍可 100% 正常运行。
       </p>
 
       {error && (

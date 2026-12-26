@@ -18,7 +18,7 @@ Rather than stopping at static question banks or wrapper chat, CoreForge explore
 
 1. **L1–L5 Bi-Temporal Cognitive Memory** — Models knowledge state transitions (`weak_point → mastered`) over time inside local SQLite and Obsidian Markdown, keeping stale mistakes from polluting sprint-stage guidance. See [memory.ts](server/agent-core/memory.ts) and [memory-consolidation.ts](server/memory-consolidation.ts).
 2. **Evidence-Closed HITL Bayesian Evolution** — Evaluates teaching strategies against real quiz submissions and SM-2 retention using Beta smoothing, emitting total-hours-conserved plan proposals with one-click atomic apply and lossless rollback. See [evolution.ts](server/agent-core/evolution.ts).
-3. **Zero-Lock-In Four-Tier Local Agent Runtime** — Gracefully falls back across `CLI bridges (Claude Code / Codex / Antigravity) → local models (Ollama / LM Studio) → configured APIs → offline rule-based diagnostics`, backed by an isolated SQLite worker, `AbortSignal` cancellation, and tool budgets. See [runtime.ts](server/agent-core/runtime.ts) and [center-worker.ts](server/db/center-worker.ts).
+3. **Zero-Lock-In Four-Tier Local Agent Runtime** — Gracefully falls back across `CLI bridges (Claude Code / Codex / Antigravity) → local models (LM Studio) → configured APIs → offline rule-based diagnostics`, backed by an isolated SQLite worker, `AbortSignal` cancellation, and tool budgets. See [runtime.ts](server/agent-core/runtime.ts) and [center-worker.ts](server/db/center-worker.ts).
 4. **Exam-Trap Actionable Single-File Labs** — Zero-CDN interactive simulations built around real exam pitfalls: Taylor cancellation warnings, polar bound sweeping with missing-`r` error comparison, draggable eigenvalue magnetic snapping, and disc-vs-shell selection quizzes. See [coursewares/](src/data/coursewares/) and [coursewareThemePatch.ts](src/utils/coursewareThemePatch.ts).
 5. **Open-File Sovereignty & Lossless Academic Round-Trip** — Stores notes directly as standard Obsidian-compatible `.md` files with lossless intra-word underscore encoding, LaTeX auto-repair, and math-boundary-safe truncation (never slicing inside `$...$`). See [markdownRichCodec.ts](src/utils/markdownRichCodec.ts) and [mathSanitizer.ts](src/utils/mathSanitizer.ts).
 
@@ -32,7 +32,7 @@ Open the **bell** in the desktop or mobile header. The interface uses Chinese la
 - Mark a reminder as read, snooze it for an hour, dismiss it for today or disable reminders. Rules run locally, use Beijing calendar days and never call a model or change your plan. They do not send background push notifications.
 - **任务记录 · Tasks** shows active conversations and the last 24 outcomes for your identity. Inspect stages, elapsed time and tool calls. Select **停止** to request cancellation. Stopping does not undo prior writes or provider charges.
 
-The runtime coordinates tutor chat, the vault assistant and note Q&A. It keeps existing model integrations, including Codex, Antigravity, Claude Code, Ollama, LM Studio and configured APIs. Practice and reminders work without a model. A CLI running on your computer may use a remote service; check where prompts and note excerpts go before sharing private material.
+The runtime coordinates tutor chat, the vault assistant and note Q&A. It keeps existing model integrations, including Codex, Antigravity, Claude Code, LM Studio and configured APIs. Practice and reminders work without a model. A CLI running on your computer may use a remote service; check where prompts and note excerpts go before sharing private material.
 
 ## Run from source
 

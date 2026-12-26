@@ -24,7 +24,7 @@ flowchart TD
 
     subgraph Providers ["多级智能体驱动层 (按用户环境自动适配)"]
         A1["Tier 1 · 宿主全权 CLI 智能体<br/>Claude Code / Antigravity / Codex"]
-        A2["Tier 2 · 本地零费用推理<br/>Ollama / LM Studio"]
+        A2["Tier 2 · 本地零费用推理<br/>LM Studio"]
         A3["Tier 3 · 轻量云端 API 兜底<br/>DeepSeek / 硅基流动 / OpenAI / Anthropic"]
         A4["Tier 4 · 纯离线零 AI 模式<br/>刷题/图谱/闪卡 100% 本地可用"]
     end
@@ -56,7 +56,7 @@ npm run setup
    - 复制 `.env.example` 为 `.env`，填入 DeepSeek / 硅基流动 / OpenAI 兼容的 `COREFORGE_AI_API_KEY`；
    - 或启动后直接在软件右上角【设置】页可视化填入。
 3. **离线零成本模式**：
-   - 启动本地 [Ollama](https://ollama.com)（默认端口 `11434`），软件自动探测列出本地模型；
+   - 启动本地 LM Studio（开启 Local Server，默认端口 `1234`），软件自动探测列出本地模型；
    - 或者完全不配 AI，直接离线使用真题库、算法实验室、SM-2 闪卡和笔记图谱。
 
 ### 第三步：启动体验

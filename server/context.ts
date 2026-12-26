@@ -51,7 +51,6 @@ export function resolveDefaultBuiltinAiConfig(
     'claude-code',
     'codex',
     'web',
-    'ollama',
     'lm-studio',
   ])
   const rawProv = typeof la.defaultProvider === 'string' ? la.defaultProvider.trim() : ''
@@ -62,7 +61,6 @@ export function resolveDefaultBuiltinAiConfig(
   let model = typeof la.defaultModel === 'string' ? la.defaultModel.trim() : ''
   if (!model) {
     if (provider === 'antigravity') model = 'gemini-4-hydrogen-medium'
-    else if (provider === 'ollama') model = 'deepseek-r1:latest'
     else if (provider === 'lm-studio') model = 'local-model'
   }
 

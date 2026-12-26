@@ -658,7 +658,7 @@ export interface OpenSourceCustomizationConfig {
 }
 
 export interface DefaultBuiltinAiConfig {
-  provider: 'antigravity' | 'claude-code' | 'codex' | 'ollama' | 'lm-studio' | 'web'
+  provider: 'antigravity' | 'claude-code' | 'codex' | 'lm-studio' | 'web'
   model: string
   thinkingEffort: 'medium' | 'high'
 }
@@ -680,7 +680,7 @@ export interface AppSettings {
     activeEndpointId?: string
   }
   localAgents?: {
-    defaultProvider?: 'antigravity' | 'claude-code' | 'codex' | 'ollama' | 'lm-studio' | 'web'
+    defaultProvider?: 'antigravity' | 'claude-code' | 'codex' | 'lm-studio' | 'web'
     defaultModel?: string
     defaultThinkingEffort?: 'medium' | 'high'
     antigravityCommand?: string
@@ -689,7 +689,6 @@ export interface AppSettings {
     claudeCommand?: string
     codexCommand?: string
     defaultCwd?: string
-    ollamaBaseURL?: string
     lmStudioBaseURL?: string
   }
   customization?: OpenSourceCustomizationConfig
@@ -698,7 +697,7 @@ export interface AppSettings {
 }
 
 export interface LocalAgentStatus {
-  provider: 'antigravity' | 'claude-code' | 'codex' | 'ollama' | 'lm-studio'
+  provider: 'antigravity' | 'claude-code' | 'codex' | 'lm-studio'
   available: boolean
   command: string
   resolvedPath?: string

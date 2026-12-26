@@ -26,7 +26,7 @@ npm run dev:all
 系统会按以下优先级/方式适配你的本地或云端算力，可随时在界面右上角 **【设置 → 系统底座】** 中切换或一键探测：
 
 1. **本地 CLI 智能体（适合已安装开发者工具的用户）**：自动探测本机 `Claude Code CLI`、`Google Antigravity` 或 `Codex CLI`，在沙箱中桥接联动本地 Obsidian Vault。
-2. **本地离线大模型（零 API 费用）**：自动扫描运行中的 **Ollama**（默认 `:11434`）或 **LM Studio**（默认 `:1234`），纯离线答疑与制卡。
+2. **本地离线大模型（零 API 费用）**：自动扫描运行中的 **LM Studio**（默认 `:1234`），纯离线答疑与制卡。
 3. **云端 OpenAI / Anthropic 兼容 API**：在 `.env`（参考 `.env.example`）或软件设置页填写 DeepSeek、硅基流动、OpenAI、Anthropic 等 API Key。
 4. **纯离线无 AI 模式**：不配置任何模型或 Key 时，84 套真题整卷（2,328 题）与全科专项题库、29 个交互仿真实验室、SM-2 闪卡复习、知识图谱与 Obsidian 笔记读写仍可 100% 本地使用。
 
@@ -43,7 +43,6 @@ npm run dev:all
     "antigravityCommand": "antigravity",
     "claudeCommand": "claude",
     "codexCommand": "codex",
-    "ollamaBaseURL": "http://127.0.0.1:11434",
     "lmStudioBaseURL": "http://127.0.0.1:1234"
   },
   "ai": {
@@ -64,7 +63,7 @@ npm run dev:all
 | :--- | :--- |
 | `npm run autoconfig` | 自动扫描本机 Obsidian 知识库、本地智能体与插件 API 密钥并生成配置 |
 | `npm run setup` | 生成初始配置模板（不覆盖现有配置）并运行环境体检 |
-| `npm run doctor` | 检查 Node.js、Vault 路径、本地 CLI、Ollama 与云端 API 连通状态 |
+| `npm run doctor` | 检查 Node.js、Vault 路径、本地 CLI、LM Studio 与云端 API 连通状态 |
 | `npm run dev:all` | 并行启动前端 Vite (`:5173`) 与后端 Express (`:3001`) |
 | `npm run electron:dev` | 在 Electron 桌面窗口中启动本地调试 |
 | `npm run typecheck:server` | 运行服务端 TypeScript 严格类型检查 |

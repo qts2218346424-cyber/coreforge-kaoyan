@@ -20,7 +20,7 @@ assignees: ''
 **运行环境信息**
 - 操作系统: [如 Windows 11 / macOS 14 / Linux]
 - 客户端形态: [桌面客户端 / 网页版]
-- 涉及的 AI 提供方: [如 Claude Code / Antigravity / DeepSeek / Ollama / 离线模式]
+- 涉及的 AI 提供方: [如 Claude Code / Antigravity / DeepSeek / LM Studio / 离线模式]
 - 软件版本: [如 v1.5.0]
 
 **控制台或终端日志输出**

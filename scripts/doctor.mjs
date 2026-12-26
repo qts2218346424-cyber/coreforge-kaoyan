@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
  * CoreForge 研核 · 跨平台本地智能体环境自检工具 (npm run doctor)
- * 帮助所有开源用户快速诊断本机 Claude Code / Antigravity / Ollama / 知识库配置状态
+ * 帮助所有开源用户快速诊断本机 Claude Code / Antigravity / LM Studio / 知识库配置状态
  */
 import fs from 'node:fs'
 import path from 'node:path'
@@ -113,12 +113,12 @@ async function main() {
   )
 
   // 5. 本地离线模型服务
-  const ollamaOk = await checkHttp('http://127.0.0.1:11434/api/tags')
+  const lmStudioOk = await checkHttp('http://127.0.0.1:1234/v1/models')
   printRow(
-    ollamaOk,
-    'Ollama 本地推理',
-    ollamaOk ? '服务运行中 (http://127.0.0.1:11434)' : '未运行（可选，0 Token 本地离线推理）',
-    '安装并启动 Ollama (https://ollama.com)'
+    lmStudioOk,
+    'LM Studio 本地推理',
+    lmStudioOk ? '服务运行中 (http://127.0.0.1:1234)' : '未运行（可选，0 Token 本地离线推理）',
+    '启动 LM Studio 并开启 Local Server (默认端口 1234)'
   )
 
   // 6. 云端兜底 API

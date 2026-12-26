@@ -83,7 +83,6 @@ systemRouter.get('/system/doctor', async (req, res) => {
       'claude-code': 'npm install -g @anthropic-ai/claude-code && claude login',
       antigravity: '安装 Google Antigravity 桌面端或全局 agy CLI 工具',
       codex: 'npm install -g @openai/codex',
-      ollama: '安装并启动 Ollama (https://ollama.com)，然后执行 ollama pull deepseek-r1',
       'lm-studio': '启动 LM Studio 并开启 Local Server (默认端口 1234)',
     }
 

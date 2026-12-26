@@ -230,9 +230,9 @@ export async function runAutoDiscovery(): Promise<AutoDiscoveryReport> {
   const agents = await detectAllLocalAgents(config.localAgents)
 
   // 推荐智能体策略：
-  // 1. Ollama 或 LM Studio 运行中 -> 推荐本地 0 费用模型
+  // 1. LM Studio 运行中 -> 推荐本地 0 费用模型
   // 2. 其次 Claude Code 或 Antigravity 宿主全权智能体
-  const localInference = agents.find(a => (a.provider === 'ollama' || a.provider === 'lm-studio') && a.available)
+  const localInference = agents.find(a => a.provider === 'lm-studio' && a.available)
   const hostAgent = agents.find(a => (a.provider === 'claude-code' || a.provider === 'antigravity') && a.available)
   const recommendedAgent = localInference || hostAgent || agents.find(a => a.available)
 

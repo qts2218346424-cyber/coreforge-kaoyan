@@ -791,7 +791,7 @@ export default function Settings() {
                     <span className="text-[10px] bg-emerald-100 text-emerald-800 px-1.5 py-0.2 rounded font-semibold">已就绪</span>
                   </div>
                   <p className="text-[11px] text-emerald-700 mt-0.5">
-                    自动诊断 Claude Code / Antigravity / Codex / Ollama / 本地 Obsidian 知识库及云端 API 连通状态
+                    自动诊断 Claude Code / Antigravity / Codex / LM Studio / 本地 Obsidian 知识库及云端 API 连通状态
                   </p>
                 </div>
               </div>
@@ -1905,7 +1905,7 @@ export default function Settings() {
               </select>
               <p className="text-2xs text-warm-400 mt-1">
                 {currentEp.apiFormat === 'openai'
-                  ? '支持 DeepSeek、OpenAI、Moonshot、硅基流动、通义千问、Ollama 等几乎所有兼容服务。'
+                  ? '支持 DeepSeek、OpenAI、Moonshot、硅基流动、通义千问等几乎所有兼容服务。'
                   : '支持 Anthropic Claude 官方原生 API 及兼容 Claude 格式的中转服务。'}
               </p>
             </div>
@@ -2170,7 +2170,7 @@ export default function Settings() {
               <span>电脑本地智能体主动检测雷达（实时探活）</span>
             </div>
             <p className="text-xs text-warm-500 mt-1">
-              主动探测本机与 18765 桥接网关内活跃的 Antigravity / Claude Code / Codex / Ollama / LM Studio，实时刷新可用模型与探测延迟。
+              主动探测本机与 18765 桥接网关内活跃的 Antigravity / Claude Code / Codex / LM Studio，实时刷新可用模型与探测延迟。
             </p>
           </div>
           <button

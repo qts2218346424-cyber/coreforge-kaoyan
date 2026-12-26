@@ -12,7 +12,6 @@
 - **可选增强**:
   - [Claude Code CLI](https://docs.anthropic.com/en/docs/agents-and-tools/claude-code/overview) (`npm i -g @anthropic-ai/claude-code`)
   - [Google Antigravity](https://antigravity.google)
-  - [Ollama](https://ollama.com/) (本地离线大模型推理)
 
 ---
 
@@ -72,7 +71,7 @@ obsidian-viz/
 2. **代码风格与构建自检**：在提交前务必运行 `npm run build:all`，确保 TypeScript 编译通过且无语法报错。
 3. **提交信息规范**：遵循 Conventional Commits 规范，例如：
    - `feat: 增加考研数学错题变式题生成能力`
-   - `fix: 修复本地 Ollama 自动探测端口超时问题`
+   - `fix: 修复本地 LM Studio 自动探测端口超时问题`
    - `docs: 完善本地 Claude Code 桥接配置指南`
 4. **发起 Pull Request**：详细描述改动的动机、验证方式及截图，维护者会在 24 小时内进行 Code Review。
 

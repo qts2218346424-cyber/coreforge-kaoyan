@@ -13,7 +13,7 @@ services:
       - COREFORGE_PORT=3001
       - KNOWLEDGE_VIZ_DATA_DIR=/data
       - COREFORGE_VAULT_PATH=/data/vault
-      # 可选：接入本地 Ollama（宿主机 Ollama 请使用 http://host.docker.internal:11434）
+      # 可选：接入本地 LM Studio（宿主机服务请使用 http://host.docker.internal:1234）
       # 可选：接入 DeepSeek / OpenAI 兼容 API（也可启动后在网页端「系统设置」可视化配置）
     volumes:
       # 将持久化数据库（SQLite 错题/闪卡/计划）挂载到当前目录 ./data

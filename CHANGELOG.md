@@ -134,7 +134,7 @@
 - **全站界面彻底净化**：全面清理英语作文诊断、AI 会话提示、实景导览手册中残留的“积分”字样，纯粹聚焦本地研学；
 - **电脑环境全自动探测与一键装配引擎 (Auto-Discovery)**：
   - 深入操作系统跨平台读取 Obsidian 官方配置，自动列出打开过的所有本地知识库，并智能精准识别当前活跃正在使用的 Vault；
-  - 自动识别本机已就绪的 Antigravity 2.0、Claude Code、Codex CLI、Ollama 或 LM Studio 智能体；
+  - 自动识别本机已就绪的 Antigravity 2.0、Claude Code、Codex CLI 或 LM Studio 智能体；
   - 自动提取并复用知识库插件中已配置的 AI API 密钥，终端运行 `npm run autoconfig` 或在设置页点击「智能探测我的电脑」即可秒级 0 门槛自动装配。
 - **开源单机权限全权放行**：
   - `GET /settings` 真实回显本地知识库物理绝对路径；
@@ -155,7 +155,7 @@
 
 ### 开源通用架构与多用户适配升级
 
-- **System Doctor 全链路环境体检舱**：新增 `GET /api/system/doctor` 诊断接口、跨平台命令行工具 `npm run doctor` / `npm run setup`，并在【设置 → 系统底座】上线可视化体检卡片，一键探测本机 Node.js、Obsidian 知识库、云端 API 及 Claude Code / Antigravity / Codex / Ollama / LM Studio 状态，附带一键复制修复命令。
+- **System Doctor 全链路环境体检舱**：新增 `GET /api/system/doctor` 诊断接口、跨平台命令行工具 `npm run doctor` / `npm run setup`，并在【设置 → 系统底座】上线可视化体检卡片，一键探测本机 Node.js、Obsidian 知识库、云端 API 及 Claude Code / Antigravity / Codex / LM Studio 状态，附带一键复制修复命令。
 - **四级弹性 AI 驱动与零配置开箱即用**：新增 `.env.example` 与环境变量配置支持（`COREFORGE_PORT` / `COREFORGE_VAULT_PATH` / `COREFORGE_AI_*`），首次克隆在未配置自定义路径时自动回退至内置体验知识库，且完全兼容已有生产部署配置。
 - **跨平台隐私路径全面脱敏**：清理源码中残留的个人硬编码路径，全面适配 Windows / macOS / Linux 多用户复刻。
 - **开源工程治理与自动发包流水线**：引入 `.github/workflows/release.yml`（推送 `v*` 标签云端自动构建并发布桌面端安装包）、标准 Issue 模板、[`CONTRIBUTING.md`](CONTRIBUTING.md) 与 [`docs/OPEN_SOURCE_ARCHITECTURE.md`](docs/OPEN_SOURCE_ARCHITECTURE.md)。

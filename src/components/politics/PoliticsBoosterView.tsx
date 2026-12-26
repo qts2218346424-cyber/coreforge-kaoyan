@@ -290,7 +290,7 @@ export default function PoliticsBoosterView({
       const savedProv = localStorage.getItem('coreforge_agent_provider')
       if (
         savedProv &&
-        ['antigravity', 'web', 'claude-code', 'codex', 'ollama', 'lm-studio'].includes(savedProv)
+        ['antigravity', 'web', 'claude-code', 'codex', 'lm-studio'].includes(savedProv)
       ) {
         preferredProvider = savedProv
       }
