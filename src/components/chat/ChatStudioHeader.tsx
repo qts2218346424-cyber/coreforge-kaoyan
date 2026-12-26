@@ -111,6 +111,9 @@ interface ChatStudioHeaderProps {
   onOpenSkillPicker: () => void
   onOpenMemoryModal: () => void
   onOpenMemoryTierModal?: () => void
+  collaborationMode?: 'auto' | 'team' | 'off'
+  onCollaborationModeChange?: (mode: 'auto' | 'team' | 'off') => void
+  onOpenCognitiveHub?: (tab: 'memory' | 'team' | 'evolution') => void
   chatWidthMode: ChatWidthMode
   onWidthModeChange: (mode: ChatWidthMode) => void
   chatFontSize: ChatFontSize
@@ -165,6 +168,9 @@ export const ChatStudioHeader = memo(function ChatStudioHeader({
   onOpenSkillPicker,
   onOpenMemoryModal,
   onOpenMemoryTierModal,
+  collaborationMode = 'auto',
+  onCollaborationModeChange,
+  onOpenCognitiveHub,
   chatWidthMode,
   onWidthModeChange,
   chatFontSize,
@@ -615,6 +621,17 @@ export const ChatStudioHeader = memo(function ChatStudioHeader({
           </div>
 
           <div className="flex items-center gap-1.5 shrink-0">
+            {onOpenCognitiveHub && (
+              <button
+                type="button"
+                onClick={() => onOpenCognitiveHub('memory')}
+                className="h-7 px-2 rounded-lg bg-indigo-50/90 hover:bg-indigo-100/90 dark:bg-indigo-950/50 dark:hover:bg-indigo-900/60 text-indigo-700 dark:text-indigo-300 border border-indigo-200/80 dark:border-indigo-700/60 text-2xs font-semibold flex items-center gap-1 cursor-pointer transition-colors"
+                title="打开五层记忆 · 六师协同 · 自我进化中枢"
+              >
+                <Brain className="w-3 h-3 shrink-0" />
+                <span className="hidden lg:inline">认知进化</span>
+              </button>
+            )}
             <div className="relative">
               <button
                 type="button"
@@ -1144,6 +1161,60 @@ export const ChatStudioHeader = memo(function ChatStudioHeader({
                         <Brain className="w-3.5 h-3.5 text-amber-600 shrink-0" />
                         <span>AI 记忆仓库</span>
                       </button>
+                      {onCollaborationModeChange && (
+                        <div className="p-2 rounded-xl border border-indigo-200/80 bg-indigo-50/60 space-y-1.5">
+                          <div className="text-2xs font-bold text-indigo-800 flex items-center justify-between">
+                            <span>六角色多智能体协同</span>
+                            <span className="text-[10px] font-medium text-indigo-600">
+                              {collaborationMode === 'auto' ? '自动按需' : collaborationMode === 'team' ? '全程协同' : '已关闭'}
+                            </span>
+                          </div>
+                          <div className="grid grid-cols-3 gap-1">
+                            {([
+                              { id: 'auto', label: '自动' },
+                              { id: 'team', label: '全程' },
+                              { id: 'off', label: '关闭' },
+                            ] as const).map(opt => (
+                              <button
+                                key={opt.id}
+                                type="button"
+                                onClick={() => onCollaborationModeChange(opt.id)}
+                                className={`py-1 rounded-lg text-2xs font-semibold cursor-pointer transition-colors ${
+                                  collaborationMode === opt.id
+                                    ? 'bg-indigo-600 text-white'
+                                    : 'bg-white text-slate-600 border border-slate-200 hover:bg-slate-50'
+                                }`}
+                              >
+                                {opt.label}
+                              </button>
+                            ))}
+                          </div>
+                        </div>
+                      )}
+                      {onOpenCognitiveHub && (
+                        <div className="grid grid-cols-2 gap-1.5">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setHubPopoverOpen(false)
+                              onOpenCognitiveHub('memory')
+                            }}
+                            className="py-1.5 px-2 rounded-xl text-2xs font-semibold bg-indigo-50/90 hover:bg-indigo-100/80 border border-indigo-200/80 text-indigo-800 cursor-pointer transition-colors"
+                          >
+                            五层记忆全景
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setHubPopoverOpen(false)
+                              onOpenCognitiveHub('evolution')
+                            }}
+                            className="py-1.5 px-2 rounded-xl text-2xs font-semibold bg-emerald-50/90 hover:bg-emerald-100/80 border border-emerald-200/80 text-emerald-800 cursor-pointer transition-colors"
+                          >
+                            进化策略看板
+                          </button>
+                        </div>
+                      )}
                     </div>
                     <button
                       type="button"

@@ -26,6 +26,8 @@ import {
 } from '../services/study-plan-ai.js'
 import type { StudyDailyTask, StudyPlanPresetId, StudySubjectMinutes } from '../db/database.js'
 import { resolveFlashcardVaultDir, loadFlashcardsForVault } from '../services/flashcard-store.js'
+import { evaluateLearningOutcome, normalizeCognitiveDomain } from '../agent-core/evolution.js'
+import { refreshLongTermProfile } from '../agent-core/memory.js'
 
 
 export const studyRouter = Router()
@@ -265,6 +267,31 @@ studyRouter.post('/study/sm2/grade', (req, res) => {
     }
 
     const retention = estimateRetentionRate(updatedState.lastReviewAt, updatedState.intervalDays)
+
+    try {
+      const uid = req.user?.id || 'local-master'
+      const dom = normalizeCognitiveDomain(subject || existing?.subject || '')
+      database.insertMemoryEpisode(uid, {
+        id: `ep-sm2-${cardId}-${Date.now()}`,
+        domain: dom,
+        subject: subject || existing?.subject || '综合',
+        topic: title || existing?.title || '知识卡片',
+        kind: 'sm2_review',
+        summary: `复习闪卡「${title || existing?.title || cardId}」，自评分 ${Math.round(grade)}/5（下次间隔 ${updatedState.intervalDays} 天）。`,
+        outcome: grade >= 3 ? 'positive' : 'negative',
+        scoreDelta: Math.round(((grade - 2.5) / 2.5) * 15),
+      })
+      evaluateLearningOutcome(uid, {
+        source: 'sm2_grade',
+        domain: dom,
+        subject: subject || existing?.subject || '综合',
+        sm2Grade: grade,
+        questionIds: [cardId],
+      })
+      refreshLongTermProfile({ userId: uid, vaultPath: getRequestVaultPath(req) })
+    } catch (evoErr: any) {
+      console.warn('[SM2 Cognitive Hook Warning]:', evoErr?.message || String(evoErr))
+    }
 
     res.json({
       success: true,

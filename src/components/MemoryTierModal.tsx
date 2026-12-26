@@ -1,9 +1,8 @@
 import React, { useState } from 'react'
 import { useAuth } from '../contexts/AuthContext'
 import {
-  Brain, Globe, Folder, MessageSquare, X, CheckCircle2,
-  ShieldAlert, Sparkles, Layers, BookOpen, Clock, ArrowRight,
-  HardDrive, Info
+  Layers, Globe, Folder, MessageSquare, X, CheckCircle2,
+  Clock, Info, Sparkles, Brain, Activity, ArrowRight,
 } from 'lucide-react'
 import type { AIProject } from '../services/ai-workspace'
 
@@ -14,15 +13,54 @@ interface MemoryTierModalProps {
   activeConvTitle?: string
   totalConversationsCount: number
   onUpdateProjectDesc?: (newDesc: string) => void
+  onOpenCognitiveHub?: (tab: 'memory' | 'team' | 'evolution') => void
 }
+
+const FIVE_LAYERS = [
+  {
+    id: 'L1',
+    name: '工作记忆',
+    badge: '本轮瞬时',
+    desc: '聚焦当前任务、意图、涉及学科、关键词与活跃教学策略，按需裁剪零冗余。',
+    cls: 'border-sky-200 dark:border-sky-900/50 bg-sky-50/60 dark:bg-sky-950/20 text-sky-700 dark:text-sky-300',
+  },
+  {
+    id: 'L2',
+    name: '会话记忆',
+    badge: '会话隔离',
+    desc: '持久化本会话压缩摘要、核心话题与待解疑问，切换会话完全隔断互不串台。',
+    cls: 'border-emerald-200 dark:border-emerald-900/50 bg-emerald-50/60 dark:bg-emerald-950/20 text-emerald-700 dark:text-emerald-300',
+  },
+  {
+    id: 'L3',
+    name: '情景记忆',
+    badge: '事件时间轴',
+    desc: '记录刷题新错、反复错、错题恢复、辅导与计划进化事件，支撑复盘分析师审计。',
+    cls: 'border-amber-200 dark:border-amber-900/50 bg-amber-50/60 dark:bg-amber-950/20 text-amber-700 dark:text-amber-300',
+  },
+  {
+    id: 'L4',
+    name: '语义记忆',
+    badge: '双时序 + 笔记',
+    desc: '整合 wiki/memory-facts.json 时序事实、考纲红点与个人 Vault 高质笔记混合检索。',
+    cls: 'border-violet-200 dark:border-violet-900/50 bg-violet-50/60 dark:bg-violet-950/20 text-violet-700 dark:text-violet-300',
+  },
+  {
+    id: 'L5',
+    name: '长期学习画像',
+    badge: '跨期演进',
+    desc: '聚合四科正确率、活跃错题、SM-2 留存率、高频错因与策略偏好，驱动自我进化。',
+    cls: 'border-indigo-200 dark:border-indigo-900/50 bg-indigo-50/60 dark:bg-indigo-950/20 text-indigo-700 dark:text-indigo-300',
+  },
+]
 
 export default function MemoryTierModal({
   isOpen,
   onClose,
   activeProject,
-  activeConvTitle,
   totalConversationsCount,
   onUpdateProjectDesc,
+  onOpenCognitiveHub,
 }: MemoryTierModalProps) {
   const { isAdmin } = useAuth()
   const [editingDesc, setEditingDesc] = useState(activeProject?.description || '')
@@ -39,145 +77,96 @@ export default function MemoryTierModal({
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-slate-900/60 backdrop-blur-xs animate-in fade-in">
-      <div className="bg-surface border border-cream-300 dark:border-slate-700 rounded-2xl w-full max-w-3xl max-h-[90vh] flex flex-col shadow-xl overflow-hidden animate-in zoom-in-95 duration-150">
-        {/* 顶部标题栏 */}
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-slate-900/60 backdrop-blur-xs">
+      <div className="bg-surface border border-cream-300 dark:border-slate-700 rounded-2xl w-full max-w-4xl max-h-[90vh] flex flex-col shadow-xl overflow-hidden">
         <div className="px-5 py-4 border-b border-cream-200 dark:border-slate-800 flex items-center justify-between bg-cream-50/70 dark:bg-slate-800/50">
           <div className="flex items-center gap-2.5">
-            <div className="p-2 rounded-xl bg-gradient-to-br from-amber-500 to-orange-500 text-white shadow-xs">
+            <div className="p-2 rounded-xl bg-indigo-600 text-white shadow-xs">
               <Layers className="w-5 h-5" />
             </div>
             <div>
-              <h2 className="text-base font-bold text-warm-900 dark:text-slate-100 flex items-center gap-2">
-                <span>CoreForge 研核 · 三层认知记忆与项目隔离架构</span>
-                <span className="text-2xs px-2 py-0.5 rounded-full bg-accent-orange/15 text-accent-orange font-semibold">
-                  v2.0 物理隔离体系
+              <h2 className="text-base font-bold text-warm-900 dark:text-slate-100 flex items-center gap-2 flex-wrap">
+                <span>CoreForge 研核 · 五层认知记忆与项目隔离架构</span>
+                <span className="text-2xs px-2 py-0.5 rounded-full bg-indigo-500/12 text-indigo-700 dark:text-indigo-300 font-semibold">
+                  五层协同体系
                 </span>
               </h2>
               <p className="text-xs text-warm-500 dark:text-slate-400 mt-0.5">
-                彻底厘清“全局长期记忆”、“项目专属记忆”与“会话短期工作记忆”的边界与生效时机
+                完整打通工作记忆、会话记忆、情景记忆、语义记忆与长期学习画像，兼容三层项目隔离
               </p>
             </div>
           </div>
           <button
             onClick={onClose}
-            className="p-1.5 rounded-xl hover:bg-cream-200 dark:hover:bg-slate-700 text-warm-400 hover:text-warm-700 transition-colors"
+            className="p-1.5 rounded-xl hover:bg-cream-200 dark:hover:bg-slate-700 text-warm-400 hover:text-warm-700 transition-colors cursor-pointer"
           >
             <X className="w-5 h-5" />
           </button>
         </div>
 
-        {/* 核心内容区 */}
         <div className="flex-1 overflow-y-auto p-5 space-y-5 text-warm-800 dark:text-slate-200 text-xs">
-          {/* 架构全景速览卡片 */}
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
-            {/* 第一层：全局记忆 */}
-            <div className="p-3.5 rounded-xl border border-indigo-200 dark:border-indigo-900/50 bg-indigo-50/60 dark:bg-indigo-950/20 flex flex-col justify-between">
-              <div>
-                <div className="flex items-center justify-between mb-2">
-                  <span className="flex items-center gap-1.5 font-bold text-indigo-700 dark:text-indigo-400 text-xs">
-                    <Globe className="w-4 h-4" /> 1. 全局记忆层
-                  </span>
-                  <span className="text-2xs px-1.5 py-0.5 rounded bg-indigo-200/60 dark:bg-indigo-800 text-indigo-800 dark:text-indigo-200 font-medium">
-                    跨项目共享
-                  </span>
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2.5">
+            {FIVE_LAYERS.map(layer => (
+              <div key={layer.id} className={`p-3 rounded-xl border flex flex-col justify-between gap-2 ${layer.cls}`}>
+                <div>
+                  <div className="flex items-center justify-between mb-1.5 gap-1">
+                    <span className="font-bold text-xs">{layer.id} · {layer.name}</span>
+                  </div>
+                  <p className="text-2xs text-warm-600 dark:text-slate-300 leading-relaxed">{layer.desc}</p>
                 </div>
-                <p className="text-2xs text-warm-600 dark:text-slate-300 leading-relaxed">
-                  跨越全部科目与项目的最顶层先验。包含考生全局画像、408 & 数学统考总大纲规范、系统宪制规则。
-                </p>
-              </div>
-              <div className="mt-3 pt-2 border-t border-indigo-200/50 dark:border-indigo-900/50 text-2xs text-indigo-600 dark:text-indigo-400 font-medium flex items-center gap-1">
-                <Clock className="w-3 h-3 shrink-0" />
-                <span>生效时机：任一模型/引擎调用始终生效</span>
-              </div>
-            </div>
-
-            {/* 第二层：项目级记忆 */}
-            <div className="p-3.5 rounded-xl border border-amber-300 dark:border-amber-900/50 bg-amber-50/60 dark:bg-amber-950/20 flex flex-col justify-between shadow-xs">
-              <div>
-                <div className="flex items-center justify-between mb-2">
-                  <span className="flex items-center gap-1.5 font-bold text-amber-700 dark:text-amber-400 text-xs">
-                    <Folder className="w-4 h-4" /> 2. 项目专属记忆
-                  </span>
-                  <span className="text-2xs px-1.5 py-0.5 rounded bg-amber-200/60 dark:bg-amber-800 text-amber-900 dark:text-amber-200 font-medium">
-                    项目物理隔离
-                  </span>
+                <div className="pt-1.5 border-t border-black/5 dark:border-white/10 text-[10px] font-semibold flex items-center gap-1">
+                  <Clock className="w-3 h-3 shrink-0" />
+                  <span>{layer.badge}</span>
                 </div>
-                <p className="text-2xs text-warm-600 dark:text-slate-300 leading-relaxed">
-                  限定在当前项目专属领域内。包含当前项目独立工作目录（cwd）、项目研学设定与专属沉淀笔记。
-                </p>
               </div>
-              <div className="mt-3 pt-2 border-t border-amber-300/50 dark:border-amber-900/50 text-2xs text-amber-700 dark:text-amber-400 font-medium flex items-center gap-1">
-                <Clock className="w-3 h-3 shrink-0" />
-                <span>生效时机：仅在该项目所属会话中注入</span>
-              </div>
-            </div>
-
-            {/* 第三层：会话短期记忆 */}
-            <div className="p-3.5 rounded-xl border border-emerald-200 dark:border-emerald-900/50 bg-emerald-50/60 dark:bg-emerald-950/20 flex flex-col justify-between">
-              <div>
-                <div className="flex items-center justify-between mb-2">
-                  <span className="flex items-center gap-1.5 font-bold text-emerald-700 dark:text-emerald-400 text-xs">
-                    <MessageSquare className="w-4 h-4" /> 3. 会话短期记忆
-                  </span>
-                  <span className="text-2xs px-1.5 py-0.5 rounded bg-emerald-200/60 dark:bg-emerald-800 text-emerald-900 dark:text-emerald-200 font-medium">
-                    单条对话独立
-                  </span>
-                </div>
-                <p className="text-2xs text-warm-600 dark:text-slate-300 leading-relaxed">
-                  当前独立问答线程的工作记忆。包含最近多轮对话滑动窗口、临时引用的单篇笔记与激活的 Skill。
-                </p>
-              </div>
-              <div className="mt-3 pt-2 border-t border-emerald-200/50 dark:border-emerald-900/50 text-2xs text-emerald-700 dark:text-emerald-400 font-medium flex items-center gap-1">
-                <Clock className="w-3 h-3 shrink-0" />
-                <span>生效时机：单次执行，切会话即隔断</span>
-              </div>
-            </div>
+            ))}
           </div>
 
-          {/* 核心问题详细解答与时机剖析 */}
-          <div className="bg-cream-100/60 dark:bg-slate-800/60 p-4 rounded-xl border border-cream-200 dark:border-slate-700 space-y-3">
+          {onOpenCognitiveHub && (
+            <div className="rounded-xl border border-indigo-200 dark:border-indigo-800/60 bg-indigo-50/50 dark:bg-indigo-950/25 p-4 flex flex-wrap items-center justify-between gap-3">
+              <div className="space-y-0.5">
+                <div className="text-xs font-bold text-indigo-800 dark:text-indigo-200 flex items-center gap-1.5">
+                  <Brain className="w-4 h-4" />
+                  <span>查看实时五层记忆数据、发起六师协同会诊或管理进化提案</span>
+                </div>
+                <p className="text-2xs text-slate-600 dark:text-slate-400">
+                  全部数据均按身份本地存储于 SQLite，支持一键巩固、采纳与随时撤销。
+                </p>
+              </div>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => { onClose(); onOpenCognitiveHub('memory') }}
+                  className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-indigo-600 text-white text-xs font-semibold hover:bg-indigo-700 cursor-pointer"
+                >
+                  <Sparkles className="w-3.5 h-3.5" />
+                  <span>打开五层记忆全景</span>
+                  <ArrowRight className="w-3.5 h-3.5" />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => { onClose(); onOpenCognitiveHub('evolution') }}
+                  className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg border border-indigo-300 dark:border-indigo-700 text-indigo-700 dark:text-indigo-300 text-xs font-semibold hover:bg-white/60 dark:hover:bg-white/5 cursor-pointer"
+                >
+                  <Activity className="w-3.5 h-3.5" />
+                  <span>自我进化看板</span>
+                </button>
+              </div>
+            </div>
+          )}
+
+          <div className="bg-cream-100/60 dark:bg-slate-800/60 p-4 rounded-xl border border-cream-200 dark:border-slate-700 space-y-2.5">
             <h3 className="font-bold text-xs text-warm-900 dark:text-slate-100 flex items-center gap-1.5">
-              <Info className="w-4 h-4 text-accent-orange" />
-              <span>深度解答：什么是全局记忆？相同项目与不同项目如何划分？</span>
+              <Info className="w-4 h-4 text-indigo-600" />
+              <span>与三层项目隔离的关系</span>
             </h3>
-
-            <div className="space-y-2.5 text-2xs leading-relaxed">
-              <div className="flex items-start gap-2">
-                <div className="w-1.5 h-1.5 rounded-full bg-indigo-500 mt-1.5 shrink-0" />
-                <div>
-                  <b className="text-indigo-800 dark:text-indigo-300">什么时候是全局记忆？</b>
-                  <p className="text-warm-600 dark:text-slate-300 mt-0.5">
-                    全局记忆用于表达<b>“所有研学场景都必须遵守的总纲领”</b>。例如：你的总目标是考取某 985 院校计算机系、你的数学习题作答偏好（定理步骤不可跳过）、考研 408 统考综合知识框架规范。不论你在哪个项目（哪怕你新建了一个完全陌生的专项项目），智能体都不会忘记你是谁、你的总备考阶段以及严禁伪造虚假考点的最高准则。
-                  </p>
-                </div>
-              </div>
-
-              <div className="flex items-start gap-2">
-                <div className="w-1.5 h-1.5 rounded-full bg-amber-500 mt-1.5 shrink-0" />
-                <div>
-                  <b className="text-amber-800 dark:text-amber-300">相同项目下的记忆与不同项目下的记忆划分：</b>
-                  <p className="text-warm-600 dark:text-slate-300 mt-0.5">
-                    <b>• 相同项目下</b>：共享该项目的专属上下文与独立文件工作目录（cwd）。比如在「数据结构算法突击」项目下，该项目专属提示词会告知模型重点关注时间复杂度分析、图论与树形遍历算法，并且该项目下创建的所有不同对话都处于这一专业语境中；
-                    <br />
-                    <b>• 不同项目间</b>：<b>完全物理隔离</b>！例如当你从「数据结构算法突击」切换到「计算机网络协议剖析」项目，算法项目的专项指令和会话历史绝不会污染网络项目，各项目的笔记文件沉淀与执行控制器各自独立，互不串台。
-                  </p>
-                </div>
-              </div>
-
-              <div className="flex items-start gap-2">
-                <div className="w-1.5 h-1.5 rounded-full bg-emerald-500 mt-1.5 shrink-0" />
-                <div>
-                  <b className="text-emerald-800 dark:text-emerald-300">对话间执行过程完全独立隔离：</b>
-                  <p className="text-warm-600 dark:text-slate-300 mt-0.5">
-                    每个会话拥有各自专属的运行标识（convId）与专属控制器（AbortController）。即使用户在一个会话中启用了 Claude Code 运行复杂的思考推演，再切换到另一个使用 Antigravity 的会话，后者的状态栏和界面绝不会出现 Claude Code 的执行过程，且可以独立向 Antigravity 提问或独立终止任何一个会话。
-                  </p>
-                </div>
-              </div>
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-2.5 text-2xs leading-relaxed text-warm-600 dark:text-slate-300">
+              <div className="flex items-start gap-1.5"><Globe className="w-3.5 h-3.5 text-indigo-500 mt-0.5 shrink-0" /><span><b>全局层</b>：L4 语义事实与 L5 长期学习画像跨项目生效，确保导师始终懂你的总体备考阶段。</span></div>
+              <div className="flex items-start gap-1.5"><Folder className="w-3.5 h-3.5 text-amber-500 mt-0.5 shrink-0" /><span><b>项目层</b>：专属工作目录与项目描述严格隔离，防止跨科资料串台。</span></div>
+              <div className="flex items-start gap-1.5"><MessageSquare className="w-3.5 h-3.5 text-emerald-500 mt-0.5 shrink-0" /><span><b>会话层</b>：L1 工作记忆与 L2 会话摘要按 sessionId 独立维护，撤回重发无污染。</span></div>
             </div>
           </div>
 
-          {/* 当前活动项目专属记忆配置与工作目录展示 */}
           <div className="p-4 rounded-xl border border-cream-200 dark:border-slate-700 bg-surface space-y-3">
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2">
@@ -186,30 +175,25 @@ export default function MemoryTierModal({
                   当前活动项目：{activeProject?.name || '默认知识库项目'}
                 </span>
               </div>
-              <span className="text-2xs text-warm-400 font-mono">
-                ID: {activeProject?.id}
-              </span>
+              <span className="text-2xs text-warm-400 font-mono">ID: {activeProject?.id}</span>
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-[12px] sm:text-2xs">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-2xs">
               <div className="p-2.5 rounded-lg bg-cream-50 dark:bg-slate-800/40 border border-cream-200/80 dark:border-slate-700">
-                <span className="text-warm-400 font-medium block mb-1">📁 专属研学空间</span>
+                <span className="text-warm-400 font-medium block mb-1">专属研学空间</span>
                 <span className="font-mono text-warm-800 dark:text-slate-200 break-all select-all">
                   {isAdmin ? (activeProject?.cwd || '（默认主知识库空间）') : '云端个人沙盒隔离空间'}
                 </span>
               </div>
               <div className="p-2.5 rounded-lg bg-cream-50 dark:bg-slate-800/40 border border-cream-200/80 dark:border-slate-700">
-                <span className="text-warm-400 font-medium block mb-1">💬 当前项目会话数</span>
-                <span className="font-bold text-accent-orange">
-                  {totalConversationsCount} 个独立研学会话
-                </span>
+                <span className="text-warm-400 font-medium block mb-1">当前项目会话数</span>
+                <span className="font-bold text-indigo-600 dark:text-indigo-300 tabular-nums">{totalConversationsCount} 个独立研学会话</span>
               </div>
             </div>
 
-            {/* 可编辑的项目专属领域记忆 */}
             <div>
               <label className="text-2xs font-bold text-warm-700 dark:text-slate-300 block mb-1.5 flex items-center justify-between">
-                <span>📌 项目专属领域记忆与要求 (Project Description / System Memory)</span>
+                <span>项目专属领域记忆与要求</span>
                 {descSaved && (
                   <span className="text-2xs text-emerald-600 font-semibold flex items-center gap-1">
                     <CheckCircle2 className="w-3 h-3" /> 已保存生效
@@ -219,14 +203,14 @@ export default function MemoryTierModal({
               <textarea
                 value={editingDesc}
                 onChange={e => setEditingDesc(e.target.value)}
-                placeholder="为该项目注入专属记忆要求（如：本项目专注于考研数学一真题解析，优先使用拉格朗日中值定理与泰勒展开，注重步骤严谨度...）"
+                placeholder="为该项目注入专属记忆要求..."
                 rows={3}
-                className="w-full text-xs p-2.5 rounded-xl border border-cream-300 dark:border-slate-600 bg-cream-50/50 dark:bg-slate-800 focus:outline-hidden focus:border-accent-orange transition-colors leading-relaxed"
+                className="w-full text-xs p-2.5 rounded-xl border border-cream-300 dark:border-slate-600 bg-cream-50/50 dark:bg-slate-800 focus:outline-hidden focus:border-indigo-500 transition-colors leading-relaxed"
               />
               <div className="flex justify-end mt-2">
                 <button
                   onClick={handleSaveDesc}
-                  className="px-3 py-1.5 rounded-lg bg-accent-orange text-white text-xs font-semibold hover:bg-accent-orange/90 transition-all shadow-xs cursor-pointer active:scale-95"
+                  className="px-3 py-1.5 rounded-lg bg-indigo-600 text-white text-xs font-semibold hover:bg-indigo-700 transition-all shadow-xs cursor-pointer active:scale-95"
                 >
                   保存项目专属记忆
                 </button>
@@ -235,10 +219,9 @@ export default function MemoryTierModal({
           </div>
         </div>
 
-        {/* 底部关闭栏 */}
         <div className="px-5 py-3 border-t border-cream-200 dark:border-slate-800 bg-cream-50/70 dark:bg-slate-800/50 flex items-center justify-between text-xs">
           <span className="text-2xs text-warm-500 dark:text-slate-400">
-            ✅ 会话隔离引擎与三层记忆已自动联动后端与本地智能体环境
+            五层记忆与六角色协作引擎已接入当前会话运行时
           </span>
           <button
             onClick={onClose}

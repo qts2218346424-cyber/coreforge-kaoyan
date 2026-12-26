@@ -842,6 +842,43 @@ export const ChatMessageItem = memo(
             </div>
           )}
 
+          {/* 六角色协同调度摘要与复盘分析师审校卡片 */}
+          {!isUser && (msg.collaborationPlan || (msg.agentContributions && msg.agentContributions.length > 0)) && (
+            <div className="mt-2 w-full space-y-1.5">
+              {msg.collaborationPlan && (
+                <div className="inline-flex flex-wrap items-center gap-1.5 px-2.5 py-1 rounded-lg bg-indigo-50/75 dark:bg-indigo-950/35 border border-indigo-200/70 dark:border-indigo-700/50 text-2xs text-indigo-800 dark:text-indigo-200">
+                  <Brain className="w-3 h-3 shrink-0" />
+                  <span className="font-semibold">总教练策略：{msg.collaborationPlan.strategyLabel}</span>
+                  <span className="text-indigo-500 dark:text-indigo-400">·</span>
+                  <span>参与 {msg.collaborationPlan.participants.length} 位角色</span>
+                  <span className="text-indigo-500 dark:text-indigo-400">·</span>
+                  <span className="tabular-nums">记忆命中 L3:{msg.collaborationPlan.memorySummary.episodicHits} / L5:v{msg.collaborationPlan.memorySummary.profileVersion}</span>
+                </div>
+              )}
+              {msg.agentContributions && msg.agentContributions.map(contrib => (
+                <div
+                  key={`${msg.id}-${contrib.role}`}
+                  className="rounded-xl border border-slate-200/80 dark:border-white/10 bg-slate-50/80 dark:bg-white/[0.03] px-3 py-2 space-y-1 text-xs"
+                >
+                  <div className="flex items-center justify-between gap-2 text-2xs">
+                    <span className="font-bold text-slate-800 dark:text-zinc-100">
+                      {contrib.name} · <span className="font-normal text-slate-500 dark:text-zinc-400">{contrib.title}</span>
+                    </span>
+                    <span className="px-1.5 py-0.5 rounded-md border border-slate-200 dark:border-white/10 text-slate-500 dark:text-zinc-400 text-[10px]">
+                      {contrib.mode === 'llm' ? '独立审校' : '规则核验'}
+                    </span>
+                  </div>
+                  <p className="text-slate-600 dark:text-zinc-300 leading-relaxed">{contrib.content}</p>
+                  {contrib.checkpoints && contrib.checkpoints.length > 0 && (
+                    <ul className="list-disc list-inside text-2xs text-slate-500 dark:text-zinc-400 space-y-0.5">
+                      {contrib.checkpoints.map((cp, i) => <li key={i}>{cp}</li>)}
+                    </ul>
+                  )}
+                </div>
+              ))}
+            </div>
+          )}
+
           {/* 助手消息底部三段式分组操作坞 */}
           {!isUser && !msg.streaming && msg.content && !isCollapsed && msg.id !== 'welcome' && (
             <div
@@ -1012,6 +1049,8 @@ export const ChatMessageItem = memo(
       prev.msg.error === next.msg.error &&
       prev.msg.citedNotes?.length === next.msg.citedNotes?.length &&
       prev.msg.contextEnrichment === next.msg.contextEnrichment &&
+      prev.msg.collaborationPlan?.planId === next.msg.collaborationPlan?.planId &&
+      prev.msg.agentContributions?.length === next.msg.agentContributions?.length &&
       prev.msg.peerResponse?.content === next.msg.peerResponse?.content &&
       prev.msg.peerResponse?.streaming === next.msg.peerResponse?.streaming &&
       prev.msg.toolCalls?.length === next.msg.toolCalls?.length &&

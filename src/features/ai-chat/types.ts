@@ -1,4 +1,5 @@
 import type { ProviderType } from '../../components/chat/ChatStudioHeader'
+import type { AgentContribution, CollaborationPlan } from '../../../shared/cognitive'
 
 /** AI 伴学导师五大教学风格：严谨推导 / 通俗直观 / 考场冲刺 / 苏格拉底启发导学 / 靶向追问 */
 export type StudyTone = 'rigorous' | 'vivid' | 'exam' | 'socratic' | 'followup'
@@ -50,6 +51,8 @@ export interface AgentMessage {
   toolCalls: ToolCallInfo[]
   citedNotes?: { title: string; path: string; excerpt?: string; tags?: string[] }[]
   contextEnrichment?: ContextEnrichmentMeta
+  collaborationPlan?: CollaborationPlan
+  agentContributions?: AgentContribution[]
   timestamp: Date
   streaming?: boolean
   error?: string

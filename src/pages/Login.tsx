@@ -102,7 +102,7 @@ export default function Login() {
             <span>返回产品官方首页与下载中心</span>
           </Link>
           <span className="text-2xs font-mono text-slate-600 bg-black/[0.04] px-2.5 py-0.5 rounded-full border border-black/[0.06]">
-            v1.8.1 · CoreForge Local
+            v2.0.0 · CoreForge Local
           </span>
         </div>
 

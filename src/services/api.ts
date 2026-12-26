@@ -2535,3 +2535,67 @@ export async function checkApiHealth(): Promise<boolean> {
     return false
   }
 }
+
+// ===== 五层认知记忆 · 六角色多智能体协同 · 自我进化闭环 API =====
+
+export type {
+  AgentContribution,
+  CognitiveDomain,
+  CollaborationPlan,
+  CollaborationPreference,
+  CollaborationReport,
+  EvolutionOverview,
+  EvolutionProposal,
+  MemoryOverview,
+  QuizEvolutionFeedback,
+  RoleCatalogItem,
+  TeachingStrategyId,
+} from '../../shared/cognitive'
+
+import type {
+  CognitiveDomain as CogDomain,
+  CollaborationReport as CogReport,
+  EvolutionOverview as CogEvoOverview,
+  EvolutionProposal as CogEvoProposal,
+  MemoryOverview as CogMemOverview,
+  QuizEvolutionFeedback as CogEvoFeedback,
+  RoleCatalogItem as CogRole,
+} from '../../shared/cognitive'
+
+export const cognitiveApi = {
+  getMemory(params?: { sessionId?: string; domain?: CogDomain; query?: string }): Promise<{ success: boolean; overview: CogMemOverview }> {
+    const qs = new URLSearchParams()
+    if (params?.sessionId) qs.set('sessionId', params.sessionId)
+    if (params?.domain) qs.set('domain', params.domain)
+    if (params?.query) qs.set('query', params.query)
+    const suffix = qs.toString() ? `?${qs.toString()}` : ''
+    return fetchJSON(`/cognitive/memory${suffix}`)
+  },
+  consolidateMemory(): Promise<{ success: boolean; consolidation: { activeCount: number; archivedCount: number; mergedCount: number }; profile: CogMemOverview['profile'] }> {
+    return postJSON('/cognitive/memory/consolidate', {})
+  },
+  addEpisode(payload: { domain?: CogDomain; subject?: string; topic?: string; summary: string; outcome?: 'positive' | 'negative' | 'neutral'; kind?: string }): Promise<{ success: boolean }> {
+    return postJSON('/cognitive/memory/episode', payload)
+  },
+  getTeam(): Promise<{ success: boolean; roster: CogRole[]; stats: { briefingCount: number; chatCount: number; totalInterventions: number; evaluatedCount: number } }> {
+    return fetchJSON('/cognitive/team')
+  },
+  collaborate(payload: { prompt?: string; useAi?: boolean }): Promise<{ success: boolean; report: CogReport }> {
+    return postJSON('/cognitive/collaborate', payload)
+  },
+  getEvolution(): Promise<{ success: boolean; overview: CogEvoOverview }> {
+    return fetchJSON('/cognitive/evolution')
+  },
+  evaluateEvolution(): Promise<{ success: boolean; feedback: CogEvoFeedback; overview: CogEvoOverview }> {
+    return postJSON('/cognitive/evolution/evaluate', {})
+  },
+  applyProposal(id: string): Promise<{ success: boolean; proposal: CogEvoProposal; plan: StudyGoalsConfig; overview: CogEvoOverview }> {
+    return postJSON(`/cognitive/evolution/proposals/${encodeURIComponent(id)}/apply`, {})
+  },
+  revertProposal(id: string): Promise<{ success: boolean; proposal: CogEvoProposal; plan: StudyGoalsConfig; overview: CogEvoOverview }> {
+    return postJSON(`/cognitive/evolution/proposals/${encodeURIComponent(id)}/revert`, {})
+  },
+  dismissProposal(id: string): Promise<{ success: boolean; proposal: CogEvoProposal; overview: CogEvoOverview }> {
+    return postJSON(`/cognitive/evolution/proposals/${encodeURIComponent(id)}/dismiss`, {})
+  },
+}

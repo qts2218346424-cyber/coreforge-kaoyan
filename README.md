@@ -15,7 +15,7 @@
 
 本仓库是 **MIT 开源的本地单机版**，默认免登录。学习记录保存在本机 SQLite，笔记使用 Markdown，可以直接挂接已有的 Obsidian Vault。[在线体验版](https://claudexxb.online) 是独立维护的托管服务。
 
-> **版本提示**：Agent Runtime 和陪学中心已加入 `main` 源码。已有的 v1.8.1 安装包不含这次更新。现在体验请从源码启动，或用当前源码构建 Docker 镜像。
+> **版本提示**：`v2.0.0` 已在 `main` 源码中整合 Agent Runtime、主动陪学中心、五层认知记忆、六角色多智能体协作与自我进化闭环。已有的 v1.8.1 安装包不含这些更新；现在体验请从源码启动，或用当前源码构建 Docker 镜像。
 
 [![研核本地工作台，点击查看演示](docs/screenshots/oss_01_dashboard.png)](docs/demo.mp4)
 
@@ -82,6 +82,7 @@ npm run dev:all
 ## 开发与验证
 
 ```bash
+npm run test:cognitive # 五层记忆、六角色协作、进化闭环与 HTTP 联调
 npm run test:runtime  # 运行时、并发、提醒、HTTP 与 SQLite Worker
 npm run test:server   # 含上面的专项测试和既有服务端回归测试
 npm run build:all     # 前端、服务端和陪学 Worker
@@ -89,7 +90,7 @@ npm run build:all     # 前端、服务端和陪学 Worker
 
 新功能从 [顶栏组件](src/components/layout/AgentCenter.tsx) 进入，经 [陪学 API](server/routes/agent-center.ts) 访问 [任务运行时](server/agent-core/runtime.ts) 和 [SQLite Worker](server/db/center-worker.ts)。运行时是单进程的；当前不提供跨进程取消或崩溃后自动续跑。
 
-- [Agent Runtime 架构、接口与配置](docs/agent-runtime.md) · [整体架构](docs/OPEN_SOURCE_ARCHITECTURE.md) · [更新日志](CHANGELOG.md)
+- [Agent Runtime 架构、接口与配置](docs/agent-runtime.md) · [五层记忆、六师协同与自我进化](docs/cognitive-architecture.md) · [整体架构](docs/OPEN_SOURCE_ARCHITECTURE.md) · [更新日志](CHANGELOG.md)
 - [问题反馈](https://github.com/qts2218346424-cyber/coreforge-kaoyan/issues) · [题目勘误](https://github.com/qts2218346424-cyber/coreforge-kaoyan/issues/new?template=question_errata.md) · [讨论区](https://github.com/qts2218346424-cyber/coreforge-kaoyan/discussions)
 
 欢迎贡献题目勘误、复习规则与测试。反馈时请附上版本、运行方式、复现步骤和预期结果，并移除个人笔记、密钥和会话信息。代码许可见 [MIT License](LICENSE)。

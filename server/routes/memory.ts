@@ -22,6 +22,7 @@ import {
 import { createFile } from '../vault-parser.js'
 import { getRequestVaultPath, getUserAgentMemoryPath, isEffectiveAdmin } from '../services/user-sandbox.js'
 import { requireAuth } from '../middleware/auth.js'
+import { getFiveLayerMemoryOverview } from '../agent-core/memory.js'
 
 const VIRTUAL_MEMORY_LABEL = '云端专属记忆空间'
 
@@ -55,7 +56,19 @@ memoryRouter.use((req, res, next) => {
  */
 memoryRouter.get('/memory/tier', (req, res) => {
   try {
-    const agentConfig = loadAgentMemoryConfig(getRequestMemoryPath(req))
+    const memoryPath = getRequestMemoryPath(req)
+    const agentConfig = loadAgentMemoryConfig(memoryPath)
+    const userId = req.user?.id || 'local-master'
+    let fiveLayers: ReturnType<typeof getFiveLayerMemoryOverview>['layers'] = []
+    try {
+      fiveLayers = getFiveLayerMemoryOverview({
+        userId,
+        vaultPath: getRequestVaultPath(req),
+        memoryPath,
+      }).layers
+    } catch {
+      fiveLayers = []
+    }
     res.json({
       success: true,
       tiers: {
@@ -77,6 +90,7 @@ memoryRouter.get('/memory/tier', (req, res) => {
           isolationKey: 'conversationId',
         },
       },
+      fiveLayers,
     })
   } catch (err: any) {
     res.status(500).json({ error: err.message })

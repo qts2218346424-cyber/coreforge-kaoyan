@@ -594,7 +594,102 @@ class CoreForgeDatabase {
       CREATE INDEX IF NOT EXISTS idx_quiz_user ON quiz_records(user_id);
       CREATE INDEX IF NOT EXISTS idx_err_user ON error_questions(user_id);
       CREATE INDEX IF NOT EXISTS idx_sm2_user ON sm2_flashcards(user_id);
+
+      CREATE TABLE IF NOT EXISTS memory_sessions (
+        user_id TEXT NOT NULL,
+        session_id TEXT NOT NULL,
+        project_id TEXT DEFAULT '',
+        summary TEXT NOT NULL,
+        topics_json TEXT NOT NULL,
+        open_questions_json TEXT NOT NULL,
+        turn_count INTEGER NOT NULL DEFAULT 0,
+        last_strategy TEXT DEFAULT '',
+        updated_at TEXT NOT NULL,
+        PRIMARY KEY(user_id, session_id)
+      );
+      CREATE INDEX IF NOT EXISTS idx_mem_sessions_user_updated ON memory_sessions(user_id, updated_at DESC);
+
+      CREATE TABLE IF NOT EXISTS memory_episodes (
+        id TEXT PRIMARY KEY,
+        user_id TEXT NOT NULL,
+        domain TEXT NOT NULL,
+        subject TEXT NOT NULL,
+        topic TEXT NOT NULL,
+        kind TEXT NOT NULL,
+        summary TEXT NOT NULL,
+        outcome TEXT NOT NULL,
+        strategy TEXT DEFAULT '',
+        quiz_id TEXT DEFAULT '',
+        question_id TEXT DEFAULT '',
+        score_delta REAL DEFAULT 0,
+        metadata_json TEXT DEFAULT '{}',
+        created_at TEXT NOT NULL
+      );
+      CREATE INDEX IF NOT EXISTS idx_mem_episodes_user_created ON memory_episodes(user_id, created_at DESC);
+      CREATE INDEX IF NOT EXISTS idx_mem_episodes_user_domain ON memory_episodes(user_id, domain, created_at DESC);
+
+      CREATE TABLE IF NOT EXISTS learning_profiles (
+        user_id TEXT PRIMARY KEY,
+        profile_json TEXT NOT NULL,
+        version INTEGER NOT NULL DEFAULT 1,
+        updated_at TEXT NOT NULL
+      );
+
+      CREATE TABLE IF NOT EXISTS strategy_interventions (
+        id TEXT PRIMARY KEY,
+        user_id TEXT NOT NULL,
+        domain TEXT NOT NULL,
+        subject TEXT NOT NULL,
+        topic TEXT NOT NULL,
+        question_ids_json TEXT DEFAULT '[]',
+        strategy TEXT NOT NULL,
+        source TEXT NOT NULL,
+        evaluated INTEGER NOT NULL DEFAULT 0,
+        outcome TEXT DEFAULT '',
+        score_delta REAL DEFAULT 0,
+        created_at TEXT NOT NULL,
+        evaluated_at TEXT DEFAULT ''
+      );
+      CREATE INDEX IF NOT EXISTS idx_strat_int_user ON strategy_interventions(user_id, evaluated, created_at DESC);
+
+      CREATE TABLE IF NOT EXISTS strategy_stats (
+        user_id TEXT NOT NULL,
+        domain TEXT NOT NULL,
+        strategy TEXT NOT NULL,
+        trials INTEGER NOT NULL DEFAULT 0,
+        successes INTEGER NOT NULL DEFAULT 0,
+        recovery_rate REAL NOT NULL DEFAULT 0,
+        avg_score_delta REAL NOT NULL DEFAULT 0,
+        retention_rate REAL NOT NULL DEFAULT 0.5,
+        effectiveness_score REAL NOT NULL DEFAULT 50,
+        confidence REAL NOT NULL DEFAULT 0,
+        weight REAL NOT NULL DEFAULT 1,
+        updated_at TEXT NOT NULL,
+        PRIMARY KEY(user_id, domain, strategy)
+      );
+
+      CREATE TABLE IF NOT EXISTS evolution_proposals (
+        id TEXT PRIMARY KEY,
+        user_id TEXT NOT NULL,
+        day TEXT NOT NULL,
+        status TEXT NOT NULL DEFAULT 'pending',
+        trigger_reason TEXT NOT NULL,
+        payload_json TEXT NOT NULL,
+        before_snapshot_json TEXT DEFAULT '',
+        created_at TEXT NOT NULL,
+        applied_at TEXT DEFAULT '',
+        reverted_at TEXT DEFAULT ''
+      );
+      CREATE INDEX IF NOT EXISTS idx_evo_prop_user ON evolution_proposals(user_id, status, created_at DESC);
     `)
+  }
+
+  private buildUserFilter(userId: string): { clause: string; params: string[] } {
+    const uid = userId || 'local-master'
+    if (uid === 'local-master' || uid === 'default') {
+      return { clause: "(user_id = ? OR user_id = 'default' OR user_id IS NULL)", params: [uid] }
+    }
+    return { clause: 'user_id = ?', params: [uid] }
   }
 
   private ensureColumn(tableName: string, columnName: string, columnDef: string) {
@@ -2662,6 +2757,617 @@ class CoreForgeDatabase {
       errorQuestions: safeAll('SELECT * FROM error_questions WHERE user_id = ?', uid),
       bookMistakes: safeAll('SELECT * FROM book_mistakes WHERE user_id = ?', uid),
       sm2Flashcards: safeAll('SELECT * FROM sm2_flashcards WHERE user_id = ?', uid),
+    }
+  }
+
+  // ===== Cognitive Memory, Multi-Agent & Self-Evolution Operations =====
+
+  private safeParseJson<T>(raw: unknown, fallback: T): T {
+    if (typeof raw !== 'string' || !raw.trim()) return fallback
+    try {
+      return JSON.parse(raw) as T
+    } catch {
+      return fallback
+    }
+  }
+
+  getSessionMemory(userId: string, sessionId: string) {
+    if (!this.db || !sessionId) return null
+    const row = this.db
+      .prepare('SELECT * FROM memory_sessions WHERE user_id = ? AND session_id = ?')
+      .get(userId, sessionId) as any
+    if (!row) return null
+    return {
+      sessionId: String(row.session_id),
+      projectId: row.project_id ? String(row.project_id) : undefined,
+      summary: String(row.summary || ''),
+      topics: this.safeParseJson<string[]>(row.topics_json, []),
+      openQuestions: this.safeParseJson<string[]>(row.open_questions_json, []),
+      turnCount: Number(row.turn_count || 0),
+      lastStrategy: row.last_strategy ? String(row.last_strategy) : undefined,
+      updatedAt: String(row.updated_at || ''),
+    }
+  }
+
+  listSessionMemories(userId: string, limit = 20) {
+    if (!this.db) return []
+    const safeLimit = Math.max(1, Math.min(60, Math.round(limit)))
+    const rows = this.db
+      .prepare('SELECT * FROM memory_sessions WHERE user_id = ? ORDER BY updated_at DESC LIMIT ?')
+      .all(userId, safeLimit) as any[]
+    return rows.map(row => ({
+      sessionId: String(row.session_id),
+      projectId: row.project_id ? String(row.project_id) : undefined,
+      summary: String(row.summary || ''),
+      topics: this.safeParseJson<string[]>(row.topics_json, []),
+      openQuestions: this.safeParseJson<string[]>(row.open_questions_json, []),
+      turnCount: Number(row.turn_count || 0),
+      lastStrategy: row.last_strategy ? String(row.last_strategy) : undefined,
+      updatedAt: String(row.updated_at || ''),
+    }))
+  }
+
+  upsertSessionMemory(
+    userId: string,
+    record: {
+      sessionId: string
+      projectId?: string
+      summary: string
+      topics: string[]
+      openQuestions: string[]
+      turnCount: number
+      lastStrategy?: string
+      updatedAt?: string
+    }
+  ): void {
+    if (!this.db || !record.sessionId) return
+    const updatedAt = record.updatedAt || new Date().toISOString()
+    this.db
+      .prepare(
+        `INSERT INTO memory_sessions (
+          user_id, session_id, project_id, summary, topics_json, open_questions_json, turn_count, last_strategy, updated_at
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+        ON CONFLICT(user_id, session_id) DO UPDATE SET
+          project_id = excluded.project_id,
+          summary = excluded.summary,
+          topics_json = excluded.topics_json,
+          open_questions_json = excluded.open_questions_json,
+          turn_count = excluded.turn_count,
+          last_strategy = excluded.last_strategy,
+          updated_at = excluded.updated_at`
+      )
+      .run(
+        userId,
+        record.sessionId,
+        record.projectId || '',
+        record.summary.slice(0, 400),
+        JSON.stringify(record.topics.slice(0, 12)),
+        JSON.stringify(record.openQuestions.slice(0, 6)),
+        Math.max(0, Math.round(record.turnCount)),
+        record.lastStrategy || '',
+        updatedAt
+      )
+    this.db
+      .prepare(
+        `DELETE FROM memory_sessions WHERE rowid IN (
+          SELECT rowid FROM memory_sessions WHERE user_id = ? ORDER BY updated_at DESC, rowid DESC LIMIT -1 OFFSET 60
+        )`
+      )
+      .run(userId)
+  }
+
+  insertMemoryEpisode(
+    userId: string,
+    episode: {
+      id: string
+      domain: string
+      subject: string
+      topic: string
+      kind: string
+      summary: string
+      outcome: string
+      strategy?: string
+      quizId?: string
+      questionId?: string
+      scoreDelta?: number
+      metadataJson?: string
+      createdAt?: string
+    }
+  ): void {
+    if (!this.db || !episode.id) return
+    const createdAt = episode.createdAt || new Date().toISOString()
+    this.db
+      .prepare(
+        `INSERT OR REPLACE INTO memory_episodes (
+          id, user_id, domain, subject, topic, kind, summary, outcome, strategy, quiz_id, question_id, score_delta, metadata_json, created_at
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+      )
+      .run(
+        episode.id,
+        userId,
+        episode.domain,
+        episode.subject.slice(0, 60),
+        episode.topic.slice(0, 80),
+        episode.kind,
+        episode.summary.slice(0, 320),
+        episode.outcome,
+        episode.strategy || '',
+        episode.quizId || '',
+        episode.questionId || '',
+        Number.isFinite(Number(episode.scoreDelta)) ? Number(episode.scoreDelta) : 0,
+        episode.metadataJson || '{}',
+        createdAt
+      )
+    this.db
+      .prepare(
+        `DELETE FROM memory_episodes WHERE rowid IN (
+          SELECT rowid FROM memory_episodes WHERE user_id = ? ORDER BY created_at DESC, rowid DESC LIMIT -1 OFFSET 400
+        )`
+      )
+      .run(userId)
+  }
+
+  getMemoryEpisodes(userId: string, options?: { domain?: string; limit?: number }) {
+    if (!this.db) return []
+    const safeLimit = Math.max(1, Math.min(200, Math.round(options?.limit ?? 40)))
+    let sql = 'SELECT * FROM memory_episodes WHERE user_id = ?'
+    const params: any[] = [userId]
+    if (options?.domain) {
+      sql += ' AND domain = ?'
+      params.push(options.domain)
+    }
+    sql += ' ORDER BY created_at DESC, rowid DESC LIMIT ?'
+    params.push(safeLimit)
+    const rows = this.db.prepare(sql).all(...params) as any[]
+    return rows.map(row => ({
+      id: String(row.id),
+      domain: String(row.domain),
+      subject: String(row.subject || ''),
+      topic: String(row.topic || ''),
+      kind: String(row.kind || 'coaching_turn'),
+      summary: String(row.summary || ''),
+      outcome: String(row.outcome || 'neutral'),
+      strategy: row.strategy ? String(row.strategy) : undefined,
+      quizId: row.quiz_id ? String(row.quiz_id) : undefined,
+      questionId: row.question_id ? String(row.question_id) : undefined,
+      scoreDelta: Number(row.score_delta || 0),
+      createdAt: String(row.created_at || ''),
+    }))
+  }
+
+  getLearningProfileRow(userId: string): { profileJson: string; version: number; updatedAt: string } | null {
+    if (!this.db) return null
+    const row = this.db
+      .prepare('SELECT profile_json, version, updated_at FROM learning_profiles WHERE user_id = ?')
+      .get(userId) as any
+    if (!row) return null
+    return {
+      profileJson: String(row.profile_json || ''),
+      version: Number(row.version || 1),
+      updatedAt: String(row.updated_at || ''),
+    }
+  }
+
+  upsertLearningProfileRow(userId: string, profileJson: string, version: number): void {
+    if (!this.db) return
+    const now = new Date().toISOString()
+    this.db
+      .prepare(
+        `INSERT INTO learning_profiles (user_id, profile_json, version, updated_at)
+        VALUES (?, ?, ?, ?)
+        ON CONFLICT(user_id) DO UPDATE SET
+          profile_json = excluded.profile_json,
+          version = excluded.version,
+          updated_at = excluded.updated_at`
+      )
+      .run(userId, profileJson, Math.max(1, Math.round(version)), now)
+  }
+
+  insertStrategyIntervention(
+    userId: string,
+    record: {
+      id: string
+      domain: string
+      subject: string
+      topic: string
+      questionIds?: string[]
+      strategy: string
+      source: string
+      createdAt?: string
+    }
+  ): void {
+    if (!this.db || !record.id) return
+    this.db
+      .prepare(
+        `INSERT OR REPLACE INTO strategy_interventions (
+          id, user_id, domain, subject, topic, question_ids_json, strategy, source, evaluated, outcome, score_delta, created_at, evaluated_at
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0, '', 0, ?, '')`
+      )
+      .run(
+        record.id,
+        userId,
+        record.domain,
+        record.subject.slice(0, 60),
+        record.topic.slice(0, 80),
+        JSON.stringify((record.questionIds || []).slice(0, 20)),
+        record.strategy,
+        record.source.slice(0, 40),
+        record.createdAt || new Date().toISOString()
+      )
+    this.db
+      .prepare(
+        `DELETE FROM strategy_interventions WHERE rowid IN (
+          SELECT rowid FROM strategy_interventions WHERE user_id = ? ORDER BY created_at DESC, rowid DESC LIMIT -1 OFFSET 300
+        )`
+      )
+      .run(userId)
+  }
+
+  getStrategyInterventions(userId: string, options?: { evaluated?: boolean; domain?: string; limit?: number }) {
+    if (!this.db) return []
+    const safeLimit = Math.max(1, Math.min(200, Math.round(options?.limit ?? 30)))
+    let sql = 'SELECT * FROM strategy_interventions WHERE user_id = ?'
+    const params: any[] = [userId]
+    if (options?.evaluated !== undefined) {
+      sql += ' AND evaluated = ?'
+      params.push(options.evaluated ? 1 : 0)
+    }
+    if (options?.domain) {
+      sql += ' AND domain = ?'
+      params.push(options.domain)
+    }
+    sql += ' ORDER BY created_at DESC, rowid DESC LIMIT ?'
+    params.push(safeLimit)
+    const rows = this.db.prepare(sql).all(...params) as any[]
+    return rows.map(row => ({
+      id: String(row.id),
+      domain: String(row.domain),
+      subject: String(row.subject || ''),
+      topic: String(row.topic || ''),
+      questionIds: this.safeParseJson<string[]>(row.question_ids_json, []),
+      strategy: String(row.strategy),
+      source: String(row.source || 'chat'),
+      evaluated: Boolean(row.evaluated),
+      outcome: row.outcome ? String(row.outcome) : undefined,
+      scoreDelta: Number(row.score_delta || 0),
+      createdAt: String(row.created_at || ''),
+      evaluatedAt: row.evaluated_at ? String(row.evaluated_at) : undefined,
+    }))
+  }
+
+  markStrategyInterventionEvaluated(
+    id: string,
+    userId: string,
+    outcome: string,
+    scoreDelta: number
+  ): boolean {
+    if (!this.db) return false
+    const res = this.db
+      .prepare(
+        `UPDATE strategy_interventions
+         SET evaluated = 1, outcome = ?, score_delta = ?, evaluated_at = ?
+         WHERE id = ? AND user_id = ?`
+      )
+      .run(outcome, Number.isFinite(scoreDelta) ? scoreDelta : 0, new Date().toISOString(), id, userId)
+    return res.changes > 0
+  }
+
+  getStrategyStats(userId: string, domain?: string) {
+    if (!this.db) return []
+    let sql = 'SELECT * FROM strategy_stats WHERE user_id = ?'
+    const params: any[] = [userId]
+    if (domain) {
+      sql += ' AND domain = ?'
+      params.push(domain)
+    }
+    sql += ' ORDER BY domain ASC, effectiveness_score DESC'
+    const rows = this.db.prepare(sql).all(...params) as any[]
+    return rows.map(row => ({
+      domain: String(row.domain),
+      strategy: String(row.strategy),
+      trials: Number(row.trials || 0),
+      successes: Number(row.successes || 0),
+      recoveryRate: Number(row.recovery_rate || 0),
+      avgScoreDelta: Number(row.avg_score_delta || 0),
+      retentionRate: Number(row.retention_rate ?? 0.5),
+      effectivenessScore: Number(row.effectiveness_score ?? 50),
+      confidence: Number(row.confidence || 0),
+      weight: Number(row.weight ?? 1),
+      updatedAt: String(row.updated_at || ''),
+    }))
+  }
+
+  upsertStrategyStat(
+    userId: string,
+    row: {
+      domain: string
+      strategy: string
+      trials: number
+      successes: number
+      recoveryRate: number
+      avgScoreDelta: number
+      retentionRate: number
+      effectivenessScore: number
+      confidence: number
+      weight: number
+      updatedAt?: string
+    }
+  ): void {
+    if (!this.db) return
+    this.db
+      .prepare(
+        `INSERT INTO strategy_stats (
+          user_id, domain, strategy, trials, successes, recovery_rate, avg_score_delta,
+          retention_rate, effectiveness_score, confidence, weight, updated_at
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        ON CONFLICT(user_id, domain, strategy) DO UPDATE SET
+          trials = excluded.trials,
+          successes = excluded.successes,
+          recovery_rate = excluded.recovery_rate,
+          avg_score_delta = excluded.avg_score_delta,
+          retention_rate = excluded.retention_rate,
+          effectiveness_score = excluded.effectiveness_score,
+          confidence = excluded.confidence,
+          weight = excluded.weight,
+          updated_at = excluded.updated_at`
+      )
+      .run(
+        userId,
+        row.domain,
+        row.strategy,
+        row.trials,
+        row.successes,
+        row.recoveryRate,
+        row.avgScoreDelta,
+        row.retentionRate,
+        row.effectivenessScore,
+        row.confidence,
+        row.weight,
+        row.updatedAt || new Date().toISOString()
+      )
+  }
+
+  getEvolutionProposals(userId: string, limit = 15) {
+    if (!this.db) return []
+    const safeLimit = Math.max(1, Math.min(50, Math.round(limit)))
+    const rows = this.db
+      .prepare('SELECT * FROM evolution_proposals WHERE user_id = ? ORDER BY created_at DESC, rowid DESC LIMIT ?')
+      .all(userId, safeLimit) as any[]
+    return rows.map(row => ({
+      id: String(row.id),
+      day: String(row.day || ''),
+      status: String(row.status || 'pending'),
+      triggerReason: String(row.trigger_reason || ''),
+      payload: this.safeParseJson<any>(row.payload_json, {}),
+      beforeSnapshotJson: String(row.before_snapshot_json || ''),
+      createdAt: String(row.created_at || ''),
+      appliedAt: row.applied_at ? String(row.applied_at) : undefined,
+      revertedAt: row.reverted_at ? String(row.reverted_at) : undefined,
+    }))
+  }
+
+  getEvolutionProposalById(userId: string, id: string) {
+    if (!this.db || !id) return null
+    const row = this.db
+      .prepare('SELECT * FROM evolution_proposals WHERE user_id = ? AND id = ?')
+      .get(userId, id) as any
+    if (!row) return null
+    return {
+      id: String(row.id),
+      day: String(row.day || ''),
+      status: String(row.status || 'pending'),
+      triggerReason: String(row.trigger_reason || ''),
+      payload: this.safeParseJson<any>(row.payload_json, {}),
+      beforeSnapshotJson: String(row.before_snapshot_json || ''),
+      createdAt: String(row.created_at || ''),
+      appliedAt: row.applied_at ? String(row.applied_at) : undefined,
+      revertedAt: row.reverted_at ? String(row.reverted_at) : undefined,
+    }
+  }
+
+  upsertEvolutionProposal(
+    userId: string,
+    record: {
+      id: string
+      day: string
+      status: string
+      triggerReason: string
+      payloadJson: string
+      beforeSnapshotJson?: string
+      createdAt?: string
+      appliedAt?: string
+      revertedAt?: string
+    }
+  ): void {
+    if (!this.db || !record.id) return
+    this.db
+      .prepare(
+        `INSERT INTO evolution_proposals (
+          id, user_id, day, status, trigger_reason, payload_json, before_snapshot_json, created_at, applied_at, reverted_at
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        ON CONFLICT(id) DO UPDATE SET
+          status = excluded.status,
+          trigger_reason = excluded.trigger_reason,
+          payload_json = excluded.payload_json,
+          before_snapshot_json = CASE
+            WHEN excluded.before_snapshot_json != '' THEN excluded.before_snapshot_json
+            ELSE evolution_proposals.before_snapshot_json
+          END,
+          applied_at = excluded.applied_at,
+          reverted_at = excluded.reverted_at
+        WHERE evolution_proposals.user_id = excluded.user_id`
+      )
+      .run(
+        record.id,
+        userId,
+        record.day,
+        record.status,
+        record.triggerReason.slice(0, 260),
+        record.payloadJson,
+        record.beforeSnapshotJson || '',
+        record.createdAt || new Date().toISOString(),
+        record.appliedAt || '',
+        record.revertedAt || ''
+      )
+  }
+
+  updateEvolutionProposalStatus(
+    userId: string,
+    id: string,
+    patch: {
+      status: string
+      beforeSnapshotJson?: string
+      appliedAt?: string
+      revertedAt?: string
+    }
+  ): boolean {
+    if (!this.db || !id) return false
+    const fields = ['status = ?']
+    const params: any[] = [patch.status]
+    if (patch.beforeSnapshotJson !== undefined) {
+      fields.push('before_snapshot_json = ?')
+      params.push(patch.beforeSnapshotJson)
+    }
+    if (patch.appliedAt !== undefined) {
+      fields.push('applied_at = ?')
+      params.push(patch.appliedAt)
+    }
+    if (patch.revertedAt !== undefined) {
+      fields.push('reverted_at = ?')
+      params.push(patch.revertedAt)
+    }
+    params.push(userId, id)
+    const res = this.db
+      .prepare(`UPDATE evolution_proposals SET ${fields.join(', ')} WHERE user_id = ? AND id = ?`)
+      .run(...params)
+    return res.changes > 0
+  }
+
+  getUserLearningAggregates(userId: string) {
+    if (!this.db) {
+      return {
+        quizRecords: [] as DbQuizRecord[],
+        activeErrors: [] as DbErrorQuestion[],
+        sm2Cards: [] as DbSM2Flashcard[],
+        weakMasteryNodes: [] as DbMasteryRecord[],
+        studyDays7d: 0,
+        retentionRate: null as number | null,
+        dominantErrorTypes: [] as Array<{ type: string; count: number }>,
+      }
+    }
+    const filter = this.buildUserFilter(userId)
+    const since30d = new Date(Date.now() - 30 * 86400000).toISOString()
+    const since7d = new Date(Date.now() - 6 * 86400000).toISOString()
+
+    const quizRows = this.db
+      .prepare(
+        `SELECT * FROM quiz_records WHERE ${filter.clause} AND created_at >= ? ORDER BY created_at DESC LIMIT 60`
+      )
+      .all(...filter.params, since30d) as any[]
+    const quizRecords: DbQuizRecord[] = quizRows.map(r => ({
+      id: r.id,
+      userId: r.user_id,
+      mode: r.mode,
+      totalQuestions: Number(r.total_questions || 0),
+      correctCount: Number(r.correct_count || 0),
+      wrongCount: Number(r.wrong_count || 0),
+      timeTaken: Number(r.time_taken || 0),
+      score: Number(r.score || 0),
+      domain: r.domain || 'cs_408',
+      createdAt: r.created_at || '',
+      detailsJson: r.details_json || '',
+    }))
+
+    const errRows = this.db
+      .prepare(`SELECT * FROM error_questions WHERE ${filter.clause} AND status = 'active' ORDER BY updated_at DESC LIMIT 120`)
+      .all(...filter.params) as any[]
+    const activeErrors: DbErrorQuestion[] = errRows.map(r => ({
+      id: r.id,
+      userId: r.user_id,
+      domain: r.domain || 'cs_408',
+      subject: r.subject || '综合',
+      chapter: r.chapter || '',
+      syllabusId: r.syllabus_id || '',
+      question: r.question || '',
+      optionsJson: r.options_json || '{}',
+      userAnswer: r.user_answer || '',
+      correctAnswer: r.correct_answer || '',
+      explanation: r.explanation || '',
+      errorType: r.error_type || '概念模糊',
+      difficulty: r.difficulty || '中等',
+      sourceNote: r.source_note || '',
+      status: r.status || 'active',
+      notes: r.notes || '',
+      createdAt: r.created_at || '',
+      updatedAt: r.updated_at || '',
+    }))
+
+    const sm2Rows = this.db
+      .prepare(`SELECT * FROM sm2_flashcards WHERE ${filter.clause} LIMIT 200`)
+      .all(...filter.params) as any[]
+    const sm2Cards: DbSM2Flashcard[] = sm2Rows.map(r => ({
+      cardId: r.card_id,
+      userId: r.user_id,
+      title: r.title || '',
+      subject: r.subject || '',
+      syllabusId: r.syllabus_id || '',
+      repetition: Number(r.repetition || 0),
+      intervalDays: Number(r.interval_days || 1),
+      easinessFactor: Number(r.easiness_factor ?? 2.5),
+      reviewCount: Number(r.review_count || 0),
+      lastReviewAt: r.last_review_at || '',
+      nextReviewAt: r.next_review_at || '',
+      lastGrade: Number(r.last_grade || 0),
+      historyJson: r.history_json || '[]',
+    }))
+
+    const daySet = new Set<string>()
+    for (const q of quizRecords) {
+      if (q.createdAt >= since7d && (q.correctCount + q.wrongCount) > 0) {
+        const ms = Date.parse(q.createdAt)
+        if (!Number.isNaN(ms)) {
+          daySet.add(new Date(ms + 8 * 3600000).toISOString().slice(0, 10))
+        }
+      }
+    }
+
+    const errTypeCounts = new Map<string, number>()
+    for (const e of activeErrors) {
+      const t = (e.errorType || '概念模糊').trim() || '概念模糊'
+      errTypeCounts.set(t, (errTypeCounts.get(t) || 0) + 1)
+    }
+    const dominantErrorTypes = [...errTypeCounts.entries()]
+      .sort((a, b) => b[1] - a[1])
+      .slice(0, 4)
+      .map(([type, count]) => ({ type, count }))
+
+    let retentionRate: number | null = null
+    if (sm2Cards.length > 0) {
+      const grades = sm2Cards.filter(c => c.reviewCount > 0)
+      if (grades.length > 0) {
+        const passed = grades.filter(c => c.lastGrade >= 3).length
+        retentionRate = Number((passed / grades.length).toFixed(2))
+      }
+    }
+
+    let weakMasteryNodes: DbMasteryRecord[] = []
+    try {
+      weakMasteryNodes = this.getAllMasteryRecords()
+        .filter(n => n.totalAttempted > 0)
+        .sort((a, b) => a.masteryScore - b.masteryScore)
+        .slice(0, 8)
+    } catch {
+      weakMasteryNodes = []
+    }
+
+    return {
+      quizRecords,
+      activeErrors,
+      sm2Cards,
+      weakMasteryNodes,
+      studyDays7d: daySet.size,
+      retentionRate,
+      dominantErrorTypes,
     }
   }
 

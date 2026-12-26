@@ -33,6 +33,18 @@ import {
 } from '../local-model-scanner.js'
 
 import { database } from '../db/database.js'
+import {
+  assembleFiveLayerMemory,
+  recordCoachingEpisode,
+  updateSessionMemoryAfterTurn,
+} from '../agent-core/memory.js'
+import {
+  createReviewAnalystGuard,
+  planCollaboration,
+  runSecondarySpecialist,
+} from '../agent-core/multi-agent.js'
+import { recordStrategyIntervention } from '../agent-core/evolution.js'
+import type { CollaborationPreference } from '../../shared/cognitive.js'
 export const localAgentsRouter = Router()
 
 function resolveAntigravityBridgeCredentials(): { bridgeToken: string; bridgeURL: string } {
@@ -695,6 +707,7 @@ localAgentsRouter.post('/local-agents/chat', withAgent('tutor', async (req, res,
       deepThink?: boolean
       thinkingEffort?: 'low' | 'medium' | 'high'
       enableTargetedContext?: boolean
+      collaborationMode?: CollaborationPreference
     }
     const rawPromptText =
       typeof body.prompt === 'string' && body.prompt.trim()
@@ -775,6 +788,37 @@ localAgentsRouter.post('/local-agents/chat', withAgent('tutor', async (req, res,
         }
       : undefined
 
+    const activeUserId = req.user?.id || 'local-master'
+    const enableCognitive = !isPsychologyAgent && body.enableTargetedContext !== false && body.collaborationMode !== 'off'
+    const fiveLayer = enableCognitive
+      ? assembleFiveLayerMemory({
+          userId: activeUserId,
+          prompt: userPromptText,
+          sessionId: body.sessionId,
+          history: body.history,
+          pageContext: body.pageContext,
+          agentId: resolvedMentor.agentId,
+          vaultPath: userVaultPath,
+          memoryPath: userMemoryPath,
+          mentorScopeDir: mentorScope?.scopeDir,
+          notes: undefined,
+          includeNotes: false,
+        })
+      : null
+    const plannedCollab = fiveLayer
+      ? planCollaboration({
+          userId: activeUserId,
+          prompt: userPromptText,
+          snapshot: fiveLayer.snapshot,
+          requestedAgentId: resolvedMentor.agentId,
+          collaborationMode: body.collaborationMode || 'auto',
+          isPsychology: isPsychologyAgent,
+        })
+      : null
+    const reviewGuard = plannedCollab?.includeAudit && fiveLayer
+      ? createReviewAnalystGuard({ plan: plannedCollab.plan, snapshot: fiveLayer.snapshot })
+      : null
+
     // 格式化多轮历史摘要（用于本地 CLI 引擎或跨模型无缝继承）
     let historySummary = ''
     if (Array.isArray(body.history) && body.history.length > 0) {
@@ -796,6 +840,8 @@ localAgentsRouter.post('/local-agents/chat', withAgent('tutor', async (req, res,
           '请务必首先仔细辨识并提取图片里的关键公式、符号与题设细节，再围绕图片展开推导解析；严禁忽略图片或顺着前几轮无关对话内容套答！'
         : '',
       personalizedCtx.promptBlock,
+      fiveLayer?.promptBlock || '',
+      plannedCollab?.promptBlock || '',
       mentorPromptBlock,
       body.mode === 'socratic'
         ? '【🧭 苏格拉底启发式导学模式（强制执行）】：\n' +
@@ -920,6 +966,85 @@ localAgentsRouter.post('/local-agents/chat', withAgent('tutor', async (req, res,
 
   let assistantResponseBuffer = ''
   let hasFinalizedMentorLearning = false
+  let hasFinalizedCognitiveTurn = false
+  let sawDoneEvent = false
+  let doneEmitted = false
+  let activeCollabClient: any = null
+  let activeCollabModel = ''
+  let secondaryContributionEmitted = false
+
+  const emitSecondaryContributionIfNeeded = async (client: any, model: string) => {
+    activeCollabClient = client
+    activeCollabModel = model
+    if (!plannedCollab?.secondaryRole || !fiveLayer || secondaryContributionEmitted || run.signal.aborted) return
+    secondaryContributionEmitted = true
+    try {
+      const contrib = await runSecondarySpecialist({
+        client,
+        model,
+        signal: run.signal,
+        role: plannedCollab.secondaryRole,
+        prompt: userPromptText,
+        snapshot: fiveLayer.snapshot,
+      })
+      if (!run.signal.aborted) {
+        emitRawEvent({ type: 'agent_contribution', contribution: contrib })
+        conversationMessages.push({
+          role: 'user',
+          content: `【协同导师「${contrib.name}」补充视角（仅作参考）】：${contrib.content}`,
+        })
+      }
+    } catch {
+      // 副导师异常静默跳过
+    }
+  }
+
+  const finalizeCognitiveTurn = async () => {
+    if (hasFinalizedCognitiveTurn || !hasProducedContent || hasStreamError || run.signal.aborted) return
+    hasFinalizedCognitiveTurn = true
+    try {
+      if (fiveLayer && plannedCollab) {
+        if (reviewGuard) {
+          const audit = await reviewGuard({
+            client: activeCollabClient,
+            model: activeCollabModel,
+            signal: run.signal,
+            draftAnswer: assistantResponseBuffer,
+          })
+          if (audit && !run.signal.aborted) {
+            emitRawEvent({ type: 'agent_contribution', contribution: audit })
+          }
+        }
+        updateSessionMemoryAfterTurn({
+          userId: activeUserId,
+          sessionId: body.sessionId,
+          userPrompt: userPromptText,
+          assistantResponse: assistantResponseBuffer,
+          strategy: plannedCollab.plan.strategy,
+        })
+        recordCoachingEpisode({
+          userId: activeUserId,
+          domain: fiveLayer.snapshot.working.primaryDomain,
+          subject: resolvedMentor.agentName,
+          topic: fiveLayer.snapshot.working.keywords[0] || fiveLayer.snapshot.working.intent,
+          summary: `使用「${plannedCollab.plan.strategyLabel}」辅导：${userPromptText.slice(0, 80)}`,
+          strategy: plannedCollab.plan.strategy,
+          outcome: 'neutral',
+        })
+        recordStrategyIntervention({
+          userId: activeUserId,
+          domain: fiveLayer.snapshot.working.primaryDomain,
+          subject: resolvedMentor.agentName,
+          topic: fiveLayer.snapshot.working.keywords[0] || userPromptText.slice(0, 30),
+          strategy: plannedCollab.plan.strategy,
+          source: 'chat',
+        })
+      }
+    } catch (cogErr: any) {
+      console.warn('[Cognitive Turn Hook Warning]:', cogErr?.message)
+    }
+  }
+
   const finalizeMentorLearning = () => {
     if (hasFinalizedMentorLearning) return
     if (!hasProducedContent || hasStreamError || run.signal.aborted) return
@@ -949,10 +1074,24 @@ localAgentsRouter.post('/local-agents/chat', withAgent('tutor', async (req, res,
     } else if (event?.type === 'error') {
       hasStreamError = true
     } else if (event?.type === 'done') {
+      sawDoneEvent = true
       settlePointsOnDone()
       finalizeMentorLearning()
+      if (hasFinalizedCognitiveTurn && !doneEmitted) {
+        doneEmitted = true
+        emitRawEvent(event)
+      }
+      return
     }
     emitRawEvent(event)
+  }
+
+  const finishStreamWithCognitive = async () => {
+    await finalizeCognitiveTurn()
+    if (!doneEmitted && !hasStreamError && !run.signal.aborted && (hasProducedContent || sawDoneEvent)) {
+      doneEmitted = true
+      emitRawEvent({ type: 'done' })
+    }
   }
 
   // 初始向前端下发当前积分状态与个性化考情增强徽章（不扣费）
@@ -977,6 +1116,12 @@ localAgentsRouter.post('/local-agents/chat', withAgent('tutor', async (req, res,
       relatedErrorsCount: personalizedCtx.relatedErrorsCount,
       targetExam: personalizedCtx.targetExam,
       profileApplied: personalizedCtx.profileApplied,
+    })
+  }
+  if (plannedCollab) {
+    emitRawEvent({
+      type: 'collaboration_plan',
+      plan: plannedCollab.plan,
     })
   }
 
@@ -1050,6 +1195,7 @@ localAgentsRouter.post('/local-agents/chat', withAgent('tutor', async (req, res,
     ].filter(Boolean).join('\n')
 
     try {
+      await emitSecondaryContributionIfNeeded(client, model)
       for await (const event of runAgentLoop(
         client,
         model,
@@ -1065,6 +1211,7 @@ localAgentsRouter.post('/local-agents/chat', withAgent('tutor', async (req, res,
       handleRunFailure(`本地 AI 执行失败: ${error?.message || '未知错误'}`)
     } finally {
       finalizeMentorLearning()
+      await finishStreamWithCognitive()
       res.end()
     }
     return
@@ -1108,7 +1255,8 @@ localAgentsRouter.post('/local-agents/chat', withAgent('tutor', async (req, res,
           type: 'text',
           content: `✨ **Antigravity 2.0 智能体就绪**\n\n已检测到本机安装了 Google Antigravity 2.0，但当前知识库系统尚未检测到可用的 API 密钥配置。\n\n请在软件右上角 **「管理模型」** 或 **「系统设置」** 中配置您的模型 API Key（支持 Google Gemini 或 OpenAI-compatible 端点），即可直接在此窗口体验 Antigravity 智能体与知识库双向联动！`,
         })
-        sendEvent({ type: 'done' })
+        doneEmitted = true
+        emitRawEvent({ type: 'done' })
         res.end()
         return
       }
@@ -1142,6 +1290,7 @@ localAgentsRouter.post('/local-agents/chat', withAgent('tutor', async (req, res,
 
     let loopErrMsg: string | null = null
     try {
+      await emitSecondaryContributionIfNeeded(client, model)
       for await (const event of runAgentLoop(
         client,
         model,
@@ -1216,6 +1365,7 @@ localAgentsRouter.post('/local-agents/chat', withAgent('tutor', async (req, res,
         deducted: 0,
       })
     }
+    await finishStreamWithCognitive()
     res.end()
     return
   }
@@ -1276,6 +1426,7 @@ localAgentsRouter.post('/local-agents/chat', withAgent('tutor', async (req, res,
 
       if (run.signal.aborted || cliProducedText) {
         finalizeMentorLearning()
+        await finishStreamWithCognitive()
         res.end()
         return
       }
@@ -1316,6 +1467,7 @@ localAgentsRouter.post('/local-agents/chat', withAgent('tutor', async (req, res,
 
     let codexErr: string | null = null
     try {
+      await emitSecondaryContributionIfNeeded(client, model)
       for await (const event of runAgentLoop(
         client,
         model,
@@ -1344,6 +1496,7 @@ localAgentsRouter.post('/local-agents/chat', withAgent('tutor', async (req, res,
         deducted: 0,
       })
     }
+    await finishStreamWithCognitive()
     res.end()
     return
   }
@@ -1380,6 +1533,7 @@ localAgentsRouter.post('/local-agents/chat', withAgent('tutor', async (req, res,
     ].filter(Boolean).join('\n')
     let webErr: string | null = null
     try {
+      await emitSecondaryContributionIfNeeded(client, model)
       for await (const event of runAgentLoop(
         client,
         model,
@@ -1408,6 +1562,7 @@ localAgentsRouter.post('/local-agents/chat', withAgent('tutor', async (req, res,
         deducted: 0,
       })
     }
+    await finishStreamWithCognitive()
     res.end()
     return
   }
@@ -1468,6 +1623,7 @@ localAgentsRouter.post('/local-agents/chat', withAgent('tutor', async (req, res,
 
       if (run.signal.aborted || cliProducedText) {
         finalizeMentorLearning()
+        await finishStreamWithCognitive()
         res.end()
         return
       }
@@ -1508,6 +1664,7 @@ localAgentsRouter.post('/local-agents/chat', withAgent('tutor', async (req, res,
 
     let claudeErr: string | null = null
     try {
+      await emitSecondaryContributionIfNeeded(client, model)
       for await (const event of runAgentLoop(
         client,
         model,
@@ -1537,6 +1694,7 @@ localAgentsRouter.post('/local-agents/chat', withAgent('tutor', async (req, res,
         deducted: 0,
       })
     }
+    await finishStreamWithCognitive()
     res.end()
     return
   }
@@ -1564,6 +1722,7 @@ localAgentsRouter.post('/local-agents/chat', withAgent('tutor', async (req, res,
       safeRefundPointsIfNeeded('流异常结束或被中止')
     } else {
       finalizeMentorLearning()
+      await finishStreamWithCognitive()
     }
     res.end()
   }

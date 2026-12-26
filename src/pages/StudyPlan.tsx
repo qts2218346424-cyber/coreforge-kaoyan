@@ -18,6 +18,8 @@ import { useThemeStyle } from '../hooks/useThemeStyle'
 import { useExamCountdown } from '../utils/examDate'
 import {
   api,
+  cognitiveApi,
+  type EvolutionProposal,
   type StudyDailyTask,
   type StudyGoalsConfig,
   type StudyPlanAiRecommendation,
@@ -98,6 +100,8 @@ export default function StudyPlan() {
   const [selectedDiffIds, setSelectedDiffIds] = useState<Record<string, boolean>>({})
   const [applyMinutesChecked, setApplyMinutesChecked] = useState(true)
   const [aiApplying, setAiApplying] = useState(false)
+  const [evoProposal, setEvoProposal] = useState<EvolutionProposal | null>(null)
+  const [evoBusy, setEvoBusy] = useState(false)
   const autoOptimizeTriggeredRef = useRef(false)
 
   const showNotice = useCallback((msg: string) => {
@@ -109,16 +113,49 @@ export default function StudyPlan() {
 
   const loadPlan = useCallback(async () => {
     try {
-      const res = await api.getStudyPlan()
+      const [res, evoRes] = await Promise.all([
+        api.getStudyPlan(),
+        cognitiveApi.getEvolution().catch(() => null),
+      ])
       setData(res)
       setDraft(res.plan)
       setDirty(false)
+      if (evoRes?.overview?.proposals) {
+        const featured =
+          evoRes.overview.proposals.find(p => p.status === 'pending') ||
+          evoRes.overview.proposals.find(p => p.status === 'applied') ||
+          null
+        setEvoProposal(featured)
+      }
     } catch (err: any) {
       showNotice(err?.message || '加载学习计划失败')
     } finally {
       setLoading(false)
     }
   }, [showNotice])
+
+  const handleEvoProposalAction = async (id: string, action: 'apply' | 'revert' | 'dismiss') => {
+    if (evoBusy) return
+    setEvoBusy(true)
+    try {
+      if (action === 'apply') {
+        await cognitiveApi.applyProposal(id)
+        showNotice('已采纳进化提案并更新每日学习计划')
+      } else if (action === 'revert') {
+        await cognitiveApi.revertProposal(id)
+        showNotice('已撤销提案并恢复原有计划')
+      } else {
+        await cognitiveApi.dismissProposal(id)
+        showNotice('已忽略该进化提案')
+      }
+      window.dispatchEvent(new CustomEvent('study-plan-updated'))
+      await loadPlan()
+    } catch (err: any) {
+      showNotice(err?.message || '提案操作失败')
+    } finally {
+      setEvoBusy(false)
+    }
+  }
 
   useEffect(() => {
     loadPlan()
@@ -498,6 +535,73 @@ export default function StudyPlan() {
       </section>
 
       {/* 2. AI 诊断与优化 Diff 面板 */}
+      {evoProposal && aiStatus === 'idle' && (
+        <section className={`rounded-2xl border p-4 sm:p-5 space-y-3 ${palette.surface}`}>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="space-y-0.5 min-w-0">
+              <div className="flex items-center gap-2 flex-wrap">
+                <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
+                  evoProposal.status === 'pending'
+                    ? 'bg-amber-500/15 text-amber-700 dark:text-amber-300'
+                    : 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
+                }`}>
+                  {evoProposal.status === 'pending' ? '自我进化提案 · 待确认' : '自我进化提案 · 已采纳'}
+                </span>
+                <span className={`text-xs font-bold ${palette.title}`}>{evoProposal.triggerReason}</span>
+              </div>
+              <p className={`text-2xs tabular-nums ${palette.muted}`}>
+                建议时长配比：408 {evoProposal.recommendedSubjectMinutes.cs_408}m · 数学 {evoProposal.recommendedSubjectMinutes.math}m · 英语 {evoProposal.recommendedSubjectMinutes.english}m · 政治 {evoProposal.recommendedSubjectMinutes.politics}m（总计 {evoProposal.recommendedDailyHours}h/天，保持总预算守恒）
+              </p>
+            </div>
+            <div className="flex items-center gap-2 shrink-0">
+              {evoProposal.status === 'pending' ? (
+                <>
+                  <button
+                    type="button"
+                    disabled={evoBusy}
+                    onClick={() => void handleEvoProposalAction(evoProposal.id, 'apply')}
+                    className={`px-3 py-1.5 rounded-xl text-xs font-bold cursor-pointer active:scale-95 disabled:opacity-60 ${palette.btnPrimary}`}
+                  >
+                    一键采纳
+                  </button>
+                  <button
+                    type="button"
+                    disabled={evoBusy}
+                    onClick={() => void handleEvoProposalAction(evoProposal.id, 'dismiss')}
+                    className={`px-3 py-1.5 rounded-xl border text-xs font-semibold cursor-pointer active:scale-95 disabled:opacity-60 ${palette.btnSecondary}`}
+                  >
+                    忽略
+                  </button>
+                </>
+              ) : (
+                <button
+                  type="button"
+                  disabled={evoBusy}
+                  onClick={() => void handleEvoProposalAction(evoProposal.id, 'revert')}
+                  className={`px-3 py-1.5 rounded-xl border text-xs font-semibold inline-flex items-center gap-1 cursor-pointer active:scale-95 disabled:opacity-60 ${palette.btnSecondary}`}
+                >
+                  <Undo2 className="w-3.5 h-3.5" />
+                  <span>撤销回滚</span>
+                </button>
+              )}
+            </div>
+          </div>
+          {evoProposal.taskDiffs.length > 0 && (
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-2.5">
+              {evoProposal.taskDiffs.map(td => (
+                <div key={td.id} className={`rounded-xl border p-3 space-y-1 ${palette.sub}`}>
+                  <div className="flex items-center justify-between gap-1 text-[10px]">
+                    <span className={`font-bold ${palette.accent}`}>{td.badge}</span>
+                    <span className={`tabular-nums ${palette.subtle}`}>{td.estimatedMinutes} 分钟</span>
+                  </div>
+                  <div className={`text-xs font-semibold ${palette.title}`}>{td.title}</div>
+                  <div className={`text-2xs ${palette.muted}`}>{td.reason}</div>
+                </div>
+              ))}
+            </div>
+          )}
+        </section>
+      )}
       {aiStatus === 'analyzing' && (
         <section className={`rounded-2xl border p-5 space-y-3 ${palette.surface}`}>
           <div className={`flex items-center gap-2 text-xs sm:text-sm font-bold ${palette.title}`}>

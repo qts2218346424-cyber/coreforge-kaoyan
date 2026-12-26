@@ -11,6 +11,7 @@ import {
   __dirname,
 } from './context.js'
 import { agentCenterRouter } from './routes/agent-center.js'
+import { cognitiveRouter } from './routes/cognitive.js'
 import { runtime } from './agent-core/http.js'
 import { centerDb } from './db/center.js'
 import { systemRouter } from './routes/system.js'
@@ -150,6 +151,7 @@ app.use('/api/fold', readOnlyGuard)
 app.use('/api/schedule', readOnlyGuard)
 
 app.use('/api', agentCenterRouter)
+app.use('/api', cognitiveRouter)
 app.use('/api', systemRouter)
 app.use('/api', localAgentsRouter)
 app.use('/api', mediaRouter)

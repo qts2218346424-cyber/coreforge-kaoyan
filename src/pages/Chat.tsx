@@ -52,7 +52,8 @@ const AIMemoryModal = lazy(() => import('../components/AIMemoryModal'))
 const LocalSkillPickerModal = lazy(() => import('../components/LocalSkillPickerModal'))
 const ModelManagerModal = lazy(() => import('../components/ModelManagerModal'))
 const StepTutorModal = lazy(() => import('../components/study/StepTutorModal'))
-
+const CognitiveHubModal = lazy(() => import('../components/CognitiveHubModal'))
+import type { CognitiveHubTab } from '../components/CognitiveHubModal'
 import type {
   ToolCallInfo,
   AgentMessage,
@@ -61,6 +62,7 @@ import type {
   StudyTone,
   ContextEnrichmentMeta,
 } from '../features/ai-chat/types'
+import type { AgentContribution, CollaborationPlan, CollaborationPreference } from '../../shared/cognitive'
 export type { StudyTone }
 import { processImageFile, formatFileSize } from '../features/ai-chat/utils'
 import { useChatBackdrop, resolveChatBackdropClass } from '../features/ai-chat/useChatBackdrop'
@@ -556,6 +558,18 @@ export default function Chat() {
   const [copiedId, setCopiedId] = useState<string | null>(null)
   const [mobileConfigOpen, setMobileConfigOpen] = useState(false)
   const [showAgentPicker, setShowAgentPicker] = useState(false)
+  const [cognitiveHubTab, setCognitiveHubTab] = useState<CognitiveHubTab | null>(null)
+  const [collaborationMode, setCollaborationMode] = useState<CollaborationPreference>(() => {
+    try {
+      const saved = localStorage.getItem('coreforge_collaboration_mode')
+      if (saved === 'team' || saved === 'off' || saved === 'auto') return saved
+    } catch {}
+    return 'auto'
+  })
+  const handleCollaborationModeChange = useCallback((next: CollaborationPreference) => {
+    setCollaborationMode(next)
+    try { localStorage.setItem('coreforge_collaboration_mode', next) } catch {}
+  }, [])
 
   // Quick Practice & Step Tutor Modal state
   const [practiceModalOpen, setPracticeModalOpen] = useState(false)
@@ -1632,6 +1646,10 @@ export default function Chat() {
         onContextEnriched?: (payload: {
           citedNotes?: Array<{ title: string; path: string }>
           contextEnrichment?: ContextEnrichmentMeta
+        }) => void,
+        onCognitiveEvent?: (payload: {
+          plan?: CollaborationPlan
+          contribution?: AgentContribution
         }) => void
       ) => {
         let pendingDelta = ''
@@ -1724,6 +1742,7 @@ export default function Chat() {
             deepThink,
             thinkingEffort: deepThink ? 'high' : 'medium',
             enableTargetedContext,
+            collaborationMode,
             skillPrompt,
             agentPrompt: `${tgtAgent.systemPrompt}\n${toneInstruction}`,
             projectName: activeProject?.name || '考研 408 & 数学研学工作台',
@@ -1823,6 +1842,8 @@ export default function Chat() {
                       event.type &&
                       event.type !== 'points_updated' &&
                       event.type !== 'context_enriched' &&
+                      event.type !== 'collaboration_plan' &&
+                      event.type !== 'agent_contribution' &&
                       !receivedAnyModelEvent
                     ) {
                       receivedAnyModelEvent = true
@@ -1831,6 +1852,10 @@ export default function Chat() {
                     }
                     if (event.type === 'points_updated' && typeof event.points === 'number') {
                       window.dispatchEvent(new CustomEvent('points-updated', { detail: { points: event.points } }))
+                    } else if (event.type === 'collaboration_plan' && event.plan) {
+                      onCognitiveEvent?.({ plan: event.plan })
+                    } else if (event.type === 'agent_contribution' && event.contribution) {
+                      onCognitiveEvent?.({ contribution: event.contribution })
                     } else if (event.type === 'context_enriched') {
                       onContextEnriched?.({
                         citedNotes: Array.isArray(event.citedNotes) ? event.citedNotes : undefined,
@@ -1962,6 +1987,27 @@ export default function Chat() {
         })
       }
 
+      const handleStreamCognitiveEvent = (payload: {
+        plan?: CollaborationPlan
+        contribution?: AgentContribution
+      }) => {
+        updateConversation(convId, conv => {
+          const msgs = [...conv.messages]
+          const idx = msgs.findIndex(m => m.id === assistantMsgId)
+          if (idx === -1) return conv
+          const prevContribs = msgs[idx].agentContributions || []
+          const nextContribs = payload.contribution
+            ? [...prevContribs.filter(c => c.role !== payload.contribution!.role), payload.contribution]
+            : prevContribs
+          msgs[idx] = {
+            ...msgs[idx],
+            collaborationPlan: payload.plan ?? msgs[idx].collaborationPlan,
+            agentContributions: nextContribs.length > 0 ? nextContribs : undefined,
+          }
+          return { ...conv, messages: msgs }
+        })
+      }
+
       if (isDualMode) {
         const pModel =
           peerModel ||
@@ -2056,7 +2102,8 @@ export default function Chat() {
                 return { ...conv, messages: msgs }
               })
             },
-            handleStreamContextEnriched
+            handleStreamContextEnriched,
+            handleStreamCognitiveEvent
           )
 
           const peerTask = executeStreamRequest(
@@ -2194,7 +2241,8 @@ export default function Chat() {
               return { ...conv, messages: msgs }
             })
           },
-          handleStreamContextEnriched
+          handleStreamContextEnriched,
+          handleStreamCognitiveEvent
         )
       } finally {
         updateConversation(convId, conv => {
@@ -2248,6 +2296,7 @@ export default function Chat() {
       peerModel,
       peerProvider,
       peerAgent,
+      collaborationMode,
     ]
   )
 
@@ -2955,6 +3004,10 @@ export default function Chat() {
         selectedLocalSkill={selectedLocalSkill}
         onOpenSkillPicker={() => setShowSkillPicker(true)}
         onOpenMemoryModal={() => setShowMemoryModal(true)}
+        onOpenMemoryTierModal={() => setCognitiveHubTab('memory')}
+        collaborationMode={collaborationMode}
+        onCollaborationModeChange={handleCollaborationModeChange}
+        onOpenCognitiveHub={setCognitiveHubTab}
         chatWidthMode={chatWidthMode}
         onWidthModeChange={handleSetWidthMode}
         chatFontSize={chatFontSize}
@@ -3418,6 +3471,15 @@ export default function Chat() {
             onSelectConcept={(title: string) => {
               setInput(`请详细为我深度解析考点「${title}」，给出考点本质、真题考法和记忆口诀：`)
             }}
+          />
+        )}
+
+        {cognitiveHubTab && (
+          <CognitiveHubModal
+            isOpen={Boolean(cognitiveHubTab)}
+            initialTab={cognitiveHubTab}
+            sessionId={activeConvId}
+            onClose={() => setCognitiveHubTab(null)}
           />
         )}
 

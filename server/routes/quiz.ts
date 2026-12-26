@@ -17,6 +17,9 @@ import {
 } from '../data/exam-syllabus-guard.js'
 import { MasteryEngine } from '../algorithms/mastery.js'
 import { calculateSM2 } from '../algorithms/sm2.js'
+import { recordQuizEpisodes, refreshLongTermProfile } from '../agent-core/memory.js'
+import { evaluateLearningOutcome, normalizeCognitiveDomain, VALID_STRATEGY_IDS } from '../agent-core/evolution.js'
+import type { QuizEvolutionFeedback, TeachingStrategyId } from '../../shared/cognitive.js'
 import { normalizeQuestionMathFields } from '../utils/math-normalize.js'
 import { safeJsonParseWithLatex, rescueBalancedQuestionObjects } from '../utils/json-rescue.js'
 
@@ -857,12 +860,13 @@ ${syllabusGuard}
 
 quizRouter.post('/quiz/submit', (req, res) => {
   try {
-    const { mode, answers, questions, timeTaken, errorReasons } = req.body as {
+    const { mode, answers, questions, timeTaken, errorReasons, coachStrategy } = req.body as {
       mode: 'practice' | 'exam'
       answers: Record<string, string>
       questions: Array<{ id: string; subject: string; type?: string; options?: Record<string, string>; question: string; answer: string; explanation: string; tags: string[] }>
       timeTaken: number
       errorReasons?: Record<string, string>
+      coachStrategy?: TeachingStrategyId
     }
 
     if (!questions || !Array.isArray(questions) || questions.length === 0) {
@@ -1089,6 +1093,49 @@ ${q.explanation || '暂无详细解析'}
       console.warn('[Auto Upsert Error Question Failed]:', errQ.message)
     }
 
+    let evolutionFeedback: QuizEvolutionFeedback | null = null
+    try {
+      const uid = req.user?.id || 'local-master'
+      const validCoachStrategy = coachStrategy && VALID_STRATEGY_IDS.has(coachStrategy) ? coachStrategy : undefined
+      const gradedItems = questions.map(q => {
+        const rawAns = String(answers[q.id] || '').trim()
+        const pendingSelfEval = isPendingSelfEvaluation(q, rawAns)
+        return {
+          id: q.id,
+          subject: q.subject,
+          domain: (q as any).domain,
+          chapter: (q as any).chapter,
+          question: q.question,
+          pendingSelfEval,
+          isCorrect: pendingSelfEval ? null : isQuizAnswerCorrect(q, rawAns),
+        }
+      })
+      const { repeatedMistake } = recordQuizEpisodes({
+        userId: uid,
+        vaultPath: userVault,
+        quizId,
+        questions: gradedItems,
+        errorReasons,
+        strategy: validCoachStrategy,
+      })
+      const gradedCount = summary.correctCount + summary.wrongCount
+      if (gradedCount > 0) {
+        const dom = normalizeCognitiveDomain(`${(questions[0] as any)?.domain || ''} ${questions[0]?.subject || ''}`)
+        evolutionFeedback = evaluateLearningOutcome(uid, {
+          source: 'quiz_submit',
+          domain: dom,
+          subject: questions[0]?.subject,
+          accuracy: summary.correctCount / gradedCount,
+          questionIds: gradedItems.filter(g => !g.pendingSelfEval).map(g => g.id.startsWith('err-') ? g.id : `err-${g.id}`),
+          repeatedMistake,
+          coachStrategy: validCoachStrategy,
+        })
+      }
+      refreshLongTermProfile({ userId: uid, vaultPath: userVault })
+    } catch (evoErr: any) {
+      console.warn('[Cognitive Evolution Loop Warning]:', evoErr?.message || String(evoErr))
+    }
+
     res.json({
       quizId,
       result: {
@@ -1099,6 +1146,7 @@ ${q.explanation || '暂无详细解析'}
         subjectBreakdown,
       },
       summaryPath,
+      evolutionFeedback,
     })
   } catch (err: any) {
     console.error('Quiz submit error:', err.message)

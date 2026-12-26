@@ -8,7 +8,7 @@
 
 Practice past papers, review mistakes, explore interactive labs and link ideas in an Obsidian-compatible Markdown vault. The app stores study records in SQLite and opens without a login by default. The [hosted demo](https://claudexxb.online) is a separate service.
 
-> **On `main`:** the Agent Runtime and Study Center are available from source. The existing v1.8.1 desktop installer predates them. Build from source or use Docker to try them now.
+> **On `main` (`v2.0.0`):** the Agent Runtime, Study Center, five-layer cognitive memory, 6-role multi-agent collaboration, and self-evolution loop are available from source. The existing v1.8.1 desktop installer predates them. Build from source or use Docker to try them now.
 
 [![CoreForge dashboard](docs/screenshots/oss_01_dashboard.png)](docs/demo.mp4)
 
@@ -44,11 +44,12 @@ Before upgrading, stop the server and back up the vault, config and data directo
 ## Development
 
 ```bash
-npm run test:runtime  # lifecycle, admission, reminders, HTTP and SQLite worker
-npm run test:server   # full server suite, including the runtime tests
-npm run build:all     # frontend, server and study worker
+npm run test:cognitive # five-layer memory, 6-role team, self-evolution loop and HTTP tests
+npm run test:runtime   # lifecycle, admission, reminders, HTTP and SQLite worker
+npm run test:server    # full server suite, including runtime and cognitive tests
+npm run build:all      # frontend, server and study worker
 ```
 
-The runtime is single-process. Cancellation does not span instances, and interrupted tasks are not replayed after restart. See [runtime and API notes](docs/agent-runtime.md), [architecture](docs/OPEN_SOURCE_ARCHITECTURE.md), [features](docs/FEATURES.md) and the [changelog](CHANGELOG.md).
+The runtime is single-process. Cancellation does not span instances, and interrupted tasks are not replayed after restart. See [runtime and API notes](docs/agent-runtime.md), [five-layer memory, multi-agent and self-evolution](docs/cognitive-architecture.md), [architecture](docs/OPEN_SOURCE_ARCHITECTURE.md), [features](docs/FEATURES.md) and the [changelog](CHANGELOG.md).
 
 [Report an issue](https://github.com/qts2218346424-cyber/coreforge-kaoyan/issues) · [Correct an exam question](https://github.com/qts2218346424-cyber/coreforge-kaoyan/issues/new?template=question_errata.md) · [Discussions](https://github.com/qts2218346424-cyber/coreforge-kaoyan/discussions)
