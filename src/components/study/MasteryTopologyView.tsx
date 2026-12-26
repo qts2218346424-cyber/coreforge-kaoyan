@@ -17,6 +17,7 @@ import MasteryNodeDetailPanel, {
   type NodeDetailPayload,
   type TopologyLeafRecommendation,
 } from './MasteryNodeDetailPanel'
+import MasteryHeatmapMatrix from '../viz/MasteryHeatmapMatrix'
 
 interface HierarchyNode {
   name: string
@@ -731,6 +732,21 @@ export default function MasteryTopologyView({
           )}
         </div>
       </div>
+
+      {/* 全景考纲热力色块矩阵 */}
+      {!loading && allLeaves.length > 0 && (
+        <MasteryHeatmapMatrix
+          leaves={allLeaves}
+          selectedSyllabusId={selectedSyllabusId}
+          statusCounts={statusCounts}
+          onSelectNode={handleSelectNode}
+          onPickWeakest={
+            prioritizedRecommendations[0]
+              ? () => handleSelectNode(prioritizedRecommendations[0].syllabusId)
+              : undefined
+          }
+        />
+      )}
 
       {/* 5. 主体区域：左侧考纲地图 + 桌面端右侧常驻精学面板（移动端不再放到底部！） */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 items-start">

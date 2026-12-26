@@ -66,6 +66,21 @@ function formatLabel(label: string): string {
   return label
 }
 
+function buildLinkArcPath(d: any): string {
+  const sx = d.source?.x ?? 0
+  const sy = d.source?.y ?? 0
+  const tx = d.target?.x ?? 0
+  const ty = d.target?.y ?? 0
+  const dx = tx - sx
+  const dy = ty - sy
+  const dist = Math.hypot(dx, dy)
+  if (dist < 1) return `M ${sx} ${sy} L ${tx} ${ty}`
+  const bend = Math.min(26, dist * 0.14)
+  const mx = (sx + tx) / 2 - (dy / dist) * bend
+  const my = (sy + ty) / 2 + (dx / dist) * bend
+  return `M ${sx.toFixed(1)} ${sy.toFixed(1)} Q ${mx.toFixed(1)} ${my.toFixed(1)} ${tx.toFixed(1)} ${ty.toFixed(1)}`
+}
+
 // 判定是否为系统内部架构/说明文档节点（普通考生默认不关心内部技术架构）
 const INTERNAL_ARCH_REGEX = /(obsidian|wikilink|rag检索|vault健康|embedding|zettelkasten|\bpara\b|\blyt\b|\bmoc\b|文档摄取|知识库建设|\bmcp\b|claude\s*api|使用手册)/i
 
@@ -574,11 +589,41 @@ export default function KnowledgeGraph({
 
     const defaultLinkStroke = isDarkRef.current ? '#475569' : '#CBD5E1'
 
+    // 学科星云柔光圆（位于连线之下，低透明度不干扰交互）
+    const clusterHaloLayer = g.append('g').attr('class', 'cluster-halos').style('pointer-events', 'none')
+    const updateClusterHalos = () => {
+      const byGroup = new Map<string, SimNode[]>()
+      for (const n of nodes) {
+        if (n.x == null || n.y == null) continue
+        if (!byGroup.has(n.group)) byGroup.set(n.group, [])
+        byGroup.get(n.group)!.push(n)
+      }
+      const haloData = Array.from(byGroup.entries())
+        .filter(([, arr]) => arr.length >= 2)
+        .map(([group, arr]) => {
+          const cx = arr.reduce((s, n) => s + (n.x ?? 0), 0) / arr.length
+          const cy = arr.reduce((s, n) => s + (n.y ?? 0), 0) / arr.length
+          const maxD = arr.reduce((m, n) => Math.max(m, Math.hypot((n.x ?? 0) - cx, (n.y ?? 0) - cy) + n.r), 0)
+          return { group, cx, cy, r: Math.max(46, maxD + 30), color: allGroupColors[group] || '#6366f1' }
+        })
+      clusterHaloLayer
+        .selectAll<SVGCircleElement, any>('circle')
+        .data(haloData, (d: any) => d.group)
+        .join('circle')
+        .attr('cx', d => d.cx)
+        .attr('cy', d => d.cy)
+        .attr('r', d => d.r)
+        .attr('fill', d => d.color)
+        .attr('opacity', isDarkRef.current ? 0.085 : 0.065)
+    }
+
     const link = g.append('g')
       .attr('class', 'links')
-      .selectAll('line')
+      .selectAll<SVGPathElement, any>('path.graph-link')
       .data(links)
-      .enter().append('line')
+      .enter().append('path')
+      .attr('class', 'graph-link')
+      .attr('fill', 'none')
       .attr('stroke', defaultLinkStroke)
       .attr('stroke-width', 1.5)
       .attr('stroke-opacity', isDarkRef.current ? 0.55 : 0.45)
@@ -687,6 +732,28 @@ export default function KnowledgeGraph({
       .attr('opacity', (d: SimNode) => getNodeVisualStyle(d, viewModeRef.current).coreOpacity)
       .attr('class', 'node-circle')
 
+    // 节点外圈掌握度进度弧（仅在热力模式且已有练习数据时点亮）
+    node.each(function (d: SimNode) {
+      const mp = getNodeMastery(d.id, d.label, d.group, d.tags)
+      if (mp.totalAttempts <= 0) return
+      const ringR = d.r + 4.5
+      const ringC = 2 * Math.PI * ringR
+      const ratio = Math.max(0.06, Math.min(1, mp.rate / 100))
+      const ringColor = mp.rate >= 80 ? '#10b981' : mp.rate >= 50 ? '#f59e0b' : '#ef4444'
+      d3.select(this)
+        .append('circle')
+        .attr('class', 'node-mastery-ring')
+        .attr('r', ringR)
+        .attr('fill', 'none')
+        .attr('stroke', ringColor)
+        .attr('stroke-width', 2.4)
+        .attr('stroke-linecap', 'round')
+        .attr('stroke-dasharray', `${(ringC * ratio).toFixed(1)} ${ringC.toFixed(1)}`)
+        .attr('transform', 'rotate(-90)')
+        .style('pointer-events', 'none')
+        .style('display', viewModeRef.current === 'mastery' ? 'inline' : 'none')
+    })
+
     // Node label with crisp halo (随明暗主题自适应高对比度描边)
     node.append('text')
       .attr('class', 'node-label select-none')
@@ -749,8 +816,13 @@ export default function KnowledgeGraph({
       // Highlight active node & neighbors, dim non-neighbors (依靠 CSS opacity transition 合成层平滑过渡)
       node.style('opacity', n => (n.id === d.id || neighbors.has(n.id) ? 1 : 0.16))
 
-      // Highlight connected links directly
+      // Highlight connected links directly & enable subtle pulse flow
       link
+        .classed('graph-link-flow', (l: any) => {
+          const sId = l.source.id || l.source
+          const tId = l.target.id || l.target
+          return sId === d.id || tId === d.id
+        })
         .attr('stroke-opacity', (l: any) => {
           const sId = l.source.id || l.source
           const tId = l.target.id || l.target
@@ -798,6 +870,7 @@ export default function KnowledgeGraph({
         })
 
       link
+        .classed('graph-link-flow', false)
         .attr('stroke-opacity', (l: any) => {
           if (!hasFilterRef.current) return baseLinkOpacity
           const sActive = activeNodeIdsRef.current.has(l.source.id || l.source)
@@ -817,13 +890,9 @@ export default function KnowledgeGraph({
 
     // Free 2D coordinate tick
     simulation.on('tick', () => {
-      link
-        .attr('x1', (d: any) => d.source.x)
-        .attr('y1', (d: any) => d.source.y)
-        .attr('x2', (d: any) => d.target.x)
-        .attr('y2', (d: any) => d.target.y)
-
+      link.attr('d', buildLinkArcPath)
       node.attr('transform', (d: SimNode) => `translate(${d.x ?? 0},${d.y ?? 0})`)
+      updateClusterHalos()
     })
 
     // True Fit View: calculates bounding box (including label halos) and centers graph within control-safe viewport
@@ -884,12 +953,9 @@ export default function KnowledgeGraph({
     for (let i = 0; i < 180; ++i) {
       simulation.tick()
     }
-    link
-      .attr('x1', (d: any) => d.source.x)
-      .attr('y1', (d: any) => d.source.y)
-      .attr('x2', (d: any) => d.target.x)
-      .attr('y2', (d: any) => d.target.y)
+    link.attr('d', buildLinkArcPath)
     node.attr('transform', (d: SimNode) => `translate(${d.x ?? 0},${d.y ?? 0})`)
+    updateClusterHalos()
     const initialTargetIds = hasFilterRef.current && activeNodeIdsRef.current.size > 0
       ? activeNodeIdsRef.current
       : undefined
@@ -947,6 +1013,13 @@ export default function KnowledgeGraph({
         if (hasFilterRef.current && !activeNodeIdsRef.current.has(d.id)) return 'none'
         return 'inline'
       })
+
+    svg.selectAll<SVGCircleElement, SimNode>('.node-mastery-ring')
+      .style('display', d => {
+        if (viewMode !== 'mastery') return 'none'
+        if (hasFilterRef.current && !activeNodeIdsRef.current.has(d.id)) return 'none'
+        return 'inline'
+      })
   }, [viewMode])
 
   // 主题切换时原地更新画布点阵、连线与标签描边，不重建 D3 力模拟
@@ -956,8 +1029,10 @@ export default function KnowledgeGraph({
     svg.selectAll('.graph-dot-circle')
       .attr('fill', isDark ? '#334155' : '#cbd5e1')
       .attr('opacity', isDark ? 0.55 : 0.45)
-    svg.selectAll('g.links line')
+    svg.selectAll('g.links path.graph-link')
       .attr('stroke', isDark ? '#475569' : '#CBD5E1')
+    svg.selectAll('g.cluster-halos circle')
+      .attr('opacity', isDark ? 0.085 : 0.065)
     svg.selectAll('text.node-label')
       .attr('fill', isDark ? '#f1f5f9' : '#0f172a')
       .attr('stroke', isDark ? '#07080a' : '#ffffff')
@@ -995,7 +1070,14 @@ export default function KnowledgeGraph({
         return 'inline'
       })
 
-    svg.selectAll<SVGLineElement, any>('line')
+    svg.selectAll<SVGCircleElement, SimNode>('.node-mastery-ring')
+      .style('display', d => {
+        if (viewMode !== 'mastery') return 'none'
+        if (hasFilter && !activeNodeIds.has(d.id)) return 'none'
+        return 'inline'
+      })
+
+    svg.selectAll<SVGPathElement, any>('g.links path.graph-link')
       .transition().duration(220)
       .attr('stroke-opacity', (l: any) => {
         if (!hasFilter) return 0.45
@@ -1643,10 +1725,38 @@ export default function KnowledgeGraph({
               </div>
             )}
 
-            {/* Hover tooltip (floating bottom-right) */}
+            {/* Hover tooltip (floating bottom-right, glassmorphic + mini mastery ring) */}
             {hoveredNode && (
-              <div className="absolute bottom-16 right-3 z-10 bg-white/95 border border-slate-200 rounded-xl px-4 py-3 backdrop-blur-md shadow-xl max-w-xs animate-fade-in">
-                <div className="text-sm font-bold text-slate-900 mb-1">{hoveredNode.label}</div>
+              <div className="absolute bottom-16 right-3 z-10 bg-white/95 dark:bg-zinc-900/95 border border-slate-200/90 dark:border-white/15 rounded-2xl px-4 py-3 backdrop-blur-md shadow-xl max-w-xs animate-fade-in">
+                <div className="flex items-start justify-between gap-3 mb-1.5">
+                  <div className="min-w-0">
+                    <div className="text-sm font-bold text-slate-900 dark:text-zinc-50 leading-snug">{hoveredNode.label}</div>
+                    <div className="text-[11px] text-slate-500 dark:text-zinc-400 mt-0.5 flex items-center gap-1.5 tabular-nums">
+                      <span className="w-2 h-2 rounded-full shrink-0" style={{ background: allGroupColors[hoveredNode.group] || '#6366f1' }} />
+                      <span>{allGroupLabels[hoveredNode.group] || hoveredNode.group}</span>
+                      <span>·</span>
+                      <span>关联 {hoveredNode.linkCount}</span>
+                    </div>
+                  </div>
+                  {viewMode === 'mastery' && (() => {
+                    const mp = getNodeMastery(hoveredNode.id, hoveredNode.label, hoveredNode.group, hoveredNode.tags)
+                    const isUnp = mp.totalAttempts === 0
+                    const ringC = 2 * Math.PI * 15
+                    const col = isUnp ? '#94a3b8' : mp.rate >= 80 ? '#10b981' : mp.rate >= 50 ? '#f59e0b' : '#ef4444'
+                    const off = isUnp ? ringC : ringC * (1 - Math.max(0.05, mp.rate / 100))
+                    return (
+                      <div className="relative w-10 h-10 shrink-0 flex items-center justify-center">
+                        <svg viewBox="0 0 38 38" className="w-full h-full -rotate-90" aria-hidden="true">
+                          <circle cx="19" cy="19" r="15" fill="none" stroke="currentColor" strokeWidth="3" className="text-slate-200 dark:text-white/10" />
+                          <circle cx="19" cy="19" r="15" fill="none" stroke={col} strokeWidth="3" strokeLinecap="round" strokeDasharray={ringC} strokeDashoffset={off} />
+                        </svg>
+                        <span className="absolute text-[10px] font-bold tabular-nums text-slate-900 dark:text-zinc-100">
+                          {isUnp ? '新' : `${mp.rate}%`}
+                        </span>
+                      </div>
+                    )
+                  })()}
+                </div>
                 {viewMode === 'mastery' ? (
                   (() => {
                     const mp = getNodeMastery(hoveredNode.id, hoveredNode.label, hoveredNode.group, hoveredNode.tags)
@@ -1654,35 +1764,26 @@ export default function KnowledgeGraph({
                     const isCritical = !isUnpracticed && mp.rate < 50
                     return (
                       <div className="space-y-1.5">
-                        <div className="flex items-center justify-between text-xs font-semibold">
-                          <span className="text-slate-500">掌握度：</span>
-                          {isUnpracticed ? (
-                            <span className="text-indigo-600 font-semibold">待点亮（{allGroupLabels[hoveredNode.group] || hoveredNode.group}）</span>
-                          ) : (
-                            <span className={isCritical ? 'text-rose-600 font-bold' : mp.rate < 80 ? 'text-amber-600' : 'text-emerald-600'}>
-                              {mp.rate}% ({isCritical ? '薄弱高危' : mp.rate < 80 ? '进阶巩固' : '稳固攻克'})
-                            </span>
-                          )}
+                        <div className="text-[11px] text-slate-600 dark:text-zinc-300 tabular-nums">
+                          {isUnpracticed
+                            ? '待点亮考点 · 练习后自动更新圆弧进度'
+                            : `已练 ${mp.totalAttempts} 次 · ${isCritical ? '薄弱高危' : mp.rate < 80 ? '进阶巩固' : '稳固攻克'}`}
                         </div>
-                        <div className="text-2xs text-slate-500">{mp.recentStatus}</div>
-                        <div className={`text-2xs font-medium pt-1 border-t border-slate-100 flex items-center gap-1 ${isUnpracticed ? 'text-indigo-600' : 'text-rose-600'}`}>
+                        <div className={`text-[11px] font-semibold pt-1.5 border-t border-slate-100 dark:border-white/10 flex items-center gap-1 ${isUnpracticed ? 'text-indigo-600 dark:text-indigo-300' : 'text-rose-600 dark:text-rose-300'}`}>
                           <Flame className="w-3 h-3" />
-                          <span>{isUnpracticed ? '点击开启诊断 · 做 3 题点亮掌握度' : '点击呼出【提分急救舱】'}</span>
+                          <span>{isUnpracticed ? '单击开启诊断 · 双击编辑笔记' : '单击呼出【提分急救舱】'}</span>
                         </div>
                       </div>
                     )
                   })()
                 ) : (
                   <>
-                    <div className="flex items-center gap-2 mb-1">
-                      <div className="w-2.5 h-2.5 rounded-full" style={{ background: allGroupColors[hoveredNode.group] || '#8B7355' }} />
-                      <span className="text-xs text-slate-600">{allGroupLabels[hoveredNode.group] || hoveredNode.group}</span>
-                    </div>
                     {hoveredNode.path && (
-                      <div className="text-2xs text-slate-400 mt-1 font-mono truncate">{hoveredNode.path}</div>
+                      <div className="text-[11px] text-slate-400 dark:text-zinc-500 mt-1 font-mono truncate">{hoveredNode.path}</div>
                     )}
-                    <div className="text-2xs text-slate-400 mt-1.5">双链拓扑度: {hoveredNode.linkCount}</div>
-                    <div className="text-2xs text-indigo-600 mt-1 font-medium">单击右侧检查 · 双击沉浸编辑</div>
+                    <div className="text-[11px] text-indigo-600 dark:text-indigo-300 mt-1.5 pt-1.5 border-t border-slate-100 dark:border-white/10 font-semibold">
+                      单击右侧检查 · 双击沉浸编辑
+                    </div>
                   </>
                 )}
               </div>

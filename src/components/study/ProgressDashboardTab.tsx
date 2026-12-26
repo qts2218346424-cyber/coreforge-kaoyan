@@ -1,14 +1,36 @@
 import { useEffect, useState, useCallback } from 'react'
 import { useNavigate } from 'react-router-dom'
 import {
-  BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGrid, Legend,
-} from 'recharts'
-import {
-  Target, Flame, CheckCircle2, AlertTriangle, BookOpen, Brain,
+  Target, Flame, CheckCircle2, AlertTriangle, Brain,
   Layers, ArrowRight, RefreshCw, Loader2, SlidersHorizontal,
-  Plus, Trash2, Check, Sparkles, Clock, Award, TrendingUp,
-  FileCheck2, XCircle, Compass, GraduationCap,
+  Plus, Trash2, Check, Sparkles, Clock, Award,
+  FileCheck2, XCircle, GraduationCap,
 } from 'lucide-react'
+import {
+  ErrorCauseDonutChart,
+  ReadinessHeroGauge,
+  SubjectBalanceRadar,
+  WeeklyComboTrendChart,
+} from '../viz/StudyAnalyticsVisuals'
+import { MarkdownRenderer } from '../MarkdownRenderer'
+
+function cleanTrailingBrokenMath(input?: string): string {
+  const s = String(input || '').replace(/\s+/g, ' ').trim()
+  if (!s) return ''
+  const singleDollarPositions: number[] = []
+  for (let i = 0; i < s.length; i++) {
+    if (s[i] === '\\') { i++; continue }
+    if (s[i] === '$') {
+      if (s[i + 1] === '$') { i++; continue }
+      singleDollarPositions.push(i)
+    }
+  }
+  if (singleDollarPositions.length % 2 === 1) {
+    const lastOpen = singleDollarPositions[singleDollarPositions.length - 1]
+    return `${s.slice(0, lastOpen).replace(/[，,；;、：:\s]+$/, '')}…`
+  }
+  return s
+}
 import {
   api,
   type StudyProgressOverview,
@@ -276,7 +298,7 @@ export default function ProgressDashboardTab({ onSwitchTab }: ProgressDashboardT
   return (
     <div className="space-y-5 pb-10 animate-fade-in">
       {/* 1. 顶部备考驾驶舱横幅（目标 + 倒计时 + 连续活跃 + 设定目标） */}
-      <div className="bg-white border border-neutral-200/80 rounded-2xl p-4 sm:p-5 shadow-2xs">
+      <div className="bg-white dark:bg-zinc-900/90 border border-slate-200/80 dark:border-white/10 rounded-2xl p-4 sm:p-5 shadow-xs">
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
           <div className="space-y-1.5">
             <div className="flex flex-wrap items-center gap-2">
@@ -425,6 +447,31 @@ export default function ProgressDashboardTab({ onSwitchTab }: ProgressDashboardT
             </div>
           </div>
         )}
+      </div>
+
+      {/* 1.5 备考就绪度仪表 + 四科均衡雷达联动区 */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
+        <div className="lg:col-span-7">
+          <ReadinessHeroGauge
+            weeklyPct={weeklyProgressPct}
+            errorMasteryPct={errorMasteryPct}
+            syllabusPct={syllabusMasteryPct}
+            overallAccuracy={summary.overallAccuracy}
+            totalAttempted={summary.totalQuestionsAttempted}
+            streakDays={summary.streakDays}
+            onPrimaryAction={() => {
+              if (summary.errorPending > 0) navigate('/quiz?tab=errors')
+              else if (weeklyProgressPct < 50) navigate('/quiz')
+              else onSwitchTab('topology')
+            }}
+          />
+        </div>
+        <div className="lg:col-span-5">
+          <SubjectBalanceRadar
+            subjects={subjects}
+            onNavigateSubject={route => navigate(route)}
+          />
+        </div>
       </div>
 
       {/* 2. 四大核心真实 KPI 指标卡（全部可点击直达行动） */}
@@ -823,93 +870,33 @@ export default function ProgressDashboardTab({ onSwitchTab }: ProgressDashboardT
         </div>
       </div>
 
-      {/* 5. 近 7 天真实刷题曲线 + 错因诊断分布 */}
+      {/* 5. 近 7 天真实刷题曲线（柱+折线双轴） + 错因环形归因分布 */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
-        <div className="lg:col-span-7 bg-white border border-neutral-200/80 rounded-2xl p-4 sm:p-5 shadow-2xs">
-          <div className="flex items-center justify-between mb-3">
-            <div className="flex items-center gap-2">
-              <TrendingUp className="w-4 h-4 text-blue-600" />
-              <h3 className="text-sm font-bold text-neutral-900">近 7 天真实刷题与答对趋势</h3>
-            </div>
-            <span className="text-[11px] text-neutral-400">来自做题中心真实提交记录</span>
-          </div>
-
-          {hasWeeklyPractice ? (
-            <ResponsiveContainer width="100%" height={230}>
-              <BarChart data={weeklyTrend} barCategoryGap="24%">
-                <CartesianGrid strokeDasharray="3 3" stroke="#f0ece6" />
-                <XAxis dataKey="label" tick={{ fill: '#71717a', fontSize: 11 }} axisLine={{ stroke: '#e4e4e7' }} />
-                <YAxis allowDecimals={false} tick={{ fill: '#71717a', fontSize: 11 }} axisLine={{ stroke: '#e4e4e7' }} />
-                <Tooltip
-                  contentStyle={{ background: '#ffffff', border: '1px solid #e4e4e7', borderRadius: 10, fontSize: 12 }}
-                />
-                <Legend wrapperStyle={{ fontSize: 11 }} />
-                <Bar dataKey="attempted" name="做题总数" fill="#3b82f6" radius={[5, 5, 0, 0]} />
-                <Bar dataKey="correct" name="答对题数" fill="#10b981" radius={[5, 5, 0, 0]} />
-              </BarChart>
-            </ResponsiveContainer>
-          ) : (
-            <div className="h-[230px] flex flex-col items-center justify-center text-center bg-neutral-50/70 rounded-xl border border-dashed border-neutral-200 px-4 space-y-2.5">
-              <BookOpen className="w-8 h-8 text-neutral-300" />
-              <div className="text-xs font-medium text-neutral-600">近 7 天暂无提交的做题记录</div>
-              <div className="text-[11px] text-neutral-400 max-w-sm">
-                完成一次练习交卷后，这里会自动绘制你的每日刷题量与正确率真实曲线。
-              </div>
-              <button
-                type="button"
-                onClick={() => navigate('/quiz')}
-                className="px-3.5 py-1.5 rounded-lg bg-neutral-900 text-white text-xs font-medium cursor-pointer hover:bg-black transition-colors"
-              >
-                立即去做一组题 →
-              </button>
-            </div>
-          )}
+        <div className="lg:col-span-7">
+          <WeeklyComboTrendChart
+            weeklyTrend={weeklyTrend}
+            onGoQuiz={() => navigate('/quiz')}
+          />
         </div>
 
-        {/* 右：高频错因诊断 & 题库资源统计 */}
-        <div className="lg:col-span-5 bg-white border border-neutral-200/80 rounded-2xl p-4 sm:p-5 shadow-2xs flex flex-col justify-between space-y-4">
-          <div className="space-y-3">
-            <div className="flex items-center justify-between">
-              <div className="flex items-center gap-2">
-                <Compass className="w-4 h-4 text-rose-500" />
-                <h3 className="text-sm font-bold text-neutral-900">高频错因归因诊断</h3>
-              </div>
-              <span className="text-[11px] text-neutral-400">总计 {summary.errorTotal} 道错题</span>
-            </div>
-
-            <div className="space-y-2.5">
-              {errorTypeDistribution.map(item => {
-                const maxCnt = Math.max(1, ...errorTypeDistribution.map(d => d.count))
-                const pct = Math.round((item.count / maxCnt) * 100)
-                return (
-                  <div key={item.name} className="space-y-1">
-                    <div className="flex items-center justify-between text-xs">
-                      <span className="font-medium text-neutral-700">{item.name}</span>
-                      <span className="font-mono text-neutral-500">{item.count} 题</span>
-                    </div>
-                    <div className="h-2 w-full bg-neutral-100 rounded-full overflow-hidden">
-                      <div
-                        className="h-full bg-rose-500/85 rounded-full transition-all"
-                        style={{ width: `${item.count > 0 ? Math.max(8, pct) : 0}%` }}
-                      />
-                    </div>
-                  </div>
-                )
-              })}
-            </div>
-          </div>
-
-          <div className="pt-3 border-t border-neutral-100 grid grid-cols-2 gap-2 text-xs">
-            <div className="p-2.5 rounded-xl bg-neutral-50 border border-neutral-100">
-              <div className="text-[10px] text-neutral-400">个人导入自定义题库</div>
-              <div className="text-base font-bold font-mono text-neutral-800 mt-0.5">
-                {summary.customQuestionsTotal} <span className="text-[11px] font-normal text-neutral-400">题</span>
+        {/* 右：高频错因环形诊断 & 题库资源统计 */}
+        <div className="lg:col-span-5 space-y-3">
+          <ErrorCauseDonutChart
+            distribution={errorTypeDistribution}
+            totalErrors={summary.errorTotal}
+            onOpenErrors={() => navigate('/quiz?tab=errors')}
+          />
+          <div className="grid grid-cols-2 gap-2.5 text-xs">
+            <div className="p-3 rounded-xl bg-white dark:bg-zinc-900/90 border border-slate-200/80 dark:border-white/10">
+              <div className="text-[10px] text-slate-500 dark:text-zinc-400">个人导入自定义题库</div>
+              <div className="text-base font-bold font-mono tabular-nums text-slate-900 dark:text-zinc-50 mt-0.5">
+                {summary.customQuestionsTotal} <span className="text-[11px] font-normal text-slate-400">题</span>
               </div>
             </div>
-            <div className="p-2.5 rounded-xl bg-neutral-50 border border-neutral-100">
-              <div className="text-[10px] text-neutral-400">已解析教材与讲义</div>
-              <div className="text-base font-bold font-mono text-neutral-800 mt-0.5">
-                {summary.booksExtracted} <span className="text-[11px] font-normal text-neutral-400">/ {summary.booksTotal} 份</span>
+            <div className="p-3 rounded-xl bg-white dark:bg-zinc-900/90 border border-slate-200/80 dark:border-white/10">
+              <div className="text-[10px] text-slate-500 dark:text-zinc-400">已解析教材与讲义</div>
+              <div className="text-base font-bold font-mono tabular-nums text-slate-900 dark:text-zinc-50 mt-0.5">
+                {summary.booksExtracted} <span className="text-[11px] font-normal text-slate-400">/ {summary.booksTotal} 份</span>
               </div>
             </div>
           </div>
@@ -1015,7 +1002,9 @@ export default function ProgressDashboardTab({ onSwitchTab }: ProgressDashboardT
                       {err.errorType}
                     </span>
                   </div>
-                  <div className="text-xs text-neutral-600 line-clamp-2">{err.question}</div>
+                  <div className="text-xs text-neutral-600 dark:text-zinc-300 line-clamp-2 leading-relaxed">
+                    <MarkdownRenderer inline content={cleanTrailingBrokenMath(err.question)} />
+                  </div>
                 </div>
               ))}
             </div>

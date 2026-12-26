@@ -15,9 +15,29 @@
 
 本仓库是 **MIT 开源的本地单机版**，默认免登录。学习记录保存在本机 SQLite，笔记使用 Markdown，可以直接挂接已有的 Obsidian Vault。[在线体验版](https://claudexxb.online) 是独立维护的托管服务。
 
-> **版本提示**：`v2.0.0` 已在 `main` 源码中整合 Agent Runtime、主动陪学中心、五层认知记忆、六角色多智能体协作与自我进化闭环。已有的 v1.8.1 安装包不含这些更新；现在体验请从源码启动，或用当前源码构建 Docker 镜像。
+> **版本提示**：`v2.1.0` 已在 `main` 源码中整合 **五大开创性开源内核**（双时序 L1–L5 认知记忆、贝叶斯 HITL 进化闭环、零云端锁定混合 Agent Runtime、真题排雷单文件实验台规范、开放文件无损 Markdown/LaTeX 往返）、行动化可视化看板升级与公式截断自愈修复。已有的 v1.8.1 安装包不含这些更新；现在体验请从源码启动，或用当前源码构建 Docker 镜像。
 
 [![研核本地工作台，点击查看演示](docs/screenshots/oss_01_dashboard.png)](docs/demo.mp4)
+
+## 为什么 CoreForge 不只是刷题工具：五大开创性开源范式
+
+市面上的备考软件往往停留在「堆题库 + 贴 PDF + 套壳聊天」。**CoreForge 研核**探索的是一套可被社区直接复用、可验证、无供应商锁定的**本地优先智能学习架构**：
+
+| 开创性范式 | 解决的核心痛点 | 可审计实现源码 |
+| --- | --- | --- |
+| **1. 双时序学习认知记忆协议（L1–L5）** | 普通 AI 聊完就忘，也分不清“以前不会”和“现在已经攻克”。我们把学习记忆拆成工作 / 会话 / 情景 / 双时序语义 / 长期画像五层，并在复测答对时自动完成 `weak_point → mastered` 状态继任关闭旧弱点。 | [memory.ts](server/agent-core/memory.ts) · [memory-consolidation.ts](server/memory-consolidation.ts) |
+| **2. 结果归因、可无损回滚的贝叶斯进化闭环** | 大多数“AI 教练”只靠提示词人设玄学调参。这里每次教学策略介入都会在后续真实交卷 / SM-2 复习中结算为 Beta 平滑评分，自动生成**四科总时长守恒**的待确认计划提案，支持原子快照一键采纳与随时无损回滚（HITL）。 | [evolution.ts](server/agent-core/evolution.ts) · [cognitive.ts](server/routes/cognitive.ts) |
+| **3. 零云端锁定的四级混合 Agent 运行时** | 学习隐私不能绑死在单一云 API 上。内置 `本机 CLI 桥接（Claude Code / Codex / Antigravity）→ 本地模型（Ollama / LM Studio）→ 远程 API → 纯规则离线基线` 四级降级，配合独立异步 SQLite Worker、AbortSignal 真取消与工具预算护栏。 | [runtime.ts](server/agent-core/runtime.ts) · [center-worker.ts](server/db/center-worker.ts) |
+| **4. 真题排雷导向的零依赖单文件实验台规范** | 告别“只能看不能练”的装饰动画。我们将高数 / 线代 / 408 抽象考点封装为零 CDN 单文件交互实验台，内置首项抵消红灯预警、漏乘因子 $r$ 误差量化对比、向量拖拽磁吸命中与即场自测。 | [coursewares/](src/data/coursewares/) · [coursewareThemePatch.ts](src/utils/coursewareThemePatch.ts) |
+| **5. 开放文件主权与学术级无损往返** | 拒绝私有云库锁死学习资产。全部笔记直读直写本地 `.md`（兼容 Obsidian），内置词内下划线无损编解码、LaTeX 乱码自愈与**公式边界安全截断**（绝不在 `$...$` 内部暴力腰斩）。 | [markdownRichCodec.ts](src/utils/markdownRichCodec.ts) · [mathSanitizer.ts](src/utils/mathSanitizer.ts) |
+
+### 可独立借鉴与未来拆包方向
+
+如果你正在开发教育类 Agent、知识库工具或本地优先应用，以下 4 个子内核可以直接抽离参考：
+- **`learning-memory-core`**：面向学习场景的 L1–L5 双时序记忆建模与历史状态跃迁协议；
+- **`hitl-bayesian-coach`**：带人类在环审批、时长守恒约束与一键快照回滚的策略评估器；
+- **`local-agent-runtime`**：单进程可观测、带工具白名单/调用预算/真取消与独立 SQLite Worker 的执行内核；
+- **`exam-trap-lab-spec`**：零外部 CDN 依赖、亮/暗/护眼三主题自动注入的交互式学科仿真规范。
 
 ## 陪学中心
 

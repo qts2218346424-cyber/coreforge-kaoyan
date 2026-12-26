@@ -205,7 +205,48 @@ html.motion-off *::after {
   .progress-shimmer::after,
   .skeleton-shimmer::after,
   .quiz-correct-pop,
-  .quiz-wrong-shake {
+  .quiz-wrong-shake,
+  .graph-link-flow,
+  .viz-pulse-ring {
     animation: none !important;
+  }
+}
+
+/* ── 可视化光轨流向与复杂看板布局隔离 ──────────────────────────────────────── */
+@keyframes graphLinkFlow {
+  from { stroke-dashoffset: 24; }
+  to { stroke-dashoffset: 0; }
+}
+
+@keyframes vizPulseRing {
+  0%, 100% {
+    opacity: 0.72;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 0.24;
+    transform: scale(1.16);
+  }
+}
+
+.graph-link-flow {
+  stroke-dasharray: 6 6;
+  animation: graphLinkFlow 0.9s linear infinite;
+}
+
+.viz-pulse-ring {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: vizPulseRing 2.2s ease-in-out infinite;
+}
+
+.viz-contain-panel {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 360px;
+}
+
+@supports not (content-visibility: auto) {
+  .viz-contain-panel {
+    contain: layout style paint;
   }
 }

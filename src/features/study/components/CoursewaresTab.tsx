@@ -1,5 +1,6 @@
 import { ArrowRight } from 'lucide-react'
 import type { InteractiveCoursewareItem } from '../../../data/interactiveCourseware'
+import CoursewareMiniPreview, { ENHANCED_MATH_COURSEWARE_IDS } from '../../../components/viz/CoursewareMiniPreview'
 
 interface CoursewaresTabProps {
   filteredCoursewares: InteractiveCoursewareItem[]
@@ -35,13 +36,19 @@ export default function CoursewaresTab({ filteredCoursewares, onOpenCourseware }
 
                     onClick={() => onOpenCourseware(item)}
 
-                    className="bento-card rounded-xl border border-slate-200/80 bg-white p-5 cursor-pointer transition-all duration-200 hover:border-slate-900 hover:shadow-xs active:scale-[0.99] flex flex-col justify-between group"
+                    className="bento-card rounded-2xl border border-slate-200/80 dark:border-white/10 bg-white dark:bg-zinc-900/90 p-4 sm:p-5 cursor-pointer transition-all duration-200 hover:border-indigo-500/70 dark:hover:border-indigo-400/60 hover:shadow-sm active:scale-[0.99] flex flex-col justify-between group"
 
                   >
 
 
 
                     <div>
+
+                      <CoursewareMiniPreview
+                        coursewareId={item.id}
+                        domain={item.domain}
+                        subject={item.subject}
+                      />
 
                       <div className="flex items-center justify-between gap-2 mb-3">
 
@@ -163,9 +170,13 @@ export default function CoursewaresTab({ filteredCoursewares, onOpenCourseware }
 
 
 
-                      <span className="px-2.5 py-1 rounded-lg bg-cyan-500/10 group-hover:bg-cyan-600 text-cyan-700 group-hover:text-white font-bold text-2xs flex items-center gap-1 shrink-0 transition-all">
+                      <span className={`px-2.5 py-1 rounded-lg font-bold text-2xs flex items-center gap-1 shrink-0 transition-all ${
+                        ENHANCED_MATH_COURSEWARE_IDS.has(item.id)
+                          ? 'bg-emerald-600/12 group-hover:bg-emerald-600 text-emerald-700 dark:text-emerald-300 group-hover:text-white'
+                          : 'bg-cyan-500/10 group-hover:bg-cyan-600 text-cyan-700 dark:text-cyan-300 group-hover:text-white'
+                      }`}>
 
-                        进入仿真 <ArrowRight className="w-3.5 h-3.5 group-hover:translate-x-0.5 transition-transform" />
+                        {ENHANCED_MATH_COURSEWARE_IDS.has(item.id) ? '进入实战' : '进入仿真'} <ArrowRight className="w-3.5 h-3.5 group-hover:translate-x-0.5 transition-transform" />
 
                       </span>
 

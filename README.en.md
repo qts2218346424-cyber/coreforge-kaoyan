@@ -8,9 +8,21 @@
 
 Practice past papers, review mistakes, explore interactive labs and link ideas in an Obsidian-compatible Markdown vault. The app stores study records in SQLite and opens without a login by default. The [hosted demo](https://claudexxb.online) is a separate service.
 
-> **On `main` (`v2.0.0`):** the Agent Runtime, Study Center, five-layer cognitive memory, 6-role multi-agent collaboration, and self-evolution loop are available from source. The existing v1.8.1 desktop installer predates them. Build from source or use Docker to try them now.
+> **On `main` (`v2.1.0`):** includes five pioneering open-source learning paradigms, upgraded actionable visualizations, four exam-trap math labs, LaTeX-safe memory truncation/rendering fixes, Agent Runtime, Study Center, five-layer cognitive memory, 6-role multi-agent collaboration, and the self-evolution loop. The existing v1.8.1 desktop installer predates them. Build from source or use Docker to try them now.
 
 [![CoreForge dashboard](docs/screenshots/oss_01_dashboard.png)](docs/demo.mp4)
+
+## Five Pioneering Open-Source Paradigms
+
+Rather than stopping at static question banks or wrapper chat, CoreForge explores an auditable, vendor-neutral architecture for local-first intelligent tutoring:
+
+1. **L1–L5 Bi-Temporal Cognitive Memory** — Models knowledge state transitions (`weak_point → mastered`) over time inside local SQLite and Obsidian Markdown, keeping stale mistakes from polluting sprint-stage guidance. See [memory.ts](server/agent-core/memory.ts) and [memory-consolidation.ts](server/memory-consolidation.ts).
+2. **Evidence-Closed HITL Bayesian Evolution** — Evaluates teaching strategies against real quiz submissions and SM-2 retention using Beta smoothing, emitting total-hours-conserved plan proposals with one-click atomic apply and lossless rollback. See [evolution.ts](server/agent-core/evolution.ts).
+3. **Zero-Lock-In Four-Tier Local Agent Runtime** — Gracefully falls back across `CLI bridges (Claude Code / Codex / Antigravity) → local models (Ollama / LM Studio) → configured APIs → offline rule-based diagnostics`, backed by an isolated SQLite worker, `AbortSignal` cancellation, and tool budgets. See [runtime.ts](server/agent-core/runtime.ts) and [center-worker.ts](server/db/center-worker.ts).
+4. **Exam-Trap Actionable Single-File Labs** — Zero-CDN interactive simulations built around real exam pitfalls: Taylor cancellation warnings, polar bound sweeping with missing-`r` error comparison, draggable eigenvalue magnetic snapping, and disc-vs-shell selection quizzes. See [coursewares/](src/data/coursewares/) and [coursewareThemePatch.ts](src/utils/coursewareThemePatch.ts).
+5. **Open-File Sovereignty & Lossless Academic Round-Trip** — Stores notes directly as standard Obsidian-compatible `.md` files with lossless intra-word underscore encoding, LaTeX auto-repair, and math-boundary-safe truncation (never slicing inside `$...$`). See [markdownRichCodec.ts](src/utils/markdownRichCodec.ts) and [mathSanitizer.ts](src/utils/mathSanitizer.ts).
+
+**Reusable building blocks for other developers:** `learning-memory-core` (bi-temporal learner memory), `hitl-bayesian-coach` (rollback-safe strategy optimizer), `local-agent-runtime` (observable single-process runner with SQLite worker), and `exam-trap-lab-spec` (zero-CDN theme-patched interactive STEM labs).
 
 ## Study Center
 

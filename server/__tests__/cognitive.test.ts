@@ -336,4 +336,18 @@ test('五层记忆全链路、六角色混合协作、自我进化闭环与真�
   const memB = await (await req(tokenB, '/cognitive/memory')).json() as any
   assert.equal(memB.overview.episodes.length, 0)
   assert.equal(memB.overview.sessions.length, 0)
+
+  // 公式安全截断回归测试（绝不把 $\dfrac{\partial z}{\partial x}$ 截成断尾）
+  const { safeTruncateMathText } = await import('../agent-core/memory.js')
+  const sampleMath = '设函数 $z=z(x,y)$ 由 $z+\\ln z-\\int_y^x\\mathrm{e}^{-t^2}\\,\\mathrm{d}t=0$ 确定，则 $\\dfrac{\\partial z}{\\partial x}$ 等于多少？'
+  for (const maxLen of [40, 60, 90]) {
+    const cut = safeTruncateMathText(sampleMath, maxLen)
+    let dollarCount = 0
+    for (let i = 0; i < cut.length; i++) {
+      if (cut[i] === '\\') { i++; continue }
+      if (cut[i] === '$') dollarCount++
+    }
+    assert.equal(dollarCount % 2, 0, `maxLen=${maxLen} 截断后出现奇数个 $：${cut}`)
+    assert.equal(cut.includes('$\\dfrac{\\partial') && !cut.includes('\\partial x}$'), false, `不应残留断尾公式：${cut}`)
+  }
 })

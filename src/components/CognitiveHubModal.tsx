@@ -4,18 +4,13 @@ import { useNavigate } from 'react-router-dom'
 import {
   Activity,
   ArrowRight,
-  BookOpen,
   Brain,
   CheckCircle2,
   Compass,
-  Cpu,
-  Landmark,
   Layers,
   Loader2,
   RefreshCw,
   RotateCcw,
-  ScanSearch,
-  Sigma,
   Sparkles,
   TrendingUp,
   Users,
@@ -28,6 +23,33 @@ import {
   type MemoryOverview,
   type RoleCatalogItem,
 } from '../services/api'
+import {
+  MemoryArchitectureFlow,
+  MultiAgentConstellation,
+  StrategyEffectivenessChart,
+  SubjectCapabilityRadar,
+  TimeAllocationDiffBar,
+} from './viz/CognitiveVisuals'
+import { MarkdownRenderer } from './MarkdownRenderer'
+
+function cleanTruncatedMath(input?: string): string {
+  const s = String(input || '').replace(/\s+/g, ' ').trim()
+  if (!s) return ''
+  // 统计非转义单 $ 位置，跳过 $$ 块分隔符
+  const singleDollarPositions: number[] = []
+  for (let i = 0; i < s.length; i++) {
+    if (s[i] === '\\') { i++; continue }
+    if (s[i] === '$') {
+      if (s[i + 1] === '$') { i++; continue }
+      singleDollarPositions.push(i)
+    }
+  }
+  if (singleDollarPositions.length % 2 === 1) {
+    const lastOpen = singleDollarPositions[singleDollarPositions.length - 1]
+    return `${s.slice(0, lastOpen).replace(/[，,；;、：:\s]+$/, '')}…`
+  }
+  return s
+}
 
 export type CognitiveHubTab = 'memory' | 'team' | 'evolution'
 
@@ -65,15 +87,20 @@ const QUICK_SCENARIOS = [
   '针对近期反复出错题目开展深度复盘会诊',
 ]
 
-function renderRoleIcon(icon: string) {
-  switch (icon) {
-    case 'Sigma': return <Sigma className="w-4 h-4" />
-    case 'Cpu': return <Cpu className="w-4 h-4" />
-    case 'BookOpen': return <BookOpen className="w-4 h-4" />
-    case 'Landmark': return <Landmark className="w-4 h-4" />
-    case 'ScanSearch': return <ScanSearch className="w-4 h-4" />
-    default: return <Compass className="w-4 h-4" />
-  }
+const ROLE_QUICK_PROMPTS: Record<string, string> = {
+  head_coach: '全科近七天协同复盘，给出今日最优时间侧重',
+  math_tutor: '数学高数/线代近阶段高频失分点诊断与破局训练计划',
+  cs408_tutor: '408 数据结构/操作系统/计组/计网重点联动串讲与刷题路线',
+  english_tutor: '英语阅读长难句与词汇留存弱项突破方案',
+  politics_tutor: '政治马原辩证法与史纲选择题易混淆点速查',
+  review_analyst: '针对近期反复出错题目开展深度错因归因与变式复盘会诊',
+}
+
+const DOMAIN_ROUTES: Record<string, string> = {
+  cs_408: '/quiz?domain=cs_408',
+  math: '/quiz?domain=math',
+  english: '/english',
+  politics: '/politics',
 }
 
 export default function CognitiveHubModal({
@@ -85,7 +112,9 @@ export default function CognitiveHubModal({
   const navigate = useNavigate()
   const [tab, setTab] = useState<CognitiveHubTab>(initialTab)
   const [memory, setMemory] = useState<MemoryOverview | null>(null)
+  const [selectedMemoryLayer, setSelectedMemoryLayer] = useState<string>('all')
   const [roster, setRoster] = useState<RoleCatalogItem[]>([])
+  const [selectedRoleId, setSelectedRoleId] = useState<string>('head_coach')
   const [teamStats, setTeamStats] = useState<{ briefingCount: number; chatCount: number; totalInterventions: number; evaluatedCount: number } | null>(null)
   const [report, setReport] = useState<CollaborationReport | null>(null)
   const [evolution, setEvolution] = useState<EvolutionOverview | null>(null)
@@ -321,185 +350,174 @@ export default function CognitiveHubModal({
             </div>
           ) : tab === 'memory' && memory ? (
             <>
-              <div className="flex flex-wrap items-center justify-between gap-3">
-                <p className="text-xs text-slate-600 dark:text-zinc-400">
-                  全部五层记忆均按当前身份隔离存储于本机 SQLite 与 Obsidian Vault，支持离线查询。
-                </p>
-                <button
-                  type="button"
-                  disabled={busy}
-                  onClick={() => void handleConsolidate()}
-                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-indigo-600 text-white text-xs font-semibold hover:bg-indigo-700 disabled:opacity-50 cursor-pointer active:scale-[0.98] transition-all"
-                >
-                  {busy ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Sparkles className="w-3.5 h-3.5" />}
-                  <span>巩固语义记忆并刷新画像</span>
-                </button>
-              </div>
+              <MemoryArchitectureFlow
+                layers={memory.layers}
+                activeLayerId={selectedMemoryLayer === 'all' ? null : selectedMemoryLayer}
+                onSelectLayer={id => setSelectedMemoryLayer(prev => (prev === id ? 'all' : id))}
+                onConsolidate={() => void handleConsolidate()}
+                busy={busy}
+              />
 
-              {/* 五层状态总览卡片 */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
-                {memory.layers.map(layer => (
-                  <div
-                    key={layer.id}
-                    className="rounded-xl border border-slate-200/80 dark:border-white/10 bg-slate-50/70 dark:bg-white/[0.03] p-4 flex flex-col justify-between gap-2"
-                  >
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="text-xs font-bold truncate">{layer.name}</span>
-                      <span
-                        className={`text-[10px] px-1.5 py-0.5 rounded-full border font-semibold ${
-                          layer.status === 'active'
-                            ? 'bg-emerald-500/12 text-emerald-700 dark:text-emerald-300 border-emerald-500/25'
-                            : layer.status === 'ready'
-                              ? 'bg-indigo-500/12 text-indigo-700 dark:text-indigo-300 border-indigo-500/25'
-                              : 'bg-slate-500/10 text-slate-500 dark:text-zinc-400 border-slate-400/20'
-                        }`}
-                      >
-                        {layer.status === 'active' ? '活跃' : layer.status === 'ready' ? '就绪' : '待积累'}
-                      </span>
-                    </div>
-                    <div className="text-2xl font-extrabold tabular-nums tracking-tight text-slate-900 dark:text-white">
-                      {layer.count}
-                    </div>
-                    <p className="text-2xs text-slate-500 dark:text-zinc-400 leading-relaxed">
-                      {layer.subtitle}
-                    </p>
+              {/* L1 瞬时工作记忆摘要（仅在全层或选中 L1 时显示） */}
+              {(selectedMemoryLayer === 'all' || selectedMemoryLayer === 'working') && (
+                <section className="rounded-2xl border border-slate-200/80 dark:border-white/10 bg-white dark:bg-zinc-900/60 p-4 space-y-2">
+                  <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+                    <h3 className="font-bold flex items-center gap-2 text-slate-900 dark:text-zinc-50">
+                      <span className="px-1.5 py-0.5 rounded bg-indigo-500/12 text-indigo-700 dark:text-indigo-300 font-mono text-[10px]">L1</span>
+                      <span>工作记忆快照</span>
+                    </h3>
+                    <span className="text-[11px] text-slate-500 dark:text-zinc-400">
+                      主学科：{DOMAIN_NAMES[memory.working.primaryDomain] || memory.working.primaryDomain} · 意图：{memory.working.intent}
+                    </span>
                   </div>
-                ))}
-              </div>
-
-              {/* L5 长期学习画像 */}
-              <section className="rounded-2xl border border-slate-200/80 dark:border-white/10 p-5 space-y-4">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <h3 className="text-sm font-bold flex items-center gap-2">
-                    <Activity className="w-4 h-4 text-indigo-600 dark:text-indigo-400" />
-                    <span>L5 长期学习画像（v{memory.profile.version}）</span>
-                  </h3>
-                  <div className="flex flex-wrap items-center gap-2 text-2xs text-slate-500 dark:text-zinc-400">
-                    <span>近 7 天活跃 <strong className="tabular-nums text-slate-800 dark:text-zinc-100">{memory.profile.studyDays7d}</strong> 天</span>
-                    <span>·</span>
-                    <span>SM-2 留存 <strong className="tabular-nums text-slate-800 dark:text-zinc-100">{memory.profile.retentionRate !== null ? `${Math.round(memory.profile.retentionRate * 100)}%` : '待积累'}</strong></span>
-                    <span>·</span>
-                    <span>节奏：<strong className="text-slate-800 dark:text-zinc-100">{memory.profile.pacePreference === 'concise' ? '精炼' : memory.profile.pacePreference === 'detailed' ? '细化' : '均衡'}</strong></span>
+                  <div className="text-xs text-slate-600 dark:text-zinc-300 leading-relaxed">
+                    {memory.working.task ? (
+                      <MarkdownRenderer inline content={cleanTruncatedMath(memory.working.task)} />
+                    ) : (
+                      '当前暂无活跃任务，在对话或做题中自动装载上下文关键词与导师角色。'
+                    )}
                   </div>
-                </div>
-                <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-                  {(['cs_408', 'math', 'english', 'politics'] as const).map(dom => {
-                    const st = memory.profile.subjectStats[dom]
-                    return (
-                      <div key={dom} className="rounded-xl border border-slate-200/70 dark:border-white/10 p-3.5 bg-white dark:bg-zinc-800/50 space-y-1.5">
-                        <div className="text-xs font-bold text-slate-700 dark:text-zinc-200">{DOMAIN_NAMES[dom]}</div>
-                        <div className="text-xl font-extrabold tabular-nums text-indigo-700 dark:text-indigo-300">
-                          {st.accuracy !== null ? `${st.accuracy}%` : '待测'}
-                        </div>
-                        <div className="text-2xs text-slate-500 dark:text-zinc-400 tabular-nums">
-                          已练 {st.attempted} 题 · 待改 {st.activeErrors} 错
-                        </div>
-                      </div>
-                    )
-                  })}
-                </div>
-                {memory.profile.dominantErrorTypes.length > 0 && (
-                  <div className="flex flex-wrap items-center gap-2 text-2xs">
-                    <span className="text-slate-500 dark:text-zinc-400 font-semibold">高频错因分布：</span>
-                    {memory.profile.dominantErrorTypes.map(item => (
-                      <span
-                        key={item.type}
-                        className="px-2.5 py-1 rounded-full border border-rose-500/20 bg-rose-500/8 text-rose-700 dark:text-rose-300 font-semibold tabular-nums"
-                      >
-                        {item.type} · {item.count}
-                      </span>
-                    ))}
-                  </div>
-                )}
-              </section>
-
-              {/* L3 情景记忆与 L2 会话 / L4 语义 */}
-              <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-                <section className="rounded-2xl border border-slate-200/80 dark:border-white/10 p-5 space-y-3">
-                  <h3 className="text-sm font-bold">L3 近期情景事件</h3>
-                  {memory.episodes.length === 0 ? (
-                    <p className="text-xs text-slate-500 dark:text-zinc-400 py-6 text-center">
-                      暂无情景记忆，完成一次刷题交卷或 AI 辅导后自动记录。
-                    </p>
-                  ) : (
-                    <div className="space-y-2 max-h-64 overflow-y-auto pr-1">
-                      {memory.episodes.slice(0, 10).map(ep => {
-                        const badge = OUTCOME_BADGES[ep.outcome] || OUTCOME_BADGES.neutral
-                        return (
-                          <div key={ep.id} className="rounded-xl border border-slate-200/70 dark:border-white/10 p-3 space-y-1">
-                            <div className="flex items-center justify-between gap-2 text-2xs">
-                              <span className="font-bold text-slate-800 dark:text-zinc-100 truncate">
-                                {ep.subject} · {ep.topic}
-                              </span>
-                              <span className={`px-1.5 py-0.5 rounded-full border font-semibold shrink-0 ${badge.cls}`}>
-                                {badge.label}
-                              </span>
-                            </div>
-                            <p className="text-xs text-slate-600 dark:text-zinc-300 leading-relaxed">{ep.summary}</p>
-                          </div>
-                        )
-                      })}
+                  {memory.working.keywords.length > 0 && (
+                    <div className="flex flex-wrap gap-1.5 pt-0.5">
+                      {memory.working.keywords.slice(0, 8).map(kw => (
+                        <span key={kw} className="px-2 py-0.5 rounded-full text-[10px] font-medium bg-slate-100 dark:bg-white/10 text-slate-700 dark:text-zinc-300">
+                          #{kw}
+                        </span>
+                      ))}
                     </div>
                   )}
                 </section>
+              )}
 
-                <section className="rounded-2xl border border-slate-200/80 dark:border-white/10 p-5 space-y-3">
-                  <h3 className="text-sm font-bold">L2 会话记忆与 L4 语义事实</h3>
-                  <div className="space-y-2 max-h-64 overflow-y-auto pr-1">
-                    {memory.sessions.slice(0, 4).map(s => (
-                      <div key={s.sessionId} className="rounded-xl border border-slate-200/70 dark:border-white/10 p-3 space-y-1">
-                        <div className="flex items-center justify-between gap-2 text-2xs">
-                          <span className="font-bold text-indigo-700 dark:text-indigo-300">会话记忆 · {s.turnCount} 轮</span>
-                          <span className="text-slate-400 font-mono">{s.topics.slice(0, 3).join(' / ') || '通用'}</span>
+              {/* L5 长期学习画像（四科能力雷达 + SM-2 留存仪表） */}
+              {(selectedMemoryLayer === 'all' || selectedMemoryLayer === 'profile') && (
+                <SubjectCapabilityRadar
+                  profile={memory.profile}
+                  onNavigateDomain={domain => {
+                    onClose()
+                    navigate(DOMAIN_ROUTES[domain] || '/quiz')
+                  }}
+                />
+              )}
+
+              {/* L3 情景记忆与 L2 会话 / L4 语义 */}
+              {(selectedMemoryLayer === 'all' ||
+                selectedMemoryLayer === 'episodic' ||
+                selectedMemoryLayer === 'session' ||
+                selectedMemoryLayer === 'semantic') && (
+                <div className={`grid grid-cols-1 gap-4 ${selectedMemoryLayer === 'all' ? 'lg:grid-cols-2' : ''}`}>
+                  {(selectedMemoryLayer === 'all' || selectedMemoryLayer === 'episodic') && (
+                    <section className="rounded-2xl border border-slate-200/80 dark:border-white/10 p-5 space-y-3">
+                      <h3 className="text-sm font-bold flex items-center gap-2">
+                        <span className="px-1.5 py-0.5 rounded bg-emerald-500/12 text-emerald-700 dark:text-emerald-300 font-mono text-[10px]">L3</span>
+                        <span>近期情景事件</span>
+                      </h3>
+                      {memory.episodes.length === 0 ? (
+                        <p className="text-xs text-slate-500 dark:text-zinc-400 py-6 text-center">
+                          暂无情景记忆，完成一次刷题交卷或 AI 辅导后自动记录。
+                        </p>
+                      ) : (
+                        <div className="space-y-2 max-h-64 overflow-y-auto pr-1">
+                          {memory.episodes.slice(0, 12).map(ep => {
+                            const badge = OUTCOME_BADGES[ep.outcome] || OUTCOME_BADGES.neutral
+                            return (
+                              <div key={ep.id} className="rounded-xl border border-slate-200/70 dark:border-white/10 p-3 space-y-1">
+                                <div className="flex items-center justify-between gap-2 text-2xs">
+                                  <span className="font-bold text-slate-800 dark:text-zinc-100 truncate">
+                                    {ep.subject} · {ep.topic}
+                                  </span>
+                                  <span className={`px-1.5 py-0.5 rounded-full border font-semibold shrink-0 ${badge.cls}`}>
+                                    {badge.label}
+                                  </span>
+                                </div>
+                                <div className="text-xs text-slate-600 dark:text-zinc-300 leading-relaxed">
+                                  <MarkdownRenderer inline content={cleanTruncatedMath(ep.summary)} />
+                                </div>
+                              </div>
+                            )
+                          })}
                         </div>
-                        <p className="text-xs text-slate-600 dark:text-zinc-300 leading-relaxed line-clamp-2">{s.summary}</p>
+                      )}
+                    </section>
+                  )}
+
+                  {(selectedMemoryLayer === 'all' ||
+                    selectedMemoryLayer === 'session' ||
+                    selectedMemoryLayer === 'semantic') && (
+                    <section className="rounded-2xl border border-slate-200/80 dark:border-white/10 p-5 space-y-3">
+                      <h3 className="text-sm font-bold flex items-center gap-2">
+                        <span className="px-1.5 py-0.5 rounded bg-amber-500/12 text-amber-700 dark:text-amber-300 font-mono text-[10px]">
+                          {selectedMemoryLayer === 'session' ? 'L2' : selectedMemoryLayer === 'semantic' ? 'L4' : 'L2/L4'}
+                        </span>
+                        <span>
+                          {selectedMemoryLayer === 'session'
+                            ? '会话记忆压缩摘要'
+                            : selectedMemoryLayer === 'semantic'
+                              ? '双时序语义事实与薄弱节点'
+                              : '会话记忆与语义事实'}
+                        </span>
+                      </h3>
+                      <div className="space-y-2 max-h-64 overflow-y-auto pr-1">
+                        {(selectedMemoryLayer === 'all' || selectedMemoryLayer === 'session') &&
+                          memory.sessions.slice(0, 6).map(s => (
+                            <div key={s.sessionId} className="rounded-xl border border-slate-200/70 dark:border-white/10 p-3 space-y-1">
+                              <div className="flex items-center justify-between gap-2 text-2xs">
+                                <span className="font-bold text-indigo-700 dark:text-indigo-300">会话记忆 · {s.turnCount} 轮</span>
+                                <span className="text-slate-400 font-mono">{s.topics.slice(0, 3).join(' / ') || '通用'}</span>
+                              </div>
+                              <div className="text-xs text-slate-600 dark:text-zinc-300 leading-relaxed line-clamp-2">
+                                <MarkdownRenderer inline content={cleanTruncatedMath(s.summary)} />
+                              </div>
+                            </div>
+                          ))}
+                        {(selectedMemoryLayer === 'all' || selectedMemoryLayer === 'semantic') &&
+                          memory.semantic.activeFacts.slice(0, 6).map(f => (
+                            <div key={f.id} className="rounded-xl border border-amber-500/20 bg-amber-500/5 p-3 space-y-0.5">
+                              <div className="text-2xs font-bold text-amber-700 dark:text-amber-300">
+                                语义事实 · {f.subject}（自 {f.validFrom}）
+                              </div>
+                              <div className="text-xs text-slate-700 dark:text-zinc-200 leading-relaxed">
+                                <MarkdownRenderer inline content={cleanTruncatedMath(f.statement)} />
+                              </div>
+                            </div>
+                          ))}
+                        {(selectedMemoryLayer === 'all' || selectedMemoryLayer === 'semantic') &&
+                          memory.semantic.weakMasteryNodes.slice(0, 4).map(n => (
+                            <div key={n.syllabusId} className="rounded-xl border border-rose-500/20 bg-rose-500/5 p-3 flex items-center justify-between gap-2 text-xs">
+                              <span className="font-semibold truncate">{n.subject} · {n.topic}</span>
+                              <span className="tabular-nums text-rose-700 dark:text-rose-300 font-bold shrink-0">{n.score} 分</span>
+                            </div>
+                          ))}
+                        {memory.sessions.length === 0 &&
+                          memory.semantic.activeFacts.length === 0 &&
+                          memory.semantic.weakMasteryNodes.length === 0 && (
+                            <p className="text-xs text-slate-500 dark:text-zinc-400 py-6 text-center">
+                              尚无压缩会话或双时序语义事实，随对话与错题演进自动沉淀。
+                            </p>
+                          )}
                       </div>
-                    ))}
-                    {memory.semantic.activeFacts.slice(0, 4).map(f => (
-                      <div key={f.id} className="rounded-xl border border-amber-500/20 bg-amber-500/5 p-3 space-y-0.5">
-                        <div className="text-2xs font-bold text-amber-700 dark:text-amber-300">
-                          语义事实 · {f.subject}（自 {f.validFrom}）
-                        </div>
-                        <p className="text-xs text-slate-700 dark:text-zinc-200">{f.statement}</p>
-                      </div>
-                    ))}
-                    {memory.sessions.length === 0 && memory.semantic.activeFacts.length === 0 && memory.semantic.weakMasteryNodes.length === 0 && (
-                      <p className="text-xs text-slate-500 dark:text-zinc-400 py-6 text-center">
-                        尚无压缩会话或双时序语义事实，随对话与错题演进自动沉淀。
-                      </p>
-                    )}
-                    {memory.semantic.weakMasteryNodes.slice(0, 3).map(n => (
-                      <div key={n.syllabusId} className="rounded-xl border border-rose-500/20 bg-rose-500/5 p-3 flex items-center justify-between gap-2 text-xs">
-                        <span className="font-semibold truncate">{n.subject} · {n.topic}</span>
-                        <span className="tabular-nums text-rose-700 dark:text-rose-300 font-bold shrink-0">{n.score} 分</span>
-                      </div>
-                    ))}
-                  </div>
-                </section>
-              </div>
+                    </section>
+                  )}
+                </div>
+              )}
             </>
           ) : tab === 'team' ? (
             <>
-              {/* 六角色花名册 */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
-                {roster.map(member => (
-                  <div
-                    key={member.id}
-                    className="rounded-xl border border-slate-200/80 dark:border-white/10 bg-slate-50/70 dark:bg-white/[0.03] p-4 space-y-2"
-                  >
-                    <div className="flex items-center gap-2.5">
-                      <div className="w-8 h-8 rounded-lg bg-indigo-600/12 text-indigo-700 dark:text-indigo-300 border border-indigo-500/20 flex items-center justify-center shrink-0">
-                        {renderRoleIcon(member.icon)}
-                      </div>
-                      <div className="min-w-0">
-                        <div className="text-xs font-bold truncate">{member.name}</div>
-                        <div className="text-2xs text-slate-500 dark:text-zinc-400 truncate">{member.title}</div>
-                      </div>
-                    </div>
-                    <p className="text-2xs text-slate-600 dark:text-zinc-300 leading-relaxed">{member.focus}</p>
-                  </div>
-                ))}
-              </div>
+              <MultiAgentConstellation
+                roster={roster}
+                selectedRoleId={selectedRoleId}
+                activeContributionRoles={report?.contributions.map(c => c.role)}
+                contributionModes={
+                  report
+                    ? Object.fromEntries(report.contributions.map(c => [c.role, c.mode]))
+                    : undefined
+                }
+                onSelectRole={role => {
+                  setSelectedRoleId(role.id)
+                  const nextPrompt = ROLE_QUICK_PROMPTS[role.id]
+                  if (nextPrompt) setTeamPrompt(nextPrompt)
+                }}
+              />
 
               {teamStats && (
                 <div className="flex flex-wrap items-center gap-3 text-2xs text-slate-500 dark:text-zinc-400 px-1">
@@ -566,7 +584,9 @@ export default function CognitiveHubModal({
                         当前策略：{report.plan.strategyLabel}
                       </span>
                     </div>
-                    <p className="text-xs text-slate-700 dark:text-zinc-200 leading-relaxed">{report.synthesis}</p>
+                    <div className="text-xs text-slate-700 dark:text-zinc-200 leading-relaxed">
+                      <MarkdownRenderer inline content={cleanTruncatedMath(report.synthesis)} />
+                    </div>
                   </div>
 
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
@@ -581,10 +601,16 @@ export default function CognitiveHubModal({
                             {item.mode === 'llm' ? '模型协同' : '规则诊断'}
                           </span>
                         </div>
-                        <p className="text-xs text-slate-700 dark:text-zinc-300 leading-relaxed">{item.content}</p>
+                        <div className="text-xs text-slate-700 dark:text-zinc-300 leading-relaxed">
+                          <MarkdownRenderer inline content={cleanTruncatedMath(item.content)} />
+                        </div>
                         {item.checkpoints && item.checkpoints.length > 0 && (
                           <ul className="pt-1 space-y-1 text-2xs text-slate-500 dark:text-zinc-400 list-disc list-inside">
-                            {item.checkpoints.map((cp, i) => <li key={i}>{cp}</li>)}
+                            {item.checkpoints.map((cp, i) => (
+                              <li key={i}>
+                                <MarkdownRenderer inline content={cleanTruncatedMath(cp)} />
+                              </li>
+                            ))}
                           </ul>
                         )}
                       </article>
@@ -651,9 +677,6 @@ export default function CognitiveHubModal({
                                 </span>
                                 <span className="text-xs font-bold">{prop.triggerReason}</span>
                               </div>
-                              <div className="text-2xs text-slate-500 dark:text-zinc-400 tabular-nums">
-                                建议时长配比：408 {prop.recommendedSubjectMinutes.cs_408}m · 数学 {prop.recommendedSubjectMinutes.math}m · 英语 {prop.recommendedSubjectMinutes.english}m · 政治 {prop.recommendedSubjectMinutes.politics}m（共 {prop.recommendedDailyHours}h）
-                              </div>
                             </div>
                             <div className="flex items-center gap-1.5 shrink-0">
                               {prop.status === 'pending' && (
@@ -689,6 +712,12 @@ export default function CognitiveHubModal({
                               )}
                             </div>
                           </div>
+                          <div className="rounded-xl border border-slate-200/70 dark:border-white/10 bg-slate-50/70 dark:bg-white/[0.03] p-3">
+                            <TimeAllocationDiffBar
+                              minutes={prop.recommendedSubjectMinutes}
+                              dailyHours={prop.recommendedDailyHours}
+                            />
+                          </div>
                           {prop.taskDiffs.length > 0 && (
                             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
                               {prop.taskDiffs.map(td => (
@@ -710,41 +739,13 @@ export default function CognitiveHubModal({
                 )}
               </section>
 
-              {/* 策略效果评估表 */}
+              {/* 策略效果评估可视化排行 */}
               <section className="rounded-2xl border border-slate-200/80 dark:border-white/10 p-5 space-y-3">
                 <h3 className="text-sm font-bold">教学策略效果矩阵（贝叶斯平滑评分）</h3>
-                {evolution.stats.length === 0 ? (
-                  <p className="text-xs text-slate-500 dark:text-zinc-400 py-4 text-center">
-                    暂无已结算策略样本。随 AI 辅导 + 后续刷题交卷自动沉淀量化分数。
-                  </p>
-                ) : (
-                  <div className="overflow-x-auto">
-                    <table className="w-full text-xs border-collapse">
-                      <thead>
-                        <tr className="border-b border-slate-200 dark:border-white/10 text-left text-slate-500 dark:text-zinc-400">
-                          <th className="py-2 pr-3 font-semibold">学科</th>
-                          <th className="py-2 pr-3 font-semibold">策略</th>
-                          <th className="py-2 pr-3 font-semibold text-right">样本</th>
-                          <th className="py-2 pr-3 font-semibold text-right">转正率</th>
-                          <th className="py-2 pr-3 font-semibold text-right">效果分</th>
-                          <th className="py-2 font-semibold text-right">置信度</th>
-                        </tr>
-                      </thead>
-                      <tbody className="divide-y divide-slate-100 dark:divide-white/5 tabular-nums">
-                        {evolution.stats.map(row => (
-                          <tr key={`${row.domain}-${row.strategy}`}>
-                            <td className="py-2 pr-3 font-medium">{DOMAIN_NAMES[row.domain] || row.domain}</td>
-                            <td className="py-2 pr-3">{strategyNameMap.get(row.strategy) || row.strategy}</td>
-                            <td className="py-2 pr-3 text-right">{row.successes}/{row.trials}</td>
-                            <td className="py-2 pr-3 text-right">{Math.round(row.recoveryRate * 100)}%</td>
-                            <td className="py-2 pr-3 text-right font-bold text-indigo-700 dark:text-indigo-300">{row.effectivenessScore}</td>
-                            <td className="py-2 text-right">{Math.round(row.confidence * 100)}%</td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  </div>
-                )}
+                <StrategyEffectivenessChart
+                  stats={evolution.stats}
+                  strategyNameMap={strategyNameMap}
+                />
               </section>
             </>
           ) : null}
