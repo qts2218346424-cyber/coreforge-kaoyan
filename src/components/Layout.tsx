@@ -1,3 +1,4 @@
+import AgentCenter from './layout/AgentCenter'
 import { useEffect, useState, useRef, useCallback, lazy, Suspense, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { Link, NavLink, useLocation, useNavigate, useNavigationType } from 'react-router-dom'
@@ -1228,6 +1229,7 @@ export default function Layout({ children }: LayoutProps) {
               </button>
             )}
 
+            {isPhone && (user || isLocalMode) && <AgentCenter key={user?.id ?? "local"} />}
             {user && (
               <div className="relative shrink-0">
                 <button
@@ -1725,6 +1727,7 @@ export default function Layout({ children }: LayoutProps) {
               </button>
             )}
 
+            {!isPhone && (user || isLocalMode) && <AgentCenter key={user?.id ?? "local"} />}
             {user && (
               <div
                 ref={userMenuRef}

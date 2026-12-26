@@ -598,6 +598,7 @@ export async function* runLocalAgent(options: LocalAgentRunOptions): AsyncGenera
       }
     }
 
+    if (options.signal?.aborted) return
     let child: ChildProcessWithoutNullStreams
     try {
       child = spawn(built.executable, built.args, {

@@ -581,6 +581,16 @@ class CoreForgeDatabase {
     } catch {}
 
     this.db.exec(`
+      CREATE TABLE IF NOT EXISTS agent_runs (
+        user_id TEXT NOT NULL, id TEXT NOT NULL, ended INTEGER NOT NULL, summary TEXT NOT NULL,
+        PRIMARY KEY(user_id, id)
+      );
+      CREATE INDEX IF NOT EXISTS idx_agent_runs_owner ON agent_runs(user_id, ended DESC);
+      CREATE TABLE IF NOT EXISTS coach_marks (
+        user_id TEXT NOT NULL, kind TEXT NOT NULL, day TEXT NOT NULL, action TEXT NOT NULL, until_ms INTEGER NOT NULL,
+        PRIMARY KEY(user_id, kind)
+      );
+      CREATE INDEX IF NOT EXISTS idx_quiz_user_created ON quiz_records(user_id, created_at DESC);
       CREATE INDEX IF NOT EXISTS idx_quiz_user ON quiz_records(user_id);
       CREATE INDEX IF NOT EXISTS idx_err_user ON error_questions(user_id);
       CREATE INDEX IF NOT EXISTS idx_sm2_user ON sm2_flashcards(user_id);
@@ -1285,6 +1295,8 @@ class CoreForgeDatabase {
     if (!this.db) return
     this.runInTransaction(() => {
       this.db!.prepare('DELETE FROM sessions WHERE user_id = ?').run(id)
+      this.db!.prepare('DELETE FROM agent_runs WHERE user_id = ?').run(id)
+      this.db!.prepare('DELETE FROM coach_marks WHERE user_id = ?').run(id)
       this.db!.prepare('DELETE FROM users WHERE id = ?').run(id)
     })
   }

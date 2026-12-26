@@ -1796,6 +1796,7 @@ export default function Quiz({ lockedDomain }: QuizProps = {}) {
       })
       if (resp.ok) {
         const data = await resp.json()
+        window.dispatchEvent(new Event('coach-quiz-saved'))
         setResult((prev) => {
           const updated = prev ? { ...prev, summaryPath: data.summaryPath || '' } : prev
           if (updated) {

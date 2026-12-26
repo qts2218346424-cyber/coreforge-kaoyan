@@ -1,3 +1,4 @@
+import { withAgent } from '../agent-core/http.js'
 import { Router } from 'express'
 import fs from 'fs'
 import path from 'path'
@@ -401,7 +402,8 @@ function buildSystemPrompt(relevantNotes: VaultNote[], totalNotes: number): stri
   return prompt
 }
 
-aiRouter.post('/chat', async (req, res) => {
+aiRouter.post('/chat', withAgent('chat', async (req, res, run) => {
+  run.stage('retrieving')
   const { message, history, model: reqModel, mode } = req.body as { message: string; history?: ChatMessage[]; model?: string; mode?: string }
   if (!message) {
     res.status(400).json({ error: 'Missing message' })
@@ -457,13 +459,17 @@ aiRouter.post('/chat', async (req, res) => {
     }
     messages.push({ role: 'user', content: message })
 
+    run.stage('reasoning')
     const response = await aiTarget.client.messages.create({
+      signal: run.signal,
       model: aiTarget.model,
       max_tokens: 1024,
       system: systemPrompt,
       messages,
     })
 
+    if (run.signal.aborted) return
+    run.stage('answering')
     const reply =
       response.content[0].type === 'text'
         ? response.content[0].text
@@ -471,6 +477,8 @@ aiRouter.post('/chat', async (req, res) => {
 
     res.json({ reply, citedNotes, timestamp: new Date().toISOString() })
   } catch (err: any) {
+    if (run.signal.aborted) return
+    run.observe('error')
     console.error('AI API error:', err.message)
     let reply = '抱歉，AI 服务暂时不可用。'
     if (citedNotes.length > 0) {
@@ -481,11 +489,12 @@ aiRouter.post('/chat', async (req, res) => {
     }
     res.json({ reply, citedNotes, timestamp: new Date().toISOString() })
   }
-})
+}))
 
 // ===== Agent Chat (SSE Streaming) =====
 
-aiRouter.post('/agent/chat', requireAuth, async (req, res) => {
+aiRouter.post('/agent/chat', requireAuth, withAgent('agent', async (req, res, run) => {
+  run.stage('retrieving')
   const { message, history, model: reqModel, mode, agentPrompt, agentName } = req.body as {
     message: string
     history?: { role: 'user' | 'assistant'; content: string }[]
@@ -523,15 +532,9 @@ aiRouter.post('/agent/chat', requireAuth, async (req, res) => {
   res.setHeader('Connection', 'keep-alive')
   res.flushHeaders()
 
-  const abortController = new AbortController()
-  const onClientClose = () => {
-    if (!res.writableEnded) {
-      abortController.abort()
-    }
-  }
-  res.on('close', onClientClose)
-
+  run.stage('reasoning')
   const sendEvent = (event: AgentEvent) => {
+    run.observe(event.type)
     if (!res.writableEnded) {
       res.write(`data: ${JSON.stringify(event)}\n\n`)
     }
@@ -564,22 +567,20 @@ aiRouter.post('/agent/chat', requireAuth, async (req, res) => {
       messages,
       userVaultPath,
       agentMemoryPrompt,
-      { signal: abortController.signal },
+      { signal: run.signal, toolBudget: run.tools },
     )) {
-      if (abortController.signal.aborted) break
+      if (run.signal.aborted) break
       sendEvent(event)
       if (event.type === 'error') break
     }
   } catch (err: any) {
-    if (!abortController.signal.aborted) {
+    if (!run.signal.aborted) {
       sendEvent({ type: 'error', content: err.message })
     }
-  } finally {
-    res.off('close', onClientClose)
   }
 
-  res.end()
-})
+  if (!res.writableEnded) res.end()
+}))
 
 // ===== Research (自动知识探索) =====
 

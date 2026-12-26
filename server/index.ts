@@ -10,6 +10,9 @@ import {
   initScheduler,
   __dirname,
 } from './context.js'
+import { agentCenterRouter } from './routes/agent-center.js'
+import { runtime } from './agent-core/http.js'
+import { centerDb } from './db/center.js'
 import { systemRouter } from './routes/system.js'
 import { localAgentsRouter } from './routes/local-agents.js'
 import { mediaRouter } from './routes/media.js'
@@ -146,6 +149,7 @@ app.use('/api/workflow', readOnlyGuard)
 app.use('/api/fold', readOnlyGuard)
 app.use('/api/schedule', readOnlyGuard)
 
+app.use('/api', agentCenterRouter)
 app.use('/api', systemRouter)
 app.use('/api', localAgentsRouter)
 app.use('/api', mediaRouter)
@@ -213,9 +217,8 @@ export function startServer(port?: number) {
 
     const gracefulShutdown = () => {
       stopWatcher()
-      httpServer.close(() => {
-        process.exit(0)
-      })
+      const closed = new Promise<void>(resolve => httpServer.close(() => resolve()))
+      void Promise.all([closed, runtime.shutdown()]).then(() => centerDb.close()).then(() => process.exit(0))
       setTimeout(() => process.exit(0), 5000).unref()
     }
     process.once('SIGINT', gracefulShutdown)

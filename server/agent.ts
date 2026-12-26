@@ -1,3 +1,4 @@
+import { ToolBudget } from './agent-core/runtime.js'
 import fs from 'node:fs'
 import path from 'node:path'
 import Anthropic from '@anthropic-ai/sdk'
@@ -651,6 +652,7 @@ export async function* runAgentLoop(
   options?: {
     reasoningEffort?: 'low' | 'medium' | 'high' | 'xhigh' | 'none'
     signal?: AbortSignal
+    toolBudget?: ToolBudget
     mentorContext?: MentorExecutionContext
   },
 ): AsyncGenerator<AgentEvent> {
@@ -675,6 +677,8 @@ ${memoryDigest ? `\n【考生时序长期记忆档案（按活跃度排序，自
     input_schema: t.input_schema,
   }))
 
+  const budget = options?.toolBudget ?? new ToolBudget()
+  const allowed = new Set(tools.map(tool => tool.name))
   let conversationMessages = [...messages]
   const maxIterations = 12 // Allow multi-step research without allowing unbounded loops
   let lastToolSignature = ''
@@ -881,7 +885,10 @@ ${memoryDigest ? `\n【考生时序长期记忆档案（按活跃度排序，自
         yield { type: 'status', content: `🔍 正在调用工具「${call.name}」探索知识库...` }
         yield { type: 'tool_call', tool: call.name, input: call.input }
 
-        const result = executeTool(call.name, call.input, vaultPath, options?.mentorContext)
+        const decision = budget.invoke(call.name, allowed, options?.signal,
+          () => executeTool(call.name, call.input, vaultPath, options?.mentorContext))
+        if (options?.signal?.aborted) return
+        const result = decision.ok ? decision.value : { output: decision.reason, success: false }
         yield { type: 'tool_result', tool: call.name, output: result.output, success: result.success }
         yield { type: 'status', content: `⚡ 工具「${call.name}」已执行完毕，正在整合思考...` }
 
@@ -905,10 +912,12 @@ ${memoryDigest ? `\n【考生时序长期记忆档案（按活跃度排序，自
 
     } catch (err: any) {
       // If tool use is not supported by this model, fall back to text-based approach
+      if (options?.signal?.aborted) return
       if (err.message?.includes('tool') || err.message?.includes('tools')) {
         // Retry without tools
         try {
           const fallbackResponse = await anthropic.messages.create({
+            signal: options?.signal,
             model,
             max_tokens: 8192,
             system: systemPrompt + '\n\n注意：工具调用不可用，请直接基于你的知识回答用户的问题。如果用户需要操作文件，请给出具体的操作建议。',

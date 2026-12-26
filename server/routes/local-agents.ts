@@ -1,3 +1,4 @@
+import { withAgent } from '../agent-core/http.js'
 import { Router } from 'express'
 import fs from 'fs'
 import path from 'path'
@@ -660,7 +661,8 @@ localAgentsRouter.post('/local-agents/sync-skills', async (req, res) => {
   }
 })
 
-localAgentsRouter.post('/local-agents/chat', async (req, res) => {
+localAgentsRouter.post('/local-agents/chat', withAgent('tutor', async (req, res, run) => {
+  run.stage('retrieving')
   // 修复：deductInfo / hasProducedContent 此前未声明或声明在 try 块内部，
   // 一旦进入异常 / finally 分支就会抛出 ReferenceError，导致 SSE 流无法正常结束、前端一直转圈。
   // 现行计费为「生成 ≥20 字后才扣费」，因此预扣信息默认为空，仅在产出内容后标记 hasProducedContent。
@@ -880,6 +882,7 @@ localAgentsRouter.post('/local-agents/chat', async (req, res) => {
   }
 
   const emitRawEvent = (event: any) => {
+    run.observe(event.type)
     if (!res.writableEnded && !res.destroyed) {
       try {
         res.write(`data: ${JSON.stringify(event)}\n\n`)
@@ -919,7 +922,7 @@ localAgentsRouter.post('/local-agents/chat', async (req, res) => {
   let hasFinalizedMentorLearning = false
   const finalizeMentorLearning = () => {
     if (hasFinalizedMentorLearning) return
-    if (!hasProducedContent || hasStreamError || abortController.signal.aborted) return
+    if (!hasProducedContent || hasStreamError || run.signal.aborted) return
     if (!mentorScope) return
     hasFinalizedMentorLearning = true
     try {
@@ -937,6 +940,7 @@ localAgentsRouter.post('/local-agents/chat', async (req, res) => {
   }
 
   const sendEvent = (event: any) => {
+    if (run.signal.aborted) return
     if (event?.type === 'text' && typeof event.content === 'string' && event.content.trim().length > 0) {
       hasProducedContent = true
       if (assistantResponseBuffer.length < 4000) {
@@ -976,18 +980,8 @@ localAgentsRouter.post('/local-agents/chat', async (req, res) => {
     })
   }
 
-  const abortController = new AbortController()
-  const abortRun = () => {
-    if (abortController.signal.aborted) return
-    abortController.abort()
-    safeRefundPointsIfNeeded('连接被中止')
-  }
-  req.on('aborted', abortRun)
-  res.on('close', () => {
-    if (!res.writableEnded) {
-      abortRun()
-    }
-  })
+  run.stage('reasoning')
+  const loopOptions = { signal: run.signal, toolBudget: run.tools, mentorContext: mentorLoopContext }
 
   // 构造标准多轮对话消息列表（用于云端模型与本地推理服务）
   const conversationMessages: Array<{ role: 'user' | 'assistant'; content: any }> = []
@@ -1062,7 +1056,7 @@ localAgentsRouter.post('/local-agents/chat', async (req, res) => {
         conversationMessages,
         userVaultPath,
         localAgentPrompt,
-        { mentorContext: mentorLoopContext }
+        loopOptions
       )) {
         sendEvent(event)
         if (event.type === 'error') break
@@ -1156,7 +1150,7 @@ localAgentsRouter.post('/local-agents/chat', async (req, res) => {
         antigravityPrompt,
         {
           reasoningEffort: usingBridge ? resolvedEffort : undefined,
-          mentorContext: mentorLoopContext,
+          ...loopOptions,
         }
       )) {
         if (event.type === 'error') {
@@ -1169,7 +1163,7 @@ localAgentsRouter.post('/local-agents/chat', async (req, res) => {
       loopErrMsg = primaryErr?.message || '网络连接超时'
     }
 
-    if (loopErrMsg && !hasProducedContent && !abortController.signal.aborted) {
+    if (loopErrMsg && !hasProducedContent && !run.signal.aborted) {
       console.warn('[Antigravity Primary Failed, trying fallback]:', loopErrMsg)
       const fallbackTarget = getAiClientForModel()
       const fbModel = fallbackTarget?.endpoint?.defaultModel || fallbackTarget?.endpoint?.models?.[0] || fallbackTarget?.model
@@ -1180,7 +1174,7 @@ localAgentsRouter.post('/local-agents/chat', async (req, res) => {
           images: body.images,
           model: fbModel,
           baseURL: fallbackTarget.endpoint?.baseURL || config.ai?.baseURL,
-          signal: abortController.signal,
+          signal: run.signal,
           sendStatus: msg => sendEvent({ type: 'status', content: msg }),
           allowBridgeOcr: !usingBridge,
         })
@@ -1196,7 +1190,7 @@ localAgentsRouter.post('/local-agents/chat', async (req, res) => {
               preparedFb.messages,
               userVaultPath,
               antigravityPrompt,
-              { mentorContext: mentorLoopContext }
+              loopOptions
             )) {
               if (fbEvent.type === 'error') {
                 loopErrMsg = fbEvent.content || '备用通道响应异常'
@@ -1211,7 +1205,7 @@ localAgentsRouter.post('/local-agents/chat', async (req, res) => {
       }
     }
 
-    if (loopErrMsg && !abortController.signal.aborted) {
+    if (loopErrMsg && !run.signal.aborted) {
       handleRunFailure(`Antigravity 智能体运行异常: ${loopErrMsg}`)
     }
     if (!hasSettledDeduction && req.user) {
@@ -1238,10 +1232,11 @@ localAgentsRouter.post('/local-agents/chat', async (req, res) => {
     }
 
     let cliProducedText = false
+    if (run.signal.aborted) return
     if (hasLocalCli) {
       const cliAbort = new AbortController()
       const syncParentAbort = () => cliAbort.abort()
-      abortController.signal.addEventListener('abort', syncParentAbort, { once: true })
+      run.signal.addEventListener('abort', syncParentAbort, { once: true })
       // 12 秒无首字响应则快速熔断并无缝切换至云端双核 AgentLoop
       const firstTokenTimer = setTimeout(() => {
         if (!cliProducedText) cliAbort.abort()
@@ -1276,10 +1271,10 @@ localAgentsRouter.post('/local-agents/chat', async (req, res) => {
         console.warn('[Codex CLI fallback to AgentLoop]:', err?.message)
       } finally {
         clearTimeout(firstTokenTimer)
-        abortController.signal.removeEventListener('abort', syncParentAbort)
+        run.signal.removeEventListener('abort', syncParentAbort)
       }
 
-      if (abortController.signal.aborted || cliProducedText) {
+      if (run.signal.aborted || cliProducedText) {
         finalizeMentorLearning()
         res.end()
         return
@@ -1303,7 +1298,7 @@ localAgentsRouter.post('/local-agents/chat', async (req, res) => {
       images: body.images,
       model,
       baseURL: aiTarget.endpoint?.baseURL || config.ai?.baseURL,
-      signal: abortController.signal,
+      signal: run.signal,
       sendStatus: msg => sendEvent({ type: 'status', content: msg }),
     })
     if (!preparedCodex.ok) {
@@ -1327,7 +1322,7 @@ localAgentsRouter.post('/local-agents/chat', async (req, res) => {
         preparedCodex.messages,
         userVaultPath,
         codexPrompt,
-        { mentorContext: mentorLoopContext }
+        loopOptions
       )) {
         if (event.type === 'error') {
           codexErr = event.content || '响应异常'
@@ -1338,7 +1333,7 @@ localAgentsRouter.post('/local-agents/chat', async (req, res) => {
     } catch (error: any) {
       codexErr = error?.message || '未知错误'
     }
-    if (codexErr && !abortController.signal.aborted) {
+    if (codexErr && !run.signal.aborted) {
       handleRunFailure(`Codex 智能体运行异常: ${codexErr}`)
     }
     if (!hasSettledDeduction && req.user) {
@@ -1370,7 +1365,7 @@ localAgentsRouter.post('/local-agents/chat', async (req, res) => {
       images: body.images,
       model,
       baseURL: aiTarget.endpoint?.baseURL || config.ai?.baseURL,
-      signal: abortController.signal,
+      signal: run.signal,
       sendStatus: msg => sendEvent({ type: 'status', content: msg }),
     })
     if (!preparedWeb.ok) {
@@ -1391,7 +1386,7 @@ localAgentsRouter.post('/local-agents/chat', async (req, res) => {
         preparedWeb.messages,
         userVaultPath,
         webPrompt,
-        { mentorContext: mentorLoopContext }
+        loopOptions
       )) {
         if (event.type === 'error') {
           webErr = event.content || '响应异常'
@@ -1402,7 +1397,7 @@ localAgentsRouter.post('/local-agents/chat', async (req, res) => {
     } catch (error: any) {
       webErr = error?.message || '未知错误'
     }
-    if (webErr && !abortController.signal.aborted) {
+    if (webErr && !run.signal.aborted) {
       handleRunFailure(`云端 AI 执行失败: ${webErr}`)
     }
     if (!hasSettledDeduction && req.user) {
@@ -1429,10 +1424,11 @@ localAgentsRouter.post('/local-agents/chat', async (req, res) => {
     }
 
     let cliProducedText = false
+    if (run.signal.aborted) return
     if (hasLocalCli) {
       const cliAbort = new AbortController()
       const syncParentAbort = () => cliAbort.abort()
-      abortController.signal.addEventListener('abort', syncParentAbort, { once: true })
+      run.signal.addEventListener('abort', syncParentAbort, { once: true })
       // 12 秒无首字响应则快速熔断并无缝切换至云端双核 AgentLoop
       const firstTokenTimer = setTimeout(() => {
         if (!cliProducedText) cliAbort.abort()
@@ -1467,10 +1463,10 @@ localAgentsRouter.post('/local-agents/chat', async (req, res) => {
         console.warn('[Claude Code CLI fallback to AgentLoop]:', err?.message)
       } finally {
         clearTimeout(firstTokenTimer)
-        abortController.signal.removeEventListener('abort', syncParentAbort)
+        run.signal.removeEventListener('abort', syncParentAbort)
       }
 
-      if (abortController.signal.aborted || cliProducedText) {
+      if (run.signal.aborted || cliProducedText) {
         finalizeMentorLearning()
         res.end()
         return
@@ -1494,7 +1490,7 @@ localAgentsRouter.post('/local-agents/chat', async (req, res) => {
       images: body.images,
       model,
       baseURL: aiTarget.endpoint?.baseURL || config.ai?.baseURL,
-      signal: abortController.signal,
+      signal: run.signal,
       sendStatus: msg => sendEvent({ type: 'status', content: msg }),
     })
     if (!preparedClaude.ok) {
@@ -1518,7 +1514,7 @@ localAgentsRouter.post('/local-agents/chat', async (req, res) => {
         preparedClaude.messages,
         userVaultPath,
         claudePrompt,
-        { mentorContext: mentorLoopContext }
+        loopOptions
       )) {
         if (event.type === 'text' && event.content) hasProducedContent = true
         if (event.type === 'error') {
@@ -1530,7 +1526,7 @@ localAgentsRouter.post('/local-agents/chat', async (req, res) => {
     } catch (error: any) {
       claudeErr = error?.message || '未知错误'
     }
-    if (claudeErr && !abortController.signal.aborted) {
+    if (claudeErr && !run.signal.aborted) {
       handleRunFailure(`Claude 智能体运行异常: ${claudeErr}`)
     }
     if (!hasSettledDeduction && req.user) {
@@ -1553,7 +1549,7 @@ localAgentsRouter.post('/local-agents/chat', async (req, res) => {
       sessionId: body.sessionId,
       model: body.model,
       config: config.localAgents,
-      signal: abortController.signal,
+      signal: run.signal,
     })) {
       if (event.type === 'error') {
         handleRunFailure(event.content || 'Local agent failed')
@@ -1564,7 +1560,7 @@ localAgentsRouter.post('/local-agents/chat', async (req, res) => {
   } catch (error: any) {
     handleRunFailure(error?.message || 'Local agent failed')
   } finally {
-    if (hasStreamError || abortController.signal.aborted) {
+    if (hasStreamError || run.signal.aborted) {
       safeRefundPointsIfNeeded('流异常结束或被中止')
     } else {
       finalizeMentorLearning()
@@ -1572,6 +1568,8 @@ localAgentsRouter.post('/local-agents/chat', async (req, res) => {
     res.end()
   }
 } catch (topLevelError: any) {
+  if (run.signal.aborted) return
+  run.observe('error')
   console.error('[CHAT TOP LEVEL ERROR]', topLevelError)
   if (!res.headersSent) {
     res.status(500).json({ error: topLevelError?.message || 'Chat 内部异常' })
@@ -1582,7 +1580,7 @@ localAgentsRouter.post('/local-agents/chat', async (req, res) => {
     res.end()
   }
 }
-})
+}))
 
 // 考研研学动态发散提问与考点延伸生成
 localAgentsRouter.post('/local-agents/generate-followups', async (req, res) => {
